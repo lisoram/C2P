@@ -28,17 +28,20 @@ P1_CHECK_CATEGORIES = (
 
 # ── Thread regex (guards the "M10 lost its 10" bug) ──────────────────────────
 _METRIC = re.compile(r"\bM\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
-# "1/4-20 UNC", "1 1/2-6 UNC", "0.25-20 UNF"
-_UNIFIED = re.compile(r"(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*-\s*\d+\s*UN", re.IGNORECASE)
-# "G1/4", "Rp 1/2", "R1", "1/4 NPT", "G 1 1/2"
-_PIPE_PREFIX = re.compile(r"\b(?:G|Rp|Rc|R)\s*(\d+\s+\d+/\d+|\d+/\d+|\d+)\b")
-_PIPE_NPT = re.compile(r"(\d+\s+\d+/\d+|\d+/\d+|\d+)\s*-?\s*(?:\d+\s*)?NPT", re.IGNORECASE)
+# Inch sizes: "2-7/8" (US mixed number, hyphen), "1 1/2", "1/4", "10" / "0.25"
+_SIZE = r"(\d+-\d+/\d+|\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)"
+# "1/4-20 UNC", "2-7/8-12 UN-2B", "1 1/2-6 UNC", "0.25-20 UNF"
+_UNIFIED = re.compile(_SIZE + r"\s*-\s*\d+\s*UN", re.IGNORECASE)
+# "G1/4", "Rp 1/2", "R1", "G 1 1/2"
+_PIPE_PREFIX = re.compile(r"\b(?:G|Rp|Rc|R)\s*" + _SIZE + r"\b")
+# "1/4 NPT", "1-1/2 NPT", "1/2-14 NPT"
+_PIPE_NPT = re.compile(_SIZE + r"\s*-?\s*(?:\d+\s*)?NPT", re.IGNORECASE)
 
 
 def _to_number(text: str) -> float:
-    """'1/4' -> 0.25, '1 1/2' -> 1.5, '10' -> 10.0"""
+    """'1/4' -> 0.25, '1 1/2' -> 1.5, '2-7/8' -> 2.875, '10' -> 10.0"""
     total = Fraction(0)
-    for part in text.split():
+    for part in text.replace("-", " ").split():
         total += Fraction(part)
     return float(total)
 

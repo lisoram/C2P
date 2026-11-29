@@ -145,6 +145,10 @@ def test_thread_parse_mismatch_trusts_regex():
     ("M 6", "metric", 6.0),
     ("1/4-20 UNC-2B", "unified", 0.25),
     ("1 1/2-6 UNC", "unified", 1.5),
+    ("2-7/8-12 UN-2B", "unified", 2.875),        # US mixed number (sample 5.jpeg)
+    ("3 X 3/8-16 UNC-2B TAP THRU", "unified", 0.375),
+    ("#10-32 UNF", "unified", 10.0),
+    ("1-1/2 NPT", "pipe", 1.5),
     ("G1/4", "pipe", 0.25),
     ("Rp 1/2", "pipe", 0.5),
     ("1/8 NPT", "pipe", 0.125),
