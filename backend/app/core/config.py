@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     LOG_LEVEL: str = "INFO"
 
+    # ── Module 1: upload & extraction ────────────────────
+    MAX_UPLOAD_MB: int = 25
+    # Full path to the ODA File Converter executable (needed for .dwg/.dwt).
+    # If unset or missing, those uploads fail with DWG_CONVERSION_FAILED.
+    ODA_CONVERTER_PATH: str | None = None
+
     # ── Derived helpers ──────────────────────────────────
     @property
     def postgres_dsn_async(self) -> str:

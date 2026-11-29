@@ -1,0 +1,220 @@
+"""
+Code checks on a Gemini extraction (rules_version "1").
+
+Gemini only reads and sorts; this module decides priority and what is missing.
+Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 13 checks).
+Checks are FLAGS ONLY in Module 1: nothing triggers another Gemini call.
+
+Input: the stored raw_json dict (ExtractionResult.to_storage()).
+Output (stored in extractions.checks_json):
+    {"rules_version": "1", "priorities": {id: "P1"|"P2"|"P3"},
+     "flags": [{code, priority, item_id, message}], "excluded_items": [id, ...]}
+Pure functions, no I/O: same input -> same output.
+"""
+
+import re
+from fractions import Fraction
+from typing import Any
+
+RULES_VERSION = "1"
+
+P1_DIM_TYPES = {"diameter", "length", "depth", "other"}
+P2_DIM_TYPES = {"chamfer", "radius", "angle", "location"}
+HARDENABLE_FAMILIES = {"steel", "tool_steel"}
+P1_CHECK_CATEGORIES = (
+    "material", "heat_treatment", "manufacturing_notes", "features",
+    "dimensions", "tolerances", "gdt", "threads",
+)
+
+# ── Thread regex (guards the "M10 lost its 10" bug) ──────────────────────────
+_METRIC = re.compile(r"\bM\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
+# "1/4-20 UNC", "1 1/2-6 UNC", "0.25-20 UNF"
+_UNIFIED = re.compile(r"(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*-\s*\d+\s*UN", re.IGNORECASE)
+# "G1/4", "Rp 1/2", "R1", "1/4 NPT", "G 1 1/2"
+_PIPE_PREFIX = re.compile(r"\b(?:G|Rp|Rc|R)\s*(\d+\s+\d+/\d+|\d+/\d+|\d+)\b")
+_PIPE_NPT = re.compile(r"(\d+\s+\d+/\d+|\d+/\d+|\d+)\s*-?\s*(?:\d+\s*)?NPT", re.IGNORECASE)
+
+
+def _to_number(text: str) -> float:
+    """'1/4' -> 0.25, '1 1/2' -> 1.5, '10' -> 10.0"""
+    total = Fraction(0)
+    for part in text.split():
+        total += Fraction(part)
+    return float(total)
+
+
+def parse_thread_nominal(raw_text: str, standard: str | None = None) -> float | None:
+    """Nominal size number as written, parsed from raw_text. None if not recognised."""
+    patterns = {
+        "metric": [_METRIC],
+        "unified": [_UNIFIED],
+        "pipe": [_PIPE_PREFIX, _PIPE_NPT],
+    }.get(standard or "", [_METRIC, _UNIFIED, _PIPE_PREFIX, _PIPE_NPT])
+    for pattern in patterns:
+        m = pattern.search(raw_text)
+        if m:
+            try:
+                return _to_number(m.group(1))
+            except (ValueError, ZeroDivisionError):
+                return None
+    return None
+
+
+# ── Helpers ──────────────────────────────────────────────────────────────────
+def _flag(code: str, message: str, item_id: str | None = None, priority: str = "P1") -> dict:
+    return {"code": code, "priority": priority, "item_id": item_id, "message": message}
+
+
+def _label(item: dict) -> str:
+    return item.get("raw_text") or item.get("id") or "?"
+
+
+def _datum_letters(entry: str) -> list[str]:
+    """'A' -> ['A'];  'A-B' -> ['A', 'B'];  'B(M)' -> ['B']"""
+    cleaned = re.sub(r"\([^)]*\)", "", entry.upper())
+    return [tok for tok in re.split(r"[^A-Z]+", cleaned) if tok]
+
+
+# ── Priorities ───────────────────────────────────────────────────────────────
+def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
+    p: dict[str, str] = {}
+    for item in data.get("features", []):
+        p[item["id"]] = "P1"
+    for item in data.get("dimensions", []):
+        if item["id"] in excluded:
+            continue
+        p[item["id"]] = "P2" if item.get("dim_type") in P2_DIM_TYPES else "P1"
+    for key in ("tolerances", "threads", "gdt", "material"):
+        for item in data.get(key, []):
+            p[item["id"]] = "P1"
+    for item in data.get("notes", []):
+        p[item["id"]] = "P1" if item.get("note_type") in ("manufacturing", "coating") else "P3"
+    for item in data.get("surface_finish", []):
+        p[item["id"]] = "P2"  # scope=surface (Group 1) and scope=general (Group 2) are both P2
+    return p
+
+
+# ── The 13 checks ────────────────────────────────────────────────────────────
+def run_checks(data: dict[str, Any]) -> dict:
+    flags: list[dict] = []
+
+    material = data.get("material", [])
+    dimensions = data.get("dimensions", [])
+    tolerances = data.get("tolerances", [])
+    gdt = data.get("gdt", [])
+    threads = data.get("threads", [])
+    metadata = data.get("metadata", [])
+    p1_check = data.get("p1_check", {})
+
+    # 10. DIMENSION_IN_TITLE_BLOCK (first: excluded dimensions don't count below)
+    excluded = [d["id"] for d in dimensions if d.get("source") == "title_block"]
+    for d in dimensions:
+        if d["id"] in excluded:
+            flags.append(_flag("DIMENSION_IN_TITLE_BLOCK",
+                               f"'{_label(d)}' was read from the title block and is excluded "
+                               "from dimensions.", d["id"]))
+    excluded_set = set(excluded)
+    active_dims = [d for d in dimensions if d["id"] not in excluded_set]
+
+    # 1. MATERIAL_MISSING / 2. MATERIAL_GRADE_MISSING
+    base = [m for m in material if m.get("item_kind") == "base_material"]
+    if not base:
+        flags.append(_flag("MATERIAL_MISSING", "No base material found on the drawing."))
+    for m in base:
+        if not m.get("grade"):
+            flags.append(_flag("MATERIAL_GRADE_MISSING",
+                               f"Material '{_label(m)}' has no grade.", m["id"]))
+
+    # 3. DIMENSIONS_MISSING
+    if not active_dims:
+        flags.append(_flag("DIMENSIONS_MISSING", "No dimensions found on the drawing."))
+
+    # 4. TOLERANCE_MISSING
+    has_general = any(t.get("tol_type") == "general" for t in tolerances)
+    if not has_general:
+        toleranced = {t.get("dimension_ref") for t in tolerances if t.get("dimension_ref")}
+        for d in active_dims:
+            if d.get("is_basic") or d.get("is_reference") or d["id"] in toleranced:
+                continue
+            flags.append(_flag("TOLERANCE_MISSING",
+                               f"Dimension '{_label(d)}' has no tolerance and no general "
+                               "tolerance is given.", d["id"]))
+
+    # 5. HEAT_TREATMENT_UNCONFIRMED
+    has_ht = any(m.get("item_kind") == "heat_treatment" for m in material)
+    if not has_ht:
+        for m in base:
+            if m.get("family") in HARDENABLE_FAMILIES:
+                flags.append(_flag("HEAT_TREATMENT_UNCONFIRMED",
+                                   f"Material '{_label(m)}' can be hardened but no heat "
+                                   "treatment is given. Is this part heat treated?", m["id"]))
+
+    # 6. DATUM_REFERENCE_MISSING / 7. GDT_UNREADABLE
+    datum_labels = {
+        letter
+        for g in gdt if g.get("kind") == "datum" and g.get("datum_label")
+        for letter in _datum_letters(g["datum_label"])
+    }
+    for g in gdt:
+        if g.get("kind") != "frame":
+            continue
+        missing = sorted({
+            letter for entry in g.get("datums") or [] for letter in _datum_letters(entry)
+            if letter not in datum_labels
+        })
+        if missing:
+            flags.append(_flag("DATUM_REFERENCE_MISSING",
+                               f"GD&T frame '{_label(g)}' refers to datum(s) "
+                               f"{', '.join(missing)} that are not marked on the drawing.",
+                               g["id"]))
+        if g.get("symbol") in (None, "unknown") or g.get("value") is None:
+            flags.append(_flag("GDT_UNREADABLE",
+                               f"GD&T frame '{_label(g)}' has an unreadable symbol or value.",
+                               g["id"]))
+
+    # 8. THREAD_PITCH_ASSUMED / 9. THREAD_PARSE_MISMATCH
+    for th in threads:
+        if th.get("standard") == "metric" and th.get("pitch") is None:
+            flags.append(_flag("THREAD_PITCH_ASSUMED",
+                               f"Thread '{_label(th)}' has no pitch: coarse pitch assumed, "
+                               "please confirm.", th["id"]))
+        parsed = parse_thread_nominal(th.get("raw_text", ""), th.get("standard"))
+        if parsed is not None and abs(parsed - float(th.get("nominal_diameter", 0))) > 1e-6:
+            flags.append(_flag("THREAD_PARSE_MISMATCH",
+                               f"Thread '{_label(th)}': extracted size "
+                               f"{th.get('nominal_diameter')} but the text says {parsed:g}. "
+                               f"Using {parsed:g}.", th["id"]))
+
+    # 11. BROKEN_REFERENCE
+    feature_ids = {f["id"] for f in data.get("features", [])}
+    dimension_ids = {d["id"] for d in dimensions}
+    for key in ("dimensions", "gdt", "threads", "surface_finish"):
+        for item in data.get(key, []):
+            ref = item.get("feature_ref")
+            if ref and ref not in feature_ids:
+                flags.append(_flag("BROKEN_REFERENCE",
+                                   f"{item['id']} points to feature '{ref}', which does not "
+                                   "exist.", item["id"]))
+    for t in tolerances:
+        ref = t.get("dimension_ref")
+        if ref and ref not in dimension_ids:
+            flags.append(_flag("BROKEN_REFERENCE",
+                               f"{t['id']} points to dimension '{ref}', which does not exist.",
+                               t["id"]))
+
+    # 12. CATEGORY_UNREADABLE
+    for category in P1_CHECK_CATEGORIES:
+        if p1_check.get(category) == "unreadable":
+            flags.append(_flag("CATEGORY_UNREADABLE",
+                               f"{category} is on the drawing but could not be read."))
+
+    # 13. UNITS_ASSUMED_MM
+    if not any(m.get("key") == "units" for m in metadata):
+        flags.append(_flag("UNITS_ASSUMED_MM", "No units stated on the drawing: assuming mm (ISO)."))
+
+    return {
+        "rules_version": RULES_VERSION,
+        "priorities": assign_priorities(data, excluded_set),
+        "flags": flags,
+        "excluded_items": excluded,
+    }

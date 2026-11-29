@@ -1,0 +1,198 @@
+"""Unit tests for the 13 code checks and the priority table (rules_version 1)."""
+
+import copy
+
+import pytest
+
+from app.services.extraction.checks import parse_thread_nominal, run_checks
+from tests.fakes import sample_extraction
+
+
+def _codes(result, item_id=None):
+    return [f["code"] for f in result["flags"] if item_id is None or f["item_id"] == item_id]
+
+
+def _data(**changes):
+    d = copy.deepcopy(sample_extraction())
+    d.update(changes)
+    return d
+
+
+def test_clean_extraction_has_no_flags():
+    r = run_checks(sample_extraction())
+    assert r["rules_version"] == "1"
+    assert r["flags"] == []
+    assert r["excluded_items"] == []
+
+
+def test_is_deterministic():
+    assert run_checks(sample_extraction()) == run_checks(sample_extraction())
+
+
+def test_priorities_follow_table():
+    p = run_checks(sample_extraction())["priorities"]
+    assert p["f1"] == "P1" and p["d1"] == "P1" and p["t1"] == "P1"
+    assert p["g1"] == "P1" and p["th1"] == "P1" and p["m1"] == "P1" and p["m2"] == "P1"
+    assert p["d2"] == "P2"                    # chamfer
+    assert p["s1"] == "P2" and p["s2"] == "P2"  # both surface-finish scopes
+    assert p["n1"] == "P1" and p["n2"] == "P3"  # manufacturing vs marking
+
+
+def test_dimension_other_is_p1():
+    d = _data()
+    d["dimensions"][0]["dim_type"] = "other"
+    assert run_checks(d)["priorities"]["d1"] == "P1"
+
+
+# 1, 2
+def test_material_missing():
+    r = run_checks(_data(material=[]))
+    assert "MATERIAL_MISSING" in _codes(r)
+
+
+def test_material_grade_missing():
+    d = _data()
+    del d["material"][0]["grade"]
+    assert _codes(run_checks(d), "m1") == ["MATERIAL_GRADE_MISSING"]
+
+
+# 3
+def test_dimensions_missing():
+    d = _data(dimensions=[], tolerances=[])
+    assert "DIMENSIONS_MISSING" in _codes(run_checks(d))
+
+
+# 4
+def test_tolerance_missing_only_without_general_tolerance():
+    d = _data()
+    d["tolerances"] = [d["tolerances"][0]]           # drop general tolerance; d1 still has H7
+    r = run_checks(d)
+    assert _codes(r, "d2") == ["TOLERANCE_MISSING"]
+    assert "TOLERANCE_MISSING" not in _codes(r, "d1")
+
+
+def test_general_tolerance_covers_untoleranced_dims():
+    assert "TOLERANCE_MISSING" not in _codes(run_checks(_data()))
+
+
+@pytest.mark.parametrize("flag", ["is_basic", "is_reference"])
+def test_basic_and_reference_dims_need_no_tolerance(flag):
+    d = _data()
+    d["tolerances"] = [d["tolerances"][0]]
+    d["dimensions"][1][flag] = True
+    assert "TOLERANCE_MISSING" not in _codes(run_checks(d))
+
+
+# 5
+def test_heat_treatment_unconfirmed_for_steel():
+    d = _data()
+    d["material"] = [d["material"][0]]
+    assert _codes(run_checks(d), "m1") == ["HEAT_TREATMENT_UNCONFIRMED"]
+
+
+def test_no_heat_treatment_question_for_aluminium():
+    d = _data()
+    d["material"] = [{**d["material"][0], "family": "aluminium", "grade": "6061"}]
+    assert "HEAT_TREATMENT_UNCONFIRMED" not in _codes(run_checks(d))
+
+
+# 6
+def test_datum_reference_missing():
+    d = _data()
+    d["gdt"][0]["datums"] = ["A", "B"]
+    r = run_checks(d)
+    assert _codes(r, "g1") == ["DATUM_REFERENCE_MISSING"]
+    assert "B" in r["flags"][0]["message"]
+
+
+def test_compound_and_modified_datums_are_resolved():
+    d = _data()
+    d["gdt"][0]["datums"] = ["A-A", "A(M)"]
+    assert "DATUM_REFERENCE_MISSING" not in _codes(run_checks(d))
+
+
+# 7
+@pytest.mark.parametrize("change", [{"symbol": "unknown"}, {"symbol": None}, {"value": None}])
+def test_gdt_unreadable(change):
+    d = _data()
+    d["gdt"][0].update(change)
+    if d["gdt"][0]["symbol"] is None:
+        del d["gdt"][0]["symbol"]
+    if d["gdt"][0].get("value", 0) is None:
+        del d["gdt"][0]["value"]
+    assert "GDT_UNREADABLE" in _codes(run_checks(d), "g1")
+
+
+# 8
+def test_thread_pitch_assumed():
+    d = _data()
+    del d["threads"][0]["pitch"]
+    assert _codes(run_checks(d), "th1") == ["THREAD_PITCH_ASSUMED"]
+
+
+# 9
+def test_thread_parse_mismatch_trusts_regex():
+    d = _data()
+    d["threads"][0]["nominal_diameter"] = 1.25   # the "M10 lost its 10" style bug
+    r = run_checks(d)
+    assert _codes(r, "th1") == ["THREAD_PARSE_MISMATCH"]
+    assert "Using 8" in r["flags"][0]["message"]
+
+
+@pytest.mark.parametrize("raw, standard, expected", [
+    ("M10", "metric", 10.0),
+    ("4X M8x1.25-6H", "metric", 8.0),
+    ("M 6", "metric", 6.0),
+    ("1/4-20 UNC-2B", "unified", 0.25),
+    ("1 1/2-6 UNC", "unified", 1.5),
+    ("G1/4", "pipe", 0.25),
+    ("Rp 1/2", "pipe", 0.5),
+    ("1/8 NPT", "pipe", 0.125),
+    ("TAPPED HOLE", "metric", None),
+])
+def test_parse_thread_nominal(raw, standard, expected):
+    assert parse_thread_nominal(raw, standard) == expected
+
+
+# 10
+def test_dimension_in_title_block_is_excluded():
+    d = _data()
+    d["dimensions"].append({"id": "d9", "dim_type": "length", "value": 4, "unit": "mm",
+                            "raw_text": "A4", "source": "title_block"})
+    r = run_checks(d)
+    assert r["excluded_items"] == ["d9"]
+    assert _codes(r, "d9") == ["DIMENSION_IN_TITLE_BLOCK"]
+    assert "d9" not in r["priorities"]
+
+
+def test_only_title_block_dims_counts_as_missing():
+    d = _data(dimensions=[{"id": "d1", "dim_type": "length", "value": 3, "unit": "mm",
+                           "raw_text": "A3", "source": "title_block"}], tolerances=[])
+    assert "DIMENSIONS_MISSING" in _codes(run_checks(d))
+
+
+# 11
+def test_broken_feature_and_dimension_refs():
+    d = _data()
+    d["dimensions"][0]["feature_ref"] = "f99"
+    d["tolerances"][0]["dimension_ref"] = "d99"
+    r = run_checks(d)
+    assert _codes(r, "d1") == ["BROKEN_REFERENCE"]
+    assert _codes(r, "t1") == ["BROKEN_REFERENCE"]
+
+
+# 12
+def test_category_unreadable():
+    d = _data()
+    d["p1_check"]["gdt"] = "unreadable"
+    d["p1_check"]["threads"] = "not_present"     # not_present is fine
+    r = run_checks(d)
+    assert _codes(r) == ["CATEGORY_UNREADABLE"]
+    assert "gdt" in r["flags"][0]["message"]
+
+
+# 13
+def test_units_assumed_mm():
+    r = run_checks(_data(metadata=[]))
+    assert _codes(r) == ["UNITS_ASSUMED_MM"]
+    assert r["flags"][0]["item_id"] is None

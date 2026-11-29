@@ -12,9 +12,12 @@ dependencies = [
     "pydantic-settings>=2.4.0",
 
     # Postgres – async SQLAlchemy + asyncpg driver
-    "sqlalchemy>=2.0.0",
+    # [asyncio] pulls in greenlet, which SQLAlchemy 2.1 no longer installs by default
+    "sqlalchemy[asyncio]>=2.0.0",
     "asyncpg>=0.29.0",
     "alembic>=1.13.0",
+    # Sync driver used by Alembic migrations (alembic/env.py -> postgres_dsn_sync)
+    "psycopg2-binary>=2.9.9",
 
     # MongoDB – async Motor (includes GridFS)
     "motor>=3.5.0",
@@ -30,6 +33,10 @@ dependencies = [
 
     # Misc
     "python-multipart>=0.0.9",
+
+    # Module 1 – CAD parsing (exact pins, approved 2026-11-28)
+    "ezdxf==1.4.5",               # DXF (and DWG/DWT after ODA conversion)
+    "cadquery-ocp-novtk==8.0.1.1.0",  # STEP via OpenCascade, no VTK; wheels for py3.12 win/mac/linux
 ]
 
 [project.optional-dependencies]
