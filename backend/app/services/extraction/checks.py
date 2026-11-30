@@ -1,22 +1,50 @@
 """
-Code checks on a Gemini extraction (rules_version "1").
+Code checks on a Gemini extraction (rules_version "2").
 
 Gemini only reads and sorts; this module decides priority and what is missing.
-Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 13 checks).
+Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 14 checks).
 Checks are FLAGS ONLY in Module 1: nothing triggers another Gemini call.
 
 Input: the stored raw_json dict (ExtractionResult.to_storage()).
 Output (stored in extractions.checks_json):
-    {"rules_version": "1", "priorities": {id: "P1"|"P2"|"P3"},
+    {"rules_version": "2", "priorities": {id: "P1"|"P2"|"P3"},
      "flags": [{code, priority, item_id, message}], "excluded_items": [id, ...]}
 Pure functions, no I/O: same input -> same output.
+
+v2 (30 Nov 2026): + TOLERANCE_UNLINKED; a grade that is only a family word
+("STEEL") counts as MATERIAL_GRADE_MISSING.
 """
 
 import re
 from fractions import Fraction
 from typing import Any
 
-RULES_VERSION = "1"
+RULES_VERSION = "2"
+
+# Grade values that only name a material family (compared after normalising case/spaces)
+FAMILY_ONLY_GRADES = {
+    "STEEL", "ALUMINIUM", "ALUMINUM", "BRASS", "BRONZE", "COPPER", "CAST IRON",
+    "TITANIUM", "PLASTIC",
+}
+
+# ── Tolerance written inside a dimension's raw_text (TOLERANCE_UNLINKED) ─────
+_NUM = r"(?:\d+(?:\.\d+)?|\.\d+)"
+# Limits "20.02-19.98", "Ø2.90-2.92"; not US fractions like "2-7/8"
+_LIMITS = re.compile(rf"(?<![\d./]){_NUM}\s*[-–]\s*{_NUM}(?![\d./])")
+_PLUS_MINUS = re.compile(r"±|\+\s*/\s*-|%%[pP]")
+# "+0.02/-0.01", "+.002 -.001"
+_PLUS_THEN_MINUS = re.compile(rf"\+\s*{_NUM}\s*/?\s*[-−]\s*{_NUM}")
+# ISO 286 fit code right after a number: "Ø20 H7", "Ø140 n6", "8 js6". Letters I, L, O, Q, W
+# are not fit letters; x/X is left out so a chamfer "1x45°" never matches.
+_FIT = re.compile(r"\d\s*(?:JS|ZA|ZB|ZC|js|za|zb|zc|[A-HJKMNP-VYZ]|[a-hjkmnp-vyz])\d{1,2}\b")
+
+
+def has_tolerance_text(raw_text: str) -> bool:
+    return any(p.search(raw_text) for p in (_LIMITS, _PLUS_MINUS, _PLUS_THEN_MINUS, _FIT))
+
+
+def _is_family_only(grade: str) -> bool:
+    return " ".join(re.sub(r"[^A-Za-z ]", " ", grade).upper().split()) in FAMILY_ONLY_GRADES
 
 P1_DIM_TYPES = {"diameter", "length", "depth", "other"}
 P2_DIM_TYPES = {"chamfer", "radius", "angle", "location"}
@@ -124,20 +152,37 @@ def run_checks(data: dict[str, Any]) -> dict:
     if not base:
         flags.append(_flag("MATERIAL_MISSING", "No base material found on the drawing."))
     for m in base:
-        if not m.get("grade"):
+        grade = m.get("grade")
+        if not grade:
             flags.append(_flag("MATERIAL_GRADE_MISSING",
                                f"Material '{_label(m)}' has no grade.", m["id"]))
+        elif _is_family_only(grade):
+            flags.append(_flag("MATERIAL_GRADE_MISSING",
+                               f"Material '{_label(m)}' names only a family ('{grade}'), "
+                               "not a grade.", m["id"]))
 
     # 3. DIMENSIONS_MISSING
     if not active_dims:
         flags.append(_flag("DIMENSIONS_MISSING", "No dimensions found on the drawing."))
 
-    # 4. TOLERANCE_MISSING
+    # 14. TOLERANCE_UNLINKED (v2): the dimension's own text shows a tolerance, but no
+    # tolerance item points to it. Fires even when a general tolerance exists, because
+    # the general tolerance would otherwise silently replace a tighter one.
+    toleranced = {t.get("dimension_ref") for t in tolerances if t.get("dimension_ref")}
+    unlinked: set[str] = set()
+    for d in active_dims:
+        if d["id"] not in toleranced and has_tolerance_text(d.get("raw_text", "")):
+            unlinked.add(d["id"])
+            flags.append(_flag("TOLERANCE_UNLINKED",
+                               f"Dimension '{_label(d)}' shows a tolerance in its text, but no "
+                               "tolerance item is linked to it.", d["id"]))
+
+    # 4. TOLERANCE_MISSING (skipped for dimensions already flagged TOLERANCE_UNLINKED)
     has_general = any(t.get("tol_type") == "general" for t in tolerances)
     if not has_general:
-        toleranced = {t.get("dimension_ref") for t in tolerances if t.get("dimension_ref")}
         for d in active_dims:
-            if d.get("is_basic") or d.get("is_reference") or d["id"] in toleranced:
+            if (d.get("is_basic") or d.get("is_reference") or d["id"] in toleranced
+                    or d["id"] in unlinked):
                 continue
             flags.append(_flag("TOLERANCE_MISSING",
                                f"Dimension '{_label(d)}' has no tolerance and no general "

@@ -36,7 +36,7 @@ def test_success_stores_extraction_and_checks():
     assert d.status == "extracted" and d.extracted_at is not None
     row = repo.extractions[0]
     assert row.raw_json == result.to_storage()
-    assert row.checks_json["rules_version"] == "1"
+    assert row.checks_json["rules_version"] == "2"
 
 
 def test_stored_raw_json_has_no_nulls():

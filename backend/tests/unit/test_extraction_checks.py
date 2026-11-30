@@ -1,4 +1,4 @@
-"""Unit tests for the 13 code checks and the priority table (rules_version 1)."""
+"""Unit tests for the 14 code checks and the priority table (rules_version 2)."""
 
 import copy
 
@@ -20,7 +20,7 @@ def _data(**changes):
 
 def test_clean_extraction_has_no_flags():
     r = run_checks(sample_extraction())
-    assert r["rules_version"] == "1"
+    assert r["rules_version"] == "2"
     assert r["flags"] == []
     assert r["excluded_items"] == []
 
@@ -181,7 +181,8 @@ def test_broken_feature_and_dimension_refs():
     d["dimensions"][0]["feature_ref"] = "f99"
     d["tolerances"][0]["dimension_ref"] = "d99"
     r = run_checks(d)
-    assert _codes(r, "d1") == ["BROKEN_REFERENCE"]
+    # d1 ("Ø20 H7") also loses its tolerance link, so v2 adds TOLERANCE_UNLINKED
+    assert sorted(_codes(r, "d1")) == ["BROKEN_REFERENCE", "TOLERANCE_UNLINKED"]
     assert _codes(r, "t1") == ["BROKEN_REFERENCE"]
 
 
@@ -200,3 +201,58 @@ def test_units_assumed_mm():
     r = run_checks(_data(metadata=[]))
     assert _codes(r) == ["UNITS_ASSUMED_MM"]
     assert r["flags"][0]["item_id"] is None
+
+
+# ── rules_version 2 ──────────────────────────────────────────────────────────
+@pytest.mark.parametrize("grade", ["STEEL", "Steel", "steel.", "ALUMINUM", "Aluminium",
+                                   "BRASS", "BRONZE", "COPPER", "CAST IRON", "cast  iron",
+                                   "TITANIUM", "PLASTIC"])
+def test_family_word_grade_counts_as_missing(grade):
+    d = _data()
+    d["material"][0]["grade"] = grade
+    r = run_checks(d)
+    assert _codes(r, "m1") == ["MATERIAL_GRADE_MISSING"]
+    assert "only a family" in r["flags"][0]["message"]
+
+
+@pytest.mark.parametrize("grade", ["EN8", "C45", "ASTM A276 Tp.431", "6061-T6", "STEEL C45"])
+def test_real_grades_pass(grade):
+    d = _data()
+    d["material"][0]["grade"] = grade
+    assert "MATERIAL_GRADE_MISSING" not in _codes(run_checks(d))
+
+
+@pytest.mark.parametrize("raw", [
+    "Ø3.524-3.525 [89.51-89.53]",   # limits (sample 5.jpeg)
+    "20.02-19.98",
+    "Ø20 ±0.02", "60 +/- 0.1",
+    "Ø20 +0.02/-0.01", "12 +.002 -.001",
+    "Ø140 n6", "Ø20H7", "8 js6",
+])
+def test_tolerance_unlinked_fires_even_with_general_tolerance(raw):
+    d = _data()                                   # has ISO 2768-m general tolerance
+    d["dimensions"].append({"id": "d9", "dim_type": "diameter", "value": 20, "unit": "mm",
+                            "raw_text": raw, "source": "drawing_area"})
+    assert _codes(run_checks(d), "d9") == ["TOLERANCE_UNLINKED"]
+
+
+@pytest.mark.parametrize("raw", [
+    "44", "Ø122", "1x45°", ".03 X 45° 3 PLACES", "R0.6", "2-7/8", "Ø.38 [9.7]",
+    "4X M8x1.25", "2X Ø.38", "8.54",
+])
+def test_plain_dimensions_are_not_tolerance_text(raw):
+    d = _data()
+    d["dimensions"].append({"id": "d9", "dim_type": "length", "value": 1, "unit": "mm",
+                            "raw_text": raw, "source": "drawing_area"})
+    assert "TOLERANCE_UNLINKED" not in _codes(run_checks(d))
+
+
+def test_linked_tolerance_text_is_fine():
+    assert "TOLERANCE_UNLINKED" not in _codes(run_checks(_data()))   # d1 "Ø20 H7" -> t1
+
+
+def test_unlinked_replaces_tolerance_missing_without_general():
+    d = _data()
+    d["tolerances"] = []                          # no general, no links
+    codes = _codes(run_checks(d), "d1")           # d1 is "Ø20 H7"
+    assert codes == ["TOLERANCE_UNLINKED"]        # not also TOLERANCE_MISSING

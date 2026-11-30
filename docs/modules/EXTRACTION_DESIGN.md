@@ -28,12 +28,12 @@
 
 Unclassified items have no priority. They are shown to the user for review.
 
-## Checks (flags only, rules_version "1")
+## Checks (flags only, rules_version "2")
 
 | # | Flag code | When | Priority |
 |---|---|---|---|
 | 1 | MATERIAL_MISSING | No `base_material` item | P1 |
-| 2 | MATERIAL_GRADE_MISSING | `base_material` has no `grade` | P1 |
+| 2 | MATERIAL_GRADE_MISSING | `base_material` has no `grade`, **or (v2) the grade is only a family word**: STEEL, ALUMINIUM/ALUMINUM, BRASS, BRONZE, COPPER, CAST IRON, TITANIUM, PLASTIC (case and spacing ignored) | P1 |
 | 3 | DIMENSIONS_MISSING | No dimensions at all | P1 |
 | 4 | TOLERANCE_MISSING | A dimension that is not `is_basic` and not `is_reference` has no tolerance pointing to it, AND there is no general tolerance. (If a general tolerance exists, the dimension is covered: no flag.) | P1 |
 | 5 | HEAT_TREATMENT_UNCONFIRMED | `base_material` family is `steel` or `tool_steel` and there is no `heat_treatment` item | P1 |
@@ -45,15 +45,20 @@ Unclassified items have no priority. They are shown to the user for review.
 | 11 | BROKEN_REFERENCE | A `feature_ref` or `dimension_ref` points to an id that doesn't exist | P1 |
 | 12 | CATEGORY_UNREADABLE | `p1_check` says `unreadable` for a category (put the category name in the message) | P1 |
 | 13 | UNITS_ASSUMED_MM | No `units` item in metadata: assume mm (ISO) | P1 |
+| 14 | TOLERANCE_UNLINKED (v2) | A dimension's `raw_text` contains a tolerance (limits like `a-b`, `±`, `+x/-y`, or an ISO 286 fit code such as H7/g6 right after the size) but no tolerance item points to it. **Fires even when a general tolerance exists**: otherwise the general tolerance would silently replace a tighter one. Takes the place of check 4 for that dimension (no double flag). | P1 |
 
-Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have none). Missing material and dimensions are caught by checks 1 and 3; missing tolerances by check 4.
+Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have none). Missing material and dimensions are caught by checks 1 and 3; missing tolerances by checks 4 and 14.
+
+### Rules version history
+- **"1"** (28 Nov 2026): checks 1–13.
+- **"2"** (30 Nov 2026): check 14 added; check 2 also treats a family word as a missing grade. Found on sample 5.jpeg, where Gemini dropped six limit tolerances (`Ø3.524-3.525` and so on) without any flag because a general tolerance existed, and stored "STEEL" as the grade. Extractions stored earlier keep `rules_version: "1"` in their `checks_json`.
 
 ## Storage of check results
 `raw_json` stores Gemini's output unchanged. `checks_json` (new JSONB column on `extractions`) stores code's judgement:
 
 ```json
 {
-  "rules_version": "1",
+  "rules_version": "2",
   "priorities": {"d1": "P1", "d2": "P2", "m1": "P1"},
   "flags": [
     {"code": "TOLERANCE_MISSING", "priority": "P1", "item_id": "d2", "message": "Dimension 50 has no tolerance and no general tolerance is given."}

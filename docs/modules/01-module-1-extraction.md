@@ -44,7 +44,7 @@ A background job doesn't survive a server restart. These rules keep a drawing fr
 - `services/extraction/`
   - `service.py`: the pipeline
   - `gemini_extractor.py`: the Gemini call
-  - `checks.py`: the 13 checks
+  - `checks.py`: the 14 checks
   - `file_types.py`: routing by file type
   - `parsers/`: dxf, dwg, step
   - `prompts/system_prompt.md`: loaded at runtime. A test checks it matches the copy in docs.
