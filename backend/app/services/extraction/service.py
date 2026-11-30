@@ -79,10 +79,13 @@ async def _extract(drawing_id: uuid.UUID, repo: DrawingRepository, storage: File
         return
     data = await storage.read(drawing.mongo_file_id)
     contents = await build_model_input(drawing.file_type, drawing.file_name, data)
-    result = await gemini_extractor.extract(contents)
+    output = await gemini_extractor.extract(contents)
 
-    raw_json = result.to_storage()
+    raw_json = output.result.to_storage()
     checks_json = checks.run_checks(raw_json)
+    # Traceability: which prompt and model produced raw_json (rules_version is set by checks)
+    checks_json["prompt_version"] = gemini_extractor.PROMPT_VERSION
+    checks_json["model"] = output.model
     if not await repo.save_extraction(drawing_id, raw_json, checks_json):
         logger.warning("Extraction finished after drawing left 'uploaded'; result discarded",
                        extra={"drawing_id": str(drawing_id)})

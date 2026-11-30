@@ -17,6 +17,10 @@ from tests.fakes import FakeRepo, FakeStorage, sample_extraction
 DOCS = Path(__file__).resolve().parents[3] / "docs" / "modules"
 
 
+def _out(result, model="test-model"):
+    return service.gemini_extractor.ExtractionOutput(result=result, model=model)
+
+
 def _setup(file_type="png", data=b"img"):
     repo, storage = FakeRepo(), FakeStorage()
     file_id = asyncio.run(storage.save("f", data, None))
@@ -31,18 +35,20 @@ def _run(repo, storage, d):
 def test_success_stores_extraction_and_checks():
     repo, storage, d = _setup()
     result = ExtractionResult.model_validate(sample_extraction())
-    with patch.object(service.gemini_extractor, "extract", AsyncMock(return_value=result)):
+    with patch.object(service.gemini_extractor, "extract", AsyncMock(return_value=_out(result))):
         _run(repo, storage, d)
     assert d.status == "extracted" and d.extracted_at is not None
     row = repo.extractions[0]
     assert row.raw_json == result.to_storage()
     assert row.checks_json["rules_version"] == "2"
+    assert row.checks_json["prompt_version"] == service.gemini_extractor.PROMPT_VERSION == "3"
+    assert row.checks_json["model"] == "test-model"
 
 
 def test_stored_raw_json_has_no_nulls():
     repo, storage, d = _setup()
     result = ExtractionResult.model_validate(sample_extraction())
-    with patch.object(service.gemini_extractor, "extract", AsyncMock(return_value=result)):
+    with patch.object(service.gemini_extractor, "extract", AsyncMock(return_value=_out(result))):
         _run(repo, storage, d)
     assert "null" not in json.dumps(repo.extractions[0].raw_json)
 
@@ -74,7 +80,7 @@ def test_late_result_after_interrupt_is_discarded():
     repo, storage, d = _setup()
     d.status, d.error_code = "failed", "INTERRUPTED"
     result = ExtractionResult.model_validate(sample_extraction())
-    with patch.object(service.gemini_extractor, "extract", AsyncMock(return_value=result)):
+    with patch.object(service.gemini_extractor, "extract", AsyncMock(return_value=_out(result))):
         _run(repo, storage, d)
     assert (d.status, d.error_code) == ("failed", "INTERRUPTED")
     assert repo.extractions == []

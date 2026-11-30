@@ -20,6 +20,7 @@ import asyncio
 import random
 import re
 import time
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -36,6 +37,11 @@ from app.services.extraction.errors import ModelError
 logger = get_logger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "system_prompt.md"
+# Bump whenever prompts/system_prompt.md changes. Stored in checks_json with each
+# extraction so results can be traced to the prompt that produced them.
+#   "1" 28 Nov initial · "2" 30 Nov GD&T/finish/tolerance-table rules ·
+#   "3" 30 Nov material/quantity/bracket/no-conversion/feature rules
+PROMPT_VERSION = "3"
 
 # Must stay below the 8-min EXTRACTION_TIMEOUT_S in service.py.
 TOTAL_BUDGET_S = 420
@@ -46,6 +52,12 @@ JITTER = 0.2
 MIN_CALL_TIME_S = 5.0  # don't start an attempt with less time than this left
 
 _sleep = asyncio.sleep  # patched in tests
+
+
+@dataclass(frozen=True)
+class ExtractionOutput:
+    result: ExtractionResult
+    model: str  # model that produced the result (the fallback model if it was used)
 
 
 @lru_cache(maxsize=1)
@@ -132,8 +144,8 @@ def _log_usage(model: str, response) -> None:
     })
 
 
-async def extract(contents: list) -> ExtractionResult:
-    """Send the file content to Gemini; return the validated extraction or raise ModelError."""
+async def extract(contents: list) -> ExtractionOutput:
+    """Send the file content to Gemini; return the validated extraction (+ model used) or raise ModelError."""
     deadline = time.monotonic() + TOTAL_BUDGET_S
     model = settings.GEMINI_MODEL
     try:
@@ -161,9 +173,10 @@ async def extract(contents: list) -> ExtractionResult:
         raise ModelError(f"Gemini returned an empty response ({model}, finish_reason={reason})")
 
     try:
-        return ExtractionResult.model_validate_json(response.text)
+        result = ExtractionResult.model_validate_json(response.text)
     except ValidationError as exc:
         raise ModelError(
             f"Gemini output ({model}) does not match the extraction schema: "
             f"{exc.error_count()} error(s): {str(exc)[:500]}"
         ) from exc
+    return ExtractionOutput(result=result, model=model)

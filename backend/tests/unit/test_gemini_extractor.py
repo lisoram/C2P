@@ -54,7 +54,8 @@ def _models(calls):
 def test_success_first_try(gemini):
     calls, sleeps = gemini
     calls.side_effect = [_ok()]
-    assert isinstance(_run(), ExtractionResult)
+    out = _run()
+    assert isinstance(out.result, ExtractionResult) and out.model == "main-model"
     assert calls.await_count == 1 and sleeps == []
 
 
@@ -113,8 +114,9 @@ def test_fallback_used_after_503_retries(gemini):
     calls, sleeps = gemini
     calls.side_effect = [_err(503)] * 3 + [_ok()]
     with patch.object(ge.settings, "GEMINI_FALLBACK_MODEL", "fallback-model"):
-        _run()
+        out = _run()
     assert _models(calls) == ["main-model"] * 3 + ["fallback-model"]
+    assert out.model == "fallback-model"          # recorded in checks_json
 
 
 def test_no_fallback_for_429(gemini):

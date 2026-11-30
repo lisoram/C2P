@@ -59,6 +59,8 @@ Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have n
 ```json
 {
   "rules_version": "2",
+  "prompt_version": "3",
+  "model": "gemini-3.5-flash-lite",
   "priorities": {"d1": "P1", "d2": "P2", "m1": "P1"},
   "flags": [
     {"code": "TOLERANCE_MISSING", "priority": "P1", "item_id": "d2", "message": "Dimension 50 has no tolerance and no general tolerance is given."}
@@ -66,6 +68,7 @@ Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have n
   "excluded_items": ["d7"]
 }
 ```
+- `prompt_version` and `model` record which system prompt and which Gemini model produced `raw_json` (the fallback model if it was used). `PROMPT_VERSION` in `gemini_extractor.py` must be bumped whenever the prompt changes.
 - `item_id` is null for drawing-level flags (e.g. MATERIAL_MISSING, UNITS_ASSUMED_MM).
 - `excluded_items` lists ids removed by a check (e.g. DIMENSION_IN_TITLE_BLOCK). They stay in `raw_json`.
 - Items without an `id` (metadata, unclassified) don't appear in `priorities`. Their priority is fixed by the table above.
