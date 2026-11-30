@@ -50,7 +50,13 @@ async def build_model_input(file_type: str, file_name: str, data: bytes) -> list
     """Turn the stored file into Gemini `contents` according to its route."""
     info = info_for(file_type)
     if info.route == "vision":
-        return [types.Part.from_bytes(data=data, mime_type=info.mime_type), VISION_INSTRUCTION]
+        resolution = settings.GEMINI_MEDIA_RESOLUTION
+        part = types.Part.from_bytes(
+            data=data,
+            mime_type=info.mime_type,
+            media_resolution=f"MEDIA_RESOLUTION_{resolution.upper()}" if resolution else None,
+        )
+        return [part, VISION_INSTRUCTION]
 
     if info.route == "dwg":
         data = await asyncio.to_thread(dwg.convert_to_dxf, data, settings.ODA_CONVERTER_PATH)

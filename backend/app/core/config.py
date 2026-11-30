@@ -4,6 +4,9 @@ All values are read from the .env file (or environment variables).
 Never hardcode secrets here.
 """
 
+from typing import Literal
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,6 +37,17 @@ class Settings(BaseSettings):
     # ── Gemini ───────────────────────────────────────────
     GEMINI_API_KEY: str
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    # Module 1: optional second model, tried only after the main model still returns
+    # 503 (overloaded) once all retries are used up. Empty/unset = no fallback.
+    GEMINI_FALLBACK_MODEL: str | None = None
+    # Module 1: resolution Gemini uses for images/PDFs (low|medium|high|ultra_high).
+    # Unset = the model's default.
+    GEMINI_MEDIA_RESOLUTION: Literal["low", "medium", "high", "ultra_high"] | None = None
+
+    @field_validator("GEMINI_FALLBACK_MODEL", "GEMINI_MEDIA_RESOLUTION", mode="before")
+    @classmethod
+    def _empty_is_none(cls, v):
+        return v or None
 
     # ── App ──────────────────────────────────────────────
     APP_ENV: str = "development"
