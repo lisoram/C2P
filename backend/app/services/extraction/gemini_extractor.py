@@ -20,7 +20,9 @@ from app.schemas.extraction import ExtractionResult
 from app.services.extraction.errors import ModelError
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "system_prompt.md"
-GEMINI_TIMEOUT_MS = 180_000
+# Sent to Google as the server deadline (X-Server-Timeout). Must stay below the
+# 8-min EXTRACTION_TIMEOUT_S in service.py. 3 min was too short for gemini-3.5-flash.
+GEMINI_TIMEOUT_MS = 420_000
 
 
 @lru_cache(maxsize=1)

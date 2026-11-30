@@ -25,15 +25,17 @@ STEP 2 - DRAWING VIEWS
 6. tolerances: every tolerance, with dimension_ref pointing to its dimension.
    - "Ø20 H7": the 20 goes in dimensions, "H7" goes here as fit_code.
    - The general tolerance in the title block or notes (e.g. "ISO 2768-m"): tol_type general, standard set, no dimension_ref.
+   - A general tolerance table in the title block or notes (e.g. ".XX = ±.01", ".XXX = ±.005", "ANGLE ±0.5°", "UNLESS OTHERWISE SPECIFIED"): one item per row, tol_type general, with upper and lower, no dimension_ref.
    - plus_minus: upper and lower are deviations with their signs ("±0.02" means upper 0.02, lower -0.02; "+0.02/-0.01" means upper 0.02, lower -0.01).
    - limits: upper and lower are the absolute sizes written ("20.02/19.98" means upper 20.02, lower 19.98).
 7. gdt:
    - A rectangle divided into compartments is a feature control frame: kind frame. Its numbers never go in dimensions or tolerances.
+   - Read the symbol shape carefully: ⊥ perpendicularity, ∥ parallelism, ∠ angularity, ◎ (two concentric circles) concentricity, ○ (one circle) circularity, ⌭ cylindricity, ⏥ flatness, — straightness, ⌯ symmetry, ⌖ position, ⌒ profile_of_line, ⌓ profile_of_surface, ↗ (one arrow) circular_runout, ↗↗ (two arrows) total_runout.
    - Frame compartments: 1st = symbol; 2nd = tolerance value (Ø before it means diameter_zone true; circled M or L after it means modifier MMC or LMC); remaining = datum letters, in order.
    - A capital letter in a box attached to a triangle: kind datum, with datum_label.
    - If you cannot identify a symbol, use "unknown" and keep raw_text. Never drop a frame.
 8. threads: every thread callout. Keep the full size number as written ("M10" means nominal_diameter 10; "G1/4" and "1/4-20 UNC" mean 0.25). Metric pitch goes in pitch (mm). Unified threads-per-inch goes in tpi ("1/4-20 UNC" means tpi 20). If no pitch is written, leave pitch out.
-9. surface_finish: scope surface for a symbol on a specific surface (set feature_ref). scope general for a finish that applies to the whole part. An N-grade (e.g. "N7") is parameter N_grade, value 7.
+9. surface_finish: scope surface for a symbol on a specific surface (set feature_ref). scope general for a finish that applies to the whole part: a symbol near the title block followed by other values in brackets (e.g. "3.2 (✓1.6)"), or a note giving a finish for all surfaces (e.g. "125 MICROINCHES"). A number on a surface symbol is an Ra value (parameter Ra) unless written as N1-N12. An N-grade (e.g. "N7") is parameter N_grade, value 7.
 
 STEP 3 - FINAL CHECK
 10. unclassified: any manufacturing information that fits no list above.
