@@ -54,7 +54,7 @@
         "type": "object",
         "properties": {
           "id": {"type": "string"},
-          "feature_type": {"type": "string", "enum": ["hole", "threaded_hole", "bore", "counterbore", "countersink", "slot", "pocket", "step", "groove", "keyway", "boss", "face", "other"]},
+          "feature_type": {"type": "string", "enum": ["hole", "threaded_hole", "external_thread", "bore", "external_diameter", "counterbore", "countersink", "slot", "pocket", "step", "groove", "keyway", "boss", "face", "other"]},
           "count": {"type": "integer"},
           "raw_text": {"type": "string"},
           "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}

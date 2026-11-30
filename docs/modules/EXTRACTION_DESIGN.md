@@ -70,6 +70,17 @@ Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have n
 - `excluded_items` lists ids removed by a check (e.g. DIMENSION_IN_TITLE_BLOCK). They stay in `raw_json`.
 - Items without an `id` (metadata, unclassified) don't appear in `priorities`. Their priority is fixed by the table above.
 
+## Changes from sample-drawing tests (29–30 Nov 2026)
+Found by running real drawings (samples 1–5); the full prompt is in [extraction_system_prompt.md](extraction_system_prompt.md).
+- `feature_type` gains `external_diameter` and `external_thread`.
+- Feature rules: each turned diameter step is one feature; a repeated pattern (4X, 3 PLACES) is one feature with `count`; a thread is one feature; chamfers, edge breaks and fillets are dimensions, not features.
+- Material only from a field labelled MATERIAL / MATL / Werkstoff / Materiale / Made of (or a note stating it). Without one, `base_material` is left out, so check 1 fires. Before this rule, the pump type, model code or similar fields were stored as the grade.
+- Quantity only from a field labelled QTY / Quantity / Menge / Stück. Part numbers are never quantity.
+- A value in square brackets next to another value is the same dimension in the alternate unit: one dimension in the primary unit. Round brackets still mean reference.
+- Never convert units or angles ("±10′" stays as written).
+- General tolerance tables: if a standard is named (ISO 2768 / DIN ISO 2768), one general item with the standard. Rows are listed only when no standard is named (e.g. ASME ".XX = ±.01").
+- GD&T symbol list in the prompt, general surface-finish recognition, surface-symbol numbers are Ra unless N1–N12.
+
 ## Related Module 1 build decisions (28 Nov 2026)
 - Extraction runs as a FastAPI background task. The upload returns `drawing_id` with status `uploaded`; the client checks status via GET.
 - On startup, drawings stuck in `uploaded` for more than 10 minutes are marked `failed` with `error_code: "INTERRUPTED"`.

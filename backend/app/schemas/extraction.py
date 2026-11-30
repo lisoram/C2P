@@ -69,8 +69,9 @@ class NoteItem(_Item):
 class FeatureItem(_Item):
     id: str
     feature_type: Literal[
-        "hole", "threaded_hole", "bore", "counterbore", "countersink", "slot",
-        "pocket", "step", "groove", "keyway", "boss", "face", "other",
+        "hole", "threaded_hole", "external_thread", "bore", "external_diameter",
+        "counterbore", "countersink", "slot", "pocket", "step", "groove", "keyway",
+        "boss", "face", "other",
     ]
     count: int
     raw_text: str
