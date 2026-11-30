@@ -23,7 +23,7 @@ from app.models.drawing import Drawing
 from app.services.drawing_repository import DrawingRepository
 from app.services.extraction import checks, gemini_extractor
 from app.services.extraction.errors import ExtractionError
-from app.services.extraction.file_types import info_for
+from app.services.extraction.file_types import info_for, sniff_vision_mime
 from app.services.extraction.parsers import dwg, dxf, step
 from app.services.storage import FileStorage
 
@@ -53,7 +53,7 @@ async def build_model_input(file_type: str, file_name: str, data: bytes) -> list
         resolution = settings.GEMINI_MEDIA_RESOLUTION
         part = types.Part.from_bytes(
             data=data,
-            mime_type=info.mime_type,
+            mime_type=sniff_vision_mime(data, info.mime_type),
             media_resolution=f"MEDIA_RESOLUTION_{resolution.upper()}" if resolution else None,
         )
         return [part, VISION_INSTRUCTION]

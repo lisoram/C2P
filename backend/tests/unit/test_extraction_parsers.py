@@ -146,3 +146,21 @@ def test_step_summary_reads_geometry(tmp_path):
 def test_corrupt_step_raises_cad_parse_error():
     with pytest.raises(CadParseError):
         step.summarize_step_bytes(b"ISO-10303-21; not really")
+
+
+@pytest.mark.parametrize("data, expected", [
+    (b"\x89PNG\r\n\x1a\n....", "image/png"),          # PNG renamed to .jpeg (sample 2.jpeg)
+    (b"\xff\xd8\xff\xe0....", "image/jpeg"),
+    (b"%PDF-1.7 ...", "application/pdf"),
+    (b"unknown bytes", "image/jpeg"),                 # unrecognised -> extension's type
+])
+def test_sniff_vision_mime(data, expected):
+    from app.services.extraction.file_types import sniff_vision_mime
+    assert sniff_vision_mime(data, "image/jpeg") == expected
+
+
+def test_renamed_png_is_sent_as_png():
+    import asyncio
+    from app.services.extraction import service
+    part = asyncio.run(service.build_model_input("jpeg", "2.jpeg", b"\x89PNG\r\n\x1a\nxxxx"))[0]
+    assert part.inline_data.mime_type == "image/png"

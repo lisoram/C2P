@@ -53,6 +53,25 @@ def detect_file_type(file_name: str) -> FileTypeInfo | None:
     return _CANONICAL[canonical] if canonical else None
 
 
+_SIGNATURES: tuple[tuple[bytes, str], ...] = (
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"%PDF-", "application/pdf"),
+)
+
+
+def sniff_vision_mime(data: bytes, fallback: str) -> str:
+    """
+    Real MIME type of an image/PDF from its first bytes. Files are often renamed
+    (sample 2.jpeg is really a PNG), so the extension alone can't be trusted.
+    Returns `fallback` (the extension's type) if the signature isn't recognised.
+    """
+    for signature, mime in _SIGNATURES:
+        if data.startswith(signature):
+            return mime
+    return fallback
+
+
 def info_for(file_type: str) -> FileTypeInfo:
     """Type info for a canonical file_type already stored in Postgres."""
     return _CANONICAL[file_type]
