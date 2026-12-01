@@ -1,0 +1,187 @@
+{
+  "type": "object",
+  "description": "C2P extraction output. Key order = extraction route: Group 2 (title block) first, then Group 1 (drawing views), then the final check.",
+  "properties": {
+    "metadata": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {"type": "string", "enum": ["part_name", "drawing_number", "revision", "scale", "projection", "quantity", "units", "other"]},
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["key", "raw_text", "source"]
+      }
+    },
+    "material": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "item_kind": {"type": "string", "enum": ["base_material", "heat_treatment"]},
+          "family": {"type": "string", "enum": ["steel", "stainless_steel", "tool_steel", "cast_iron", "aluminium", "copper_alloy", "titanium", "plastic", "other"]},
+          "grade": {"type": "string", "description": "e.g. EN8, C45, SS304"},
+          "condition": {"type": "string", "description": "e.g. annealed, hardened and tempered"},
+          "process": {"type": "string", "enum": ["harden", "harden_and_temper", "case_harden", "induction_harden", "nitride", "anneal", "normalise", "stress_relieve", "other"]},
+          "hardness_min": {"type": "number"},
+          "hardness_max": {"type": "number"},
+          "hardness_unit": {"type": "string", "enum": ["HRC", "HB", "HV", "other"]},
+          "case_depth_mm": {"type": "number"},
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["id", "item_kind", "raw_text", "source"]
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "note_type": {"type": "string", "enum": ["manufacturing", "coating", "marking", "general"]},
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["id", "note_type", "raw_text", "source"]
+      }
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "feature_type": {"type": "string", "enum": ["hole", "threaded_hole", "external_thread", "bore", "external_diameter", "counterbore", "countersink", "slot", "pocket", "step", "groove", "keyway", "boss", "face", "other"]},
+          "count": {"type": "integer"},
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["id", "feature_type", "count", "raw_text", "source"]
+      }
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "dim_type": {"type": "string", "enum": ["diameter", "length", "depth", "radius", "angle", "chamfer", "location", "other"]},
+          "value": {"type": "number"},
+          "secondary_value": {"type": "number", "description": "Chamfer angle in degrees, e.g. the 45 in 1x45°"},
+          "unit": {"type": "string", "enum": ["mm", "inch", "deg"]},
+          "is_basic": {"type": "boolean"},
+          "is_reference": {"type": "boolean"},
+          "feature_ref": {"type": "string"},
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["id", "dim_type", "value", "unit", "raw_text", "source"]
+      }
+    },
+    "tolerances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "tol_type": {"type": "string", "enum": ["plus_minus", "limits", "fit", "general"]},
+          "upper": {"type": "number", "description": "plus_minus: signed deviation (+0.02). limits: absolute upper size (20.02)"},
+          "lower": {"type": "number", "description": "plus_minus: signed deviation (-0.02). limits: absolute lower size (19.98)"},
+          "fit_code": {"type": "string", "description": "e.g. H7, g6"},
+          "standard": {"type": "string", "description": "General tolerance standard, e.g. ISO 2768-m"},
+          "dimension_ref": {"type": "string"},
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["id", "tol_type", "raw_text", "source"]
+      }
+    },
+    "gdt": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"type": "string", "enum": ["frame", "datum"]},
+          "symbol": {"type": "string", "enum": ["straightness", "flatness", "circularity", "cylindricity", "profile_of_line", "profile_of_surface", "parallelism", "perpendicularity", "angularity", "position", "concentricity", "symmetry", "circular_runout", "total_runout", "unknown"]},
+          "value": {"type": "number"},
+          "diameter_zone": {"type": "boolean"},
+          "modifier": {"type": "string", "enum": ["none", "MMC", "LMC"]},
+          "datums": {"type": "array", "items": {"type": "string"}},
+          "datum_label": {"type": "string"},
+          "feature_ref": {"type": "string"},
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["id", "kind", "raw_text", "source"]
+      }
+    },
+    "threads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "standard": {"type": "string", "enum": ["metric", "unified", "pipe", "other"]},
+          "kind": {"type": "string", "enum": ["internal", "external"]},
+          "nominal_diameter": {"type": "number", "description": "Size number as written: M10 -> 10, G1/4 -> 0.25, 1/4-20 UNC -> 0.25"},
+          "pitch": {"type": "number", "description": "Metric pitch in mm"},
+          "tpi": {"type": "number", "description": "Unified threads per inch, e.g. 20"},
+          "tol_class": {"type": "string", "description": "e.g. 6H, 6g"},
+          "depth": {"type": "number"},
+          "feature_ref": {"type": "string"},
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["id", "standard", "nominal_diameter", "raw_text", "source"]
+      }
+    },
+    "surface_finish": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "scope": {"type": "string", "enum": ["surface", "general"]},
+          "parameter": {"type": "string", "enum": ["Ra", "Rz", "N_grade", "other"]},
+          "value": {"type": "number"},
+          "unit": {"type": "string", "enum": ["um", "uin"]},
+          "process": {"type": "string", "description": "e.g. ground, lapped"},
+          "feature_ref": {"type": "string"},
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["id", "scope", "raw_text", "source"]
+      }
+    },
+    "unclassified": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "raw_text": {"type": "string"},
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+        },
+        "required": ["raw_text", "source"]
+      }
+    },
+    "p1_check": {
+      "type": "object",
+      "properties": {
+        "material":            {"type": "string", "enum": ["found", "not_present", "unreadable"]},
+        "heat_treatment":      {"type": "string", "enum": ["found", "not_present", "unreadable"]},
+        "manufacturing_notes": {"type": "string", "enum": ["found", "not_present", "unreadable"]},
+        "features":            {"type": "string", "enum": ["found", "not_present", "unreadable"]},
+        "dimensions":          {"type": "string", "enum": ["found", "not_present", "unreadable"]},
+        "tolerances":          {"type": "string", "enum": ["found", "not_present", "unreadable"]},
+        "gdt":                 {"type": "string", "enum": ["found", "not_present", "unreadable"]},
+        "threads":             {"type": "string", "enum": ["found", "not_present", "unreadable"]}
+      },
+      "required": ["material", "heat_treatment", "manufacturing_notes", "features", "dimensions", "tolerances", "gdt", "threads"]
+    }
+  },
+  "required": ["metadata", "material", "notes", "features", "dimensions", "tolerances", "gdt", "threads", "surface_finish", "unclassified", "p1_check"]
+}
