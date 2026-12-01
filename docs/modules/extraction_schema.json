@@ -114,7 +114,8 @@
           "datum_label": {"type": "string"},
           "feature_ref": {"type": "string"},
           "raw_text": {"type": "string"},
-          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
+          "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]},
+          "box_2d": {"type": "array", "items": {"type": "integer"}, "description": "Frames only: box around the whole feature control frame, [ymin, xmin, ymax, xmax] normalized to 0-1000."}
         },
         "required": ["id", "kind", "raw_text", "source"]
       }

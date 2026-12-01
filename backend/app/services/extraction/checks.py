@@ -1,25 +1,28 @@
 """
-Code checks on a Gemini extraction (rules_version "2").
+Code checks on a Gemini extraction (rules_version "3").
 
 Gemini only reads and sorts; this module decides priority and what is missing.
 Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 14 checks).
-Checks are FLAGS ONLY in Module 1: nothing triggers another Gemini call.
+These checks are pure code: nothing here calls Gemini. The optional GD&T re-check
+(recheck.py, off by default) adds its own flags to the result in service.py.
 
 Input: the stored raw_json dict (ExtractionResult.to_storage()).
 Output (stored in extractions.checks_json):
-    {"rules_version": "2", "priorities": {id: "P1"|"P2"|"P3"},
+    {"rules_version": "3", "priorities": {id: "P1"|"P2"|"P3"},
      "flags": [{code, priority, item_id, message}], "excluded_items": [id, ...]}
 Pure functions, no I/O: same input -> same output.
 
 v2 (30 Nov 2026): + TOLERANCE_UNLINKED; a grade that is only a family word
 ("STEEL") counts as MATERIAL_GRADE_MISSING.
+v3 (1 Dec 2026): version bump only. The first-pass checks are unchanged; v3 marks results
+that may carry the GDT_* re-check flags and the checks_json["gdt_recheck"] block.
 """
 
 import re
 from fractions import Fraction
 from typing import Any
 
-RULES_VERSION = "2"
+RULES_VERSION = "3"
 
 # Grade values that only name a material family (compared after normalising case/spaces)
 FAMILY_ONLY_GRADES = {

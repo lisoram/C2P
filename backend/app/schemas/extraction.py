@@ -115,14 +115,18 @@ class ToleranceItem(_Item):
     source: Source
 
 
+# The 14 GD&T symbols + "unknown". Shared with the GD&T re-check schema.
+GdtSymbol = Literal[
+    "straightness", "flatness", "circularity", "cylindricity", "profile_of_line",
+    "profile_of_surface", "parallelism", "perpendicularity", "angularity", "position",
+    "concentricity", "symmetry", "circular_runout", "total_runout", "unknown",
+]
+
+
 class GdtItem(_Item):
     id: str
     kind: Literal["frame", "datum"]
-    symbol: Literal[
-        "straightness", "flatness", "circularity", "cylindricity", "profile_of_line",
-        "profile_of_surface", "parallelism", "perpendicularity", "angularity", "position",
-        "concentricity", "symmetry", "circular_runout", "total_runout", "unknown",
-    ] | None = None
+    symbol: GdtSymbol | None = None
     value: float | None = None
     diameter_zone: bool | None = None
     modifier: Literal["none", "MMC", "LMC"] | None = None
@@ -131,6 +135,11 @@ class GdtItem(_Item):
     feature_ref: str | None = None
     raw_text: str
     source: Source
+    box_2d: list[int] | None = Field(
+        default=None,
+        description="Frames only: box around the whole feature control frame, "
+                    "[ymin, xmin, ymax, xmax] normalized to 0-1000.",
+    )
 
 
 class ThreadItem(_Item):
@@ -199,3 +208,13 @@ class ExtractionResult(_Item):
     def to_storage(self) -> dict:
         """JSON-safe dict with optional fields left out (not null)."""
         return self.model_dump(mode="json", exclude_none=True)
+
+
+# ── GD&T re-check (separate small schema, not part of ExtractionResult) ──────
+class FrameSymbolRead(BaseModel):
+    frame_id: str
+    symbol: GdtSymbol
+
+
+class GdtRecheckResult(BaseModel):
+    frames: list[FrameSymbolRead]

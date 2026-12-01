@@ -1,4 +1,4 @@
-"""Unit tests for the 14 code checks and the priority table (rules_version 2)."""
+"""Unit tests for the 14 code checks and the priority table (rules_version 3)."""
 
 import copy
 
@@ -20,7 +20,7 @@ def _data(**changes):
 
 def test_clean_extraction_has_no_flags():
     r = run_checks(sample_extraction())
-    assert r["rules_version"] == "2"
+    assert r["rules_version"] == "3"
     assert r["flags"] == []
     assert r["excluded_items"] == []
 
