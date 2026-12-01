@@ -47,25 +47,27 @@ Unclassified items have no priority. They are shown to the user for review.
 | 13 | UNITS_ASSUMED_MM | No `units` item in metadata: assume mm (ISO) | P1 |
 | 14 | TOLERANCE_UNLINKED (v2) | A dimension's `raw_text` contains a tolerance (limits like `a-b`, `±`, `+x/-y`, or an ISO 286 fit code such as H7/g6 right after the size) but no tolerance item points to it. **Fires even when a general tolerance exists**: otherwise the general tolerance would silently replace a tighter one. Takes the place of check 4 for that dimension (no double flag). | P1 |
 
+| 15 | GDT_FORM_WITH_DATUM (v3) | A gdt frame whose symbol is a form tolerance (flatness, straightness, circularity, cylindricity) lists a datum. Form tolerances take no datum: the drawing is wrong or the symbol was misread. | P1 |
+
 Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have none). Missing material and dimensions are caught by checks 1 and 3; missing tolerances by checks 4 and 14.
 
 ### Rules version history
 - **"1"** (28 Nov 2026): checks 1–13.
 - **"2"** (30 Nov 2026): check 14 added; check 2 also treats a family word as a missing grade. Found on sample 5.jpeg, where Gemini dropped six limit tolerances (`Ø3.524-3.525` and so on) without any flag because a general tolerance existed, and stored "STEEL" as the grade. Extractions stored earlier keep `rules_version: "1"` in their `checks_json`.
 
-- **"3"** (1 Dec 2026): version bump for the GD&T re-check. The 14 first-pass checks are unchanged. Results may now carry `GDT_SYMBOL_DISAGREEMENT`, `GDT_BOX_INVALID` and `GDT_RECHECK_FAILED` flags and a `gdt_recheck` block. Extractions stored earlier keep their old `rules_version`.
+- **"3"** (1 Dec 2026): check 15 (GDT_FORM_WITH_DATUM) added. Results may also carry the re-check flags `GDT_SYMBOL_MISMATCH`, `GDT_BOX_INVALID` and `GDT_RECHECK_FAILED` and a `gdt_recheck` block. Extractions stored earlier keep their old `rules_version`.
 
 ## GD&T symbol re-check (experimental, 1 Dec 2026)
 Branch `feature/m1-gdt-recheck`. Off unless `GDT_RECHECK_ENABLED=true`. Which read wins (first pass or re-check) is **not decided**: it will be decided after measuring on real drawings.
 
-**First pass (prompt_version "4").** Each gdt item of kind `frame` gets an optional `box_2d`: the box around the whole feature control frame, `[ymin, xmin, ymax, xmax]` normalized to 0-1000 (Gemini's documented format, y first, origin top-left). The prompt gets one new rule for it; nothing else in the prompt changed. Python checks it has exactly 4 values (the Gemini schema is just `list[int]`).
+**First pass (prompt_version "4").** Each gdt item of kind `frame` gets an optional `box_2d`: the box around the whole feature control frame, `[ymin, xmin, ymax, xmax]` normalized to 0-1000 (Gemini's documented format, y first, origin top-left). The prompt gets one new rule for it; nothing else in the prompt changed. The Gemini schema is just `list[int]`. Parsing is lenient so a bad box can never fail the first pass: floats are rounded, anything that is not a list of numbers becomes null, and the length (exactly 4) and range are checked in Python by the re-check.
 
 **Re-check (after the first pass; images and single-page PDFs only).**
 - Skipped for DXF/DWG/DWT/STEP (no image). Multi-page PDFs are skipped with `recheck_skipped: "multi_page"` (v1 does not know which page a box belongs to). PDFs are rendered with pypdfium2 (BSD/Apache; PyMuPDF is AGPL and is not used); crops are cut with Pillow.
-- A box is unusable if it is not 4 numbers, is outside 0-1000, has min >= max, is tiny (< 1% of the width or < 0.4% of the height), or covers more than half the sheet. Such a frame gets `GDT_BOX_INVALID` and is not re-checked.
+- A box is unusable if it is not 4 numbers, is outside 0-1000, has min >= max, is tiny (< 1% of the width or < 0.4% of the height), or covers more than half the sheet. Such a frame (or one with no box) gets `GDT_BOX_INVALID`, for that frame only, and is not re-checked. JPEG EXIF rotation is applied before cropping.
 - Crop = box + 15% on each side (clamped to the image), upscaled to at least `GDT_RECHECK_MIN_HEIGHT_PX` (default 300) tall, sent at high media resolution whatever `GEMINI_MEDIA_RESOLUTION` is.
 - ALL crops go in ONE Gemini call (label "Frame g3:" before each image) with its own small prompt (`prompts/gdt_recheck_prompt.md`, `recheck_prompt_version` "1") and schema. Output: `{frames: [{frame_id, symbol}]}`, same 15-value symbol enum.
-- Same model, same retry/fallback code, same 7-minute Gemini budget as the first pass. If under 60 s of the budget is left, the re-check is skipped and flagged instead of started. Token usage is logged separately (`purpose: gdt_recheck`, text vs image tokens).
+- Same model, same retry/fallback code, same 7-minute Gemini budget as the first pass. If under 60 s of the budget is left, the re-check is skipped and flagged instead of started. Token usage is logged separately (`purpose: gdt_recheck`, text vs image tokens), and so is the latency of each re-check call together with the budget left when it started ("GD&T re-check call finished"), to tune the 60 s threshold.
 - Safety: any error (Gemini, bad image, timeout, bug) is logged and flagged `GDT_RECHECK_FAILED`; the first-pass result is stored as usual. `raw_json` is never changed.
 
 **Stored in `checks_json`:**
@@ -77,13 +79,13 @@ Branch `feature/m1-gdt-recheck`. Off unless `GDT_RECHECK_ENABLED=true`. Which re
   "recheck_skipped": "multi_page"
 }
 ```
-`recheck` and `agree` are null when a frame is missing from the reply. `recheck_skipped` appears only when the re-check did not run (`multi_page`, `budget`).
+`recheck` and `agree` are null when a frame is missing from the reply; that raises `GDT_RECHECK_FAILED` for that frame. `recheck_skipped` appears only when the re-check did not run (`multi_page`, `budget`).
 
 | Flag | When | Priority |
 |---|---|---|
-| GDT_SYMBOL_DISAGREEMENT | first read and re-check differ (item = the frame) | P1 |
+| GDT_SYMBOL_MISMATCH | first read and re-check differ; the message and the `gdt_recheck` block keep both readings (item = the frame) | P1 |
 | GDT_BOX_INVALID | the frame has no usable box, so it was not re-checked (item = the frame) | P1 |
-| GDT_RECHECK_FAILED | the re-check did not run or failed: error, timeout, no budget, multi-page PDF (drawing level) | P2 |
+| GDT_RECHECK_FAILED | the re-check did not run or failed: error, timeout, no budget, multi-page PDF (drawing level, no item); or one frame is missing from the reply (item = that frame) | P2 |
 
 ## Storage of check results
 `raw_json` stores Gemini's output unchanged. `checks_json` (new JSONB column on `extractions`) stores code's judgement:

@@ -194,10 +194,11 @@ def _flag(code: str, message: str, item_id: str | None = None, priority: str = "
     return {"code": code, "priority": priority, "item_id": item_id, "message": message}
 
 
-def failed_flag(why: str) -> dict:
+def failed_flag(why: str, item_id: str | None = None) -> dict:
+    """Drawing level (item_id None) when the re-check did not run; per frame when one is missing."""
     return _flag("GDT_RECHECK_FAILED",
-                 f"GD&T symbol re-check did not run: {why}. First-pass symbols are unchanged.",
-                 priority="P2")
+                 f"GD&T symbol re-check problem: {why}. First-pass symbols are unchanged.",
+                 item_id, priority="P2")
 
 
 # ── Orchestration ────────────────────────────────────────────────────────────
@@ -235,9 +236,20 @@ async def run(raw_json: dict, data: bytes, mime: str, deadline: float | None) ->
     if not prepared.crops:
         return RecheckOutcome(block, flags)
 
-    response, model = await gemini_extractor.generate(
-        build_contents(prepared.crops), deadline=deadline,
-        system_prompt=load_recheck_prompt(), schema=GdtRecheckResult, purpose="gdt_recheck")
+    started = time.monotonic()
+    budget_left_s = deadline - started
+    try:
+        response, model = await gemini_extractor.generate(
+            build_contents(prepared.crops), deadline=deadline,
+            system_prompt=load_recheck_prompt(), schema=GdtRecheckResult, purpose="gdt_recheck")
+    finally:
+        # Latency of the whole call (retries and waits included) vs the budget it started
+        # with: the data for tuning RECHECK_MIN_BUDGET_S.
+        logger.info("GD&T re-check call finished", extra={
+            "latency_s": round(time.monotonic() - started, 2),
+            "budget_left_at_start_s": round(budget_left_s, 1),
+            "crops": len(prepared.crops),
+        })
     try:
         parsed = GdtRecheckResult.model_validate_json(response.text)
     except ValidationError as exc:
@@ -254,9 +266,13 @@ async def run(raw_json: dict, data: bytes, mime: str, deadline: float | None) ->
     block["model"] = model
     block["results"] = results
     for r in results:
-        if r["agree"] is False:
+        if r["recheck"] is None:
+            flags.append(failed_flag(
+                f"frame '{r['frame_id']}' is missing from the re-check reply",
+                item_id=r["frame_id"]))
+        elif r["agree"] is False:
             flags.append(_flag(
-                "GDT_SYMBOL_DISAGREEMENT",
+                "GDT_SYMBOL_MISMATCH",
                 f"GD&T frame '{r['frame_id']}': first read {r['first_read']}, "
                 f"re-check read {r['recheck']}.", r["frame_id"]))
     return RecheckOutcome(block, flags)
@@ -283,6 +299,6 @@ async def apply(checks_json: dict, raw_json: dict, data: bytes, mime: str,
     checks_json["flags"].extend(outcome.flags)
     logger.info("GD&T re-check done", extra={
         "frames": len(outcome.block["results"]),
-        "disagreements": sum(1 for f in outcome.flags if f["code"] == "GDT_SYMBOL_DISAGREEMENT"),
+        "disagreements": sum(1 for f in outcome.flags if f["code"] == "GDT_SYMBOL_MISMATCH"),
         "skipped": outcome.block.get("recheck_skipped"),
     })

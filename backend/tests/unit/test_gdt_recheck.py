@@ -193,8 +193,15 @@ def test_apply_stores_block_and_flags_without_touching_raw_json(gen):
     assert by_id["g3"]["recheck"] is None and by_id["g3"]["agree"] is None   # missing in reply
     assert "g4" not in by_id and "zz" not in by_id        # no box / not asked for
     flags = {(f["code"], f["item_id"]): f for f in checks["flags"]}
-    assert set(flags) == {("GDT_SYMBOL_DISAGREEMENT", "g2"), ("GDT_BOX_INVALID", "g4")}
-    assert all(f["priority"] == "P1" for f in flags.values())
+    assert set(flags) == {("GDT_SYMBOL_MISMATCH", "g2"), ("GDT_BOX_INVALID", "g4"),
+                     ("GDT_RECHECK_FAILED", "g3")}
+    assert flags[("GDT_SYMBOL_MISMATCH", "g2")]["priority"] == "P1"
+    assert flags[("GDT_BOX_INVALID", "g4")]["priority"] == "P1"
+    # a frame missing from the reply is never silent; per frame, P2
+    assert flags[("GDT_RECHECK_FAILED", "g3")]["priority"] == "P2"
+    # both readings are kept
+    assert "perpendicularity" in flags[("GDT_SYMBOL_MISMATCH", "g2")]["message"]
+    assert "total_runout" in flags[("GDT_SYMBOL_MISMATCH", "g2")]["message"]
 
 
 def test_no_frames_means_no_call_and_no_block(gen):
@@ -337,3 +344,62 @@ def test_recheck_crash_inside_apply_still_saves(gen):
         d, repo = _service_run("png", _png(), enabled=True)
     assert d.status == "extracted" and len(repo.extractions) == 1
     assert "GDT_RECHECK_FAILED" in [f["code"] for f in repo.extractions[0].checks_json["flags"]]
+
+
+# ── lenient box parsing: a bad box never fails the first pass ────────────────
+def _gdt_item(**extra):
+    return {"id": "g1", "kind": "frame", "symbol": "position", "raw_text": "x",
+            "source": "drawing_area", **extra}
+
+
+def _parse_gdt(**extra):
+    from app.schemas.extraction import GdtItem
+    return GdtItem.model_validate(_gdt_item(**extra))
+
+
+def test_float_boxes_are_rounded_not_rejected():
+    assert _parse_gdt(box_2d=[100.4, 200.6, 140.0, 300.5]).box_2d == [100, 201, 140, 300]
+
+
+@pytest.mark.parametrize("bad", ["12,34", 5, {"a": 1}, ["a", 1, 2, 3], [None, 1, 2, 3],
+                                 [True, 1, 2, 3], [float("nan"), 1, 2, 3], [float("inf"), 1, 2, 3]])
+def test_unusable_boxes_become_none_without_failing_validation(bad):
+    assert _parse_gdt(box_2d=bad).box_2d is None
+
+
+def test_wrong_length_box_parses_but_is_flagged_by_the_recheck(gen):
+    item = _parse_gdt(box_2d=[1, 2, 3]).model_dump(mode="json", exclude_none=True)
+    checks = _checks()
+    _run_apply(checks, {"gdt": [item]})
+    assert [f["code"] for f in checks["flags"]] == ["GDT_BOX_INVALID"]
+    assert checks["flags"][0]["item_id"] == "g1" and gen.await_count == 0
+
+
+def test_whole_extraction_still_validates_with_a_garbage_box():
+    raw = sample_extraction()
+    raw["gdt"][0]["box_2d"] = "oops"
+    result = ExtractionResult.model_validate(raw)
+    assert "box_2d" not in result.to_storage()["gdt"][0]
+
+
+# ── EXIF orientation is applied before cropping ──────────────────────────────
+def test_exif_rotation_is_applied_before_cropping():
+    img = Image.new("RGB", (400, 200), "white")
+    exif = Image.Exif()
+    exif[0x0112] = 6                      # "rotate 90 degrees clockwise to display"
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", exif=exif)
+    loaded = recheck.load_page_image(buf.getvalue(), "image/jpeg")
+    assert loaded.size == (200, 400)
+
+
+# ── latency is logged for each re-check call ─────────────────────────────────
+def test_call_latency_is_logged(gen, caplog):
+    import logging
+    gen.return_value = _reply(("g1", "position"))
+    with caplog.at_level(logging.INFO, logger=recheck.logger.name):
+        asyncio.run(recheck.run(_raw(_frame("g1", "position", GOOD)), _png(), "image/png",
+                                time.monotonic() + 400))
+    rec = [r for r in caplog.records if r.getMessage() == "GD&T re-check call finished"]
+    assert len(rec) == 1 and rec[0].latency_s >= 0 and rec[0].crops == 1
+    assert 390 < rec[0].budget_left_at_start_s <= 400
