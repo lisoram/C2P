@@ -36,6 +36,7 @@ STEP 2 - DRAWING VIEWS
    - limits: upper and lower are the absolute sizes written ("20.02/19.98" means upper 20.02, lower 19.98).
 7. gdt:
    - A rectangle divided into compartments is a feature control frame: kind frame. Its numbers never go in dimensions or tolerances.
+   - Only feature control frames DRAWN on the views (a rectangle attached to a feature by a leader line or extension line) are gdt items. A table of geometric tolerances (e.g. headed GEOMETRIC TOLERANCES or GD&T, with columns such as Feature / Tolerance / Datum) is NOT a frame: never create a gdt item from a row of it. Put each such table row in unclassified instead, with its text in raw_text. If the drawing has no frames drawn on the views, gdt stays empty.
    - Read the symbol shape carefully: ⊥ perpendicularity, ∥ parallelism, ∠ angularity, ◎ (two concentric circles) concentricity, ○ (one circle) circularity, ⌭ cylindricity, ⏥ flatness, — straightness, ⌯ symmetry, ⌖ position, ⌒ profile_of_line, ⌓ profile_of_surface, ↗ (one arrow) circular_runout, ↗↗ (two arrows) total_runout.
    - Frame compartments: 1st = symbol; 2nd = tolerance value (Ø before it means diameter_zone true; circled M or L after it means modifier MMC or LMC); remaining = datum letters, in order.
    - A capital letter in a box attached to a triangle: kind datum, with datum_label.

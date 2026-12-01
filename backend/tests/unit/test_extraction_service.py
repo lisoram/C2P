@@ -41,7 +41,7 @@ def test_success_stores_extraction_and_checks():
     row = repo.extractions[0]
     assert row.raw_json == result.to_storage()
     assert row.checks_json["rules_version"] == "3"
-    assert row.checks_json["prompt_version"] == service.gemini_extractor.PROMPT_VERSION == "4"
+    assert row.checks_json["prompt_version"] == service.gemini_extractor.PROMPT_VERSION == "5"
     assert row.checks_json["model"] == "test-model"
 
 

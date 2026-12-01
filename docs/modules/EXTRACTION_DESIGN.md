@@ -60,7 +60,7 @@ Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have n
 ## GD&T symbol re-check (experimental, 1 Dec 2026)
 Branch `feature/m1-gdt-recheck`. Off unless `GDT_RECHECK_ENABLED=true`. Which read wins (first pass or re-check) is **not decided**: it will be decided after measuring on real drawings.
 
-**First pass (prompt_version "4").** Each gdt item of kind `frame` gets an optional `box_2d`: the box around the whole feature control frame, `[ymin, xmin, ymax, xmax]` normalized to 0-1000 (Gemini's documented format, y first, origin top-left). The prompt gets one new rule for it; nothing else in the prompt changed. The Gemini schema is just `list[int]`. Parsing is lenient so a bad box can never fail the first pass: floats are rounded, anything that is not a list of numbers becomes null, and the length (exactly 4) and range are checked in Python by the re-check.
+**First pass (prompt_version "4", then "5").** Each gdt item of kind `frame` gets an optional `box_2d`: the box around the whole feature control frame, `[ymin, xmin, ymax, xmax]` normalized to 0-1000 (Gemini's documented format, y first, origin top-left). The prompt gets one new rule for it; nothing else in the prompt changed. The Gemini schema is just `list[int]`. Parsing is lenient so a bad box can never fail the first pass: floats are rounded, anything that is not a list of numbers becomes null, and the length (exactly 4) and range are checked in Python by the re-check.
 
 **Re-check (after the first pass; images and single-page PDFs only).**
 - Skipped for DXF/DWG/DWT/STEP (no image). Multi-page PDFs are skipped with `recheck_skipped: "multi_page"` (v1 does not know which page a box belongs to). PDFs are rendered with pypdfium2 (BSD/Apache; PyMuPDF is AGPL and is not used); crops are cut with Pillow.
@@ -93,7 +93,7 @@ Branch `feature/m1-gdt-recheck`. Off unless `GDT_RECHECK_ENABLED=true`. Which re
 ```json
 {
   "rules_version": "3",
-  "prompt_version": "4",
+  "prompt_version": "5",
   "model": "gemini-3.5-flash-lite",
   "priorities": {"d1": "P1", "d2": "P2", "m1": "P1"},
   "flags": [
@@ -117,6 +117,9 @@ Found by running real drawings (samples 1–5); the full prompt is in [extractio
 - Never convert units or angles ("±10′" stays as written).
 - General tolerance tables: if a standard is named (ISO 2768 / DIN ISO 2768), one general item with the standard. Rows are listed only when no standard is named (e.g. ASME ".XX = ±.01").
 - GD&T symbol list in the prompt, general surface-finish recognition, surface-symbol numbers are Ra unless N1–N12.
+
+## GD&T table rows are not frames (prompt_version "5", 1 Dec 2026)
+Found on `5.png` while measuring the re-check: Gemini turned the four rows of the "GEOMETRIC TOLERANCES (GD&T)" table (feature / tolerance / datum, no drawn symbols) into `frame` items, guessed a symbol for each from the row name, and gave them boxes. The prompt now says only frames drawn on the views are gdt items; table rows go to `unclassified` (so nothing is silently dropped). This is independent of the re-check.
 
 ## Related Module 1 build decisions (28 Nov 2026)
 - Extraction runs as a FastAPI background task. The upload returns `drawing_id` with status `uploaded`; the client checks status via GET.
