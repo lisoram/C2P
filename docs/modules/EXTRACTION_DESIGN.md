@@ -47,7 +47,7 @@ Unclassified items have no priority. They are shown to the user for review.
 | 13 | UNITS_ASSUMED_MM | No `units` item in metadata: assume mm (ISO) | P1 |
 | 14 | TOLERANCE_UNLINKED (v2) | A dimension's `raw_text` contains a tolerance (limits like `a-b`, `±`, `+x/-y`, or an ISO 286 fit code such as H7/g6 right after the size) but no tolerance item points to it. **Fires even when a general tolerance exists**: otherwise the general tolerance would silently replace a tighter one. Takes the place of check 4 for that dimension (no double flag). | P1 |
 
-| 15 | GDT_FORM_WITH_DATUM (v3) | A gdt frame whose symbol is a form tolerance (flatness, straightness, circularity, cylindricity) lists a datum. Form tolerances take no datum: the drawing is wrong or the symbol was misread. | P1 |
+| 15 | GDT_FORM_WITH_DATUM (v3) | A gdt frame whose symbol is a form tolerance (flatness, straightness, circularity, cylindricity) lists a datum. Form tolerances take no datum: the drawing is wrong or the symbol was misread. When the GD&T re-check ran, a frame is judged on its re-checked symbol ("unknown" does not count), otherwise on the first-pass symbol, so a corrected misread raises no false alarm. | P1 |
 
 Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have none). Missing material and dimensions are caught by checks 1 and 3; missing tolerances by checks 4 and 14.
 

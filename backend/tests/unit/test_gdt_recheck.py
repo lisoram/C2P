@@ -178,7 +178,7 @@ def test_merge_agree_disagree_and_missing():
 def test_apply_stores_block_and_flags_without_touching_raw_json(gen):
     gen.return_value = _reply(("g1", "position"), ("g2", "total_runout"), ("zz", "flatness"))
     raw = _raw(_frame("g1", "position", GOOD), _frame("g2", "perpendicularity", GOOD),
-               _frame("g3", "flatness", GOOD), _frame("g4", "position", None))
+               {**_frame("g3", "flatness", GOOD), "datums": []}, _frame("g4", "position", None))
     before = copy.deepcopy(raw)
     checks = _checks()
     _run_apply(checks, raw, deadline=time.monotonic() + 400)
@@ -403,3 +403,51 @@ def test_call_latency_is_logged(gen, caplog):
     rec = [r for r in caplog.records if r.getMessage() == "GD&T re-check call finished"]
     assert len(rec) == 1 and rec[0].latency_s >= 0 and rec[0].crops == 1
     assert 390 < rec[0].budget_left_at_start_s <= 400
+
+
+# ── check 15 uses the re-checked symbol when there is one ────────────────────
+def _form_case(first, again, datums=("C",)):
+    frame = _frame("g1", first, GOOD)
+    frame["datums"] = list(datums)
+    checks = {"rules_version": "3", "flags": []}
+    from app.services.extraction.checks import run_checks
+    raw = {**sample_extraction(), "gdt": [frame, {"id": "g2", "kind": "datum", "datum_label": "C",
+                                                  "raw_text": "C", "source": "drawing_area"}]}
+    checks = run_checks(raw)
+    return checks, raw, again
+
+
+def _codes(checks):
+    return [f["code"] for f in checks["flags"] if f["code"] == "GDT_FORM_WITH_DATUM"]
+
+
+def test_corrected_misread_raises_no_form_flag(gen):
+    # first pass read flatness+datum (would flag), re-check says it is really parallelism
+    checks, raw, again = _form_case("flatness", "parallelism")
+    assert _codes(checks) == ["GDT_FORM_WITH_DATUM"]
+    gen.return_value = _reply(("g1", again))
+    asyncio.run(recheck.apply(checks, raw, _png(), "image/png", time.monotonic() + 400))
+    assert _codes(checks) == []
+    assert "GDT_SYMBOL_MISMATCH" in [f["code"] for f in checks["flags"]]
+
+
+def test_recheck_revealing_a_form_symbol_raises_the_flag(gen):
+    checks, raw, again = _form_case("parallelism", "flatness")
+    assert _codes(checks) == []
+    gen.return_value = _reply(("g1", again))
+    asyncio.run(recheck.apply(checks, raw, _png(), "image/png", time.monotonic() + 400))
+    assert _codes(checks) == ["GDT_FORM_WITH_DATUM"]
+
+
+def test_recheck_unknown_falls_back_to_first_pass_symbol(gen):
+    checks, raw, again = _form_case("flatness", "unknown")
+    gen.return_value = _reply(("g1", again))
+    asyncio.run(recheck.apply(checks, raw, _png(), "image/png", time.monotonic() + 400))
+    assert _codes(checks) == ["GDT_FORM_WITH_DATUM"]
+
+
+def test_frame_missing_from_reply_keeps_first_pass_judgement(gen):
+    checks, raw, _ = _form_case("flatness", None)
+    gen.return_value = _reply()
+    asyncio.run(recheck.apply(checks, raw, _png(), "image/png", time.monotonic() + 400))
+    assert _codes(checks) == ["GDT_FORM_WITH_DATUM"]

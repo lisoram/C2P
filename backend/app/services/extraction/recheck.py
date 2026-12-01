@@ -28,7 +28,7 @@ from pydantic import ValidationError
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.schemas.extraction import GdtRecheckResult
-from app.services.extraction import gemini_extractor
+from app.services.extraction import checks, gemini_extractor
 from app.services.extraction.errors import ModelError
 
 logger = get_logger(__name__)
@@ -297,6 +297,9 @@ async def apply(checks_json: dict, raw_json: dict, data: bytes, mime: str,
         return
     checks_json["gdt_recheck"] = outcome.block
     checks_json["flags"].extend(outcome.flags)
+    checks.refresh_form_flags(
+        checks_json, raw_json,
+        {r["frame_id"]: r["recheck"] for r in outcome.block["results"] if r["recheck"]})
     logger.info("GD&T re-check done", extra={
         "frames": len(outcome.block["results"]),
         "disagreements": sum(1 for f in outcome.flags if f["code"] == "GDT_SYMBOL_MISMATCH"),

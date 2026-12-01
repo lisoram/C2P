@@ -111,6 +111,35 @@ def _datum_letters(entry: str) -> list[str]:
     return [tok for tok in re.split(r"[^A-Z]+", cleaned) if tok]
 
 
+def form_with_datum_flag(g: dict, symbol: str | None) -> dict | None:
+    """Check 15 for one frame, judged on `symbol` (the first-pass or the re-checked read)."""
+    datums = [d for d in g.get("datums") or [] if str(d).strip()]
+    if symbol not in FORM_SYMBOLS or not datums:
+        return None
+    return _flag("GDT_FORM_WITH_DATUM",
+                 f"GD&T frame '{_label(g)}' is a form tolerance ({symbol}) but references "
+                 f"datum(s) {', '.join(datums)}. Form tolerances take no datum: check the "
+                 "drawing or the symbol.", g["id"])
+
+
+def refresh_form_flags(checks_json: dict, data: dict, rechecked: dict[str, str]) -> None:
+    """
+    Redo check 15 once the GD&T re-check is in: a frame is judged on its re-checked symbol
+    when there is one ("unknown" does not count), else on the first-pass symbol. So a
+    misread that the re-check corrected raises no P1 false alarm, and a misread the
+    other way (e.g. parallelism that is really flatness) is caught.
+    """
+    kept = [f for f in checks_json["flags"] if f["code"] != "GDT_FORM_WITH_DATUM"]
+    for g in data.get("gdt", []):
+        if g.get("kind") != "frame":
+            continue
+        again = rechecked.get(g["id"])
+        flag = form_with_datum_flag(g, again if again not in (None, "unknown") else g.get("symbol"))
+        if flag:
+            kept.append(flag)
+    checks_json["flags"] = kept
+
+
 # ── Priorities ───────────────────────────────────────────────────────────────
 def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     p: dict[str, str] = {}
@@ -222,12 +251,9 @@ def run_checks(data: dict[str, Any]) -> dict:
                                g["id"]))
         # 15. GDT_FORM_WITH_DATUM: a drawing error, or a misread symbol (e.g. parallelism
         # read as flatness). Either way a person must look.
-        datums = [d for d in g.get("datums") or [] if str(d).strip()]
-        if g.get("symbol") in FORM_SYMBOLS and datums:
-            flags.append(_flag("GDT_FORM_WITH_DATUM",
-                               f"GD&T frame '{_label(g)}' is a form tolerance ({g['symbol']}) "
-                               f"but references datum(s) {', '.join(datums)}. Form tolerances "
-                               "take no datum: check the drawing or the symbol.", g["id"]))
+        form_flag = form_with_datum_flag(g, g.get("symbol"))
+        if form_flag:
+            flags.append(form_flag)
         if g.get("symbol") in (None, "unknown") or g.get("value") is None:
             flags.append(_flag("GDT_UNREADABLE",
                                f"GD&T frame '{_label(g)}' has an unreadable symbol or value.",
