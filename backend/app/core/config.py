@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # Full path to the ODA File Converter executable (needed for .dwg/.dwt).
     # If unset or missing, those uploads fail with DWG_CONVERSION_FAILED.
     ODA_CONVERTER_PATH: str | None = None
+    # GD&T symbol re-check (images/PDFs only): a second, focused Gemini read of each
+    # feature control frame on a cropped, enlarged image. Experimental, off by default.
+    GDT_RECHECK_ENABLED: bool = False
+    # Crops are upscaled to at least this height (pixels) before they are sent.
+    GDT_RECHECK_MIN_HEIGHT_PX: int = 300
 
     # ── Derived helpers ──────────────────────────────────
     @property
