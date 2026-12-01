@@ -14,7 +14,7 @@ Source of truth: docs/modules/extraction_schema.json (v2). Keep the two in sync.
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Source = Literal["title_block", "notes_area", "drawing_area"]
 P1CheckValue = Literal["found", "not_present", "unreadable"]
@@ -140,6 +140,23 @@ class GdtItem(_Item):
         description="Frames only: box around the whole feature control frame, "
                     "[ymin, xmin, ymax, xmax] normalized to 0-1000.",
     )
+
+    @field_validator("box_2d", mode="before")
+    @classmethod
+    def _lenient_box(cls, v):
+        """
+        A bad box must never fail the whole first pass. Floats are rounded; anything that
+        is not a list of numbers becomes None (the re-check then flags GDT_BOX_INVALID).
+        The length (4) and range (0-1000) are checked later, in recheck.box_to_pixels.
+        """
+        if v is None or not isinstance(v, (list, tuple)):
+            return None
+        try:
+            if any(isinstance(x, bool) for x in v):
+                return None
+            return [round(float(x)) for x in v]
+        except (TypeError, ValueError, OverflowError):
+            return None
 
 
 class ThreadItem(_Item):

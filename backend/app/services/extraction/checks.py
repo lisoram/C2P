@@ -2,7 +2,7 @@
 Code checks on a Gemini extraction (rules_version "3").
 
 Gemini only reads and sorts; this module decides priority and what is missing.
-Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 14 checks).
+Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 15 checks).
 These checks are pure code: nothing here calls Gemini. The optional GD&T re-check
 (recheck.py, off by default) adds its own flags to the result in service.py.
 
@@ -14,8 +14,8 @@ Pure functions, no I/O: same input -> same output.
 
 v2 (30 Nov 2026): + TOLERANCE_UNLINKED; a grade that is only a family word
 ("STEEL") counts as MATERIAL_GRADE_MISSING.
-v3 (1 Dec 2026): version bump only. The first-pass checks are unchanged; v3 marks results
-that may carry the GDT_* re-check flags and the checks_json["gdt_recheck"] block.
+v3 (1 Dec 2026): + GDT_FORM_WITH_DATUM (check 15); results may also carry the GDT_* re-check
+flags and the checks_json["gdt_recheck"] block (added in service.py, see recheck.py).
 """
 
 import re
@@ -49,6 +49,8 @@ def has_tolerance_text(raw_text: str) -> bool:
 def _is_family_only(grade: str) -> bool:
     return " ".join(re.sub(r"[^A-Za-z ]", " ", grade).upper().split()) in FAMILY_ONLY_GRADES
 
+# Form tolerances control a feature's own shape: they never reference a datum.
+FORM_SYMBOLS = {"flatness", "straightness", "circularity", "cylindricity"}
 P1_DIM_TYPES = {"diameter", "length", "depth", "other"}
 P2_DIM_TYPES = {"chamfer", "radius", "angle", "location"}
 HARDENABLE_FAMILIES = {"steel", "tool_steel"}
@@ -128,7 +130,7 @@ def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     return p
 
 
-# ── The 13 checks ────────────────────────────────────────────────────────────
+# ── The 15 checks ────────────────────────────────────────────────────────────
 def run_checks(data: dict[str, Any]) -> dict:
     flags: list[dict] = []
 
@@ -218,6 +220,14 @@ def run_checks(data: dict[str, Any]) -> dict:
                                f"GD&T frame '{_label(g)}' refers to datum(s) "
                                f"{', '.join(missing)} that are not marked on the drawing.",
                                g["id"]))
+        # 15. GDT_FORM_WITH_DATUM: a drawing error, or a misread symbol (e.g. parallelism
+        # read as flatness). Either way a person must look.
+        datums = [d for d in g.get("datums") or [] if str(d).strip()]
+        if g.get("symbol") in FORM_SYMBOLS and datums:
+            flags.append(_flag("GDT_FORM_WITH_DATUM",
+                               f"GD&T frame '{_label(g)}' is a form tolerance ({g['symbol']}) "
+                               f"but references datum(s) {', '.join(datums)}. Form tolerances "
+                               "take no datum: check the drawing or the symbol.", g["id"]))
         if g.get("symbol") in (None, "unknown") or g.get("value") is None:
             flags.append(_flag("GDT_UNREADABLE",
                                f"GD&T frame '{_label(g)}' has an unreadable symbol or value.",

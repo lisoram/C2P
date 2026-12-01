@@ -256,3 +256,32 @@ def test_unlinked_replaces_tolerance_missing_without_general():
     d["tolerances"] = []                          # no general, no links
     codes = _codes(run_checks(d), "d1")           # d1 is "Ø20 H7"
     assert codes == ["TOLERANCE_UNLINKED"]        # not also TOLERANCE_MISSING
+
+
+# ── check 15: GDT_FORM_WITH_DATUM ────────────────────────────────────────────
+@pytest.mark.parametrize("symbol", ["flatness", "straightness", "circularity", "cylindricity"])
+def test_form_tolerance_with_datum_is_flagged(symbol):
+    data = sample_extraction()
+    data["gdt"] = [
+        {"id": "g1", "kind": "frame", "symbol": symbol, "value": 0.02, "datums": ["C"],
+         "raw_text": "x 0.02 C", "source": "drawing_area"},
+        {"id": "g2", "kind": "datum", "datum_label": "C", "raw_text": "C", "source": "drawing_area"},
+    ]
+    flags = [f for f in run_checks(data)["flags"] if f["code"] == "GDT_FORM_WITH_DATUM"]
+    assert len(flags) == 1 and flags[0]["item_id"] == "g1" and flags[0]["priority"] == "P1"
+    assert "C" in flags[0]["message"]
+
+
+@pytest.mark.parametrize("symbol, datums", [
+    ("flatness", None), ("flatness", []), ("flatness", [" "]),
+    ("parallelism", ["A"]), ("position", ["A", "B"]), ("circular_runout", ["A"]),
+])
+def test_no_form_flag_without_a_datum_or_for_other_symbols(symbol, datums):
+    data = sample_extraction()
+    frame = {"id": "g1", "kind": "frame", "symbol": symbol, "value": 0.02,
+             "raw_text": "x", "source": "drawing_area"}
+    if datums is not None:
+        frame["datums"] = datums
+    data["gdt"] = [frame, {"id": "g2", "kind": "datum", "datum_label": "A", "raw_text": "A",
+                           "source": "drawing_area"}]
+    assert "GDT_FORM_WITH_DATUM" not in [f["code"] for f in run_checks(data)["flags"]]
