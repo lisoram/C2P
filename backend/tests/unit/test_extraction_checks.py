@@ -285,3 +285,23 @@ def test_no_form_flag_without_a_datum_or_for_other_symbols(symbol, datums):
     data["gdt"] = [frame, {"id": "g2", "kind": "datum", "datum_label": "A", "raw_text": "A",
                            "source": "drawing_area"}]
     assert "GDT_FORM_WITH_DATUM" not in [f["code"] for f in run_checks(data)["flags"]]
+
+
+# ── check 16: TEXT_CORRUPTED ─────────────────────────────────────────────────
+def test_control_characters_are_flagged_per_item_and_not_edited():
+    data = sample_extraction()
+    data["features"][0]["raw_text"] = chr(0x13) + "20 H7"
+    data["dimensions"][0]["raw_text"] = chr(0x17) + chr(0xD8) + "20 H7"
+    data["notes"][0]["raw_text"] = "TOL " + chr(0x10) + chr(0x11) + "0.1"
+    before = copy.deepcopy(data)
+    flags = [f for f in run_checks(data)["flags"] if f["code"] == "TEXT_CORRUPTED"]
+    assert sorted(f["item_id"] for f in flags) == ["d1", "f1", "n1"]
+    assert all(f["priority"] == "P1" for f in flags)
+    assert all(chr(0x13) not in f["message"] for f in flags)
+    assert data == before
+
+
+def test_normal_symbols_tabs_and_newlines_are_not_flagged():
+    data = sample_extraction()
+    data["notes"][0]["raw_text"] = "Feature\tTolerance\nØ32 ±0.1 10 µm 45°"
+    assert "TEXT_CORRUPTED" not in [f["code"] for f in run_checks(data)["flags"]]

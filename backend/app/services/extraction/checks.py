@@ -2,7 +2,7 @@
 Code checks on a Gemini extraction (rules_version "3").
 
 Gemini only reads and sorts; this module decides priority and what is missing.
-Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 15 checks).
+Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 16 checks).
 These checks are pure code: nothing here calls Gemini. The optional GD&T re-check
 (recheck.py, off by default) adds its own flags to the result in service.py.
 
@@ -14,7 +14,7 @@ Pure functions, no I/O: same input -> same output.
 
 v2 (30 Nov 2026): + TOLERANCE_UNLINKED; a grade that is only a family word
 ("STEEL") counts as MATERIAL_GRADE_MISSING.
-v3 (1 Dec 2026): + GDT_FORM_WITH_DATUM (check 15); results may also carry the GDT_* re-check
+v3 (1-2 Dec 2026): + GDT_FORM_WITH_DATUM (check 15) and TEXT_CORRUPTED (check 16); results may also carry the GDT_* re-check
 flags and the checks_json["gdt_recheck"] block (added in service.py, see recheck.py).
 """
 
@@ -51,6 +51,8 @@ def _is_family_only(grade: str) -> bool:
 
 # Form tolerances control a feature's own shape: they never reference a datum.
 FORM_SYMBOLS = {"flatness", "straightness", "circularity", "cylindricity"}
+# Control characters never belong in drawing text (tab / newline / return are fine).
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 P1_DIM_TYPES = {"diameter", "length", "depth", "other"}
 P2_DIM_TYPES = {"chamfer", "radius", "angle", "location"}
 HARDENABLE_FAMILIES = {"steel", "tool_steel"}
@@ -140,6 +142,39 @@ def refresh_form_flags(checks_json: dict, data: dict, rechecked: dict[str, str])
     checks_json["flags"] = kept
 
 
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v)
+
+
+def corrupted_text_flags(data: dict) -> list[dict]:
+    """
+    Check 16, TEXT_CORRUPTED: Gemini sometimes returns control characters where a symbol
+    such as Ø, ± or µ belongs. Which symbol was lost can't be worked out from the code
+    (it differs between runs), so nothing is guessed or edited: the item is flagged.
+    """
+    flags = []
+    for key, items in data.items():
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            bad = next((s for s in _strings(item) if _CONTROL.search(s)), None)
+            if bad is None:
+                continue
+            shown = _CONTROL.sub("\ufffd", bad)
+            flags.append(_flag("TEXT_CORRUPTED",
+                               f"Text in {key} has unreadable characters where a symbol such "
+                               f"as Ø or ± should be: '{shown}'. Check it on the drawing.",
+                               item.get("id") if isinstance(item, dict) else None))
+    return flags
+
+
 # ── Priorities ───────────────────────────────────────────────────────────────
 def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     p: dict[str, str] = {}
@@ -159,7 +194,7 @@ def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     return p
 
 
-# ── The 15 checks ────────────────────────────────────────────────────────────
+# ── The 16 checks ────────────────────────────────────────────────────────────
 def run_checks(data: dict[str, Any]) -> dict:
     flags: list[dict] = []
 
@@ -298,6 +333,9 @@ def run_checks(data: dict[str, Any]) -> dict:
     # 13. UNITS_ASSUMED_MM
     if not any(m.get("key") == "units" for m in metadata):
         flags.append(_flag("UNITS_ASSUMED_MM", "No units stated on the drawing: assuming mm (ISO)."))
+
+    # 16. TEXT_CORRUPTED
+    flags.extend(corrupted_text_flags(data))
 
     return {
         "rules_version": RULES_VERSION,

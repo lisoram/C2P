@@ -48,6 +48,7 @@ Unclassified items have no priority. They are shown to the user for review.
 | 14 | TOLERANCE_UNLINKED (v2) | A dimension's `raw_text` contains a tolerance (limits like `a-b`, `±`, `+x/-y`, or an ISO 286 fit code such as H7/g6 right after the size) but no tolerance item points to it. **Fires even when a general tolerance exists**: otherwise the general tolerance would silently replace a tighter one. Takes the place of check 4 for that dimension (no double flag). | P1 |
 
 | 15 | GDT_FORM_WITH_DATUM (v3) | A gdt frame whose symbol is a form tolerance (flatness, straightness, circularity, cylindricity) lists a datum. Form tolerances take no datum: the drawing is wrong or the symbol was misread. When the GD&T re-check ran, a frame is judged on its re-checked symbol ("unknown" does not count), otherwise on the first-pass symbol, so a corrected misread raises no false alarm. | P1 |
+| 16 | TEXT_CORRUPTED (v3) | Any text in an item contains control characters (Gemini lost a symbol such as Ø, ± or µ). Nothing is guessed or edited. | P1 |
 
 Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have none). Missing material and dimensions are caught by checks 1 and 3; missing tolerances by checks 4 and 14.
 
@@ -55,12 +56,12 @@ Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have n
 - **"1"** (28 Nov 2026): checks 1–13.
 - **"2"** (30 Nov 2026): check 14 added; check 2 also treats a family word as a missing grade. Found on sample 5.jpeg, where Gemini dropped six limit tolerances (`Ø3.524-3.525` and so on) without any flag because a general tolerance existed, and stored "STEEL" as the grade. Extractions stored earlier keep `rules_version: "1"` in their `checks_json`.
 
-- **"3"** (1 Dec 2026): check 15 (GDT_FORM_WITH_DATUM) added. Results may also carry the re-check flags `GDT_SYMBOL_MISMATCH`, `GDT_BOX_INVALID` and `GDT_RECHECK_FAILED` and a `gdt_recheck` block. Extractions stored earlier keep their old `rules_version`.
+- **"3"** (1-2 Dec 2026): checks 15 (GDT_FORM_WITH_DATUM) and 16 (TEXT_CORRUPTED) added. Results may also carry the re-check flags `GDT_SYMBOL_MISMATCH`, `GDT_BOX_INVALID` and `GDT_RECHECK_FAILED` and a `gdt_recheck` block. Extractions stored earlier keep their old `rules_version`.
 
 ## GD&T symbol re-check (experimental, 1 Dec 2026)
 Branch `feature/m1-gdt-recheck`. Off unless `GDT_RECHECK_ENABLED=true`. Which read wins (first pass or re-check) is **not decided**: it will be decided after measuring on real drawings.
 
-**First pass (prompt_version "4", then "5").** Each gdt item of kind `frame` gets an optional `box_2d`: the box around the whole feature control frame, `[ymin, xmin, ymax, xmax]` normalized to 0-1000 (Gemini's documented format, y first, origin top-left). The prompt gets one new rule for it; nothing else in the prompt changed. The Gemini schema is just `list[int]`. Parsing is lenient so a bad box can never fail the first pass: floats are rounded, anything that is not a list of numbers becomes null, and the length (exactly 4) and range are checked in Python by the re-check.
+**First pass (prompt_version "4" onwards).** Each gdt item of kind `frame` gets an optional `box_2d`: the box around the whole feature control frame, `[ymin, xmin, ymax, xmax]` normalized to 0-1000 (Gemini's documented format, y first, origin top-left). The prompt gets one new rule for it; nothing else in the prompt changed. The Gemini schema is just `list[int]`. Parsing is lenient so a bad box can never fail the first pass: floats are rounded, anything that is not a list of numbers becomes null, and the length (exactly 4) and range are checked in Python by the re-check.
 
 **Re-check (after the first pass; images and single-page PDFs only).**
 - Skipped for DXF/DWG/DWT/STEP (no image). Multi-page PDFs are skipped with `recheck_skipped: "multi_page"` (v1 does not know which page a box belongs to). PDFs are rendered with pypdfium2 (BSD/Apache; PyMuPDF is AGPL and is not used); crops are cut with Pillow.
@@ -93,7 +94,7 @@ Branch `feature/m1-gdt-recheck`. Off unless `GDT_RECHECK_ENABLED=true`. Which re
 ```json
 {
   "rules_version": "3",
-  "prompt_version": "5",
+  "prompt_version": "6",
   "model": "gemini-3.5-flash-lite",
   "priorities": {"d1": "P1", "d2": "P2", "m1": "P1"},
   "flags": [
@@ -120,6 +121,10 @@ Found by running real drawings (samples 1–5); the full prompt is in [extractio
 
 ## GD&T table rows are not frames (prompt_version "5", 1 Dec 2026)
 Found on `5.png` while measuring the re-check: Gemini turned the four rows of the "GEOMETRIC TOLERANCES (GD&T)" table (feature / tolerance / datum, no drawn symbols) into `frame` items, guessed a symbol for each from the row name, and gave them boxes. The prompt now says only frames drawn on the views are gdt items; table rows go to `unclassified` (so nothing is silently dropped). This is independent of the re-check.
+
+## Lost symbols and repeated frames (prompt_version "6", 2 Dec 2026)
+- **Control characters instead of Ø, ± and µ** (only on `2.jpeg`, in all four runs). The parser rejects a literal control byte, so these arrived from Gemini as `\u00XX` escapes in its response; the code stored them unchanged. The raw response text was not saved, so this is by elimination. The codes differ between runs, so they cannot be mapped back. Fix: a prompt line asking for the characters themselves, plus check 16 as the safety net.
+- **Repeated frames dropped** (`2.jpeg`: 2 of 4 frames). No result listed any callout twice although the drawing repeats many, so Gemini merges identical callouts across views. The prompt now asks for every drawn frame. Dimensions were left as they are.
 
 ## Related Module 1 build decisions (28 Nov 2026)
 - Extraction runs as a FastAPI background task. The upload returns `drawing_id` with status `uploaded`; the client checks status via GET.
