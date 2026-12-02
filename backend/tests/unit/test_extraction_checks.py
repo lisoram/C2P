@@ -305,3 +305,49 @@ def test_normal_symbols_tabs_and_newlines_are_not_flagged():
     data = sample_extraction()
     data["notes"][0]["raw_text"] = "Feature\tTolerance\nØ32 ±0.1 10 µm 45°"
     assert "TEXT_CORRUPTED" not in [f["code"] for f in run_checks(data)["flags"]]
+
+
+# ── check 17: GDT_DUPLICATE_FRAME ────────────────────────────────────────────
+def _dup_frame(fid, box, **over):
+    f = {"id": fid, "kind": "frame", "symbol": "position", "value": 0.25, "datums": ["A"],
+         "raw_text": "x", "source": "drawing_area"}
+    if box is not None:
+        f["box_2d"] = box
+    f.update(over)
+    return f
+
+
+def _dups(*frames):
+    data = sample_extraction()
+    data["gdt"] = [*frames, {"id": "g9", "kind": "datum", "datum_label": "A", "raw_text": "A",
+                             "source": "drawing_area"}]
+    return [f["item_id"] for f in run_checks(data)["flags"] if f["code"] == "GDT_DUPLICATE_FRAME"]
+
+
+def test_same_content_and_overlapping_boxes_is_flagged_once():
+    assert _dups(_dup_frame("g1", [95, 28, 140, 138]),
+                 _dup_frame("g2", [95, 28, 140, 138])) == ["g2"]
+    assert _dups(_dup_frame("g1", [95, 28, 140, 138]),
+                 _dup_frame("g2", [120, 100, 170, 200])) == ["g2"]
+
+
+def test_repeat_in_another_view_is_not_flagged():
+    assert _dups(_dup_frame("g1", [95, 28, 140, 138]),
+                 _dup_frame("g2", [457, 896, 502, 994])) == []
+
+
+def test_touching_edges_do_not_count_as_overlap():
+    assert _dups(_dup_frame("g1", [95, 28, 140, 138]),
+                 _dup_frame("g2", [140, 28, 185, 138])) == []
+
+
+@pytest.mark.parametrize("over", [{"symbol": "perpendicularity"}, {"value": 0.03},
+                                  {"datums": ["B"]}, {"diameter_zone": True}, {"modifier": "MMC"}])
+def test_overlap_with_different_content_is_not_flagged(over):
+    box = [95, 28, 140, 138]
+    assert _dups(_dup_frame("g1", box), _dup_frame("g2", box, **over)) == []
+
+
+@pytest.mark.parametrize("box", [None, [1, 2, 3]])
+def test_no_usable_box_means_no_duplicate_flag(box):
+    assert _dups(_dup_frame("g1", box), _dup_frame("g2", box)) == []

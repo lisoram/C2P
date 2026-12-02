@@ -2,7 +2,7 @@
 Code checks on a Gemini extraction (rules_version "3").
 
 Gemini only reads and sorts; this module decides priority and what is missing.
-Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 16 checks).
+Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 17 checks).
 These checks are pure code: nothing here calls Gemini. The optional GD&T re-check
 (recheck.py, off by default) adds its own flags to the result in service.py.
 
@@ -14,7 +14,8 @@ Pure functions, no I/O: same input -> same output.
 
 v2 (30 Nov 2026): + TOLERANCE_UNLINKED; a grade that is only a family word
 ("STEEL") counts as MATERIAL_GRADE_MISSING.
-v3 (1-2 Dec 2026): + GDT_FORM_WITH_DATUM (check 15) and TEXT_CORRUPTED (check 16); results may also carry the GDT_* re-check
+v3 (1-2 Dec 2026): + GDT_FORM_WITH_DATUM (15), TEXT_CORRUPTED (16),
+GDT_DUPLICATE_FRAME (17); results may also carry the GDT_* re-check
 flags and the checks_json["gdt_recheck"] block (added in service.py, see recheck.py).
 """
 
@@ -175,6 +176,38 @@ def corrupted_text_flags(data: dict) -> list[dict]:
     return flags
 
 
+def _frame_content(g: dict) -> tuple:
+    return (g.get("symbol"), g.get("value"), g.get("diameter_zone"), g.get("modifier"),
+            tuple(g.get("datums") or []))
+
+
+def _boxes_overlap(a, b) -> bool:
+    """True if two [ymin, xmin, ymax, xmax] boxes share some area. Unusable boxes: False."""
+    if not (a and b and len(a) == 4 and len(b) == 4):
+        return False
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
+def duplicate_frame_flags(gdt: list[dict]) -> list[dict]:
+    """
+    Check 17, GDT_DUPLICATE_FRAME: the same frame listed twice. Needs BOTH the same
+    content and overlapping boxes: an identical callout repeated in another view is a
+    real frame and must not be flagged. Nothing is removed.
+    """
+    frames = [g for g in gdt if g.get("kind") == "frame"]
+    flags = []
+    for i, g in enumerate(frames):
+        first = next((o for o in frames[:i]
+                      if _frame_content(o) == _frame_content(g)
+                      and _boxes_overlap(o.get("box_2d"), g.get("box_2d"))), None)
+        if first:
+            flags.append(_flag("GDT_DUPLICATE_FRAME",
+                               f"GD&T frame '{_label(g)}' ({g['id']}) looks like the same frame "
+                               f"as {first['id']} listed twice: same content, overlapping "
+                               "boxes. Check the drawing.", g["id"]))
+    return flags
+
+
 # ── Priorities ───────────────────────────────────────────────────────────────
 def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     p: dict[str, str] = {}
@@ -194,7 +227,7 @@ def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     return p
 
 
-# ── The 16 checks ────────────────────────────────────────────────────────────
+# ── The 17 checks ────────────────────────────────────────────────────────────
 def run_checks(data: dict[str, Any]) -> dict:
     flags: list[dict] = []
 
@@ -336,6 +369,9 @@ def run_checks(data: dict[str, Any]) -> dict:
 
     # 16. TEXT_CORRUPTED
     flags.extend(corrupted_text_flags(data))
+
+    # 17. GDT_DUPLICATE_FRAME
+    flags.extend(duplicate_frame_flags(gdt))
 
     return {
         "rules_version": RULES_VERSION,
