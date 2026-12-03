@@ -14,7 +14,7 @@ Source of truth: docs/modules/extraction_schema.json (v2). Keep the two in sync.
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Source = Literal["title_block", "notes_area", "drawing_area"]
 P1CheckValue = Literal["found", "not_present", "unreadable"]
@@ -115,14 +115,18 @@ class ToleranceItem(_Item):
     source: Source
 
 
+# The 14 GD&T symbols + "unknown". Shared with the GD&T re-check schema.
+GdtSymbol = Literal[
+    "straightness", "flatness", "circularity", "cylindricity", "profile_of_line",
+    "profile_of_surface", "parallelism", "perpendicularity", "angularity", "position",
+    "concentricity", "symmetry", "circular_runout", "total_runout", "unknown",
+]
+
+
 class GdtItem(_Item):
     id: str
     kind: Literal["frame", "datum"]
-    symbol: Literal[
-        "straightness", "flatness", "circularity", "cylindricity", "profile_of_line",
-        "profile_of_surface", "parallelism", "perpendicularity", "angularity", "position",
-        "concentricity", "symmetry", "circular_runout", "total_runout", "unknown",
-    ] | None = None
+    symbol: GdtSymbol | None = None
     value: float | None = None
     diameter_zone: bool | None = None
     modifier: Literal["none", "MMC", "LMC"] | None = None
@@ -131,6 +135,28 @@ class GdtItem(_Item):
     feature_ref: str | None = None
     raw_text: str
     source: Source
+    box_2d: list[int] | None = Field(
+        default=None,
+        description="Frames only: box around the whole feature control frame, "
+                    "[ymin, xmin, ymax, xmax] normalized to 0-1000.",
+    )
+
+    @field_validator("box_2d", mode="before")
+    @classmethod
+    def _lenient_box(cls, v):
+        """
+        A bad box must never fail the whole first pass. Floats are rounded; anything that
+        is not a list of numbers becomes None (the re-check then flags GDT_BOX_INVALID).
+        The length (4) and range (0-1000) are checked later, in recheck.box_to_pixels.
+        """
+        if v is None or not isinstance(v, (list, tuple)):
+            return None
+        try:
+            if any(isinstance(x, bool) for x in v):
+                return None
+            return [round(float(x)) for x in v]
+        except (TypeError, ValueError, OverflowError):
+            return None
 
 
 class ThreadItem(_Item):
@@ -199,3 +225,13 @@ class ExtractionResult(_Item):
     def to_storage(self) -> dict:
         """JSON-safe dict with optional fields left out (not null)."""
         return self.model_dump(mode="json", exclude_none=True)
+
+
+# ── GD&T re-check (separate small schema, not part of ExtractionResult) ──────
+class FrameSymbolRead(BaseModel):
+    frame_id: str
+    symbol: GdtSymbol
+
+
+class GdtRecheckResult(BaseModel):
+    frames: list[FrameSymbolRead]

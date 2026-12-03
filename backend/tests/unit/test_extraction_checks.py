@@ -1,4 +1,4 @@
-"""Unit tests for the 14 code checks and the priority table (rules_version 2)."""
+"""Unit tests for the 14 code checks and the priority table (rules_version 3)."""
 
 import copy
 
@@ -20,7 +20,7 @@ def _data(**changes):
 
 def test_clean_extraction_has_no_flags():
     r = run_checks(sample_extraction())
-    assert r["rules_version"] == "2"
+    assert r["rules_version"] == "3"
     assert r["flags"] == []
     assert r["excluded_items"] == []
 
@@ -256,3 +256,98 @@ def test_unlinked_replaces_tolerance_missing_without_general():
     d["tolerances"] = []                          # no general, no links
     codes = _codes(run_checks(d), "d1")           # d1 is "Ø20 H7"
     assert codes == ["TOLERANCE_UNLINKED"]        # not also TOLERANCE_MISSING
+
+
+# ── check 15: GDT_FORM_WITH_DATUM ────────────────────────────────────────────
+@pytest.mark.parametrize("symbol", ["flatness", "straightness", "circularity", "cylindricity"])
+def test_form_tolerance_with_datum_is_flagged(symbol):
+    data = sample_extraction()
+    data["gdt"] = [
+        {"id": "g1", "kind": "frame", "symbol": symbol, "value": 0.02, "datums": ["C"],
+         "raw_text": "x 0.02 C", "source": "drawing_area"},
+        {"id": "g2", "kind": "datum", "datum_label": "C", "raw_text": "C", "source": "drawing_area"},
+    ]
+    flags = [f for f in run_checks(data)["flags"] if f["code"] == "GDT_FORM_WITH_DATUM"]
+    assert len(flags) == 1 and flags[0]["item_id"] == "g1" and flags[0]["priority"] == "P1"
+    assert "C" in flags[0]["message"]
+
+
+@pytest.mark.parametrize("symbol, datums", [
+    ("flatness", None), ("flatness", []), ("flatness", [" "]),
+    ("parallelism", ["A"]), ("position", ["A", "B"]), ("circular_runout", ["A"]),
+])
+def test_no_form_flag_without_a_datum_or_for_other_symbols(symbol, datums):
+    data = sample_extraction()
+    frame = {"id": "g1", "kind": "frame", "symbol": symbol, "value": 0.02,
+             "raw_text": "x", "source": "drawing_area"}
+    if datums is not None:
+        frame["datums"] = datums
+    data["gdt"] = [frame, {"id": "g2", "kind": "datum", "datum_label": "A", "raw_text": "A",
+                           "source": "drawing_area"}]
+    assert "GDT_FORM_WITH_DATUM" not in [f["code"] for f in run_checks(data)["flags"]]
+
+
+# ── check 16: TEXT_CORRUPTED ─────────────────────────────────────────────────
+def test_control_characters_are_flagged_per_item_and_not_edited():
+    data = sample_extraction()
+    data["features"][0]["raw_text"] = chr(0x13) + "20 H7"
+    data["dimensions"][0]["raw_text"] = chr(0x17) + chr(0xD8) + "20 H7"
+    data["notes"][0]["raw_text"] = "TOL " + chr(0x10) + chr(0x11) + "0.1"
+    before = copy.deepcopy(data)
+    flags = [f for f in run_checks(data)["flags"] if f["code"] == "TEXT_CORRUPTED"]
+    assert sorted(f["item_id"] for f in flags) == ["d1", "f1", "n1"]
+    assert all(f["priority"] == "P1" for f in flags)
+    assert all(chr(0x13) not in f["message"] for f in flags)
+    assert data == before
+
+
+def test_normal_symbols_tabs_and_newlines_are_not_flagged():
+    data = sample_extraction()
+    data["notes"][0]["raw_text"] = "Feature\tTolerance\nØ32 ±0.1 10 µm 45°"
+    assert "TEXT_CORRUPTED" not in [f["code"] for f in run_checks(data)["flags"]]
+
+
+# ── check 17: GDT_DUPLICATE_FRAME ────────────────────────────────────────────
+def _dup_frame(fid, box, **over):
+    f = {"id": fid, "kind": "frame", "symbol": "position", "value": 0.25, "datums": ["A"],
+         "raw_text": "x", "source": "drawing_area"}
+    if box is not None:
+        f["box_2d"] = box
+    f.update(over)
+    return f
+
+
+def _dups(*frames):
+    data = sample_extraction()
+    data["gdt"] = [*frames, {"id": "g9", "kind": "datum", "datum_label": "A", "raw_text": "A",
+                             "source": "drawing_area"}]
+    return [f["item_id"] for f in run_checks(data)["flags"] if f["code"] == "GDT_DUPLICATE_FRAME"]
+
+
+def test_same_content_and_overlapping_boxes_is_flagged_once():
+    assert _dups(_dup_frame("g1", [95, 28, 140, 138]),
+                 _dup_frame("g2", [95, 28, 140, 138])) == ["g2"]
+    assert _dups(_dup_frame("g1", [95, 28, 140, 138]),
+                 _dup_frame("g2", [120, 100, 170, 200])) == ["g2"]
+
+
+def test_repeat_in_another_view_is_not_flagged():
+    assert _dups(_dup_frame("g1", [95, 28, 140, 138]),
+                 _dup_frame("g2", [457, 896, 502, 994])) == []
+
+
+def test_touching_edges_do_not_count_as_overlap():
+    assert _dups(_dup_frame("g1", [95, 28, 140, 138]),
+                 _dup_frame("g2", [140, 28, 185, 138])) == []
+
+
+@pytest.mark.parametrize("over", [{"symbol": "perpendicularity"}, {"value": 0.03},
+                                  {"datums": ["B"]}, {"diameter_zone": True}, {"modifier": "MMC"}])
+def test_overlap_with_different_content_is_not_flagged(over):
+    box = [95, 28, 140, 138]
+    assert _dups(_dup_frame("g1", box), _dup_frame("g2", box, **over)) == []
+
+
+@pytest.mark.parametrize("box", [None, [1, 2, 3]])
+def test_no_usable_box_means_no_duplicate_flag(box):
+    assert _dups(_dup_frame("g1", box), _dup_frame("g2", box)) == []

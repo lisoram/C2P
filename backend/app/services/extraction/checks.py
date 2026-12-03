@@ -1,25 +1,29 @@
 """
-Code checks on a Gemini extraction (rules_version "2").
+Code checks on a Gemini extraction (rules_version "3").
 
 Gemini only reads and sorts; this module decides priority and what is missing.
-Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 14 checks).
-Checks are FLAGS ONLY in Module 1: nothing triggers another Gemini call.
+Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 17 checks).
+These checks are pure code: nothing here calls Gemini. The optional GD&T re-check
+(recheck.py, off by default) adds its own flags to the result in service.py.
 
 Input: the stored raw_json dict (ExtractionResult.to_storage()).
 Output (stored in extractions.checks_json):
-    {"rules_version": "2", "priorities": {id: "P1"|"P2"|"P3"},
+    {"rules_version": "3", "priorities": {id: "P1"|"P2"|"P3"},
      "flags": [{code, priority, item_id, message}], "excluded_items": [id, ...]}
 Pure functions, no I/O: same input -> same output.
 
 v2 (30 Nov 2026): + TOLERANCE_UNLINKED; a grade that is only a family word
 ("STEEL") counts as MATERIAL_GRADE_MISSING.
+v3 (1-2 Dec 2026): + GDT_FORM_WITH_DATUM (15), TEXT_CORRUPTED (16),
+GDT_DUPLICATE_FRAME (17); results may also carry the GDT_* re-check
+flags and the checks_json["gdt_recheck"] block (added in service.py, see recheck.py).
 """
 
 import re
 from fractions import Fraction
 from typing import Any
 
-RULES_VERSION = "2"
+RULES_VERSION = "3"
 
 # Grade values that only name a material family (compared after normalising case/spaces)
 FAMILY_ONLY_GRADES = {
@@ -46,6 +50,10 @@ def has_tolerance_text(raw_text: str) -> bool:
 def _is_family_only(grade: str) -> bool:
     return " ".join(re.sub(r"[^A-Za-z ]", " ", grade).upper().split()) in FAMILY_ONLY_GRADES
 
+# Form tolerances control a feature's own shape: they never reference a datum.
+FORM_SYMBOLS = {"flatness", "straightness", "circularity", "cylindricity"}
+# Control characters never belong in drawing text (tab / newline / return are fine).
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 P1_DIM_TYPES = {"diameter", "length", "depth", "other"}
 P2_DIM_TYPES = {"chamfer", "radius", "angle", "location"}
 HARDENABLE_FAMILIES = {"steel", "tool_steel"}
@@ -106,6 +114,100 @@ def _datum_letters(entry: str) -> list[str]:
     return [tok for tok in re.split(r"[^A-Z]+", cleaned) if tok]
 
 
+def form_with_datum_flag(g: dict, symbol: str | None) -> dict | None:
+    """Check 15 for one frame, judged on `symbol` (the first-pass or the re-checked read)."""
+    datums = [d for d in g.get("datums") or [] if str(d).strip()]
+    if symbol not in FORM_SYMBOLS or not datums:
+        return None
+    return _flag("GDT_FORM_WITH_DATUM",
+                 f"GD&T frame '{_label(g)}' is a form tolerance ({symbol}) but references "
+                 f"datum(s) {', '.join(datums)}. Form tolerances take no datum: check the "
+                 "drawing or the symbol.", g["id"])
+
+
+def refresh_form_flags(checks_json: dict, data: dict, rechecked: dict[str, str]) -> None:
+    """
+    Redo check 15 once the GD&T re-check is in: a frame is judged on its re-checked symbol
+    when there is one ("unknown" does not count), else on the first-pass symbol. So a
+    misread that the re-check corrected raises no P1 false alarm, and a misread the
+    other way (e.g. parallelism that is really flatness) is caught.
+    """
+    kept = [f for f in checks_json["flags"] if f["code"] != "GDT_FORM_WITH_DATUM"]
+    for g in data.get("gdt", []):
+        if g.get("kind") != "frame":
+            continue
+        again = rechecked.get(g["id"])
+        flag = form_with_datum_flag(g, again if again not in (None, "unknown") else g.get("symbol"))
+        if flag:
+            kept.append(flag)
+    checks_json["flags"] = kept
+
+
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v)
+
+
+def corrupted_text_flags(data: dict) -> list[dict]:
+    """
+    Check 16, TEXT_CORRUPTED: Gemini sometimes returns control characters where a symbol
+    such as Ø, ± or µ belongs. Which symbol was lost can't be worked out from the code
+    (it differs between runs), so nothing is guessed or edited: the item is flagged.
+    """
+    flags = []
+    for key, items in data.items():
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            bad = next((s for s in _strings(item) if _CONTROL.search(s)), None)
+            if bad is None:
+                continue
+            shown = _CONTROL.sub("\ufffd", bad)
+            flags.append(_flag("TEXT_CORRUPTED",
+                               f"Text in {key} has unreadable characters where a symbol such "
+                               f"as Ø or ± should be: '{shown}'. Check it on the drawing.",
+                               item.get("id") if isinstance(item, dict) else None))
+    return flags
+
+
+def _frame_content(g: dict) -> tuple:
+    return (g.get("symbol"), g.get("value"), g.get("diameter_zone"), g.get("modifier"),
+            tuple(g.get("datums") or []))
+
+
+def _boxes_overlap(a, b) -> bool:
+    """True if two [ymin, xmin, ymax, xmax] boxes share some area. Unusable boxes: False."""
+    if not (a and b and len(a) == 4 and len(b) == 4):
+        return False
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
+def duplicate_frame_flags(gdt: list[dict]) -> list[dict]:
+    """
+    Check 17, GDT_DUPLICATE_FRAME: the same frame listed twice. Needs BOTH the same
+    content and overlapping boxes: an identical callout repeated in another view is a
+    real frame and must not be flagged. Nothing is removed.
+    """
+    frames = [g for g in gdt if g.get("kind") == "frame"]
+    flags = []
+    for i, g in enumerate(frames):
+        first = next((o for o in frames[:i]
+                      if _frame_content(o) == _frame_content(g)
+                      and _boxes_overlap(o.get("box_2d"), g.get("box_2d"))), None)
+        if first:
+            flags.append(_flag("GDT_DUPLICATE_FRAME",
+                               f"GD&T frame '{_label(g)}' ({g['id']}) looks like the same frame "
+                               f"as {first['id']} listed twice: same content, overlapping "
+                               "boxes. Check the drawing.", g["id"]))
+    return flags
+
+
 # ── Priorities ───────────────────────────────────────────────────────────────
 def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     p: dict[str, str] = {}
@@ -125,7 +227,7 @@ def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     return p
 
 
-# ── The 13 checks ────────────────────────────────────────────────────────────
+# ── The 17 checks ────────────────────────────────────────────────────────────
 def run_checks(data: dict[str, Any]) -> dict:
     flags: list[dict] = []
 
@@ -215,6 +317,11 @@ def run_checks(data: dict[str, Any]) -> dict:
                                f"GD&T frame '{_label(g)}' refers to datum(s) "
                                f"{', '.join(missing)} that are not marked on the drawing.",
                                g["id"]))
+        # 15. GDT_FORM_WITH_DATUM: a drawing error, or a misread symbol (e.g. parallelism
+        # read as flatness). Either way a person must look.
+        form_flag = form_with_datum_flag(g, g.get("symbol"))
+        if form_flag:
+            flags.append(form_flag)
         if g.get("symbol") in (None, "unknown") or g.get("value") is None:
             flags.append(_flag("GDT_UNREADABLE",
                                f"GD&T frame '{_label(g)}' has an unreadable symbol or value.",
@@ -259,6 +366,12 @@ def run_checks(data: dict[str, Any]) -> dict:
     # 13. UNITS_ASSUMED_MM
     if not any(m.get("key") == "units" for m in metadata):
         flags.append(_flag("UNITS_ASSUMED_MM", "No units stated on the drawing: assuming mm (ISO)."))
+
+    # 16. TEXT_CORRUPTED
+    flags.extend(corrupted_text_flags(data))
+
+    # 17. GDT_DUPLICATE_FRAME
+    flags.extend(duplicate_frame_flags(gdt))
 
     return {
         "rules_version": RULES_VERSION,

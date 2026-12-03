@@ -37,6 +37,10 @@ dependencies = [
     # Module 1 – CAD parsing (exact pins, approved 2026-11-28)
     "ezdxf==1.4.5",               # DXF (and DWG/DWT after ODA conversion)
     "cadquery-ocp-novtk==8.0.1.1.0",  # STEP via OpenCascade, no VTK; wheels for py3.12 win/mac/linux
+
+    # Module 1 – GD&T re-check: crop drawing images, render PDF pages (approved 1 Dec 2026)
+    "pillow==13.0.0",             # MIT-CMU
+    "pypdfium2==5.15.2",          # BSD-3 / Apache-2.0 (bundles PDFium); not AGPL
 ]
 
 [project.optional-dependencies]

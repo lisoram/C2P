@@ -40,8 +40,11 @@ PROMPT_PATH = Path(__file__).parent / "prompts" / "system_prompt.md"
 # Bump whenever prompts/system_prompt.md changes. Stored in checks_json with each
 # extraction so results can be traced to the prompt that produced them.
 #   "1" 28 Nov initial · "2" 30 Nov GD&T/finish/tolerance-table rules ·
-#   "3" 30 Nov material/quantity/bracket/no-conversion/feature rules
-PROMPT_VERSION = "3"
+#   "3" 30 Nov material/quantity/bracket/no-conversion/feature rules ·
+#   "4" 1 Dec box_2d around each GD&T frame (for the optional symbol re-check) ·
+#   "5" 1 Dec GD&T table rows are not frames (they go to unclassified) ·
+#   "6" 2 Dec list repeated frames in every view; write Ø ± µ ° as characters
+PROMPT_VERSION = "6"
 
 # Must stay below the 8-min EXTRACTION_TIMEOUT_S in service.py.
 TOTAL_BUDGET_S = 420
@@ -58,6 +61,9 @@ _sleep = asyncio.sleep  # patched in tests
 class ExtractionOutput:
     result: ExtractionResult
     model: str  # model that produced the result (the fallback model if it was used)
+    # time.monotonic() value at which the shared Gemini budget ends. The optional GD&T
+    # re-check works inside what is left of it. None = unknown (tests).
+    deadline: float | None = None
 
 
 @lru_cache(maxsize=1)
@@ -65,11 +71,12 @@ def load_system_prompt() -> str:
     return PROMPT_PATH.read_text(encoding="utf-8")
 
 
-def _config(timeout_s: float) -> types.GenerateContentConfig:
+def _config(timeout_s: float, system_prompt: str | None = None,
+            schema: type | None = None) -> types.GenerateContentConfig:
     return types.GenerateContentConfig(
-        system_instruction=load_system_prompt(),
+        system_instruction=system_prompt or load_system_prompt(),
         response_mime_type="application/json",
-        response_schema=ExtractionResult,
+        response_schema=schema or ExtractionResult,
         # The SDK also sends this to Google as the server-side deadline.
         http_options=types.HttpOptions(timeout=int(timeout_s * 1000)),
     )
@@ -99,7 +106,8 @@ def retry_after_seconds(exc: genai_errors.APIError) -> float | None:
     return None
 
 
-async def _generate_with_retries(model: str, contents: list, deadline: float):
+async def _generate_with_retries(model: str, contents: list, deadline: float,
+                                 system_prompt: str | None = None, schema: type | None = None):
     for attempt in range(1, MAX_ATTEMPTS + 1):
         remaining = deadline - time.monotonic()
         if remaining < MIN_CALL_TIME_S:
@@ -107,7 +115,8 @@ async def _generate_with_retries(model: str, contents: list, deadline: float):
                              f"successful call to {model}")
         try:
             return await get_gemini_client().aio.models.generate_content(
-                model=model, contents=contents, config=_config(remaining)
+                model=model, contents=contents,
+                config=_config(remaining, system_prompt, schema),
             )
         except genai_errors.APIError as exc:
             if exc.code not in RETRYABLE_CODES or attempt == MAX_ATTEMPTS:
@@ -126,7 +135,7 @@ async def _generate_with_retries(model: str, contents: list, deadline: float):
     raise AssertionError("unreachable")
 
 
-def _log_usage(model: str, response) -> None:
+def _log_usage(model: str, response, purpose: str = "extraction") -> None:
     u = getattr(response, "usage_metadata", None)
     if u is None:
         return
@@ -135,6 +144,7 @@ def _log_usage(model: str, response) -> None:
         for d in (u.prompt_tokens_details or [])
     }
     logger.info("Gemini usage", extra={
+        "purpose": purpose,
         "model": model,
         "prompt_tokens": u.prompt_token_count,
         "prompt_tokens_by_modality": by_modality,
@@ -144,13 +154,17 @@ def _log_usage(model: str, response) -> None:
     })
 
 
-async def extract(contents: list) -> ExtractionOutput:
-    """Send the file content to Gemini; return the validated extraction (+ model used) or raise ModelError."""
-    deadline = time.monotonic() + TOTAL_BUDGET_S
+async def generate(contents: list, *, deadline: float, system_prompt: str | None = None,
+                   schema: type | None = None, purpose: str = "extraction"):
+    """
+    One structured Gemini call with the shared retry + fallback logic, inside `deadline`
+    (a time.monotonic() value). Returns (response, model used) or raises ModelError.
+    """
     model = settings.GEMINI_MODEL
     try:
         try:
-            response = await _generate_with_retries(model, contents, deadline)
+            response = await _generate_with_retries(model, contents, deadline,
+                                                    system_prompt, schema)
         except genai_errors.APIError as exc:
             fallback = settings.GEMINI_FALLBACK_MODEL
             if exc.code != 503 or not fallback or fallback == model:
@@ -158,7 +172,8 @@ async def extract(contents: list) -> ExtractionOutput:
             logger.warning("Main model overloaded after retries, using fallback model",
                            extra={"model": model, "fallback_model": fallback})
             model = fallback
-            response = await _generate_with_retries(model, contents, deadline)
+            response = await _generate_with_retries(model, contents, deadline,
+                                                    system_prompt, schema)
     except genai_errors.APIError as exc:
         raise ModelError(f"Gemini API error {exc.code} ({model}): {exc.message}") from exc
     except ModelError:
@@ -166,12 +181,18 @@ async def extract(contents: list) -> ExtractionOutput:
     except Exception as exc:  # network errors, client timeouts
         raise ModelError(f"Gemini request failed ({model}): {type(exc).__name__}: {exc}") from exc
 
-    _log_usage(model, response)
+    _log_usage(model, response, purpose)
 
     if not response.text:
         reason = response.candidates[0].finish_reason if response.candidates else None
         raise ModelError(f"Gemini returned an empty response ({model}, finish_reason={reason})")
+    return response, model
 
+
+async def extract(contents: list) -> ExtractionOutput:
+    """Send the file content to Gemini; return the validated extraction (+ model used) or raise ModelError."""
+    deadline = time.monotonic() + TOTAL_BUDGET_S
+    response, model = await generate(contents, deadline=deadline)
     try:
         result = ExtractionResult.model_validate_json(response.text)
     except ValidationError as exc:
@@ -179,4 +200,4 @@ async def extract(contents: list) -> ExtractionOutput:
             f"Gemini output ({model}) does not match the extraction schema: "
             f"{exc.error_count()} error(s): {str(exc)[:500]}"
         ) from exc
-    return ExtractionOutput(result=result, model=model)
+    return ExtractionOutput(result=result, model=model, deadline=deadline)

@@ -40,8 +40,8 @@ def test_success_stores_extraction_and_checks():
     assert d.status == "extracted" and d.extracted_at is not None
     row = repo.extractions[0]
     assert row.raw_json == result.to_storage()
-    assert row.checks_json["rules_version"] == "2"
-    assert row.checks_json["prompt_version"] == service.gemini_extractor.PROMPT_VERSION == "3"
+    assert row.checks_json["rules_version"] == "3"
+    assert row.checks_json["prompt_version"] == service.gemini_extractor.PROMPT_VERSION == "6"
     assert row.checks_json["model"] == "test-model"
 
 
