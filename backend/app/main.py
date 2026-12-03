@@ -13,10 +13,12 @@ Responsibilities:
 
 import time
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import configure_logging, get_logger
 
@@ -25,12 +27,27 @@ configure_logging()
 logger = get_logger(__name__)
 
 from app.api.v1.router import router as v1_router  # noqa: E402  (import after logging)
+from app.core.errors import AppError, app_error_handler, http_exception_handler  # noqa: E402
+from app.services.extraction.service import sweep_stale_uploads  # noqa: E402
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Module 1: background extractions don't survive a restart; fail the stuck ones.
+    await sweep_stale_uploads()
+    yield
+
 
 app = FastAPI(
     title="C2P API",
     version="0.1.0",
     description="Computer-Aided Process Planning – Module 0 scaffold",
+    lifespan=lifespan,
 )
+
+# ── Standard error envelope for AppError (400/404/409/413) and framework errors ─
+app.add_exception_handler(AppError, app_error_handler)
+app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(v1_router)
