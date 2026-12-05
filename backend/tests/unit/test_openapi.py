@@ -46,3 +46,10 @@ def test_every_ref_resolves():
     names = set(full["components"]["schemas"])
     refs = [part.split('"')[0] for part in json.dumps(full).split("#/components/schemas/")[1:]]
     assert set(refs) <= names
+
+
+def test_status_phrases_do_not_depend_on_python_version():
+    descriptions = {r["description"] for path in spec()["paths"].values()
+                    for op in path.values() for r in op["responses"].values()}
+    assert "Unprocessable Content" in descriptions
+    assert not descriptions & {"Unprocessable Entity", "Request Entity Too Large"}
