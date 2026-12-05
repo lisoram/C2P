@@ -9,6 +9,8 @@
  * rather than crashing the page.
  */
 
+import Link from "next/link";
+
 import ServiceStatus from "@/components/ServiceStatus";
 import { fetchHealth, type ServiceStatuses } from "@/lib/api";
 
@@ -32,7 +34,7 @@ export default async function HomePage() {
   const overallOk = !fetchFailed && data?.status === "ok";
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
+    <main className="flex items-center justify-center p-6">
       <div className="w-full max-w-md space-y-6">
         {/* Header */}
         <div className="text-center">
@@ -73,6 +75,13 @@ export default async function HomePage() {
             />
           ))}
         </div>
+
+        <Link
+          href="/upload"
+          className="block rounded-xl bg-slate-900 p-3 text-center text-sm font-medium text-white hover:bg-slate-700"
+        >
+          Upload and verify a drawing →
+        </Link>
 
         {/* Footer */}
         <p className="text-center text-xs text-slate-400">
