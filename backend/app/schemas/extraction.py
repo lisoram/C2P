@@ -227,6 +227,12 @@ class ExtractionResult(_Item):
         return self.model_dump(mode="json", exclude_none=True)
 
 
+# The top-level keys that hold lists of items (everything except p1_check), in schema order.
+LIST_SECTIONS: tuple[str, ...] = tuple(
+    name for name in ExtractionResult.model_fields if name != "p1_check"
+)
+
+
 # ── GD&T re-check (separate small schema, not part of ExtractionResult) ──────
 class FrameSymbolRead(BaseModel):
     frame_id: str

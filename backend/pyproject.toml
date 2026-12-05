@@ -41,6 +41,10 @@ dependencies = [
     # Module 1 – GD&T re-check: crop drawing images, render PDF pages (approved 1 Dec 2026)
     "pillow==13.0.0",             # MIT-CMU
     "pypdfium2==5.15.2",          # BSD-3 / Apache-2.0 (bundles PDFium); not AGPL
+
+    # Module 2 – verification (approved 3 Dec 2026)
+    "jsonpatch>=1.48",            # RFC 6902 edits to the draft
+    "langgraph>=1.2.25",          # bot graph (pulls in langchain-core)
 ]
 
 [project.optional-dependencies]
@@ -61,6 +65,10 @@ packages = ["app"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = [
+    "live_qdrant: needs a running Qdrant (set RUN_LIVE_QDRANT=1)",
+    "live_postgres: needs a running Postgres (set RUN_LIVE_POSTGRES=1, and LIVE_POSTGRES_PORT)",
+]
 
 [tool.ruff]
 line-length = 100

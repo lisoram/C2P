@@ -13,6 +13,7 @@ from pathlib import PurePath
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile, status
 
+from app.api.v1.errors import error_responses
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.logging import get_logger
@@ -35,7 +36,7 @@ async def _get_drawing_or_404(drawing_id: uuid.UUID, repo: DrawingRepository):
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED, response_model=DrawingOut,
-             summary="Upload a drawing and start extraction")
+             responses=error_responses(400, 413), summary="Upload a drawing and start extraction")
 async def upload_drawing(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
@@ -72,7 +73,8 @@ async def upload_drawing(
     return DrawingOut.from_orm_drawing(drawing)
 
 
-@router.get("/{drawing_id}", response_model=DrawingOut, summary="Drawing metadata and status")
+@router.get("/{drawing_id}", response_model=DrawingOut, responses=error_responses(404),
+            summary="Drawing metadata and status")
 async def get_drawing(
     drawing_id: uuid.UUID,
     repo: DrawingRepository = Depends(get_drawing_repository),
@@ -81,6 +83,7 @@ async def get_drawing(
 
 
 @router.get("/{drawing_id}/extraction", response_model=ExtractionOut,
+            responses=error_responses(404, 409),
             summary="Raw extraction result (200 only when it exists)")
 async def get_extraction(
     drawing_id: uuid.UUID,

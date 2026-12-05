@@ -15,7 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.core.config import settings  # noqa: E402
 from app.core.db import Base  # noqa: E402
-import app.models.drawing  # noqa: E402, F401  — register model with Base.metadata
+import app.models.drawing  # noqa: E402, F401  — register models with Base.metadata
+import app.models.verification  # noqa: E402, F401
 
 config = context.config
 

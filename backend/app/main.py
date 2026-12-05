@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -27,7 +28,9 @@ configure_logging()
 logger = get_logger(__name__)
 
 from app.api.v1.router import router as v1_router  # noqa: E402  (import after logging)
+from app.core.config import settings  # noqa: E402
 from app.core.errors import AppError, app_error_handler, http_exception_handler  # noqa: E402
+from app.openapi import install_openapi  # noqa: E402
 from app.services.extraction.service import sweep_stale_uploads  # noqa: E402
 
 
@@ -49,8 +52,18 @@ app = FastAPI(
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 
+# ── CORS: the browser UI runs on another origin. Exact origins only (config) ───
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_methods=["GET", "POST", "PATCH"],
+    allow_headers=["Content-Type"],
+    expose_headers=["X-Request-Id"],
+)
+
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(v1_router)
+install_openapi(app)
 
 
 # ── Request logging middleware ────────────────────────────────────────────────

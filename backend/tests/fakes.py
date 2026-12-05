@@ -1,6 +1,8 @@
-"""In-memory stand-ins for Postgres (DrawingRepository) and GridFS (FileStorage)."""
+"""In-memory stand-ins for Postgres, GridFS and the knowledge base."""
 
+import copy
 import uuid
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -77,6 +79,92 @@ class FakeStorage:
 
     async def delete(self, file_id):
         self.files.pop(file_id, None)
+
+
+class _FakeLock:
+    def __init__(self, repo, row):
+        self.repo, self.row = repo, row
+
+    async def confirm(self, *, verified_by, verified_at):
+        self.row.status, self.row.verified_by = "confirmed", verified_by
+        self.row.verified_at = self.row.updated_at = verified_at
+        self.repo.drawings.drawings[self.row.drawing_id].status = "verified"
+
+
+class FakeVerificationRepo:
+    """Rows are copied on the way in and out, so only repository calls change state."""
+
+    def __init__(self, drawings: FakeRepo):
+        self.drawings = drawings
+        self.rows: dict[uuid.UUID, SimpleNamespace] = {}  # by drawing_id
+        self.writes = 0
+
+    async def get_by_drawing(self, drawing_id):
+        return copy.deepcopy(self.rows.get(drawing_id))
+
+    async def create_if_absent(self, *, drawing_id, extraction_id, verified_json, status):
+        if drawing_id not in self.rows:
+            now = now_ist()
+            self.writes += 1
+            self.rows[drawing_id] = SimpleNamespace(
+                id=uuid.uuid4(), drawing_id=drawing_id, extraction_id=extraction_id,
+                verified_json=copy.deepcopy(verified_json), revision=1, status=status,
+                verified_by=None, verified_at=None, created_at=now, updated_at=now)
+        return await self.get_by_drawing(drawing_id)
+
+    async def update_draft(self, verification_id, *, expected_revision, verified_json, status):
+        row = self._by_id(verification_id)
+        if row.revision != expected_revision or row.status == "confirmed":
+            return None
+        self.writes += 1
+        row.verified_json, row.status = copy.deepcopy(verified_json), status
+        row.revision, row.updated_at = expected_revision + 1, now_ist()
+        return copy.deepcopy(row)
+
+    async def set_status(self, verification_id, revision, status):
+        row = self._by_id(verification_id)
+        if row.revision == revision and row.status != "confirmed":
+            row.status = status
+
+    @asynccontextmanager
+    async def locked(self, verification_id):
+        row = self._by_id(verification_id)
+        working = copy.deepcopy(row)
+        drawing = self.drawings.drawings[row.drawing_id]
+        status_before = drawing.status
+        try:
+            yield _FakeLock(self, working)
+        except BaseException:
+            drawing.status = status_before  # rollback
+            raise
+        self.rows[row.drawing_id] = working
+
+    def _by_id(self, verification_id):
+        return next(r for r in self.rows.values() if r.id == verification_id)
+
+
+class FakeKnowledgeBase:
+    def __init__(self):
+        self.points: dict[uuid.UUID, dict] = {}
+        self.calls = 0
+        self.error: Exception | None = None
+
+    async def upsert_verified(self, **point):
+        self.calls += 1
+        if self.error:
+            raise self.error
+        self.points[point["verification_id"]] = copy.deepcopy(point)
+
+
+def add_extracted(repo: FakeRepo, raw_json: dict | None = None) -> SimpleNamespace:
+    """A drawing with a stored extraction, ready to be verified."""
+    drawing = repo.add(status="extracted", extracted_at=now_ist())
+    repo.extractions.append(SimpleNamespace(
+        id=uuid.uuid4(), drawing_id=drawing.id,
+        raw_json=sample_extraction() if raw_json is None else raw_json,
+        checks_json={"rules_version": "3", "priorities": {}, "flags": [], "excluded_items": []},
+        extracted_at=drawing.extracted_at))
+    return drawing
 
 
 def sample_extraction() -> dict:
