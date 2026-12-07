@@ -76,3 +76,57 @@ def test_cors_origins(monkeypatch):
         monkeypatch.setenv("CORS_ORIGINS", wildcard)
         with pytest.raises(ValidationError):
             Settings(_env_file=None)
+
+
+# ── P1 checks re-run on the draft ────────────────────────────────────────────
+def codes(doc, blocking_only=True):
+    found = gate.blocking_checks(doc) if blocking_only else gate.review_checks(doc)
+    return sorted(c.code for c in found)
+
+
+def test_clean_draft_has_no_checks():
+    assert gate.review_checks(sample_extraction()) == []
+
+
+def test_missing_p1_data_blocks_even_with_required_sections_filled():
+    doc = sample_extraction()
+    doc["material"][0]["grade"] = "STEEL"           # family word only
+    doc["threads"][0].pop("pitch", None)
+    doc["metadata"] = []                            # no units
+    assert gate.missing_fields(doc, REQUIRED) == []
+    assert codes(doc) == ["MATERIAL_GRADE_MISSING", "THREAD_PITCH_ASSUMED", "UNITS_ASSUMED_MM"]
+    assert gate.draft_status(doc, REQUIRED) == "blocked_missing_fields"
+
+
+def test_fixing_the_draft_clears_the_check():
+    doc = sample_extraction()
+    doc["material"][0]["grade"] = None
+    assert codes(doc) == ["MATERIAL_GRADE_MISSING"]
+    doc["material"][0]["grade"] = "C45"
+    assert codes(doc) == [] and gate.draft_status(doc, REQUIRED) == "pending"
+
+
+def test_heat_treatment_question_answered_by_supply_condition():
+    doc = sample_extraction()
+    doc["material"] = doc["material"][:1]           # steel, no heat treatment
+    assert codes(doc) == ["HEAT_TREATMENT_UNCONFIRMED"]
+    doc["material"][0]["condition"] = "as rolled, not heat treated"
+    assert codes(doc) == []
+
+
+def test_unreadable_category_resolved_once_the_section_has_data():
+    doc = sample_extraction()
+    doc["p1_check"]["gdt"] = "unreadable"
+    doc["gdt"] = []
+    assert codes(doc) == ["CATEGORY_UNREADABLE"]
+    doc["gdt"] = [{"id": "g9", "kind": "datum", "datum_label": "A", "raw_text": "A",
+                   "source": "drawing_area"}]
+    assert codes(doc) == []
+
+
+def test_possible_misreads_are_warnings_not_blockers():
+    doc = sample_extraction()
+    doc["threads"][0]["nominal_diameter"] = 12      # text says another size
+    found = gate.review_checks(doc)
+    assert [c.code for c in found] == ["THREAD_PARSE_MISMATCH"]
+    assert found[0].blocking is False and gate.blocking_checks(doc) == []

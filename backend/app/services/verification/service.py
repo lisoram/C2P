@@ -1,9 +1,13 @@
 """
 The verification rules: who may be verified, editing, the bot, and confirming.
 
-A drawing can be verified when it is 'extracted'; once confirmed it is 'verified'
-and its verification stays readable (and frozen). The bot never writes: it only
-returns a proposal, which the client applies through the same PATCH as manual edits.
+A drawing can be verified when it is 'extracted'; once confirmed it is 'verified'.
+Confirming needs the required sections AND no missing P1 data (gate.py). Each
+confirm stores a numbered version. A confirmed verification can be reopened for
+editing: the drawing stays 'verified' and the latest version stays valid (also in
+the knowledge base) until the next confirm, which stores version n+1, or a discard,
+which goes back to version n. The bot never writes: it only returns a proposal,
+which the client applies through the same PATCH as manual edits.
 """
 
 import uuid
@@ -14,7 +18,15 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.core.timeutils import now_ist, to_ist
-from app.schemas.verification import BotRequest, BotResponse, PatchRequest, VerificationOut
+from app.schemas.verification import (
+    BotRequest,
+    BotResponse,
+    PatchRequest,
+    VerificationOut,
+    VerifiedDrawing,
+    VersionOut,
+    VersionSummary,
+)
 from app.services.drawing_repository import DrawingRepository
 from app.services.extraction.errors import ModelError
 from app.services.extraction.service import expire_if_stale
@@ -33,14 +45,17 @@ def to_out(row) -> VerificationOut:
     """Response for a row. Gate results are computed here, never by the client."""
     confirmed = row.status == "confirmed"
     missing = [] if confirmed else gate.missing_fields(row.verified_json, settings.REQUIRED_FIELDS)
+    review = gate.review_checks(row.verified_json)
+    blocked = bool(missing) or any(c.blocking for c in review)
     status = row.status
     if not confirmed:
-        status = "blocked_missing_fields" if missing else "pending"
+        status = "blocked_missing_fields" if blocked else "pending"
     return VerificationOut(
         verification_id=row.id, drawing_id=row.drawing_id, extraction_id=row.extraction_id,
         status=status, revision=row.revision, verified_json=row.verified_json,
-        missing_fields=missing, can_confirm=not confirmed and not missing,
-        warnings=gate.dangling_references(row.verified_json),
+        missing_fields=missing, can_confirm=not confirmed and not blocked,
+        warnings=gate.dangling_references(row.verified_json), checks=review,
+        confirmed_version=getattr(row, "confirmed_version", None),
         verified_by=row.verified_by, verified_at=row.verified_at,
         created_at=row.created_at, updated_at=row.updated_at,
     )
@@ -168,12 +183,19 @@ class VerificationService:
                     raise AppError(409, "MISSING_REQUIRED_FIELDS",
                                    f"Required data is missing: {', '.join(missing)}",
                                    {"missing_fields": missing})
+                blocking = gate.blocking_checks(row.verified_json)
+                if blocking:
+                    raise AppError(409, "P1_DATA_MISSING",
+                                   f"{len(blocking)} P1 problem(s) must be fixed before "
+                                   "confirming",
+                                   {"checks": [c.model_dump() for c in blocking]})
                 verified_at = now_ist()
+                version = (getattr(row, "confirmed_version", None) or 0) + 1
                 # Knowledge base first: if it fails, the transaction rolls back.
                 await knowledge_base.upsert_verified(
                     verification_id=row.id, drawing_id=drawing.id, file_name=drawing.file_name,
                     file_type=drawing.file_type, verified_at=to_ist(verified_at).isoformat(),
-                    verified_json=row.verified_json)
+                    verified_json=row.verified_json, version=version)
                 await lock.confirm(verified_by=ANONYMOUS, verified_at=verified_at)
         except KnowledgeBaseError as exc:
             logger.error("Confirm failed: knowledge base unavailable",
@@ -181,5 +203,76 @@ class VerificationService:
             raise AppError(503, "KNOWLEDGE_BASE_UNAVAILABLE",
                            "The knowledge base is unavailable, please try again") from exc
         logger.info("Verification confirmed", extra={
-            "drawing_id": str(drawing_id), "verification_id": str(row.id)})
+            "drawing_id": str(drawing_id), "verification_id": str(row.id),
+            "version": row.confirmed_version})
         return to_out(row)
+
+    # ── after confirmation: edit again, versions, list ───────────────────────
+    async def _existing(self, drawing_id: uuid.UUID):
+        row = await self.verifications.get_by_drawing((await self._drawing(drawing_id)).id)
+        if row is None:
+            raise AppError(409, "VERIFICATION_NOT_CONFIRMED",
+                           "This drawing has not been confirmed yet", {})
+        return row
+
+    async def reopen(self, drawing_id: uuid.UUID, expected_revision: int | None) -> VerificationOut:
+        """Make a confirmed verification editable again. The latest version stays valid."""
+        row = await self._existing(drawing_id)
+        if row.status != "confirmed":
+            raise AppError(409, "VERIFICATION_NOT_CONFIRMED",
+                           "Only a confirmed verification can be reopened; this one is "
+                           "already editable", {"current": to_out(row).model_dump(mode="json")})
+        updated = await self.verifications.reopen(
+            row.id, status=gate.draft_status(row.verified_json, settings.REQUIRED_FIELDS),
+            expected_revision=expected_revision)
+        if updated is None:
+            current = await self.verifications.get_by_drawing(drawing_id)
+            raise _stale(current, expected_revision or row.revision)
+        logger.info("Verification reopened for editing", extra={
+            "drawing_id": str(drawing_id), "confirmed_version": updated.confirmed_version})
+        return to_out(updated)
+
+    async def discard(self, drawing_id: uuid.UUID, expected_revision: int | None) -> VerificationOut:
+        """Throw away the edits of a reopened verification: back to its latest version."""
+        row = await self._existing(drawing_id)
+        if row.status == "confirmed" or not getattr(row, "confirmed_version", None):
+            raise AppError(409, "NOTHING_TO_DISCARD",
+                           "Only edits made after reopening a confirmed verification can be "
+                           "discarded", {"status": row.status})
+        async with self.verifications.locked(row.id) as lock:
+            row = lock.row
+            if row.status == "confirmed":
+                return to_out(row)
+            if expected_revision is not None and row.revision != expected_revision:
+                raise _stale(row, expected_revision)
+            await lock.discard()
+        logger.info("Reopened verification discarded", extra={
+            "drawing_id": str(drawing_id), "confirmed_version": row.confirmed_version})
+        return to_out(row)
+
+    async def versions(self, drawing_id: uuid.UUID) -> list[VersionSummary]:
+        row = await self._existing(drawing_id)
+        return [VersionSummary(version=v.version, verified_by=v.verified_by,
+                               verified_at=v.verified_at)
+                for v in await self.verifications.list_versions(row.id)]
+
+    async def version(self, drawing_id: uuid.UUID, version: int) -> VersionOut:
+        row = await self._existing(drawing_id)
+        found = await self.verifications.get_version(row.id, version)
+        if found is None:
+            raise AppError(404, "VERSION_NOT_FOUND", f"There is no version {version}",
+                           {"version": version, "latest": getattr(row, "confirmed_version", None)})
+        return VersionOut(version=found.version, verified_by=found.verified_by,
+                          verified_at=found.verified_at, verified_json=found.verified_json)
+
+    async def list_all(self) -> list[VerifiedDrawing]:
+        out = []
+        for row, drawing in await self.verifications.list_with_drawings():
+            state = to_out(row)
+            out.append(VerifiedDrawing(
+                drawing_id=drawing.id, verification_id=row.id, file_name=drawing.file_name,
+                file_type=drawing.file_type, status=state.status,
+                editing=state.status != "confirmed" and bool(state.confirmed_version),
+                confirmed_version=state.confirmed_version, verified_at=row.verified_at,
+                updated_at=row.updated_at))
+        return out

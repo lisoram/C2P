@@ -266,3 +266,89 @@ def test_cors_allows_only_configured_origins(env):
     other = env.client.options("/api/v1/upload-config",
                                headers={**headers, "Origin": "http://evil.test"})
     assert "access-control-allow-origin" not in other.headers
+
+
+# ── P1 gate on confirm ───────────────────────────────────────────────────────
+def test_missing_p1_data_blocks_confirm_until_fixed(env):
+    doc = sample_extraction()
+    doc["material"][0]["grade"] = "STEEL"
+    drawing = add_extracted(env.drawings, doc)
+    state = env.client.get(env.url(drawing)).json()
+    assert state["status"] == "blocked_missing_fields" and state["can_confirm"] is False
+    assert state["missing_fields"] == []
+    assert [(c["code"], c["item_id"], c["blocking"]) for c in state["checks"]] == [
+        ("MATERIAL_GRADE_MISSING", "m1", True)]
+
+    details = envelope(env.client.post(env.url(drawing, "/confirm")), 409, "P1_DATA_MISSING")
+    assert [c["code"] for c in details["checks"]] == ["MATERIAL_GRADE_MISSING"]
+    assert env.kb.calls == 0
+
+    fixed = env.client.patch(env.url(drawing), json=replace("/material/0/grade", "C45")).json()
+    assert fixed["checks"] == [] and fixed["can_confirm"] is True
+    assert fixed["status"] == "pending"
+    assert env.client.post(env.url(drawing, "/confirm")).status_code == 200
+
+
+# ── Editing after confirmation ───────────────────────────────────────────────
+def confirmed(env):
+    drawing = add_extracted(env.drawings)
+    body = env.client.post(env.url(drawing, "/confirm")).json()
+    assert body["status"] == "confirmed" and body["confirmed_version"] == 1
+    return drawing, body
+
+
+def test_reopen_edit_and_confirm_stores_version_2(env):
+    drawing, first = confirmed(env)
+    reopened = env.client.post(env.url(drawing, "/reopen"),
+                               json={"expected_revision": first["revision"]}).json()
+    assert reopened["status"] == "pending" and reopened["confirmed_version"] == 1
+    assert reopened["revision"] == first["revision"] + 1
+    assert env.drawings.drawings[drawing.id].status == "verified"   # v1 stays valid
+
+    edited = env.client.patch(env.url(drawing), json=replace(
+        "/dimensions/0/value", 26, reopened["revision"])).json()
+    again = env.client.post(env.url(drawing, "/confirm"),
+                            json={"expected_revision": edited["revision"]}).json()
+    assert again["status"] == "confirmed" and again["confirmed_version"] == 2
+    point = env.kb.points[uuid.UUID(again["verification_id"])]
+    assert point["version"] == 2 and point["verified_json"]["dimensions"][0]["value"] == 26
+
+    versions = env.client.get(env.url(drawing, "/versions")).json()
+    assert [v["version"] for v in versions] == [2, 1]
+    v1 = env.client.get(env.url(drawing, "/versions/1")).json()
+    assert v1["verified_json"] == sample_extraction()
+    envelope(env.client.get(env.url(drawing, "/versions/3")), 404, "VERSION_NOT_FOUND")
+
+
+def test_discard_goes_back_to_the_latest_version(env):
+    drawing, first = confirmed(env)
+    reopened = env.client.post(env.url(drawing, "/reopen")).json()
+    env.client.patch(env.url(drawing), json=replace("/dimensions/0/value", 99, reopened["revision"]))
+    back = env.client.post(env.url(drawing, "/discard")).json()
+    assert back["status"] == "confirmed" and back["confirmed_version"] == 1
+    assert back["verified_json"] == sample_extraction()
+    assert back["verified_at"] == first["verified_at"]
+    assert env.kb.calls == 1                                          # knowledge base untouched
+
+
+def test_reopen_and_discard_refused_in_the_wrong_state(env):
+    drawing = add_extracted(env.drawings)
+    env.client.get(env.url(drawing))
+    envelope(env.client.post(env.url(drawing, "/reopen")), 409, "VERIFICATION_NOT_CONFIRMED")
+    envelope(env.client.post(env.url(drawing, "/discard")), 409, "NOTHING_TO_DISCARD")
+    drawing2, body = confirmed(env)
+    envelope(env.client.post(env.url(drawing2, "/discard")), 409, "NOTHING_TO_DISCARD")
+    envelope(env.client.post(env.url(drawing2, "/reopen"), json={"expected_revision": 99}),
+             409, "STALE_REVISION")
+
+
+def test_list_verifications_marks_reopened_ones(env):
+    in_review = add_extracted(env.drawings)
+    env.client.get(env.url(in_review))
+    drawing, _ = confirmed(env)
+    env.client.post(env.url(drawing, "/reopen"))
+    rows = {r["drawing_id"]: r for r in env.client.get("/api/v1/verifications").json()}
+    assert rows[str(drawing.id)]["editing"] is True
+    assert rows[str(drawing.id)]["confirmed_version"] == 1
+    assert rows[str(in_review.id)]["editing"] is False
+    assert rows[str(in_review.id)]["confirmed_version"] is None

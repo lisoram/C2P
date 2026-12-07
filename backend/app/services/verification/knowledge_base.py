@@ -2,7 +2,8 @@
 The knowledge base: verified drawings as vectors in Qdrant.
 
 One point per verification, with point id = verification id, so a retried confirm
-overwrites instead of duplicating.
+overwrites instead of duplicating, and confirming an edited version replaces the
+previous version's point (the payload's `version` says which one is stored).
 
 gemini-embedding-2 has no task_type field; the task is written into the text:
   stored document:  "title: {file name} | text: {content}"
@@ -49,7 +50,7 @@ class KnowledgeBase:
 
     async def upsert_verified(
         self, *, verification_id: uuid.UUID, drawing_id: uuid.UUID, file_name: str,
-        file_type: str, verified_at: str, verified_json: dict,
+        file_type: str, verified_at: str, verified_json: dict, version: int = 1,
     ) -> None:
         try:
             text = f"title: {file_name} | text: {to_embedding_text(verified_json)}"
@@ -69,6 +70,7 @@ class KnowledgeBase:
                         "file_name": file_name,
                         "file_type": file_type,
                         "verified_at": verified_at,
+                        "version": version,
                         "embedding_model": settings.GEMINI_EMBEDDING_MODEL,
                         "embedding_dims": settings.QDRANT_VECTOR_SIZE,
                         "verified_json": verified_json,

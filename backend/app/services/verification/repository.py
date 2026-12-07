@@ -5,8 +5,9 @@ Concurrency:
 - create_if_absent: two first GETs at once still give one row (UNIQUE drawing_id).
 - update_draft: the revision is compared inside the UPDATE, so there is no
   last-write-wins; a confirmed row never changes.
-- locked: confirm holds a row lock while it writes to the knowledge base, so no
-  edit or second confirm can slip in between.
+- locked: confirm (and discard) hold a row lock while they write, so no edit or
+  second confirm can slip in between.
+- reopen: only a confirmed row can be reopened, checked inside the UPDATE.
 """
 
 import uuid
@@ -19,7 +20,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.core.db import AsyncSessionLocal
 from app.core.timeutils import now_ist
 from app.models.drawing import Drawing
-from app.models.verification import Verification
+from app.models.verification import Verification, VerificationVersion
 
 
 class _LockedVerification:
@@ -27,14 +28,38 @@ class _LockedVerification:
         self._session = session
         self.row = row
 
-    async def confirm(self, *, verified_by: str, verified_at: datetime) -> None:
-        """Freeze the verification and mark the drawing 'verified' (same transaction)."""
+    async def confirm(self, *, verified_by: str, verified_at: datetime) -> int:
+        """
+        Freeze the verification, store it as the next version and mark the drawing
+        'verified' (same transaction). Returns the new version number.
+        """
+        version = (self.row.confirmed_version or 0) + 1
+        self._session.add(VerificationVersion(
+            id=uuid.uuid4(), verification_id=self.row.id, version=version,
+            verified_json=self.row.verified_json, verified_by=verified_by,
+            verified_at=verified_at))
+        self.row.confirmed_version = version
         self.row.status = "confirmed"
         self.row.verified_by = verified_by
         self.row.verified_at = verified_at
         self.row.updated_at = verified_at
         await self._session.execute(
             update(Drawing).where(Drawing.id == self.row.drawing_id).values(status="verified"))
+        await self._session.flush()
+        return version
+
+    async def discard(self) -> None:
+        """Drop the reopened draft: back to the latest confirmed version, unchanged."""
+        result = await self._session.execute(
+            select(VerificationVersion).where(
+                VerificationVersion.verification_id == self.row.id,
+                VerificationVersion.version == self.row.confirmed_version))
+        latest = result.scalar_one()
+        self.row.verified_json = latest.verified_json
+        self.row.verified_by, self.row.verified_at = latest.verified_by, latest.verified_at
+        self.row.status = "confirmed"
+        self.row.revision += 1
+        self.row.updated_at = now_ist()
         await self._session.flush()
 
 
@@ -87,6 +112,49 @@ class VerificationRepository:
                            Verification.revision == revision,
                            Verification.status != "confirmed")
                     .values(status=status))
+
+    async def reopen(
+        self, verification_id: uuid.UUID, *, status: str, expected_revision: int | None,
+    ) -> Verification | None:
+        """Confirmed -> editable draft. None if not confirmed or the revision moved on."""
+        conditions = [Verification.id == verification_id, Verification.status == "confirmed"]
+        if expected_revision is not None:
+            conditions.append(Verification.revision == expected_revision)
+        async with AsyncSessionLocal() as session:
+            async with session.begin():
+                result = await session.execute(
+                    update(Verification).where(*conditions)
+                    .values(status=status, revision=Verification.revision + 1,
+                            updated_at=now_ist())
+                    .returning(Verification))
+                return result.scalar_one_or_none()
+
+    async def list_versions(self, verification_id: uuid.UUID) -> list[VerificationVersion]:
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(VerificationVersion)
+                .where(VerificationVersion.verification_id == verification_id)
+                .order_by(VerificationVersion.version.desc()))
+            return list(result.scalars())
+
+    async def get_version(
+        self, verification_id: uuid.UUID, version: int,
+    ) -> VerificationVersion | None:
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(VerificationVersion).where(
+                    VerificationVersion.verification_id == verification_id,
+                    VerificationVersion.version == version))
+            return result.scalar_one_or_none()
+
+    async def list_with_drawings(self) -> list[tuple[Verification, Drawing]]:
+        """Every verification with its drawing, most recently changed first."""
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(Verification, Drawing)
+                .join(Drawing, Drawing.id == Verification.drawing_id)
+                .order_by(Verification.updated_at.desc()))
+            return [(v, d) for v, d in result.all()]
 
     @asynccontextmanager
     async def locked(self, verification_id: uuid.UUID):

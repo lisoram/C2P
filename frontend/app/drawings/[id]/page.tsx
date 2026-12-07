@@ -2,8 +2,12 @@
 
 /**
  * Verify one drawing: review the extracted data, correct it by hand or with the
- * assistant, then confirm. Confirming freezes the data and adds it to the
- * knowledge base.
+ * assistant, then confirm. Confirming needs every P1 problem fixed; it stores a
+ * numbered version and adds the data to the knowledge base.
+ *
+ * A confirmed drawing can be edited again ("Edit verified data"): the last
+ * confirmed version stays valid until the edits are confirmed as the next
+ * version, or discarded. Earlier versions can be viewed read-only.
  */
 
 import Link from "next/link";
@@ -16,14 +20,20 @@ import SectionTable from "@/components/verify/SectionTable";
 import {
   ApiError,
   confirmVerification,
+  discardEdits,
   getDrawing,
-  getExtraction,
   getVerification,
+  getVersion,
+  listVersions,
   patchVerification,
-  type CheckFlag,
+  reopenVerification,
   type Drawing,
+  type ExtractionResult,
   type PatchOperation,
+  type ReviewCheck,
   type Verification,
+  type Version,
+  type VersionSummary,
 } from "@/lib/api";
 import { SECTIONS, SECTION_LABELS } from "@/lib/fields";
 
@@ -31,16 +41,23 @@ const POLL_MS = 2500;
 
 type Notice = { tone: "error" | "warn" | "ok"; text: string } | null;
 
+const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("en-IN") : "");
+
 export default function VerifyPage() {
   const { id } = useParams<{ id: string }>();
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [state, setState] = useState<Verification | null>(null);
-  const [flags, setFlags] = useState<CheckFlag[]>([]);
+  const [versions, setVersions] = useState<VersionSummary[]>([]);
+  const [viewing, setViewing] = useState<Version | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
-  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const refreshVersions = useCallback(async (v: Verification) => {
+    setVersions(v.confirmed_version ? await listVersions(id).catch(() => []) : []);
+  }, [id]);
 
   const load = useCallback(async () => {
     try {
@@ -51,14 +68,14 @@ export default function VerifyPage() {
         return;
       }
       if (d.status === "failed") return;
-      const [v, extraction] = await Promise.all([getVerification(id), getExtraction(id)]);
+      const v = await getVerification(id);
       setState(v);
-      setFlags(((extraction.checks_json as { flags?: CheckFlag[] }).flags) ?? []);
+      await refreshVersions(v);
     } catch (err) {
       const e = err as ApiError;
       setLoadError(e.code === "DRAWING_NOT_FOUND" ? "There is no drawing with this ID." : `${e.message} (${e.code})`);
     }
-  }, [id]);
+  }, [id, refreshVersions]);
 
   useEffect(() => {
     load();
@@ -67,14 +84,14 @@ export default function VerifyPage() {
     };
   }, [load]);
 
-  const flagsByItem = useMemo(() => {
-    const map = new Map<string, CheckFlag[]>();
-    for (const f of flags) if (f.item_id) map.set(f.item_id, [...(map.get(f.item_id) ?? []), f]);
+  const checks: ReviewCheck[] = useMemo(() => state?.checks ?? [], [state]);
+  const checksByItem = useMemo(() => {
+    const map = new Map<string, ReviewCheck[]>();
+    for (const c of checks) if (c.item_id) map.set(c.item_id, [...(map.get(c.item_id) ?? []), c]);
     return map;
-  }, [flags]);
-  const drawingFlags = flags.filter((f) => !f.item_id);
+  }, [checks]);
 
-  /** Handle errors shared by PATCH and confirm. Returns a message for the notice. */
+  /** Handle errors shared by every write. Returns a message for the notice. */
   function explain(err: unknown): string {
     const e = err as ApiError;
     if (e.code === "STALE_REVISION" && e.details.current) {
@@ -83,8 +100,18 @@ export default function VerifyPage() {
     }
     if (e.code === "VERIFICATION_ALREADY_CONFIRMED") {
       load();
-      return "This drawing has already been confirmed.";
+      return "This drawing is confirmed. Use “Edit verified data” to change it.";
     }
+    if (e.code === "P1_DATA_MISSING") {
+      const list = (e.details.checks as ReviewCheck[] | undefined) ?? [];
+      return `Fix these first: ${list.map((c) => c.message).join(" · ")}`;
+    }
+    if (e.code === "MISSING_REQUIRED_FIELDS") {
+      const missing = (e.details.missing_fields as string[] | undefined) ?? [];
+      return `Fill these before confirming: ${missing.join(", ")}.`;
+    }
+    if (e.code === "KNOWLEDGE_BASE_UNAVAILABLE")
+      return "The knowledge base (Qdrant or the embedding service) is unavailable. Nothing was confirmed; try again later.";
     const errors = (e.details.errors as { path?: string; problem?: string; msg?: string }[] | undefined) ?? [];
     const detail = errors.slice(0, 3).map((x) => `${x.path ?? ""} ${x.problem ?? x.msg ?? ""}`.trim()).join("; ");
     return `${e.message}${detail ? `: ${detail}` : ""} (${e.code})`;
@@ -94,8 +121,7 @@ export default function VerifyPage() {
     if (!state) return false;
     setNotice(null);
     try {
-      const next = await patchVerification(id, expected ?? state.revision, operations);
-      setState(next);
+      setState(await patchVerification(id, expected ?? state.revision, operations));
       setHighlight(new Set());
       return true;
     } catch (err) {
@@ -104,28 +130,31 @@ export default function VerifyPage() {
     }
   }
 
-  async function confirm() {
-    if (!state) return;
-    if (!window.confirm("Confirm this drawing? The data is frozen and added to the knowledge base.")) return;
-    setConfirming(true);
+  async function act(run: () => Promise<Verification>, ok?: string, question?: string) {
+    if (question && !window.confirm(question)) return;
+    setBusy(true);
     setNotice(null);
     try {
-      const next = await confirmVerification(id, state.revision);
+      const next = await run();
       setState(next);
-      setDrawing((d) => (d ? { ...d, status: "verified" } : d));
-      setNotice({ tone: "ok", text: "Confirmed and added to the knowledge base." });
+      setViewing(null);
+      setHighlight(new Set());
+      if (next.status === "confirmed") setDrawing((d) => (d ? { ...d, status: "verified" } : d));
+      await refreshVersions(next);
+      if (ok) setNotice({ tone: "ok", text: ok });
     } catch (err) {
-      const e = err as ApiError;
-      if (e.code === "MISSING_REQUIRED_FIELDS") {
-        const missing = (e.details.missing_fields as string[] | undefined) ?? [];
-        setNotice({ tone: "error", text: `Fill these before confirming: ${missing.join(", ")}.` });
-      } else if (e.code === "KNOWLEDGE_BASE_UNAVAILABLE") {
-        setNotice({ tone: "error", text: "The knowledge base (Qdrant or the embedding service) is unavailable. Nothing was confirmed; try again later." });
-      } else {
-        setNotice({ tone: "error", text: explain(err) });
-      }
+      setNotice({ tone: "error", text: explain(err) });
     } finally {
-      setConfirming(false);
+      setBusy(false);
+    }
+  }
+
+  async function view(version: number) {
+    try {
+      setViewing(await getVersion(id, version));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setNotice({ tone: "error", text: explain(err) });
     }
   }
 
@@ -146,56 +175,123 @@ export default function VerifyPage() {
   if (!state) return <Shell drawing={drawing}><p className="text-slate-500">Loading the draft…</p></Shell>;
 
   const confirmed = state.status === "confirmed";
-  const draft = state.verified_json;
-  const sections = draft as unknown as Record<string, Record<string, unknown>[]>;
+  const editingVerified = !confirmed && !!state.confirmed_version;
+  const readOnly = confirmed || viewing !== null;
+  const shown: ExtractionResult = (viewing?.verified_json ?? state.verified_json) as ExtractionResult;
+  const sections = shown as unknown as Record<string, Record<string, unknown>[]>;
+  const blocking = checks.filter((c) => c.blocking);
+  const drawingLevel = checks.filter((c) => !c.item_id);
+  const nextVersion = (state.confirmed_version ?? 0) + 1;
 
   return (
     <Shell drawing={drawing} wide>
-      {/* status and confirm */}
+      {/* status and actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-sm">
         <div className="space-y-1 text-sm">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={state.status} />
-            <span className="text-slate-500">revision {state.revision}</span>
+            {state.confirmed_version && (
+              <span className="rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-xs text-green-800">
+                verified version {state.confirmed_version}
+              </span>
+            )}
+            <span className="text-slate-400">revision {state.revision}</span>
           </div>
-          {confirmed ? (
+          {confirmed && (
             <p className="text-green-700">
-              Confirmed{state.verified_by ? ` by ${state.verified_by}` : ""}
-              {state.verified_at ? ` on ${new Date(state.verified_at).toLocaleString("en-IN")}` : ""}. Read-only.
+              Confirmed{state.verified_at ? ` on ${when(state.verified_at)}` : ""}. Read-only.
             </p>
-          ) : state.missing_fields.length > 0 ? (
-            <p className="text-red-700">Required before confirming: {state.missing_fields.join(", ")}</p>
-          ) : (
-            <p className="text-slate-500">All required sections are filled.</p>
+          )}
+          {editingVerified && (
+            <p className="text-amber-800">
+              Editing verified data. Version {state.confirmed_version} stays the valid one until you confirm these
+              changes as version {nextVersion}, or discard them.
+            </p>
+          )}
+          {!confirmed && (state.missing_fields.length > 0 || blocking.length > 0) && (
+            <p className="text-red-700">
+              {blocking.length + state.missing_fields.length} problem(s) to fix before confirming (listed below).
+            </p>
+          )}
+          {!confirmed && state.can_confirm && <p className="text-slate-500">Nothing blocks confirming.</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {confirmed && (
+            <button
+              onClick={() => act(() => reopenVerification(id, state.revision), "You can edit the verified data now.")}
+              disabled={busy}
+              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
+            >
+              ✎ Edit verified data
+            </button>
+          )}
+          {editingVerified && (
+            <button
+              onClick={() => act(() => discardEdits(id, state.revision),
+                `Changes discarded; back to version ${state.confirmed_version}.`,
+                `Discard all changes since version ${state.confirmed_version}?`)}
+              disabled={busy}
+              className="rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+            >
+              Discard changes
+            </button>
+          )}
+          {!confirmed && (
+            <button
+              onClick={() => act(() => confirmVerification(id, state.revision),
+                `Confirmed as version ${nextVersion} and added to the knowledge base.`,
+                editingVerified
+                  ? `Confirm these changes as version ${nextVersion}? It replaces version ${state.confirmed_version} in the knowledge base.`
+                  : "Confirm this drawing? It is stored as version 1 and added to the knowledge base.")}
+              disabled={!state.can_confirm || busy}
+              title={state.can_confirm ? undefined : "Fix the problems listed below first"}
+              className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy ? "Working…" : editingVerified ? `Confirm as version ${nextVersion}` : "Confirm drawing"}
+            </button>
           )}
         </div>
-        {!confirmed && (
-          <button
-            onClick={confirm}
-            disabled={!state.can_confirm || confirming}
-            className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {confirming ? "Confirming…" : "Confirm drawing"}
-          </button>
-        )}
       </div>
 
       {notice && <Box tone={notice.tone}>{notice.text}</Box>}
 
-      {state.warnings.length > 0 && (
+      {viewing && (
         <Box tone="warn">
-          <p className="font-medium">References to check:</p>
+          Viewing version {viewing.version} (confirmed {when(viewing.verified_at)}), read-only.{" "}
+          <button onClick={() => setViewing(null)} className="font-medium underline">Back to the current data</button>
+        </Box>
+      )}
+
+      {!viewing && !confirmed && (state.missing_fields.length > 0 || blocking.length > 0) && (
+        <Box tone="error">
+          <p className="font-medium">Must be fixed before confirming (P1 data missing):</p>
           <ul className="list-disc pl-5">
-            {state.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
+            {state.missing_fields.map((f) => <li key={f}>Section “{f}” is empty.</li>)}
+            {blocking.map((c, i) => (
+              <li key={i}>
+                {c.item_id && <span className="font-mono text-xs">{c.item_id}: </span>}
+                {c.message}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs">Fix them in the tables (or ask the assistant); each fix is re-checked at once.</p>
+        </Box>
+      )}
+
+      {!viewing && drawingLevel.some((c) => !c.blocking) && (
+        <Box tone="warn">
+          <p className="font-medium">Worth checking (does not block confirming):</p>
+          <ul className="list-disc pl-5">
+            {drawingLevel.filter((c) => !c.blocking).map((c, i) => <li key={i}>{c.message}</li>)}
           </ul>
         </Box>
       )}
 
-      {drawingFlags.length > 0 && !confirmed && (
+      {!viewing && state.warnings.length > 0 && (
         <Box tone="warn">
-          <p className="font-medium">Extraction checks (from the original extraction, not re-run after edits):</p>
+          <p className="font-medium">References to check:</p>
           <ul className="list-disc pl-5">
-            {drawingFlags.map((f, i) => <li key={i}>{f.code}: {f.message}</li>)}
+            {state.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
           </ul>
         </Box>
       )}
@@ -214,23 +310,46 @@ export default function VerifyPage() {
               key={s}
               section={s}
               items={sections[s] ?? []}
-              flags={confirmed ? new Map() : flagsByItem}
+              flags={viewing ? new Map() : checksByItem}
               highlight={highlight}
-              readOnly={confirmed}
+              readOnly={readOnly}
               onPatch={(ops) => applyPatch(ops)}
             />
           ))}
-          <P1Check check={draft.p1_check as unknown as Record<string, string>} />
+          <P1Check check={shown.p1_check as unknown as Record<string, string>} />
         </div>
-        <div className="lg:sticky lg:top-4 lg:self-start">
-          <BotPanel
-            drawingId={id}
-            revision={state.revision}
-            draft={draft}
-            readOnly={confirmed}
-            onAccept={(ops, basedOn) => applyPatch(ops, basedOn)}
-            onHighlight={setHighlight}
-          />
+        <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+          {!readOnly && (
+            <BotPanel
+              drawingId={id}
+              revision={state.revision}
+              draft={state.verified_json}
+              readOnly={readOnly}
+              onAccept={(ops, basedOn) => applyPatch(ops, basedOn)}
+              onHighlight={setHighlight}
+            />
+          )}
+          {versions.length > 0 && (
+            <section className="rounded-xl border bg-white p-4 text-sm shadow-sm">
+              <h2 className="mb-2 font-semibold text-slate-900">Verified versions</h2>
+              <ul className="divide-y">
+                {versions.map((v) => (
+                  <li key={v.version} className="flex items-center justify-between py-1.5">
+                    <span>
+                      <span className="font-medium">v{v.version}</span>
+                      {v.version === state.confirmed_version && <span className="ml-1 text-xs text-green-700">(current)</span>}
+                      <span className="ml-2 text-xs text-slate-400">{when(v.verified_at)}</span>
+                    </span>
+                    {viewing?.version === v.version ? (
+                      <button onClick={() => setViewing(null)} className="text-xs text-slate-500 hover:underline">Close</button>
+                    ) : (
+                      <button onClick={() => view(v.version)} className="text-xs text-blue-700 hover:underline">View</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </div>
     </Shell>
@@ -263,7 +382,7 @@ function Shell({ drawing, wide, children }: { drawing?: Drawing; wide?: boolean;
     <main className={`mx-auto space-y-4 p-6 ${wide ? "max-w-7xl" : "max-w-2xl"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link href="/upload" className="text-sm text-blue-700 hover:underline">← Upload</Link>
+          <Link href="/verified" className="text-sm text-blue-700 hover:underline">← Verified drawings</Link>
           <h1 className="text-2xl font-bold text-slate-900">{drawing ? drawing.file_name : "Drawing"}</h1>
           {drawing && <p className="font-mono text-xs text-slate-400">{drawing.drawing_id}</p>}
         </div>

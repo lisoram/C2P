@@ -43,6 +43,22 @@ class DanglingReference(BaseModel):
     message: str
 
 
+class ReviewCheck(BaseModel):
+    """A Module 1 check, re-run on the current draft."""
+
+    code: str
+    priority: str
+    item_id: str | None = None
+    message: str
+    blocking: bool = Field(description="True: P1 data is missing; confirm is refused until fixed")
+
+
+class RevisionRequest(BaseModel):
+    expected_revision: int | None = Field(
+        default=None, description="If given, act only if the draft is still at this revision"
+    )
+
+
 class VerificationOut(BaseModel):
     verification_id: uuid.UUID
     drawing_id: uuid.UUID
@@ -53,6 +69,12 @@ class VerificationOut(BaseModel):
     missing_fields: list[str]
     can_confirm: bool
     warnings: list[DanglingReference]
+    checks: list[ReviewCheck] = Field(
+        description="Module 1 checks on the current draft; blocking ones prevent confirming")
+    confirmed_version: int | None = Field(
+        default=None,
+        description="Latest confirmed version. Set while a verified drawing is being edited "
+                    "again: that version stays the valid one until the next confirm.")
     verified_by: str | None = None
     verified_at: ISTDatetime | None = None
     created_at: ISTDatetime
@@ -83,3 +105,27 @@ class BotClarification(BaseModel):
 
 
 BotResponse = Annotated[BotProposal | BotClarification, Field(discriminator="status")]
+
+
+class VersionSummary(BaseModel):
+    version: int
+    verified_by: str | None = None
+    verified_at: ISTDatetime
+
+
+class VersionOut(VersionSummary):
+    verified_json: dict[str, Any]
+
+
+class VerifiedDrawing(BaseModel):
+    """One row of the verified-drawings list."""
+
+    drawing_id: uuid.UUID
+    verification_id: uuid.UUID
+    file_name: str
+    file_type: str
+    status: VerificationStatus
+    editing: bool = Field(description="Confirmed before and now reopened for editing")
+    confirmed_version: int | None = None
+    verified_at: ISTDatetime | None = None
+    updated_at: ISTDatetime

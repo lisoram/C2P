@@ -86,9 +86,23 @@ class _FakeLock:
         self.repo, self.row = repo, row
 
     async def confirm(self, *, verified_by, verified_at):
+        version = (self.row.confirmed_version or 0) + 1
+        self.repo.versions.setdefault(self.row.id, []).append(SimpleNamespace(
+            version=version, verified_json=copy.deepcopy(self.row.verified_json),
+            verified_by=verified_by, verified_at=verified_at))
+        self.row.confirmed_version = version
         self.row.status, self.row.verified_by = "confirmed", verified_by
         self.row.verified_at = self.row.updated_at = verified_at
         self.repo.drawings.drawings[self.row.drawing_id].status = "verified"
+        return version
+
+    async def discard(self):
+        latest = next(v for v in self.repo.versions[self.row.id]
+                      if v.version == self.row.confirmed_version)
+        self.row.verified_json = copy.deepcopy(latest.verified_json)
+        self.row.verified_by, self.row.verified_at = latest.verified_by, latest.verified_at
+        self.row.status, self.row.revision = "confirmed", self.row.revision + 1
+        self.row.updated_at = now_ist()
 
 
 class FakeVerificationRepo:
@@ -97,6 +111,7 @@ class FakeVerificationRepo:
     def __init__(self, drawings: FakeRepo):
         self.drawings = drawings
         self.rows: dict[uuid.UUID, SimpleNamespace] = {}  # by drawing_id
+        self.versions: dict[uuid.UUID, list[SimpleNamespace]] = {}  # by verification id
         self.writes = 0
 
     async def get_by_drawing(self, drawing_id):
@@ -109,7 +124,8 @@ class FakeVerificationRepo:
             self.rows[drawing_id] = SimpleNamespace(
                 id=uuid.uuid4(), drawing_id=drawing_id, extraction_id=extraction_id,
                 verified_json=copy.deepcopy(verified_json), revision=1, status=status,
-                verified_by=None, verified_at=None, created_at=now, updated_at=now)
+                confirmed_version=None, verified_by=None, verified_at=None,
+                created_at=now, updated_at=now)
         return await self.get_by_drawing(drawing_id)
 
     async def update_draft(self, verification_id, *, expected_revision, verified_json, status):
@@ -125,6 +141,27 @@ class FakeVerificationRepo:
         row = self._by_id(verification_id)
         if row.revision == revision and row.status != "confirmed":
             row.status = status
+
+    async def reopen(self, verification_id, *, status, expected_revision):
+        row = self._by_id(verification_id)
+        if row.status != "confirmed" or (
+                expected_revision is not None and row.revision != expected_revision):
+            return None
+        self.writes += 1
+        row.status, row.revision, row.updated_at = status, row.revision + 1, now_ist()
+        return copy.deepcopy(row)
+
+    async def list_versions(self, verification_id):
+        return copy.deepcopy(sorted(self.versions.get(verification_id, []),
+                                    key=lambda v: -v.version))
+
+    async def get_version(self, verification_id, version):
+        return copy.deepcopy(next((v for v in self.versions.get(verification_id, [])
+                                   if v.version == version), None))
+
+    async def list_with_drawings(self):
+        rows = sorted(self.rows.values(), key=lambda r: r.updated_at, reverse=True)
+        return [(copy.deepcopy(r), self.drawings.drawings[r.drawing_id]) for r in rows]
 
     @asynccontextmanager
     async def locked(self, verification_id):

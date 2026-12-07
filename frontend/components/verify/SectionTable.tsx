@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 
-import type { CheckFlag, PatchOperation } from "@/lib/api";
+import type { PatchOperation, ReviewCheck } from "@/lib/api";
 import { FIELDS, SECTION_LABELS, hasIds, show, type Section } from "@/lib/fields";
 
 import ItemEditor from "./ItemEditor";
@@ -12,7 +12,7 @@ type Item = Record<string, unknown>;
 interface Props {
   section: Section;
   items: Item[];
-  flags: Map<string, CheckFlag[]>;   // by item id, from the extraction checks
+  flags: Map<string, ReviewCheck[]>; // by item id: checks on the current draft
   highlight: Set<string>;            // "section/index" keys to highlight
   readOnly: boolean;
   onPatch: (operations: PatchOperation[]) => Promise<boolean>;
@@ -69,14 +69,15 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
                 const id = withIds ? String(item.id ?? "") : String(index + 1);
                 const itemFlags = withIds ? flags.get(id) ?? [] : [];
                 const lit = highlight.has(`${section}/${index}`);
+                const blocking = itemFlags.some((f) => f.blocking);
                 return (
                   <Fragment key={`${id}-${index}`}>
-                    <tr className={lit ? "bg-yellow-50" : itemFlags.length ? "bg-red-50/40" : undefined}>
+                    <tr className={lit ? "bg-yellow-50" : blocking ? "bg-red-50/60" : itemFlags.length ? "bg-amber-50/60" : undefined}>
                       <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-500">
                         {id}
                         {itemFlags.length > 0 && (
                           <span
-                            className="ml-1 cursor-help text-red-600"
+                            className={`ml-1 cursor-help ${blocking ? "text-red-600" : "text-amber-600"}`}
                             title={itemFlags.map((f) => `${f.code}: ${f.message}`).join("\n")}
                           >
                             ⚑
@@ -104,11 +105,13 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
                       </td>
                     </tr>
                     {itemFlags.length > 0 && (
-                      <tr className="bg-red-50/40">
+                      <tr className={blocking ? "bg-red-50/60" : "bg-amber-50/60"}>
                         <td />
-                        <td colSpan={columns.length + 1} className="px-3 pb-2 text-xs text-red-700">
+                        <td colSpan={columns.length + 1} className="px-3 pb-2 text-xs">
                           {itemFlags.map((f, i) => (
-                            <div key={i}>{f.code}: {f.message}</div>
+                            <div key={i} className={f.blocking ? "text-red-700" : "text-amber-800"}>
+                              {f.blocking ? "Must fix: " : "Check: "}{f.message}
+                            </div>
                           ))}
                         </td>
                       </tr>

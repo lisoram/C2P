@@ -14,7 +14,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="border-b bg-white">
           <nav className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-3 text-sm">
             <Link href="/upload" className="font-bold text-slate-900">C2P</Link>
-            <Link href="/upload" className="text-slate-600 hover:text-slate-900">Upload &amp; verify</Link>
+            <Link href="/upload" className="text-slate-600 hover:text-slate-900">Upload</Link>
+            <Link href="/verified" className="text-slate-600 hover:text-slate-900">Verified drawings</Link>
             <Link href="/" className="text-slate-600 hover:text-slate-900">System status</Link>
           </nav>
         </header>

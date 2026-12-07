@@ -5,6 +5,11 @@ GET   .../verification          state of the draft (created on the first GET)
 PATCH .../verification          apply JSON Patch operations (manual edits and accepted bot ones)
 POST  .../verification/bot      instruction -> proposed operations (never writes)
 POST  .../verification/confirm  check requirements, add to the knowledge base, freeze
+                                (each confirm stores the next numbered version)
+POST  .../verification/reopen   edit a confirmed verification again
+POST  .../verification/discard  drop those edits, back to the latest version
+GET   .../verification/versions[/{n}]  confirmed versions
+GET   /verifications            every verification, for the verified-drawings list
 """
 
 import uuid
@@ -18,7 +23,11 @@ from app.schemas.verification import (
     BotResponse,
     ConfirmRequest,
     PatchRequest,
+    RevisionRequest,
     VerificationOut,
+    VerifiedDrawing,
+    VersionOut,
+    VersionSummary,
 )
 from app.services.drawing_repository import DrawingRepository, get_drawing_repository
 from app.services.verification.knowledge_base import KnowledgeBase, get_knowledge_base
@@ -79,3 +88,53 @@ async def confirm_verification(
 ) -> VerificationOut:
     expected = request.expected_revision if request else None
     return await service.confirm(drawing_id, expected, knowledge_base)
+
+
+@router.post("/reopen", response_model=VerificationOut, responses=error_responses(404, 409),
+             summary="Edit a confirmed verification again (the latest version stays valid)")
+async def reopen_verification(
+    drawing_id: uuid.UUID,
+    request: RevisionRequest | None = None,
+    service: VerificationService = Depends(get_verification_service),
+) -> VerificationOut:
+    return await service.reopen(drawing_id, request.expected_revision if request else None)
+
+
+@router.post("/discard", response_model=VerificationOut, responses=error_responses(404, 409),
+             summary="Discard edits made after reopening: back to the latest version")
+async def discard_verification_edits(
+    drawing_id: uuid.UUID,
+    request: RevisionRequest | None = None,
+    service: VerificationService = Depends(get_verification_service),
+) -> VerificationOut:
+    return await service.discard(drawing_id, request.expected_revision if request else None)
+
+
+@router.get("/versions", response_model=list[VersionSummary],
+            responses=error_responses(404, 409), summary="Confirmed versions, newest first")
+async def list_verification_versions(
+    drawing_id: uuid.UUID,
+    service: VerificationService = Depends(get_verification_service),
+) -> list[VersionSummary]:
+    return await service.versions(drawing_id)
+
+
+@router.get("/versions/{version}", response_model=VersionOut,
+            responses=error_responses(404, 409), summary="One confirmed version")
+async def get_verification_version(
+    drawing_id: uuid.UUID,
+    version: int,
+    service: VerificationService = Depends(get_verification_service),
+) -> VersionOut:
+    return await service.version(drawing_id, version)
+
+
+list_router = APIRouter(prefix="/verifications", tags=["verification"])
+
+
+@list_router.get("", response_model=list[VerifiedDrawing],
+                 summary="Every verification with its drawing, most recently changed first")
+async def list_verifications(
+    service: VerificationService = Depends(get_verification_service),
+) -> list[VerifiedDrawing]:
+    return await service.list_all()

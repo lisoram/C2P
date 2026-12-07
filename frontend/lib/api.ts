@@ -25,14 +25,11 @@ export type BotClarification = Schemas["BotClarification"];
 export type BotResponse = BotProposal | BotClarification;
 export type UploadConfig = Schemas["UploadConfigOut"];
 export type DanglingReference = Schemas["DanglingReference"];
-
-/** A check result stored by Module 1 in extractions.checks_json.flags */
-export interface CheckFlag {
-  code: string;
-  priority: string;
-  item_id: string | null;
-  message: string;
-}
+/** A Module 1 check re-run on the current draft; `blocking` ones prevent confirming. */
+export type ReviewCheck = Schemas["ReviewCheck"];
+export type VerifiedDrawing = Schemas["VerifiedDrawing"];
+export type VersionSummary = Schemas["VersionSummary"];
+export type Version = Schemas["VersionOut"];
 
 /** Any non-2xx response, carrying the backend's error envelope. */
 export class ApiError extends Error {
@@ -122,4 +119,25 @@ export function askBot(id: string, instruction: string, revision: number): Promi
 
 export function confirmVerification(id: string, expectedRevision: number): Promise<Verification> {
   return request(`${verification(id)}/confirm`, json("POST", { expected_revision: expectedRevision }));
+}
+
+// ── Module 2: after confirmation ─────────────────────────────────────────────
+export function reopenVerification(id: string, expectedRevision: number): Promise<Verification> {
+  return request(`${verification(id)}/reopen`, json("POST", { expected_revision: expectedRevision }));
+}
+
+export function discardEdits(id: string, expectedRevision: number): Promise<Verification> {
+  return request(`${verification(id)}/discard`, json("POST", { expected_revision: expectedRevision }));
+}
+
+export function listVersions(id: string): Promise<VersionSummary[]> {
+  return request(`${verification(id)}/versions`);
+}
+
+export function getVersion(id: string, version: number): Promise<Version> {
+  return request(`${verification(id)}/versions/${version}`);
+}
+
+export function listVerifications(): Promise<VerifiedDrawing[]> {
+  return request("/verifications");
 }
