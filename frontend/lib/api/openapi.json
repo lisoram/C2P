@@ -1,0 +1,2893 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "C2P API",
+    "description": "Computer-Aided Process Planning – Module 0 scaffold",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health check",
+        "description": "Returns the connection status of every downstream service.",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/upload-config": {
+      "get": {
+        "tags": [
+          "drawings"
+        ],
+        "summary": "Accepted file types and size limit",
+        "operationId": "upload_config_api_v1_upload_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadConfigOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drawings": {
+      "post": {
+        "tags": [
+          "drawings"
+        ],
+        "summary": "Upload a drawing and start extraction",
+        "operationId": "upload_drawing_api_v1_drawings_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_drawing_api_v1_drawings_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawingOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}": {
+      "get": {
+        "tags": [
+          "drawings"
+        ],
+        "summary": "Drawing metadata and status",
+        "operationId": "get_drawing_api_v1_drawings__drawing_id__get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawingOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/extraction": {
+      "get": {
+        "tags": [
+          "drawings"
+        ],
+        "summary": "Raw extraction result (200 only when it exists)",
+        "operationId": "get_extraction_api_v1_drawings__drawing_id__extraction_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/verification": {
+      "get": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Verification state (created from the extraction on first call)",
+        "operationId": "get_verification_api_v1_drawings__drawing_id__verification_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Edit the draft with JSON Patch operations",
+        "operationId": "patch_verification_api_v1_drawings__drawing_id__verification_patch",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/verification/bot": {
+      "post": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Ask the assistant for proposed changes (writes nothing)",
+        "operationId": "ask_verification_bot_api_v1_drawings__drawing_id__verification_bot_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BotProposal"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BotClarification"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "status",
+                    "mapping": {
+                      "proposed": "#/components/schemas/BotProposal",
+                      "clarification_needed": "#/components/schemas/BotClarification"
+                    }
+                  },
+                  "title": "Response Ask Verification Bot Api V1 Drawings  Drawing Id  Verification Bot Post"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/verification/confirm": {
+      "post": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Confirm the draft and add it to the knowledge base",
+        "operationId": "confirm_verification_api_v1_drawings__drawing_id__verification_confirm_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/verification/reopen": {
+      "post": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Edit a confirmed verification again (the latest version stays valid)",
+        "operationId": "reopen_verification_api_v1_drawings__drawing_id__verification_reopen_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RevisionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/verification/discard": {
+      "post": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Discard edits made after reopening: back to the latest version",
+        "operationId": "discard_verification_edits_api_v1_drawings__drawing_id__verification_discard_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RevisionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/verification/versions": {
+      "get": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Confirmed versions, newest first",
+        "operationId": "list_verification_versions_api_v1_drawings__drawing_id__verification_versions_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VersionSummary"
+                  },
+                  "title": "Response List Verification Versions Api V1 Drawings  Drawing Id  Verification Versions Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/verification/versions/{version}": {
+      "get": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "One confirmed version",
+        "operationId": "get_verification_version_api_v1_drawings__drawing_id__verification_versions__version__get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/verifications": {
+      "get": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Every verification with its drawing, most recently changed first",
+        "operationId": "list_verifications_api_v1_verifications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VerifiedDrawing"
+                  },
+                  "type": "array",
+                  "title": "Response List Verifications Api V1 Verifications Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_upload_drawing_api_v1_drawings_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_drawing_api_v1_drawings_post"
+      },
+      "BotClarification": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "clarification_needed",
+            "title": "Status"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "question"
+        ],
+        "title": "BotClarification"
+      },
+      "BotProposal": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "proposed",
+            "title": "Status"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/PatchOperation"
+            },
+            "type": "array",
+            "title": "Operations"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "based_on_revision": {
+            "type": "integer",
+            "title": "Based On Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "operations",
+          "changes",
+          "based_on_revision"
+        ],
+        "title": "BotProposal"
+      },
+      "BotRequest": {
+        "properties": {
+          "instruction": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Instruction"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "instruction",
+          "revision"
+        ],
+        "title": "BotRequest"
+      },
+      "Change": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "before": {
+            "title": "Before"
+          },
+          "after": {
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "Change"
+      },
+      "ConfirmRequest": {
+        "properties": {
+          "expected_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision",
+            "description": "If given, confirm only if the draft is still at this revision"
+          }
+        },
+        "type": "object",
+        "title": "ConfirmRequest"
+      },
+      "DanglingReference": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "DANGLING_REFERENCE",
+            "title": "Code"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "feature_ref",
+              "dimension_ref"
+            ],
+            "title": "Field"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "section",
+          "item_id",
+          "field",
+          "ref",
+          "message"
+        ],
+        "title": "DanglingReference"
+      },
+      "DimensionItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "dim_type": {
+            "enum": [
+              "diameter",
+              "length",
+              "depth",
+              "radius",
+              "angle",
+              "chamfer",
+              "location",
+              "other"
+            ],
+            "title": "Dim Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "secondary_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Chamfer angle in degrees, e.g. the 45 in 1x45°",
+            "title": "Secondary Value"
+          },
+          "unit": {
+            "enum": [
+              "mm",
+              "inch",
+              "deg"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "is_basic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Is Basic"
+          },
+          "is_reference": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Is Reference"
+          },
+          "feature_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Feature Ref"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "dim_type",
+          "value",
+          "unit",
+          "raw_text",
+          "source"
+        ],
+        "title": "DimensionItem",
+        "type": "object"
+      },
+      "DrawingOut": {
+        "properties": {
+          "drawing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drawing Id"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "file_type": {
+            "type": "string",
+            "title": "File Type"
+          },
+          "mongo_file_id": {
+            "type": "string",
+            "title": "Mongo File Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "extracted",
+              "failed",
+              "verified"
+            ],
+            "title": "Status"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detail"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "extracted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drawing_id",
+          "file_name",
+          "file_type",
+          "mongo_file_id",
+          "status",
+          "created_at"
+        ],
+        "title": "DrawingOut"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorEnvelope": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorEnvelope"
+      },
+      "ExtractionOut": {
+        "properties": {
+          "extraction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Extraction Id"
+          },
+          "drawing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drawing Id"
+          },
+          "extracted_at": {
+            "type": "string",
+            "title": "Extracted At"
+          },
+          "raw_json": {
+            "$ref": "#/components/schemas/ExtractionResult"
+          },
+          "checks_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Checks Json"
+          }
+        },
+        "type": "object",
+        "required": [
+          "extraction_id",
+          "drawing_id",
+          "extracted_at",
+          "raw_json",
+          "checks_json"
+        ],
+        "title": "ExtractionOut"
+      },
+      "ExtractionResult": {
+        "description": "C2P extraction output. Key order = extraction route: Group 2 (title block)\nfirst, then Group 1 (drawing views), then the final check.",
+        "properties": {
+          "metadata": {
+            "items": {
+              "$ref": "#/components/schemas/MetadataItem"
+            },
+            "title": "Metadata",
+            "type": "array"
+          },
+          "material": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialItem"
+            },
+            "title": "Material",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/NoteItem"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureItem"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/DimensionItem"
+            },
+            "title": "Dimensions",
+            "type": "array"
+          },
+          "tolerances": {
+            "items": {
+              "$ref": "#/components/schemas/ToleranceItem"
+            },
+            "title": "Tolerances",
+            "type": "array"
+          },
+          "gdt": {
+            "items": {
+              "$ref": "#/components/schemas/GdtItem"
+            },
+            "title": "Gdt",
+            "type": "array"
+          },
+          "threads": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadItem"
+            },
+            "title": "Threads",
+            "type": "array"
+          },
+          "surface_finish": {
+            "items": {
+              "$ref": "#/components/schemas/SurfaceFinishItem"
+            },
+            "title": "Surface Finish",
+            "type": "array"
+          },
+          "unclassified": {
+            "items": {
+              "$ref": "#/components/schemas/UnclassifiedItem"
+            },
+            "title": "Unclassified",
+            "type": "array"
+          },
+          "p1_check": {
+            "$ref": "#/components/schemas/P1Check"
+          }
+        },
+        "required": [
+          "metadata",
+          "material",
+          "notes",
+          "features",
+          "dimensions",
+          "tolerances",
+          "gdt",
+          "threads",
+          "surface_finish",
+          "unclassified",
+          "p1_check"
+        ],
+        "title": "ExtractionResult",
+        "type": "object"
+      },
+      "FeatureItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "feature_type": {
+            "enum": [
+              "hole",
+              "threaded_hole",
+              "external_thread",
+              "bore",
+              "external_diameter",
+              "counterbore",
+              "countersink",
+              "slot",
+              "pocket",
+              "step",
+              "groove",
+              "keyway",
+              "boss",
+              "face",
+              "other"
+            ],
+            "title": "Feature Type",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "feature_type",
+          "count",
+          "raw_text",
+          "source"
+        ],
+        "title": "FeatureItem",
+        "type": "object"
+      },
+      "GdtItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "frame",
+              "datum"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "enum": [
+                  "straightness",
+                  "flatness",
+                  "circularity",
+                  "cylindricity",
+                  "profile_of_line",
+                  "profile_of_surface",
+                  "parallelism",
+                  "perpendicularity",
+                  "angularity",
+                  "position",
+                  "concentricity",
+                  "symmetry",
+                  "circular_runout",
+                  "total_runout",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Symbol"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value"
+          },
+          "diameter_zone": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Diameter Zone"
+          },
+          "modifier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "MMC",
+                  "LMC"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Modifier"
+          },
+          "datums": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Datums"
+          },
+          "datum_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Datum Label"
+          },
+          "feature_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Feature Ref"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "box_2d": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Frames only: box around the whole feature control frame, [ymin, xmin, ymax, xmax] normalized to 0-1000.",
+            "title": "Box 2D"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "raw_text",
+          "source"
+        ],
+        "title": "GdtItem",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "services": {
+            "$ref": "#/components/schemas/ServiceStatuses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "services"
+        ],
+        "title": "HealthResponse"
+      },
+      "MaterialItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item_kind": {
+            "enum": [
+              "base_material",
+              "heat_treatment"
+            ],
+            "title": "Item Kind",
+            "type": "string"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "enum": [
+                  "steel",
+                  "stainless_steel",
+                  "tool_steel",
+                  "cast_iron",
+                  "aluminium",
+                  "copper_alloy",
+                  "titanium",
+                  "plastic",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Family"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "e.g. EN8, C45, SS304",
+            "title": "Grade"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "e.g. annealed, hardened and tempered",
+            "title": "Condition"
+          },
+          "process": {
+            "anyOf": [
+              {
+                "enum": [
+                  "harden",
+                  "harden_and_temper",
+                  "case_harden",
+                  "induction_harden",
+                  "nitride",
+                  "anneal",
+                  "normalise",
+                  "stress_relieve",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Process"
+          },
+          "hardness_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hardness Min"
+          },
+          "hardness_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hardness Max"
+          },
+          "hardness_unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "HRC",
+                  "HB",
+                  "HV",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hardness Unit"
+          },
+          "case_depth_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Case Depth Mm"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "item_kind",
+          "raw_text",
+          "source"
+        ],
+        "title": "MaterialItem",
+        "type": "object"
+      },
+      "MetadataItem": {
+        "properties": {
+          "key": {
+            "enum": [
+              "part_name",
+              "drawing_number",
+              "revision",
+              "scale",
+              "projection",
+              "quantity",
+              "units",
+              "other"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "raw_text",
+          "source"
+        ],
+        "title": "MetadataItem",
+        "type": "object"
+      },
+      "NoteItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "note_type": {
+            "enum": [
+              "manufacturing",
+              "coating",
+              "marking",
+              "general"
+            ],
+            "title": "Note Type",
+            "type": "string"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "note_type",
+          "raw_text",
+          "source"
+        ],
+        "title": "NoteItem",
+        "type": "object"
+      },
+      "P1Check": {
+        "properties": {
+          "material": {
+            "enum": [
+              "found",
+              "not_present",
+              "unreadable"
+            ],
+            "title": "Material",
+            "type": "string"
+          },
+          "heat_treatment": {
+            "enum": [
+              "found",
+              "not_present",
+              "unreadable"
+            ],
+            "title": "Heat Treatment",
+            "type": "string"
+          },
+          "manufacturing_notes": {
+            "enum": [
+              "found",
+              "not_present",
+              "unreadable"
+            ],
+            "title": "Manufacturing Notes",
+            "type": "string"
+          },
+          "features": {
+            "enum": [
+              "found",
+              "not_present",
+              "unreadable"
+            ],
+            "title": "Features",
+            "type": "string"
+          },
+          "dimensions": {
+            "enum": [
+              "found",
+              "not_present",
+              "unreadable"
+            ],
+            "title": "Dimensions",
+            "type": "string"
+          },
+          "tolerances": {
+            "enum": [
+              "found",
+              "not_present",
+              "unreadable"
+            ],
+            "title": "Tolerances",
+            "type": "string"
+          },
+          "gdt": {
+            "enum": [
+              "found",
+              "not_present",
+              "unreadable"
+            ],
+            "title": "Gdt",
+            "type": "string"
+          },
+          "threads": {
+            "enum": [
+              "found",
+              "not_present",
+              "unreadable"
+            ],
+            "title": "Threads",
+            "type": "string"
+          }
+        },
+        "required": [
+          "material",
+          "heat_treatment",
+          "manufacturing_notes",
+          "features",
+          "dimensions",
+          "tolerances",
+          "gdt",
+          "threads"
+        ],
+        "title": "P1Check",
+        "type": "object"
+      },
+      "PatchOperation": {
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "add",
+              "replace",
+              "remove"
+            ],
+            "title": "Op"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "JSON Pointer under a list section, e.g. /dimensions/2/value"
+          },
+          "value": {
+            "title": "Value",
+            "description": "Required for add and replace"
+          }
+        },
+        "type": "object",
+        "required": [
+          "op",
+          "path"
+        ],
+        "title": "PatchOperation",
+        "description": "One RFC 6902 operation. move / copy / test are not supported."
+      },
+      "PatchRequest": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "title": "Expected Revision"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/PatchOperation"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Operations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected_revision",
+          "operations"
+        ],
+        "title": "PatchRequest"
+      },
+      "ReviewCheck": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "priority": {
+            "type": "string",
+            "title": "Priority"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "blocking": {
+            "type": "boolean",
+            "title": "Blocking",
+            "description": "True: P1 data is missing; confirm is refused until fixed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "priority",
+          "message",
+          "blocking"
+        ],
+        "title": "ReviewCheck",
+        "description": "A Module 1 check, re-run on the current draft."
+      },
+      "RevisionRequest": {
+        "properties": {
+          "expected_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision",
+            "description": "If given, act only if the draft is still at this revision"
+          }
+        },
+        "type": "object",
+        "title": "RevisionRequest"
+      },
+      "ServiceStatuses": {
+        "properties": {
+          "postgres": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Postgres"
+          },
+          "mongodb": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Mongodb"
+          },
+          "qdrant": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Qdrant"
+          },
+          "gemini": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Gemini"
+          }
+        },
+        "type": "object",
+        "required": [
+          "postgres",
+          "mongodb",
+          "qdrant",
+          "gemini"
+        ],
+        "title": "ServiceStatuses"
+      },
+      "SurfaceFinishItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "surface",
+              "general"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "parameter": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Ra",
+                  "Rz",
+                  "N_grade",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Parameter"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "um",
+                  "uin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unit"
+          },
+          "process": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "e.g. ground, lapped",
+            "title": "Process"
+          },
+          "feature_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Feature Ref"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "raw_text",
+          "source"
+        ],
+        "title": "SurfaceFinishItem",
+        "type": "object"
+      },
+      "ThreadItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "standard": {
+            "enum": [
+              "metric",
+              "unified",
+              "pipe",
+              "other"
+            ],
+            "title": "Standard",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internal",
+                  "external"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "nominal_diameter": {
+            "description": "Size number as written: M10 -> 10, G1/4 -> 0.25, 1/4-20 UNC -> 0.25",
+            "title": "Nominal Diameter",
+            "type": "number"
+          },
+          "pitch": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Metric pitch in mm",
+            "title": "Pitch"
+          },
+          "tpi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Unified threads per inch, e.g. 20",
+            "title": "Tpi"
+          },
+          "tol_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "e.g. 6H, 6g",
+            "title": "Tol Class"
+          },
+          "depth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Depth"
+          },
+          "feature_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Feature Ref"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "standard",
+          "nominal_diameter",
+          "raw_text",
+          "source"
+        ],
+        "title": "ThreadItem",
+        "type": "object"
+      },
+      "ToleranceItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "tol_type": {
+            "enum": [
+              "plus_minus",
+              "limits",
+              "fit",
+              "general"
+            ],
+            "title": "Tol Type",
+            "type": "string"
+          },
+          "upper": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "plus_minus: signed deviation (+0.02). limits: absolute upper size (20.02)",
+            "title": "Upper"
+          },
+          "lower": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "plus_minus: signed deviation (-0.02). limits: absolute lower size (19.98)",
+            "title": "Lower"
+          },
+          "fit_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "e.g. H7, g6",
+            "title": "Fit Code"
+          },
+          "standard": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "General tolerance standard, e.g. ISO 2768-m",
+            "title": "Standard"
+          },
+          "dimension_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dimension Ref"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tol_type",
+          "raw_text",
+          "source"
+        ],
+        "title": "ToleranceItem",
+        "type": "object"
+      },
+      "UnclassifiedItem": {
+        "properties": {
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "title_block",
+              "notes_area",
+              "drawing_area"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw_text",
+          "source"
+        ],
+        "title": "UnclassifiedItem",
+        "type": "object"
+      },
+      "UploadConfigOut": {
+        "properties": {
+          "max_upload_mb": {
+            "type": "integer",
+            "title": "Max Upload Mb"
+          },
+          "accepted_extensions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Accepted Extensions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_upload_mb",
+          "accepted_extensions"
+        ],
+        "title": "UploadConfigOut"
+      },
+      "VerificationOut": {
+        "properties": {
+          "verification_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Verification Id"
+          },
+          "drawing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drawing Id"
+          },
+          "extraction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Extraction Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "blocked_missing_fields",
+              "confirmed"
+            ],
+            "title": "Status"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "verified_json": {
+            "$ref": "#/components/schemas/ExtractionResult"
+          },
+          "missing_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Fields"
+          },
+          "can_confirm": {
+            "type": "boolean",
+            "title": "Can Confirm"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/DanglingReference"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewCheck"
+            },
+            "type": "array",
+            "title": "Checks",
+            "description": "Module 1 checks on the current draft; blocking ones prevent confirming"
+          },
+          "confirmed_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Version",
+            "description": "Latest confirmed version. Set while a verified drawing is being edited again: that version stays the valid one until the next confirm."
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verification_id",
+          "drawing_id",
+          "extraction_id",
+          "status",
+          "revision",
+          "verified_json",
+          "missing_fields",
+          "can_confirm",
+          "warnings",
+          "checks",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "VerificationOut"
+      },
+      "VerifiedDrawing": {
+        "properties": {
+          "drawing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drawing Id"
+          },
+          "verification_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Verification Id"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "file_type": {
+            "type": "string",
+            "title": "File Type"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "blocked_missing_fields",
+              "confirmed"
+            ],
+            "title": "Status"
+          },
+          "editing": {
+            "type": "boolean",
+            "title": "Editing",
+            "description": "Confirmed before and now reopened for editing"
+          },
+          "confirmed_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Version"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drawing_id",
+          "verification_id",
+          "file_name",
+          "file_type",
+          "status",
+          "editing",
+          "updated_at"
+        ],
+        "title": "VerifiedDrawing",
+        "description": "One row of the verified-drawings list."
+      },
+      "VersionOut": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          },
+          "verified_at": {
+            "type": "string",
+            "title": "Verified At"
+          },
+          "verified_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Verified Json"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "verified_at",
+          "verified_json"
+        ],
+        "title": "VersionOut"
+      },
+      "VersionSummary": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          },
+          "verified_at": {
+            "type": "string",
+            "title": "Verified At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "verified_at"
+        ],
+        "title": "VersionSummary"
+      }
+    }
+  }
+}

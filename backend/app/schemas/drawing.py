@@ -13,7 +13,7 @@ class DrawingOut(BaseModel):
     file_name: str
     file_type: str
     mongo_file_id: str
-    status: Literal["uploaded", "extracted", "failed"]
+    status: Literal["uploaded", "extracted", "failed", "verified"]
     error_code: str | None = None
     error_detail: str | None = None
     created_at: ISTDatetime

@@ -4,10 +4,13 @@ All values are read from the .env file (or environment variables).
 Never hardcode secrets here.
 """
 
-from typing import Literal
+import json
+from typing import Annotated, Literal
 
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from app.schemas.extraction import LIST_SECTIONS
 
 
 class Settings(BaseSettings):
@@ -63,6 +66,42 @@ class Settings(BaseSettings):
     GDT_RECHECK_ENABLED: bool = False
     # Crops are upscaled to at least this height (pixels) before they are sent.
     GDT_RECHECK_MIN_HEIGHT_PX: int = 300
+
+    # ── Module 2: verification ───────────────────────────
+    # Sections that must be filled before a verification can be confirmed.
+    # Comma-separated (or a JSON list) in .env. Rules per section: services/verification/gate.py
+    REQUIRED_FIELDS: Annotated[list[str], NoDecode] = ["dimensions", "material"]
+    # Embedding model for the knowledge base. Vector size = QDRANT_VECTOR_SIZE.
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-2"
+    # Time budget for one verification-bot Gemini call (a user is waiting).
+    BOT_TIMEOUT_S: int = 60
+    # Browser origins allowed to call the API. Comma-separated (or a JSON list). Never "*".
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+
+    @field_validator("REQUIRED_FIELDS", "CORS_ORIGINS", mode="before")
+    @classmethod
+    def _split_list(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("["):
+                return json.loads(v)
+            return [part.strip() for part in v.split(",") if part.strip()]
+        return v
+
+    @field_validator("REQUIRED_FIELDS")
+    @classmethod
+    def _known_sections(cls, v):
+        unknown = sorted(set(v) - set(LIST_SECTIONS))
+        if unknown:
+            raise ValueError(f"REQUIRED_FIELDS has unknown section(s): {', '.join(unknown)}")
+        return v
+
+    @field_validator("CORS_ORIGINS")
+    @classmethod
+    def _no_wildcard(cls, v):
+        if any("*" in origin for origin in v):
+            raise ValueError('CORS_ORIGINS must list exact origins; "*" is not allowed')
+        return [origin.rstrip("/") for origin in v]
 
     # ── Derived helpers ──────────────────────────────────
     @property

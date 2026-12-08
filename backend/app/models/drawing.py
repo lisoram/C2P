@@ -1,7 +1,7 @@
 """
 ORM models for Module 1: drawings and their extractions.
 
-drawings.status lifecycle:  uploaded -> extracted | failed
+drawings.status lifecycle:  uploaded -> extracted | failed;  extracted -> verified (Module 2)
 On failure, error_code + error_detail say why (e.g. DWG_CONVERSION_FAILED,
 CAD_PARSE_FAILED, EXTRACTION_FAILED, INTERRUPTED). The raw file stays in GridFS.
 """
@@ -15,14 +15,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 
-DRAWING_STATUSES = ("uploaded", "extracted", "failed")
+DRAWING_STATUSES = ("uploaded", "extracted", "failed", "verified")
 
 
 class Drawing(Base):
     __tablename__ = "drawings"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('uploaded', 'extracted', 'failed')", name="ck_drawings_status"
+            "status IN ('uploaded', 'extracted', 'failed', 'verified')", name="ck_drawings_status"
         ),
     )
 
