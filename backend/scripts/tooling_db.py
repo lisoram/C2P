@@ -37,7 +37,8 @@ def run(command: str, args: list[str], dsn: str | None = None) -> int:
     argv = [sys.executable, str(SCRIPTS / COMMANDS[command]), "--dsn", dsn or dsn_from_settings()]
     if command == "load":
         argv += ["--seed-dir", str(SEED_DIR)]
-    return subprocess.run(argv + args, env={**os.environ, "PYTHONIOENCODING": "utf-8"}).returncode
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    return subprocess.run(argv + args, check=False, env=env).returncode
 
 
 if __name__ == "__main__":

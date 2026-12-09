@@ -110,6 +110,11 @@ def test_holder_detail_lists_its_inserts(tooling_client):
     assert "INS-CNMG120408-M-P25" in partners and len(partners) <= 50
 
 
+def test_tool_codes_may_contain_a_slash(tooling_client):            # e.g. inch taps
+    for path in ("SV-T500-XM20AA-UNC1/4", "SV-T500-XM20AA-UNC1%2F4"):
+        assert tooling_client.get(f"{URL}/tools/{path}").json()["tool_code"] == "SV-T500-XM20AA-UNC1/4"
+
+
 def test_tool_not_found(tooling_client):
     assert error(tooling_client.get(f"{URL}/tools/NOPE"), 404, "TOOL_NOT_FOUND") == {"tool_code": "NOPE"}
 

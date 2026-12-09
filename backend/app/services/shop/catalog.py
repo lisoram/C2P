@@ -30,6 +30,7 @@ from app.schemas.catalog import (
     MachineOut,
     MachineTypeOperation,
     MachineTypeOut,
+    SourceRef,
     StarterKitDetail,
     StarterKitMachine,
     StarterKitSummary,
@@ -41,7 +42,6 @@ from app.schemas.catalog import (
     ToolPartner,
     ToolSummary,
     ToolTypeSummary,
-    SourceRef,
 )
 from app.services.shop.common import Sessions, resolve_shop_code
 

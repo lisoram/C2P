@@ -9,7 +9,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
 
-import app.models.drawing  # noqa: F401  register the app's models
+import app.models.drawing  # registers the app's models on Base.metadata
 import app.models.verification  # noqa: F401
 from app.core.db import Base
 from app.db.tooling import TOOLING_TABLES, include_object

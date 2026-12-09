@@ -1,6 +1,7 @@
 # Module 3: Shop setup (what we own, what's free now)
 
-**Status:** Phase 0 (tooling database) and Phase A (catalogue API) done. Phases B–E not started.
+**Status:** Phase 0 (tooling database), A (catalogue API) and B (Step 1: owned) done.
+Phases C–E not started.
 **Branch:** `feature/m3-shop-setup`
 **Spec:** [module3/C2P-Module-3-Spec.md](module3/C2P-Module-3-Spec.md). Tooling database
 docs: [module3/README.md](module3/README.md), [DATA_DICTIONARY](module3/DATA_DICTIONARY.md),
@@ -38,7 +39,7 @@ uv run python scripts/tooling_db.py demo --check  # 24/24 resolver scenarios
 |---|---|
 | `GET /catalog/tool-categories` | `[{category, label, tool_types: [{tool_type, name, is_insert, is_holder, machine_kind, count_generic, count_vendor}]}]`; empty categories left out |
 | `GET /catalog/tools` | `{items, total, page, page_size}`. Filters: `category`, `tool_type`, `origin` (`generic_standard` default \| `vendor` \| `all`), `dc_min`, `dc_max`, `thread` (exact, any case), `iso_group` (tools rated first or good choice), `q` (code, name or vendor ordering code; any case; `%` and `_` taken literally), `shop_code` (for `owned_qty`; default shop if omitted, 404 `SHOP_NOT_FOUND` if unknown), `page` (≥ 1), `page_size` (1–200, default 50). Inactive tools are never listed. |
-| `GET /catalog/tools/{tool_code}` | every column + `tool_type_name`, `category`, `is_insert`, `is_holder`, `machine_kind`, `suitability`, `operations`, `compatible_partners` (same `insert_interface`, generic first, max 50), `source`; 404 `TOOL_NOT_FOUND` |
+| `GET /catalog/tools/{tool_code}` | (codes may contain `/`, e.g. inch taps) every column + `tool_type_name`, `category`, `is_insert`, `is_holder`, `machine_kind`, `suitability`, `operations`, `compatible_partners` (same `insert_interface`, generic first, max 50), `source`; 404 `TOOL_NOT_FOUND` |
 | `GET /catalog/machine-types` | machine types with their operations |
 | `GET /catalog/machines?machine_type=` | machines (unknown type: empty list) |
 | `GET /catalog/starter-kits` · `/{kit_code}` | kits with counts; one kit with its tools and machines; 404 `KIT_NOT_FOUND` |
@@ -46,6 +47,47 @@ uv run python scripts/tooling_db.py demo --check  # 24/24 resolver scenarios
 Code: `app/api/v1/catalog.py` → `app/services/shop/catalog.py`, queries on the Core
 descriptions in `app/db/tooling_tables.py`. Sessions come from the dependency
 `get_tooling_sessions` (`app/services/shop/common.py`), which tests override.
+
+## Step 1 API: what the shop owns (Phase B, under /api/v1)
+| Method & path | Body → result |
+|---|---|
+| `GET /shops` · `/shops/default` | shops (default first) · the shared `DEV-SHARED` shop |
+| `GET /shops/{shop}/summary` | `{tool_types_owned, tools_owned_qty, tools_available_qty, machines_owned, machines_available, warnings_count, last_availability_update: {at, by} \| null}` |
+| `GET /shops/{shop}/tools` | `{items, total, page, page_size}`; filters `category`, `tool_type`, `q` (code or name), `only_available`, `page`, `page_size` (1–200) |
+| `PUT /shops/{shop}/tools/{tool_code}` | `{qty_owned, location?, note?, updated_by?}` → the row + `clamped`. Adds the tool if new. `location`/`note` left out = unchanged, `null` = cleared. Codes may contain `/` |
+| `DELETE /shops/{shop}/tools/{tool_code}?updated_by=` | 204; 404 `NOT_OWNED` |
+| `POST /shops/{shop}/tools/bulk` | `{items: [{tool_code, qty_owned}], updated_by?}` (1–1000 items) → `{added, updated}` |
+| `POST /shops/{shop}/apply-kit` | `{kit_code, updated_by?}` → `{tools_added, tools_updated, machines_added, machines_updated}` |
+| `GET /shops/{shop}/machines` | owned machines with type, kind, origin |
+| `PUT` / `DELETE /shops/{shop}/machines/{machine_code}` | `{qty_owned, note?, updated_by?}`, same rules as tools |
+| `POST /shops/{shop}/machines/custom` | `{machine_type, make?, model, specs, qty_owned, updated_by?}` → 201; creates `machines` row `USR-<MODEL-SLUG>-<6 hex>`, `origin='user_entered'`, `source_id='USER-ENTERED'`, then owns it. `specs` = the optional `machines` columns, unknown keys rejected |
+| `GET /shops/{shop}/warnings` | the view `shop_inventory_warnings` |
+| `GET /shops/{shop}/events?limit=` | change log, newest first, `limit` 1–200 (default 50) |
+
+Errors: 404 `SHOP_NOT_FOUND`, `TOOL_NOT_FOUND`, `MACHINE_NOT_FOUND`, `KIT_NOT_FOUND`,
+`NOT_OWNED`; 422 `INVALID_QTY`, `UNKNOWN_CODES`, `DUPLICATE_CODES`, `UNKNOWN_MACHINE_TYPE`
+(`details.allowed` lists the types), `VALIDATION_ERROR` (bad body, unknown fields).
+
+Rules (`app/services/shop/rules.py` pure functions, applied in `app/services/shop/inventory.py`):
+- R1 new item: free = owned. R2 owned +N: free +N. R3 owned below free: free = owned,
+  `clamped: true`. R4 owned 1–9999 (0 is a DELETE). R6 free = owned → no reason; lower with
+  no reason → `other`.
+- R7 `availability_updated_at/_by` change only when the free count or reason changes
+  (a note-only edit doesn't touch them). New rows get the writer and time.
+- R8 kits: owned = max(existing, kit qty), decided under the row lock; a second apply changes
+  nothing and logs nothing.
+- R9 bulk: every item is checked before anything is written; `details` lists all
+  `unknown_codes`, `invalid_qty` and `duplicate_codes`. The code is `UNKNOWN_CODES` if any code
+  is unknown, else `INVALID_QTY`, else `DUPLICATE_CODES`.
+- R10 every write and its `inventory_events` rows commit in one transaction. Changed rows are
+  locked (`SELECT … FOR UPDATE`), new ones use `INSERT … ON CONFLICT DO NOTHING`, so two people
+  on `DEV-SHARED` can't break free ≤ owned; otherwise the last write wins.
+- R11 `updated_by` 1–50 characters (trimmed), `anonymous` when left out. R12 IST timestamps.
+
+Event payloads: `added` new = `{qty_owned, qty_available, location?, note?}` (+ `custom, model`
+for custom machines); `removed` old = the row's counts and text fields; `qty_owned_changed`
+old/new = counts, reason and changed text fields (+ `clamped`); `kit_applied` = like added or
+changed, + `kit_code`. A PUT that changes nothing writes nothing.
 
 ## Decisions (9 Dec 2026)
 - Migration id `0005` (continues the project's numbering), file `0005_m3_tooling_reference.py`.
@@ -61,11 +103,19 @@ descriptions in `app/db/tooling_tables.py`. Sessions come from the dependency
   only the item shape).
 - `q` also searches `vendor_ordering_code`, so Sandvik tools are found by the code on the box.
 - `iso_group` keeps tools rated `first_choice` or `good_choice` for that group.
+- Phase B: a note/location-only edit is logged as `qty_owned_changed` (the event table allows
+  no other fitting action); duplicate codes in one bulk request are rejected
+  (`DUPLICATE_CODES`); `DELETE` returns 204 with no body (the OpenAPI test accepts 204 without
+  content); custom machines answer 201.
 
 ## Tests
 `tests/integration/test_tooling_tables.py`: every Core description matches the real table
 (column names in order, primary keys). `tests/integration/test_catalog_endpoints.py`: every
 catalogue endpoint, filters, pagination, errors, acceptance criterion 2.
+`tests/unit/test_shop_rules.py`: R1–R4, R6, R8. `tests/integration/test_shop_endpoints.py`:
+every Step 1 endpoint on a fresh temporary shop per test, R7/R9/R10/R11, acceptance criteria
+3, 4, 6 (kit: 214 tools + 4 machines, zero warnings, second apply changes nothing) and 7
+(insert alone → `insert_without_holder` + `no_machine_for_tool`; holder + lathe clear both).
 `tests/integration/test_tooling_db.py`: seed counts (5,413 tools, 9 machines, 2 shops,
 1 kit, `DEV-SHARED` default and empty), `validate_db.py` exits 0, `demo_scenarios.py --check`
 24/24, and autogenerate proposes no tooling-table drops.

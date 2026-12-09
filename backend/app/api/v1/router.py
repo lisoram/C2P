@@ -4,7 +4,7 @@ Mounts all v1 sub-routers under /api/v1/.
 
 from fastapi import APIRouter
 
-from app.api.v1 import catalog, drawings, health, upload_config, verification
+from app.api.v1 import catalog, drawings, health, shops, upload_config, verification
 from app.api.v1.errors import error_responses
 
 # "default" documents the error envelope for any other failure; 422 replaces
@@ -16,3 +16,4 @@ router.include_router(drawings.router, responses=error_responses(422))
 router.include_router(verification.router, responses=error_responses(422))
 router.include_router(verification.list_router)
 router.include_router(catalog.router, responses=error_responses(422))
+router.include_router(shops.router, responses=error_responses(422))

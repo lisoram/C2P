@@ -11,6 +11,7 @@ from starlette.testclient import TestClient
 @pytest.fixture
 def tooling_client(tooling_db):
     """The app with every Module 3 endpoint pointed at the temporary tooling database."""
+    from app.core import db as core_db
     from app.main import app
     from app.services.shop.common import get_tooling_sessions
 
@@ -21,6 +22,9 @@ def tooling_client(tooling_db):
     try:
         with TestClient(app) as client:
             yield client
+            # startup (Module 1's stale-upload sweep) pooled a main-engine connection on this
+            # client's event loop; close it there, not at garbage collection after the loop died
+            client.portal.call(core_db.engine.dispose)
     finally:
         app.dependency_overrides.pop(get_tooling_sessions, None)
         asyncio.run(engine.dispose())

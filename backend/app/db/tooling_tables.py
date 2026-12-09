@@ -9,8 +9,18 @@ real database. Generated from the seeded database, 9 Dec 2026.
 """
 
 from sqlalchemy import (
-    ARRAY, Boolean, Column, Date, DateTime, Integer, MetaData, Numeric, SmallInteger,
-    String, Table, Text,
+    ARRAY,
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    Integer,
+    MetaData,
+    Numeric,
+    SmallInteger,
+    String,
+    Table,
+    Text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 

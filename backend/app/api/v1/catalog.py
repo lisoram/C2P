@@ -62,7 +62,7 @@ async def search_tools(
     return await service.search_tools(filters, shop_code, page, page_size)
 
 
-@router.get("/tools/{tool_code}", response_model=ToolDetail, responses=error_responses(404),
+@router.get("/tools/{tool_code:path}", response_model=ToolDetail, responses=error_responses(404),
             summary="One tool: all columns, suitability, operations, compatible partners")
 async def tool_detail(tool_code: str, service: CatalogService = Depends(get_catalog_service)):
     return await service.tool_detail(tool_code)
