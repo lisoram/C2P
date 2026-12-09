@@ -1,60 +1,24 @@
 """Module 3, Phase B: /api/v1/shops (Step 1, owned) against the real seeded tooling database.
 
-Every test gets its own empty shop, so tests don't see each other's changes.
+Every test gets its own empty shop (fixture `shop`), so tests don't see each other's changes.
 """
 
-import uuid
 from urllib.parse import quote
 
-import psycopg
 import pytest
 
-URL = "/api/v1/shops"
-INSERT = "INS-CNMG120408-M-P25"  # turning insert, interface C-N-12
-HOLDER = "TH-PCLNR2525M12"  # external turning holder, interface C-N-12
-LATHE = "LMW-SMARTXPRS"  # CNC_LATHE_2AX (turning)
-VMC = "VMC-850-TYPICAL"  # VMC_3AX (milling)
-DRILL = "DRL-HSSE-JOB-01.00"
-KIT = "TYPICAL-JOB-SHOP"
-
-
-def error(resp, status, code):
-    assert resp.status_code == status, resp.text
-    body = resp.json()["error"]
-    assert body["code"] == code, body
-    return body["details"]
-
-
-@pytest.fixture
-def db(tooling_db):
-    with psycopg.connect(tooling_db.dsn, autocommit=True) as conn:
-        yield conn
-
-
-@pytest.fixture
-def shop(db):
-    code = f"TEST-{uuid.uuid4().hex[:8].upper()}"
-    db.execute(
-        "INSERT INTO shops (shop_code, name, is_sample, is_default) VALUES (%s, %s, true, false)",
-        (code, "Phase B test shop"),
-    )
-    yield code
-    db.execute("DELETE FROM shops WHERE shop_code = %s", (code,))  # cascades inventory and events
-    # custom machines made by the test (other tests count the catalogue)
-    db.execute(
-        "DELETE FROM machines m WHERE m.origin = 'user_entered' "
-        "AND NOT EXISTS (SELECT 1 FROM shop_machines s WHERE s.machine_code = m.machine_code)"
-    )
-
-
-def events(client, shop, **params):
-    resp = client.get(f"{URL}/{shop}/events", params=params)
-    assert resp.status_code == 200, resp.text
-    return resp.json()
-
-
-def put_tool(client, shop, code, qty, **body):
-    return client.put(f"{URL}/{shop}/tools/{quote(code, safe='')}", json={"qty_owned": qty, **body})
+from tests.integration.shop_helpers import (
+    DRILL,
+    HOLDER,
+    INSERT,
+    KIT,
+    LATHE,
+    URL,
+    VMC,
+    error,
+    events,
+    put_tool,
+)
 
 
 # ── shops and summary ────────────────────────────────────────────────────────

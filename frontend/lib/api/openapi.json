@@ -2490,6 +2490,157 @@
         }
       }
     },
+    "/api/v1/shops/{shop_code}/availability": {
+      "patch": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Set how many of each owned item are free now; one bad row means nothing is saved",
+        "operationId": "patch_availability_api_v1_shops__shop_code__availability_patch",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/availability/reset": {
+      "post": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Mark everything free (free = owned, no reasons)",
+        "operationId": "reset_availability_api_v1_shops__shop_code__availability_reset_post",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AvailabilityReset"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/v1/shops/{shop_code}/warnings": {
       "get": {
         "tags": [
@@ -2694,6 +2845,95 @@
           "machines_updated"
         ],
         "title": "ApplyKitResult"
+      },
+      "AvailabilityPatch": {
+        "properties": {
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By",
+            "description": "Who made the change (default anonymous)"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolAvailability"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Tools"
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/MachineAvailability"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Machines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AvailabilityPatch"
+      },
+      "AvailabilityReset": {
+        "properties": {
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By",
+            "description": "Who made the change (default anonymous)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AvailabilityReset"
+      },
+      "AvailabilityResult": {
+        "properties": {
+          "tools_changed": {
+            "type": "integer",
+            "title": "Tools Changed"
+          },
+          "machines_changed": {
+            "type": "integer",
+            "title": "Machines Changed"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "When the changes were saved; null when nothing changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tools_changed",
+          "machines_changed",
+          "updated_at"
+        ],
+        "title": "AvailabilityResult"
       },
       "Body_upload_drawing_api_v1_drawings_post": {
         "properties": {
@@ -3676,6 +3916,46 @@
           "by"
         ],
         "title": "LastUpdate"
+      },
+      "MachineAvailability": {
+        "properties": {
+          "machine_code": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Machine Code"
+          },
+          "qty_available": {
+            "type": "integer",
+            "title": "Qty Available",
+            "description": "0..qty_owned (R5)"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "running_job",
+                  "maintenance",
+                  "breakdown",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason",
+            "description": "Why some aren't free; 'other' if left out (R6); ignored when all are free"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "machine_code",
+          "qty_available"
+        ],
+        "title": "MachineAvailability"
       },
       "MachineOut": {
         "properties": {
@@ -6208,6 +6488,47 @@
         ],
         "title": "ToleranceItem",
         "type": "object"
+      },
+      "ToolAvailability": {
+        "properties": {
+          "tool_code": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Tool Code"
+          },
+          "qty_available": {
+            "type": "integer",
+            "title": "Qty Available",
+            "description": "0..qty_owned (R5)"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in_use",
+                  "worn",
+                  "regrind",
+                  "lost",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason",
+            "description": "Why some aren't free; 'other' if left out (R6); ignored when all are free"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tool_code",
+          "qty_available"
+        ],
+        "title": "ToolAvailability"
       },
       "ToolCategory": {
         "properties": {

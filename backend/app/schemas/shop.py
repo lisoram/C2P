@@ -9,7 +9,8 @@ All timestamps are IST ISO 8601 (R12).
 import uuid
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic_core import PydanticCustomError
 
 from app.core.timeutils import ISTDatetime
 
@@ -200,6 +201,51 @@ class CustomMachineRequest(_Write):
     model: str = Field(min_length=1, max_length=100)
     specs: MachineSpecs = Field(default_factory=MachineSpecs)
     qty_owned: int = 1
+
+
+# ── Step 2: free now ─────────────────────────────────────────────────────────
+class ToolAvailability(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool_code: str = Field(min_length=1, max_length=100)
+    qty_available: int = Field(description="0..qty_owned (R5)")
+    unavailable_reason: ToolReason | None = Field(
+        None,
+        description="Why some aren't free; 'other' if left out (R6); ignored when all are free",
+    )
+
+
+class MachineAvailability(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    machine_code: str = Field(min_length=1, max_length=100)
+    qty_available: int = Field(description="0..qty_owned (R5)")
+    unavailable_reason: MachineReason | None = Field(
+        None,
+        description="Why some aren't free; 'other' if left out (R6); ignored when all are free",
+    )
+
+
+class AvailabilityPatch(_Write):
+    tools: list[ToolAvailability] = Field(default_factory=list, max_length=1000)
+    machines: list[MachineAvailability] = Field(default_factory=list, max_length=1000)
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> "AvailabilityPatch":
+        if not self.tools and not self.machines:
+            # not ValueError: its error context is an exception object, not JSON
+            raise PydanticCustomError("empty_request", "give at least one tool or machine")
+        return self
+
+
+class AvailabilityReset(_Write):
+    pass
+
+
+class AvailabilityResult(BaseModel):
+    tools_changed: int
+    machines_changed: int
+    updated_at: ISTDatetime | None = Field(
+        description="When the changes were saved; null when nothing changed"
+    )
 
 
 # ── warnings and history ─────────────────────────────────────────────────────

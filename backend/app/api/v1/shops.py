@@ -1,5 +1,5 @@
 """
-/api/v1/shops: Module 3 Step 1, what a shop owns.
+/api/v1/shops: Module 3. Step 1, what a shop owns; Step 2, what's free now.
 
 GET    /shops                                   all shops (default first)
 GET    /shops/default                           the shared DEV-SHARED shop
@@ -13,17 +13,22 @@ GET    /shops/{shop_code}/machines              owned machines
 PUT    /shops/{shop_code}/machines/{code}       set the owned count (adds if new)
 DELETE /shops/{shop_code}/machines/{code}       stop owning a machine
 POST   /shops/{shop_code}/machines/custom       add a machine that isn't in the catalogue
+PATCH  /shops/{shop_code}/availability           Step 2: set free counts, all-or-nothing
+POST   /shops/{shop_code}/availability/reset     Step 2: everything is free
 GET    /shops/{shop_code}/warnings              inserts without holders, tools without machines
 GET    /shops/{shop_code}/events                change log, newest first
 """
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Body, Depends, Query, Response
 
 from app.api.v1.errors import error_responses
 from app.schemas.shop import (
     ANONYMOUS,
     ApplyKitRequest,
     ApplyKitResult,
+    AvailabilityPatch,
+    AvailabilityReset,
+    AvailabilityResult,
     BulkRequest,
     BulkResult,
     CustomMachineRequest,
@@ -38,6 +43,7 @@ from app.schemas.shop import (
     ShopWarning,
     ToolPut,
 )
+from app.services.shop.availability import AvailabilityService
 from app.services.shop.common import Sessions, get_tooling_sessions
 from app.services.shop.inventory import MACHINE, TOOL, InventoryService
 
@@ -50,6 +56,12 @@ UPDATED_BY = Query(
 
 def get_inventory_service(sessions: Sessions = Depends(get_tooling_sessions)) -> InventoryService:
     return InventoryService(sessions)
+
+
+def get_availability_service(
+    sessions: Sessions = Depends(get_tooling_sessions),
+) -> AvailabilityService:
+    return AvailabilityService(sessions)
 
 
 def _author(updated_by: str | None) -> str:
@@ -227,6 +239,35 @@ async def delete_machine(
 ):
     await service.remove(MACHINE, shop_code, machine_code, _author(updated_by))
     return Response(status_code=204)
+
+
+# ── Step 2: free now ─────────────────────────────────────────────────────────
+@router.patch(
+    "/{shop_code}/availability",
+    response_model=AvailabilityResult,
+    responses=error_responses(404),
+    summary="Set how many of each owned item are free now; one bad row means nothing is saved",
+)
+async def patch_availability(
+    shop_code: str,
+    body: AvailabilityPatch,
+    service: AvailabilityService = Depends(get_availability_service),
+):
+    return await service.patch(shop_code, body)
+
+
+@router.post(
+    "/{shop_code}/availability/reset",
+    response_model=AvailabilityResult,
+    responses=error_responses(404),
+    summary="Mark everything free (free = owned, no reasons)",
+)
+async def reset_availability(
+    shop_code: str,
+    body: AvailabilityReset | None = Body(None),
+    service: AvailabilityService = Depends(get_availability_service),
+):
+    return await service.reset(shop_code, body.author if body else ANONYMOUS)
 
 
 # ── warnings and history ─────────────────────────────────────────────────────

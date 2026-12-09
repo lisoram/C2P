@@ -520,6 +520,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shops/{shop_code}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set how many of each owned item are free now; one bad row means nothing is saved */
+        patch: operations["patch_availability_api_v1_shops__shop_code__availability_patch"];
+        trace?: never;
+    };
+    "/api/v1/shops/{shop_code}/availability/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark everything free (free = owned, no reasons) */
+        post: operations["reset_availability_api_v1_shops__shop_code__availability_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shops/{shop_code}/warnings": {
         parameters: {
             query?: never;
@@ -578,6 +612,38 @@ export interface components {
             machines_added: number;
             /** Machines Updated */
             machines_updated: number;
+        };
+        /** AvailabilityPatch */
+        AvailabilityPatch: {
+            /**
+             * Updated By
+             * @description Who made the change (default anonymous)
+             */
+            updated_by?: string | null;
+            /** Tools */
+            tools?: components["schemas"]["ToolAvailability"][];
+            /** Machines */
+            machines?: components["schemas"]["MachineAvailability"][];
+        };
+        /** AvailabilityReset */
+        AvailabilityReset: {
+            /**
+             * Updated By
+             * @description Who made the change (default anonymous)
+             */
+            updated_by?: string | null;
+        };
+        /** AvailabilityResult */
+        AvailabilityResult: {
+            /** Tools Changed */
+            tools_changed: number;
+            /** Machines Changed */
+            machines_changed: number;
+            /**
+             * Updated At
+             * @description When the changes were saved; null when nothing changed
+             */
+            updated_at: string | null;
         };
         /** Body_upload_drawing_api_v1_drawings_post */
         Body_upload_drawing_api_v1_drawings_post: {
@@ -964,6 +1030,21 @@ export interface components {
             at: string;
             /** By */
             by: string;
+        };
+        /** MachineAvailability */
+        MachineAvailability: {
+            /** Machine Code */
+            machine_code: string;
+            /**
+             * Qty Available
+             * @description 0..qty_owned (R5)
+             */
+            qty_available: number;
+            /**
+             * Unavailable Reason
+             * @description Why some aren't free; 'other' if left out (R6); ignored when all are free
+             */
+            unavailable_reason?: ("running_job" | "maintenance" | "breakdown" | "other") | null;
         };
         /** MachineOut */
         MachineOut: {
@@ -1808,6 +1889,21 @@ export interface components {
              * @enum {string}
              */
             source: "title_block" | "notes_area" | "drawing_area";
+        };
+        /** ToolAvailability */
+        ToolAvailability: {
+            /** Tool Code */
+            tool_code: string;
+            /**
+             * Qty Available
+             * @description 0..qty_owned (R5)
+             */
+            qty_available: number;
+            /**
+             * Unavailable Reason
+             * @description Why some aren't free; 'other' if left out (R6); ignored when all are free
+             */
+            unavailable_reason?: ("in_use" | "worn" | "regrind" | "lost" | "other") | null;
         };
         /** ToolCategory */
         ToolCategory: {
@@ -3851,6 +3947,112 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_availability_api_v1_shops__shop_code__availability_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResult"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reset_availability_api_v1_shops__shop_code__availability_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityReset"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResult"];
+                };
             };
             /** @description Not Found */
             404: {

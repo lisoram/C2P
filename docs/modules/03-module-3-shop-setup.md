@@ -1,7 +1,7 @@
 # Module 3: Shop setup (what we own, what's free now)
 
-**Status:** Phase 0 (tooling database), A (catalogue API) and B (Step 1: owned) done.
-Phases C–E not started.
+**Status:** Phase 0 (tooling database), A (catalogue API), B (Step 1: owned) and C (Step 2:
+free now) done. Phases D–E not started.
 **Branch:** `feature/m3-shop-setup`
 **Spec:** [module3/C2P-Module-3-Spec.md](module3/C2P-Module-3-Spec.md). Tooling database
 docs: [module3/README.md](module3/README.md), [DATA_DICTIONARY](module3/DATA_DICTIONARY.md),
@@ -89,6 +89,26 @@ for custom machines); `removed` old = the row's counts and text fields; `qty_own
 old/new = counts, reason and changed text fields (+ `clamped`); `kit_applied` = like added or
 changed, + `kit_code`. A PUT that changes nothing writes nothing.
 
+## Step 2 API: what's free now (Phase C, under /api/v1)
+| Method & path | Body → result |
+|---|---|
+| `PATCH /shops/{shop}/availability` | `{tools: [{tool_code, qty_available, unavailable_reason?}], machines: [{machine_code, qty_available, unavailable_reason?}], updated_by?}` (at least one item) → `{tools_changed, machines_changed, updated_at}` |
+| `POST /shops/{shop}/availability/reset` | `{updated_by?}` or no body → same result; free = owned and no reason on every row that differs ("mark everything free") |
+
+- Reasons: tools `in_use`, `worn`, `regrind`, `lost`, `other`; machines `running_job`,
+  `maintenance`, `breakdown`, `other`. Anything else (or a machine reason on a tool) is a
+  `VALIDATION_ERROR`.
+- All-or-nothing (R9): every requested row is locked and checked first. Errors list every bad
+  row in `details: {not_owned: [{item_kind, code}], out_of_range: [{item_kind, code,
+  qty_available, qty_owned}]}`; the code is `NOT_OWNED` (404) if any item isn't owned
+  (unknown codes included), else `QTY_AVAILABLE_OUT_OF_RANGE` (422). The same item twice is
+  `DUPLICATE_CODES`.
+- R6 per request row: free = owned → reason dropped; lower and no reason → `other` (a reason
+  set earlier is not carried over; the editor sends it each time).
+- R7: only rows whose free count or reason changes are written, stamped and logged
+  (`availability_changed`, old/new `{qty_owned, qty_available, unavailable_reason}`).
+  `*_changed` counts those rows; `updated_at` is the save time, `null` when nothing changed.
+
 ## Decisions (9 Dec 2026)
 - Migration id `0005` (continues the project's numbering), file `0005_m3_tooling_reference.py`.
 - The tooling tables are not SQLAlchemy models (the SQL file is the source of truth).
@@ -112,10 +132,14 @@ changed, + `kit_code`. A PUT that changes nothing writes nothing.
 `tests/integration/test_tooling_tables.py`: every Core description matches the real table
 (column names in order, primary keys). `tests/integration/test_catalog_endpoints.py`: every
 catalogue endpoint, filters, pagination, errors, acceptance criterion 2.
-`tests/unit/test_shop_rules.py`: R1–R4, R6, R8. `tests/integration/test_shop_endpoints.py`:
+`tests/unit/test_shop_rules.py`: R1–R8. `tests/integration/test_shop_endpoints.py`:
 every Step 1 endpoint on a fresh temporary shop per test, R7/R9/R10/R11, acceptance criteria
 3, 4, 6 (kit: 214 tools + 4 machines, zero warnings, second apply changes nothing) and 7
 (insert alone → `insert_without_holder` + `no_machine_for_tool`; holder + lathe clear both).
+`tests/integration/test_shop_availability.py`: Step 2, acceptance criteria 4 (clamping after
+marking items busy), 5 (one bad row: nothing written, every bad row listed) and 8 (every kind of
+write is in `/events` with `changed_by` and an IST time). Shared fixtures `db` and `shop` are in
+`tests/integration/conftest.py`, helpers in `tests/integration/shop_helpers.py`.
 `tests/integration/test_tooling_db.py`: seed counts (5,413 tools, 9 machines, 2 shops,
 1 kit, `DEV-SHARED` default and empty), `validate_db.py` exits 0, `demo_scenarios.py --check`
 24/24, and autogenerate proposes no tooling-table drops.

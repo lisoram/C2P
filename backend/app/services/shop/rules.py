@@ -8,6 +8,7 @@ each rule has its own unit test (tests/unit/test_shop_rules.py).
   R4  owned must be >= 1 (to stop owning something, delete it)
   R5  free must be 0..owned
   R6  free == owned -> no reason; free < owned and no reason given -> 'other'
+  R7  the availability stamp moves only when the free count or reason changed
   R8  applying a kit: owned = max(existing, kit qty)
 """
 
@@ -68,3 +69,23 @@ def kit_target(existing_owned: int | None, kit_qty: int) -> int | None:
     if existing_owned is None:
         return kit_qty
     return kit_qty if kit_qty > existing_owned else None
+
+
+def available_in_range(qty_available: int, qty_owned: int) -> bool:
+    """R5: 0..owned."""
+    return 0 <= qty_available <= qty_owned
+
+
+def availability_set(current: Counts, qty_available: int, reason: str | None) -> Counts:
+    """Step 2: a new free count (R5 already checked) with the reason from the request (R6)."""
+    return Counts(
+        current.qty_owned, qty_available, reason_for(qty_available, current.qty_owned, reason)
+    )
+
+
+def availability_changed(before: Counts, after: Counts) -> bool:
+    """R7."""
+    return (before.qty_available, before.unavailable_reason) != (
+        after.qty_available,
+        after.unavailable_reason,
+    )

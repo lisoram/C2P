@@ -74,3 +74,37 @@ def test_r6_reason(free, owned, reason, expected):
 )
 def test_r8_kit_target_is_max(existing, kit_qty, target):
     assert rules.kit_target(existing, kit_qty) == target
+
+
+@pytest.mark.parametrize(
+    ("free", "owned", "ok"),
+    [(0, 3, True), (3, 3, True), (-1, 3, False), (4, 3, False)],
+)
+def test_r5_free_must_be_between_zero_and_owned(free, owned, ok):
+    assert rules.available_in_range(free, owned) is ok
+
+
+@pytest.mark.parametrize(
+    ("free", "reason", "expected"),
+    [
+        (1, "regrind", Counts(3, 1, "regrind")),  # reason kept
+        (1, None, Counts(3, 1, "other")),  # R6: lowered, no reason -> other
+        (3, "worn", Counts(3, 3, None)),  # R6: all free -> reason dropped
+        (0, "lost", Counts(3, 0, "lost")),
+    ],
+)
+def test_step2_availability_set(free, reason, expected):
+    assert rules.availability_set(Counts(3, 2, "in_use"), free, reason) == expected
+
+
+@pytest.mark.parametrize(
+    ("after", "changed"),
+    [
+        (Counts(3, 2, "in_use"), False),  # same count and reason: no stamp, no event
+        (Counts(3, 1, "in_use"), True),  # count changed
+        (Counts(3, 2, "worn"), True),  # only the reason changed
+        (Counts(5, 2, "in_use"), False),  # owned alone is not an availability change
+    ],
+)
+def test_r7_availability_changed(after, changed):
+    assert rules.availability_changed(Counts(3, 2, "in_use"), after) is changed

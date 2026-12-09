@@ -82,7 +82,7 @@ class WriteOutcome:
     clamped: bool = False
 
 
-def _counts(row) -> rules.Counts:
+def counts_of(row) -> rules.Counts:
     return rules.Counts(row["qty_owned"], row["qty_available"], row["unavailable_reason"])
 
 
@@ -90,38 +90,39 @@ def _slug(text: str) -> str:
     return (re.sub(r"[^A-Z0-9]+", "-", text.upper()).strip("-") or "MACHINE")[:30].rstrip("-")
 
 
+async def record_event(
+    session: AsyncSession,
+    *,
+    shop: str,
+    kind: Kind,
+    code: str,
+    action: str,
+    old: dict | None,
+    new: dict | None,
+    author: str,
+    now: datetime,
+) -> None:
+    """One inventory_events row (R10: in the caller's transaction)."""
+    await session.execute(
+        inventory_events.insert().values(
+            event_id=uuid.uuid4(),
+            shop_code=shop,
+            item_kind=kind.name,
+            item_code=code,
+            action=action,
+            old_value=old,
+            new_value=new,
+            changed_by=author,
+            changed_at=now,
+        )
+    )
+
+
 class InventoryService:
     def __init__(self, sessions: Sessions) -> None:
         self.sessions = sessions
 
     # ── the one write path ───────────────────────────────────────────────────
-    @staticmethod
-    async def _event(
-        session: AsyncSession,
-        *,
-        shop: str,
-        kind: Kind,
-        code: str,
-        action: str,
-        old: dict | None,
-        new: dict | None,
-        author: str,
-        now: datetime,
-    ) -> None:
-        await session.execute(
-            inventory_events.insert().values(
-                event_id=uuid.uuid4(),
-                shop_code=shop,
-                item_kind=kind.name,
-                item_code=code,
-                action=action,
-                old_value=old,
-                new_value=new,
-                changed_by=author,
-                changed_at=now,
-            )
-        )
-
     async def _lock(self, session: AsyncSession, kind: Kind, shop: str, code: str):
         return (
             (
@@ -178,7 +179,7 @@ class InventoryService:
                 .returning(kind.table.c.shop_code)
             )
             if inserted.first() is not None:
-                await self._event(
+                await record_event(
                     session,
                     shop=shop,
                     kind=kind,
@@ -199,15 +200,11 @@ class InventoryService:
 
         if only_raise and current["qty_owned"] >= qty_owned:
             return WriteOutcome("unchanged")
-        counts = rules.owned_changed(_counts(current), qty_owned)  # R2, R3, R6
+        counts = rules.owned_changed(counts_of(current), qty_owned)  # R2, R3, R6
         values: dict[str, Any] = {}
         if counts.qty_owned != current["qty_owned"]:
             values["qty_owned"] = counts.qty_owned
-        availability_changed = (
-            counts.qty_available != current["qty_available"]
-            or counts.unavailable_reason != current["unavailable_reason"]
-        )
-        if availability_changed:  # R7
+        if rules.availability_changed(counts_of(current), counts):  # R7
             values.update(
                 qty_available=counts.qty_available,
                 unavailable_reason=counts.unavailable_reason,
@@ -238,7 +235,7 @@ class InventoryService:
         }
         if counts.clamped:
             new["clamped"] = True
-        await self._event(
+        await record_event(
             session,
             shop=shop,
             kind=kind,
@@ -475,7 +472,7 @@ class InventoryService:
                 "unavailable_reason": current["unavailable_reason"],
                 **{k: current[k] for k in kind.fields if current[k] is not None},
             }
-            await self._event(
+            await record_event(
                 session,
                 shop=shop,
                 kind=kind,
