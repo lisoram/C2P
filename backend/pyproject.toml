@@ -45,6 +45,10 @@ dependencies = [
     # Module 2 – verification (approved 3 Dec 2026)
     "jsonpatch>=1.48",            # RFC 6902 edits to the draft
     "langgraph>=1.2.25",          # bot graph (pulls in langchain-core)
+
+    # Module 3 – tooling database scripts (tools/tooling_db: load, validate, demo); the app
+    # itself keeps using SQLAlchemy + asyncpg. LGPL-3.0 (library use).
+    "psycopg[binary]==3.3.10",
 ]
 
 [project.optional-dependencies]

@@ -1,0 +1,3 @@
+shop_code,name,city,is_sample,is_default
+DEV-SHARED,Shared development shop (everyone sees this until user profiles exist),Bengaluru,false,true
+DEMO-BLR-01,"Demo Precision Works (sample data, used by tests)",Bengaluru,true,false

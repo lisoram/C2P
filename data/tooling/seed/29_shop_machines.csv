@@ -1,0 +1,5 @@
+shop_code,machine_code,qty_owned,qty_available,unavailable_reason,note,availability_updated_by
+DEMO-BLR-01,VMC-850-TYPICAL,1,1,,,seed
+DEMO-BLR-01,LMW-JV40,1,0,running_job,Running a 3-day batch,seed
+DEMO-BLR-01,LMW-SMARTXPRS,1,1,,,seed
+DEMO-BLR-01,LMW-LL25T-L7,1,1,,,seed

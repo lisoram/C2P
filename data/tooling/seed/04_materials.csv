@@ -1,0 +1,55 @@
+material_code,common_name,category,vdi_group,iso_group,condition,hardness_hb_typ,hardness_hrc_typ,tensile_mpa_typ,en_number,en_name,aisi_sae,bs970_old,is_designation,jis,uns,equivalence_confidence,machinability_note,source_id
+MS_E250,Mild steel IS 2062 E250 (structural),carbon_steel,1,P,hot rolled,130,,410,,S275JR (nearest),A36 (nearest),,IS 2062 E250,SS400 (nearest),,nearest_equivalent,Gummy chips at low speed; use sharp positive geometry,MATERIAL-EQUIV
+EN1A_FREE_CUT,EN1A free-cutting steel (230M07),free_cutting_steel,1,P,cold drawn,140,,450,1.0715,11SMn30,1215,EN1A,11C10S25 (verify),SUM22,G12150,needs_verification,Excellent machinability; short chips,MATERIAL-EQUIV
+EN3B_C20,EN3B / C20 low-carbon steel,carbon_steel,1,P,normalized,150,,480,1.0402,C22,1020,EN3B,20C8,S20C,G10200,nearest_equivalent,,MATERIAL-EQUIV
+EN8_C40,EN8 medium-carbon steel (080M40),carbon_steel,2,P,normalized,200,,650,1.0511,C40,1040,EN8,40C8,S40C,G10400,nearest_equivalent,Most common general engineering shaft steel in India; often sold as 'C45 equivalent',MATERIAL-EQUIV
+C45_QT,"C45 / EN9-type steel, quenched and tempered",carbon_steel,3,P,quenched and tempered,250,,800,1.0503,C45,1045,,45C8,S45C,G10450,nearest_equivalent,,MATERIAL-EQUIV
+EN9_C55,EN9 / C55 high-carbon steel,carbon_steel,4,P,normalized,220,,750,1.0535,C55,1055,EN9,55C8,S55C,G10550,nearest_equivalent,,MATERIAL-EQUIV
+EN19_ANN,"EN19 / 42CrMo4 alloy steel, annealed",alloy_steel,6,P,annealed,210,,700,1.7225,42CrMo4,4140,EN19,40Cr4Mo3 (verify),SCM440,G41400,needs_verification,,MATERIAL-EQUIV
+EN19_QT,"EN19 / 42CrMo4 alloy steel, hardened and tempered (T condition)",alloy_steel,7,P,quenched and tempered,285,30,925,1.7225,42CrMo4,4140,EN19,40Cr4Mo3 (verify),SCM440,G41400,needs_verification,Usually supplied in T condition (850-1000 MPa) in India,MATERIAL-EQUIV
+EN24_QT,"EN24 / 34CrNiMo6 alloy steel, hardened and tempered",alloy_steel,8,P,quenched and tempered,300,32,1000,1.6582,34CrNiMo6,4340,EN24,40Ni2Cr1Mo28 (verify),SNCM439,G43400,needs_verification,Tougher than EN19; reduce vc ~15 %,MATERIAL-EQUIV
+EN31_ANN,"EN31 / 100Cr6 bearing steel, annealed",alloy_steel,6,P,annealed,207,,750,1.3505,100Cr6,52100,EN31,103Cr1 (verify),SUJ2,G52986,needs_verification,Machine annealed; hardened afterwards to 58-62 HRC (then H group),MATERIAL-EQUIV
+EN353_ANN,"EN353 case-hardening steel, annealed",alloy_steel,6,P,annealed,190,,650,,17NiCrMo6-4 (nearest),4320 (nearest),EN353,15Ni4Cr1 (verify),,,needs_verification,Gear steel; carburised after machining,MATERIAL-EQUIV
+16MNCR5_ANN,"16MnCr5 case-hardening steel, annealed",alloy_steel,6,P,annealed,180,,600,1.7131,16MnCr5,5115,,16Mn5Cr4,,G51150,nearest_equivalent,,MATERIAL-EQUIV
+20MNCR5_ANN,"20MnCr5 case-hardening steel, annealed",alloy_steel,6,P,annealed,190,,650,1.7147,20MnCr5,5120,,20MnCr5,SCr420 (nearest),G51200,nearest_equivalent,,MATERIAL-EQUIV
+EN36_ANN,"EN36 nickel-chrome case-hardening steel, annealed",alloy_steel,6,P,annealed,200,,680,1.5752,15NiCr13,3310 (nearest),EN36,15Ni13Cr3 (verify),,,needs_verification,,MATERIAL-EQUIV
+D2_ANN,"D2 cold-work tool steel, annealed",tool_steel,10,P,annealed,230,,780,1.2379,X153CrMoV12,D2,,XT160Cr12 (verify),SKD11,T30402,needs_verification,Abrasive carbides; prefer coated carbide,MATERIAL-EQUIV
+H13_ANN,"H13 hot-work tool steel, annealed",tool_steel,10,P,annealed,200,,700,1.2344,X40CrMoV5-1,H13,,XT35Cr5MoV1 (verify),SKD61,T20813,needs_verification,,MATERIAL-EQUIV
+P20_PREHARD,"P20 mould steel, pre-hardened (~30 HRC)",tool_steel,11,P,pre-hardened,300,30,1000,1.2311,40CrMnMo7,P20,,,,T51620,nearest_equivalent,,MATERIAL-EQUIV
+GENERIC_STEEL,"Steel (unspecified grade) - assume medium-carbon, normalized",carbon_steel,2,P,assumed,190,,650,,,,,,,,nearest_equivalent,Fallback when the drawing only says 'steel'; ask the user to confirm,C2P-ASSUMPTION
+SS410,"AISI 410 martensitic stainless, annealed",stainless_martensitic,12,P,annealed,180,,600,1.4006,X12Cr13,410,,X12Cr12,SUS410,S41000,nearest_equivalent,ISO P group (not M),MATERIAL-EQUIV
+SS420,"AISI 420 martensitic stainless, hardened and tempered",stainless_martensitic,13,P,quenched and tempered,240,,800,1.4021,X20Cr13,420,,X20Cr13,SUS420J1,S42000,nearest_equivalent,,MATERIAL-EQUIV
+SS430,AISI 430 ferritic stainless,stainless_ferritic,12,P,annealed,170,,500,1.4016,X6Cr17,430,,X07Cr17,SUS430,S43000,nearest_equivalent,,MATERIAL-EQUIV
+SS17_4PH,17-4PH precipitation-hardening stainless (H1150),stainless_ph,13,P,precipitation hardened,300,31,950,1.4542,X5CrNiCuNb16-4,630,,,SUS630,S17400,nearest_equivalent,PH grades are treated as P (VDI 13) by most tool makers,MATERIAL-EQUIV
+SS304,AISI 304 austenitic stainless,stainless_austenitic,14,M,solution annealed,180,,600,1.4301,X5CrNi18-10,304,304S15,X04Cr18Ni10,SUS304,S30400,nearest_equivalent,"Work-hardens: keep feed up, avoid dwell",MATERIAL-EQUIV
+SS304L,AISI 304L austenitic stainless,stainless_austenitic,14,M,solution annealed,170,,560,1.4307,X2CrNi18-9,304L,304S11,X02Cr19Ni10,SUS304L,S30403,nearest_equivalent,,MATERIAL-EQUIV
+SS303,AISI 303 free-machining austenitic stainless,stainless_austenitic,14,M,solution annealed,180,,600,1.4305,X8CrNiS18-9,303,303S31,,SUS303,S30300,nearest_equivalent,Best-machining stainless,MATERIAL-EQUIV
+SS316,AISI 316 austenitic stainless,stainless_austenitic,14,M,solution annealed,180,,580,1.4401,X5CrNiMo17-12-2,316,316S31,X04Cr17Ni12Mo2,SUS316,S31600,nearest_equivalent,,MATERIAL-EQUIV
+SS316L,AISI 316L austenitic stainless,stainless_austenitic,14,M,solution annealed,170,,550,1.4404,X2CrNiMo17-12-2,316L,316S11,X02Cr17Ni12Mo2,SUS316L,S31603,nearest_equivalent,,MATERIAL-EQUIV
+DUPLEX_2205,Duplex stainless 2205,stainless_duplex,14,M,solution annealed,250,,750,1.4462,X2CrNiMoN22-5-3,2205,,,SUS329J3L,S32205,nearest_equivalent,~30 % lower vc than 304,MATERIAL-EQUIV
+CI_FG200,Grey cast iron IS 210 FG 200,grey_cast_iron,15,K,as cast,180,,200,,EN-GJL-200,ASTM A48 Cl.30,,IS 210 FG 200,FC200,F12101,nearest_equivalent,"Short chips, abrasive; dry or with air blast",MATERIAL-EQUIV
+CI_FG260,Grey cast iron IS 210 FG 260,grey_cast_iron,16,K,as cast,230,,260,,EN-GJL-250,ASTM A48 Cl.40,,IS 210 FG 260,FC250,F12801,nearest_equivalent,,MATERIAL-EQUIV
+SG_400_15,Ductile iron IS 1865 SG 400/15,ductile_cast_iron,17,K,as cast,160,,400,,EN-GJS-400-15,ASTM A536 60-40-18,,IS 1865 SG 400/15,FCD400,F32800,nearest_equivalent,,MATERIAL-EQUIV
+SG_500_7,Ductile iron IS 1865 SG 500/7,ductile_cast_iron,18,K,as cast,200,,500,,EN-GJS-500-7,ASTM A536 70-50-05,,IS 1865 SG 500/7,FCD500,F33100,nearest_equivalent,,MATERIAL-EQUIV
+SG_600_3,Ductile iron IS 1865 SG 600/3,ductile_cast_iron,18,K,as cast,240,,600,,EN-GJS-600-3,ASTM A536 80-55-06,,IS 1865 SG 600/3,FCD600,F34100,nearest_equivalent,,MATERIAL-EQUIV
+AL_1050,Aluminium 1050A (commercially pure),aluminium_wrought,21,N,H14,35,,110,EN AW-1050A,Al99.5,1050,,IS 737 19500 (verify),A1050,A91050,needs_verification,"Very gummy: sharp, polished, high-helix tools",MATERIAL-EQUIV
+AL_6063_T6,Aluminium 6063-T6,aluminium_wrought,22,N,T6,75,,240,EN AW-6063,AlMg0.7Si,6063,,IS 733 63400 / HE9 (verify),A6063,A96063,needs_verification,,MATERIAL-EQUIV
+AL_6061_T6,Aluminium 6061-T6,aluminium_wrought,22,N,T6,95,,310,EN AW-6061,AlMg1SiCu,6061,,IS 733 65032 / HE20 (verify),A6061,A96061,needs_verification,Most common machining aluminium,MATERIAL-EQUIV
+AL_6082_T6,Aluminium 6082-T6,aluminium_wrought,22,N,T6,95,,310,EN AW-6082,AlSi1MgMn,6082,HE30 (BS 1474),IS 733 64430 / HE30 (verify),,A96082,needs_verification,Common in India as HE30,MATERIAL-EQUIV
+AL_2014_T6,Aluminium 2014-T6,aluminium_wrought,22,N,T6,135,,480,EN AW-2014,AlCu4SiMg,2014,HE15 (BS 1474),IS 733 24345 / HE15 (verify),A2014,A92014,needs_verification,,MATERIAL-EQUIV
+AL_7075_T6,Aluminium 7075-T6,aluminium_wrought,22,N,T6,150,,570,EN AW-7075,AlZn5.5MgCu,7075,,,A7075,A97075,nearest_equivalent,,MATERIAL-EQUIV
+AL_LM6,Cast aluminium LM6 (AlSi12),aluminium_cast,23,N,as cast,55,,170,EN AC-44100,AlSi12(b),A413 (nearest),LM6 (BS 1490),IS 617 A4600 (verify),,,needs_verification,,MATERIAL-EQUIV
+AL_LM25_T6,Cast aluminium LM25-TF (AlSi7Mg),aluminium_cast,24,N,T6,80,,250,EN AC-42000,AlSi7Mg,A356 (nearest),LM25 (BS 1490),IS 617 A4600? (verify),,,needs_verification,,MATERIAL-EQUIV
+AL_A390,Hypereutectic cast aluminium A390 (Si > 12 %),aluminium_cast,25,N,as cast,110,,200,,AlSi17Cu4Mg,A390,,,,A13900,nearest_equivalent,Very abrasive; PCD tools preferred,C2P-ASSUMPTION
+BRASS_FREE_CUT,Free-cutting brass CuZn39Pb3 (CW614N),copper_alloy,26,N,half hard,110,,430,CW614N,CuZn39Pb3,C38500,CZ121 (BS),IS 319 Type I (verify),C3604,C38500,needs_verification,Excellent machinability; zero/negative rake avoids grabbing,MATERIAL-EQUIV
+BRASS_CUZN37,Brass CuZn37 (CW508L),copper_alloy,27,N,half hard,90,,370,CW508L,CuZn37,C27200,CZ108 (BS),,C2720,C27200,nearest_equivalent,,MATERIAL-EQUIV
+BRONZE_PB,Phosphor bronze CuSn8 (CW453K),copper_alloy,27,N,half hard,120,,450,CW453K,CuSn8,C52100,PB103 (BS),,C5212,C52100,nearest_equivalent,,MATERIAL-EQUIV
+COPPER_ETP,Electrolytic tough-pitch copper Cu-ETP (CW004A),copper,28,N,half hard,90,,260,CW004A,Cu-ETP,C11000,C101 (BS),IS 191 ETP (verify),C1100,C11000,needs_verification,Gummy; very sharp positive tools,MATERIAL-EQUIV
+A286,"A-286 iron-based heat-resistant alloy, aged",hrsa_fe,32,S,aged,290,30,1000,1.4980,X6NiCrTiMoVB25-15-2,A-286,,,,S66286,nearest_equivalent,,MATERIAL-EQUIV
+INCONEL_625,"Inconel 625, annealed",hrsa_ni,33,S,annealed,220,,830,2.4856,NiCr22Mo9Nb,625,,,,N06625,nearest_equivalent,"Low vc, sharp positive edges, high-pressure coolant",MATERIAL-EQUIV
+INCONEL_718,"Inconel 718, solution treated and aged",hrsa_ni,34,S,aged,380,40,1300,2.4668,NiCr19Fe19Nb5Mo3,718,,,,N07718,nearest_equivalent,,MATERIAL-EQUIV
+TI_GR2,Titanium grade 2 (commercially pure),titanium,36,S,annealed,190,,400,3.7035,Ti2,Grade 2,,,TP340,R50400,nearest_equivalent,,MATERIAL-EQUIV
+TI_6AL4V,Titanium Ti-6Al-4V (grade 5),titanium,37,S,annealed,330,35,950,3.7165,TiAl6V4,Grade 5,,,TAP6400,R56400,nearest_equivalent,"Low vc, generous coolant, avoid rubbing",MATERIAL-EQUIV
+HARDENED_45_55,"Hardened steel 45-55 HRC (e.g. EN19/EN24 through-hardened, H13 hardened)",hardened_steel,38,H,hardened,,50,,,,,,,,,nearest_equivalent,Carbide (AlTiN) or CBN only; use when machining after heat treatment,C2P-ASSUMPTION
+HARDENED_55_65,Hardened steel 55-65 HRC (e.g. EN31 / D2 hardened),hardened_steel,39,H,hardened,,60,,,,,,,,,nearest_equivalent,"CBN turning, hard-milling end mills, or grinding",C2P-ASSUMPTION
+CHILLED_CI,Chilled cast iron,chilled_cast_iron,40,H,as cast,400,,,,,,,,,,nearest_equivalent,,C2P-ASSUMPTION

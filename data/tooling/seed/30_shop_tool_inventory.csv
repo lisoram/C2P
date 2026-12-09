@@ -1,0 +1,217 @@
+shop_code,tool_code,qty_owned,qty_available,unavailable_reason,location,note,availability_updated_by
+DEMO-BLR-01,DRL-HSSE-JOB-01.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-01.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-02.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-02.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-02.80,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-03.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-03.30,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-03.40,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-03.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-03.80,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-04.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-04.20,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-04.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-04.80,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-05.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-05.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-05.80,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-06.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-06.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-06.60,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-06.80,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-07.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-07.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-07.80,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-08.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-08.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-08.80,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-09.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-09.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-09.80,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-10.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-10.20,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-10.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-10.80,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-11.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-11.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-11.70,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-12.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-12.50,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-13.00,5,5,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-13.50,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-13.70,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-14.00,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-14.50,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-15.00,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-15.50,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-15.70,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-16.00,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-16.50,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-17.00,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-17.50,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-18.00,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-18.50,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-19.00,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-19.50,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-19.70,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HSSE-JOB-20.00,2,2,,Crib A-01 drill index,,seed
+DEMO-BLR-01,DRL-HM-5XD-03.30,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-04.20,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-05.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-05.50,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-06.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-06.60,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-06.80,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-08.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-08.50,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-09.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-10.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-10.20,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-11.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-5XD-12.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-3XD-03.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-3XD-04.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-3XD-05.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-3XD-06.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-3XD-08.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-3XD-10.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-3XD-12.00,2,2,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-8XD-05.00,1,1,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-8XD-06.80,1,1,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,DRL-HM-8XD-08.50,1,1,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,SPOT-HM-90-06.00,2,2,,Crib A-03,,seed
+DEMO-BLR-01,SPOT-HM-90-10.00,2,2,,Crib A-03,,seed
+DEMO-BLR-01,SPOT-HM-90-12.00,2,2,,Crib A-03,,seed
+DEMO-BLR-01,CTR-HSS-A-02.00,3,3,,Lathe cabinet L-1,,seed
+DEMO-BLR-01,CTR-HSS-A-02.50,3,3,,Lathe cabinet L-1,,seed
+DEMO-BLR-01,CTR-HSS-A-03.15,3,3,,Lathe cabinet L-1,,seed
+DEMO-BLR-01,TAP-SP-M3,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SF-M3,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SP-M4,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SF-M4,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SP-M5,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SF-M5,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SP-M6,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SF-M6,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SP-M8,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SF-M8,3,2,in_use,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SP-M10,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SF-M10,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SP-M12,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SF-M12,3,3,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SF-M16,2,2,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-SF-M10x1.25,2,2,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-ST-M6,2,2,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-ST-M8,2,2,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-ST-M10,2,2,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-FORM-M6,2,2,,Crib B-01 taps,,seed
+DEMO-BLR-01,TAP-FORM-M8,2,2,,Crib B-01 taps,,seed
+DEMO-BLR-01,REAM-HSSE-H7-04.00,1,1,,Crib B-02 reamers,,seed
+DEMO-BLR-01,REAM-HSSE-H7-05.00,1,1,,Crib B-02 reamers,,seed
+DEMO-BLR-01,REAM-HSSE-H7-06.00,1,1,,Crib B-02 reamers,,seed
+DEMO-BLR-01,REAM-HSSE-H7-08.00,1,0,worn,Crib B-02 reamers,,seed
+DEMO-BLR-01,REAM-HSSE-H7-10.00,1,1,,Crib B-02 reamers,,seed
+DEMO-BLR-01,REAM-HSSE-H7-12.00,1,1,,Crib B-02 reamers,,seed
+DEMO-BLR-01,REAM-HM-H7-06.00,1,1,,Crib B-02 reamers,,seed
+DEMO-BLR-01,REAM-HM-H7-08.00,1,1,,Crib B-02 reamers,,seed
+DEMO-BLR-01,REAM-HM-H7-10.00,1,1,,Crib B-02 reamers,,seed
+DEMO-BLR-01,CSK-HSS-90-10.40,1,1,,Crib B-03,,seed
+DEMO-BLR-01,CSK-HSS-90-16.50,1,1,,Crib B-03,,seed
+DEMO-BLR-01,CSK-HSS-90-20.50,1,1,,Crib B-03,,seed
+DEMO-BLR-01,CHM-HM-90-10.00,2,2,,Crib B-03,,seed
+DEMO-BLR-01,CBORE-HSS-M5,1,1,,Crib B-03,,seed
+DEMO-BLR-01,CBORE-HSS-M6,1,1,,Crib B-03,,seed
+DEMO-BLR-01,CBORE-HSS-M8,1,1,,Crib B-03,,seed
+DEMO-BLR-01,EM-HM-4F-03.00,2,2,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-4F-04.00,2,2,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-4F-06.00,2,2,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-4F-08.00,2,2,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-4F-10.00,2,0,in_use,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-4F-12.00,2,2,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-4F-16.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-4F-20.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-2F-04.00,2,2,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-2F-06.00,2,2,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-2F-08.00,2,2,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-2F-10.00,2,2,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-3F-AL-06.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-3F-AL-10.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-3F-AL-12.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-4F-R0.5-10.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-4F-R1-12.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-BALL-04.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-BALL-06.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-BALL-08.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-ROUGH-10.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HM-ROUGH-16.00,1,1,,Crib C-01 end mills,,seed
+DEMO-BLR-01,EM-HSSE-4F-06.00,2,2,,Crib C-02 HSS,,seed
+DEMO-BLR-01,EM-HSSE-4F-08.00,2,2,,Crib C-02 HSS,,seed
+DEMO-BLR-01,EM-HSSE-4F-10.00,2,2,,Crib C-02 HSS,,seed
+DEMO-BLR-01,EM-HSSE-4F-12.00,2,2,,Crib C-02 HSS,,seed
+DEMO-BLR-01,EM-HSSE-4F-16.00,2,2,,Crib C-02 HSS,,seed
+DEMO-BLR-01,EM-HSSE-4F-20.00,2,2,,Crib C-02 HSS,,seed
+DEMO-BLR-01,SHM-020-AP-11,1,1,,Crib C-03 indexable,,seed
+DEMO-BLR-01,SHM-050-AP-16,1,1,,Crib C-03 indexable,,seed
+DEMO-BLR-01,FCM-063-SE-12,1,1,,Crib C-03 indexable,,seed
+DEMO-BLR-01,FCM-080-SE-12,1,1,,Crib C-03 indexable,,seed
+DEMO-BLR-01,INS-APMT1135PDER-P25,20,20,,Insert cabinet I-01,,seed
+DEMO-BLR-01,INS-APMT1135PDER-M30,10,10,,Insert cabinet I-01,,seed
+DEMO-BLR-01,INS-APKT1135PDFR-AL-N10,10,10,,Insert cabinet I-01,,seed
+DEMO-BLR-01,INS-APMT1604PDER-P25,20,20,,Insert cabinet I-01,,seed
+DEMO-BLR-01,INS-SEKT1204AFTN-P25,20,20,,Insert cabinet I-01,,seed
+DEMO-BLR-01,INS-SEKT1204AFTN-K20,10,10,,Insert cabinet I-01,,seed
+DEMO-BLR-01,BHEAD-FINE-08-50,1,1,,Crib D-01,,seed
+DEMO-BLR-01,BHEAD-ROUGH-25-55,1,1,,Crib D-01,,seed
+DEMO-BLR-01,HLD-BT40-ER32,4,4,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-ER16,2,2,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-SL-06,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-SL-08,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-SL-10,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-SL-12,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-SL-16,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-SL-20,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-SL-25,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-FMB16,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-FMB22,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-FMB27,1,1,,Holder rack H-01,,seed
+DEMO-BLR-01,HLD-BT40-TAP-M3M12,2,2,,Holder rack H-01,,seed
+DEMO-BLR-01,TH-PCLNR2525M12,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,TH-PCLNL2525M12,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,TH-PDJNR2525M15,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,TH-PWLNR2525M08,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,TH-SVJCR2525M16,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,TH-SDJCR2525M11,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,TH-SCLCR2525M09,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,BB-S16Q-SCLCR09,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,BB-S20R-SDUCR11,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,BB-S25T-SDUCR11,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,GH-MGEHR2525-2,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,GH-MGEHR2525-3,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,THH-SER2525M16,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,THB-SNR0016Q11,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,HLD-LATHE-ER32,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,HLD-LATHE-SLV40-16,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,HLD-LATHE-SLV40-20,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,HLD-LATHE-SLV40-25,1,1,,Lathe cabinet L-2,,seed
+DEMO-BLR-01,INS-CNMG120408-M-P25,30,24,in_use,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-CNMG120404-F-P25,20,20,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-CNMG120412-R-P25,10,10,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-CNMG120408-M-M25,10,10,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-CNMG120408-M-K15,10,10,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-DNMG150404-F-P25,20,20,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-DNMG150408-M-P25,20,20,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-WNMG080408-M-P25,20,20,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-VCMT160404-F-P25,10,10,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-DCMT11T304-F-P25,10,10,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-DCMT11T304-F-P10-CERMET,10,10,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-CCMT09T304-F-P25,20,20,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-DCGT11T304-F-N10,10,10,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-MGMN300-P30,20,20,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-MGMN200-P30,10,10,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-16ER-1.50ISO,10,10,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-16ER-1.25ISO,5,5,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-16ER-2.00ISO,5,5,,Insert cabinet I-02,,seed
+DEMO-BLR-01,INS-11IR-1.50ISO,5,5,,Insert cabinet I-02,,seed
+DEMO-BLR-01,SV-462.1-0680-020A0-XM,1,1,,Crib A-02 carbide drills,,seed
+DEMO-BLR-01,SV-462.1-0680-020A1-XM,1,1,,Crib A-02 carbide drills,,seed

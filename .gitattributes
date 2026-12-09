@@ -1,0 +1,5 @@
+# Generated tooling data: keep the generator's bytes on every OS (no CRLF conversion)
+data/tooling/seed/*.csv text eol=lf
+data/tooling/seed/*.json text eol=lf
+data/tooling/reference/*.gz binary
+backend/app/db/sql/*.sql text eol=lf

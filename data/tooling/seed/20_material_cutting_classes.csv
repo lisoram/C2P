@@ -1,0 +1,15 @@
+cutting_class,iso_group,vdi_groups,description
+P_LOW,P,"{1,2}","Low/medium-carbon steel, annealed (<= 200 HB)"
+P_MED,P,"{3,4,6,7}",Medium-carbon Q&T and low-alloy steel (200-280 HB)
+P_HIGH,P,"{5,8,9,10,11}",High-strength alloy and tool steel (280-350 HB)
+P_SS,P,"{12,13}",Ferritic / martensitic / PH stainless
+M_AUST,M,{14},Austenitic and duplex stainless
+K_GREY,K,"{15,16}",Grey cast iron
+K_DUCT,K,"{17,18,19,20}",Ductile and malleable cast iron
+N_AL,N,"{21,22,23,24,25}",Aluminium alloys
+N_CU,N,"{26,27,28}","Copper, brass, bronze"
+N_PLASTIC,N,"{29,30}",Plastics and composites
+S_HRSA,S,"{31,32,33,34,35}",Fe/Ni/Co heat-resistant superalloys
+S_TI,S,"{36,37}",Titanium and titanium alloys
+H_LOW,H,"{38,40,41}","Hardened steel ~45-55 HRC, chilled / hardened cast iron"
+H_HIGH,H,{39},Hardened steel ~55-65 HRC

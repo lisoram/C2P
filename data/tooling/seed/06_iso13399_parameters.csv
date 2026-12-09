@@ -1,0 +1,215 @@
+symbol,definition,source_id
+ADINTMS,Adaptive interface machine direction,SANDVIK-2026-02
+ADINTWS,Adaptive interface workpiece direction,SANDVIK-2026-02
+AERMX,Working engagement ratio maximum,SANDVIK-2026-02
+ALP,Axial clearance angle,SANDVIK-2026-02
+AN,Clearance angle major,SANDVIK-2026-02
+ANN,Clearance angle minor,SANDVIK-2026-02
+APMX,Depth of cut maximum,SANDVIK-2026-02
+AXGSUP,Axial groove support direction,SANDVIK-2026-02
+AZ,Maximum plunge depth,SANDVIK-2026-02
+B,Shank width,SANDVIK-2026-02
+BAMS,Machine side body angle,SANDVIK-2026-02
+BAWS,Workpiece side body angle,SANDVIK-2026-02
+BBD,Balanced by design,SANDVIK-2026-02
+BBR,Balanced by rotational test,SANDVIK-2026-02
+BD,Body diameter,SANDVIK-2026-02
+BHTA,Body half taper angle,SANDVIK-2026-02
+BLMC,Balancing method code,SANDVIK-2026-02
+BMC,Body material code,SANDVIK-2026-02
+BN,Face land width,SANDVIK-2026-02
+BS,Wiper edge length,SANDVIK-2026-02
+BSG,Identifier for the standard defining the tool design,SANDVIK-2026-02
+BSR,Wiper edge radius,SANDVIK-2026-02
+CBMD,Chip breaker manufacturer's designation,SANDVIK-2026-02
+CCC,Center cutting capability,SANDVIK-2026-02
+CCONWS,Workpiece side connection count,SANDVIK-2026-02
+CDX,Cutting depth maximum,SANDVIK-2026-02
+CEDC,Cutting edge count,SANDVIK-2026-02
+CGX,X-component for center of gravity location,SANDVIK-2026-02
+CGY,Y-component for center of gravity location,SANDVIK-2026-02
+CGZ,Z-component for center of gravity location,SANDVIK-2026-02
+CHW,Corner chamfer width,SANDVIK-2026-02
+CICT,Cutting item count,SANDVIK-2026-02
+CND,Coolant entry diameter,SANDVIK-2026-02
+CNSC,Coolant entry style code,SANDVIK-2026-02
+CNT,Coolant entry thread size,SANDVIK-2026-02
+COATING,Coating,SANDVIK-2026-02
+CONARWS,Connection arrangement workpiece side,SANDVIK-2026-02
+CP,Coolant pressure,SANDVIK-2026-02
+CPDF,Cutting pitch differential,SANDVIK-2026-02
+CRKS,Connection retention knob thread size,SANDVIK-2026-02
+CTPT,Operation type,SANDVIK-2026-02
+CUTDIA,Work piece parting diameter maximum,SANDVIK-2026-02
+CUTINT_MASTER,Part two of two identifiers of cutting item interface,SANDVIK-2026-02
+CUTINT_SIZESHAPE,Insert size and shape,SANDVIK-2026-02
+CW,Cutting width,SANDVIK-2026-02
+CWTOLL,Cutting width lower tolerance,SANDVIK-2026-02
+CWTOLU,Cutting width upper tolerance,SANDVIK-2026-02
+CXSC,Coolant exit style code,SANDVIK-2026-02
+CXST,Coolant exit supply type,SANDVIK-2026-02
+CZC,Connection size code,SANDVIK-2026-02
+CZC MS,Connection size code machine side,SANDVIK-2026-02
+CZC WS,Connection size code workpiece side,SANDVIK-2026-02
+D1,Fixing hole diameter,SANDVIK-2026-02
+DAH,Diameter access hole,SANDVIK-2026-02
+DAXIN,Axial groove inside diameter minimum,SANDVIK-2026-02
+DAXN,Minimum axial groove outside diameter,SANDVIK-2026-02
+DAXX,Maximum axial groove outside diameter,SANDVIK-2026-02
+DBC,Diameter bolt circle,SANDVIK-2026-02
+DC,Cutting diameter,SANDVIK-2026-02
+DCB,Connection bore diameter,SANDVIK-2026-02
+DCBN,Connection bore diameter minimum,SANDVIK-2026-02
+DCBX,Connection bore diameter maximum,SANDVIK-2026-02
+DCF,Cutting diameter face contact,SANDVIK-2026-02
+DCN,Minimum cutting diameter,SANDVIK-2026-02
+DCON,Connection diameter,SANDVIK-2026-02
+DCONMS,Connection diameter machine side,SANDVIK-2026-02
+DCONWS,Connection diameter workpiece side,SANDVIK-2026-02
+DCP,Data chip pocket,SANDVIK-2026-02
+DCPS,Data chip pocket size,SANDVIK-2026-02
+DCSFMS,Contact surface diameter machine side,SANDVIK-2026-02
+DCSFWS,Contact surface diameter workpiece side,SANDVIK-2026-02
+DCTOLL,Lower cutting diameter tolerance,SANDVIK-2026-02
+DCTOLU,Upper cutting diameter tolerance,SANDVIK-2026-02
+DCX,Maximum cutting diameter,SANDVIK-2026-02
+DFC,Functional diameter,SANDVIK-2026-02
+DHUB,Hub diameter,SANDVIK-2026-02
+DIX,Tool changer interference diameter maximum,SANDVIK-2026-02
+DMIN,Minimum bore diameter,SANDVIK-2026-02
+DMM,Shank diameter,SANDVIK-2026-02
+DN,Neck diameter,SANDVIK-2026-02
+DPC,Damping property,SANDVIK-2026-02
+DSGN,Design,SANDVIK-2026-02
+FHA,Flute helix angle,SANDVIK-2026-02
+FLGT,Flange thickness,SANDVIK-2026-02
+FTDZ,For thread diameter size,SANDVIK-2026-02
+GAMF,Radial rake angle,SANDVIK-2026-02
+GAMO,Orthogonal rake angle,SANDVIK-2026-02
+GAMP,Axial rake angle,SANDVIK-2026-02
+GAN,Insert rake angle,SANDVIK-2026-02
+GB,Face land angle,SANDVIK-2026-02
+GRADE,The brand name for grade,SANDVIK-2026-02
+H,Shank height,SANDVIK-2026-02
+HAND,Hand,SANDVIK-2026-02
+HBL,Head bottom offset length,SANDVIK-2026-02
+HDD,Head diameter,SANDVIK-2026-02
+HEAD_TYPE,Type of head,SANDVIK-2026-02
+HF,Functional height,SANDVIK-2026-02
+HRY,Lowest point from reference plain,SANDVIK-2026-02
+HTB,Body height,SANDVIK-2026-02
+HTH,Height,SANDVIK-2026-02
+HTY,Hole type,SANDVIK-2026-02
+IC,Inscribed circle diameter,SANDVIK-2026-02
+IEP,Interupted edge property,SANDVIK-2026-02
+IFS,Insert mounting style code,SANDVIK-2026-02
+INSL,Insert length,SANDVIK-2026-02
+IZC,Insert size code,SANDVIK-2026-02
+KAP,Kappa (z-axis rot),SANDVIK-2026-02
+KAPR,Tool cutting edge angle,SANDVIK-2026-02
+KCH,Corner chamfer,SANDVIK-2026-02
+KGRP_INT,Key grip interface,SANDVIK-2026-02
+KGRPS,Size of driven part,SANDVIK-2026-02
+KGRPTP,Geometrical characteristic driven part,SANDVIK-2026-02
+KRINS,Major cutting edge angle,SANDVIK-2026-02
+L,Cutting edge length,SANDVIK-2026-02
+LAMS,Inclination angle,SANDVIK-2026-02
+LB,Body length,SANDVIK-2026-02
+LCF,Chip flute length,SANDVIK-2026-02
+LE,Cutting edge effective length,SANDVIK-2026-02
+LF,Functional length,SANDVIK-2026-02
+LGR,Regrind length,SANDVIK-2026-02
+LH,Head length,SANDVIK-2026-02
+LIG,Insert gauge length,SANDVIK-2026-02
+LOCAP,Location aid property,SANDVIK-2026-02
+LPR,Protruding length,SANDVIK-2026-02
+LS,Shank length,SANDVIK-2026-02
+LSC,Clamping length,SANDVIK-2026-02
+LSCN,Clamping length minimum,SANDVIK-2026-02
+LSCX,Clamping length maximum,SANDVIK-2026-02
+LSD,Dead shank length,SANDVIK-2026-02
+LU,Usable length,SANDVIK-2026-02
+MHD,Mounting hole distance,SANDVIK-2026-02
+MIID,Master insert identification,SANDVIK-2026-02
+MMCC,Code for preset torque,SANDVIK-2026-02
+MMCX,Maximum cutting torque,SANDVIK-2026-02
+MRAT,Main rotation angle of tool,SANDVIK-2026-02
+MTP,Clamping type code,SANDVIK-2026-02
+NOF,Flute count,SANDVIK-2026-02
+NORGMX,Maximum regrinds,SANDVIK-2026-02
+OAH,Overall height,SANDVIK-2026-02
+OAL,Overall length,SANDVIK-2026-02
+OAW,Overall width,SANDVIK-2026-02
+OHN,Minimum overhang,SANDVIK-2026-02
+OHX,Maximum overhang,SANDVIK-2026-02
+PHD,Premachined hole diameter,SANDVIK-2026-02
+PHDX,Maximum premachined hole diameter,SANDVIK-2026-02
+PHT,Premachined hole type,SANDVIK-2026-02
+PL,Point length,SANDVIK-2026-02
+PRFRAD,Profile radius,SANDVIK-2026-02
+PRSPC,Profile specification,SANDVIK-2026-02
+PSIR,Tool lead angle,SANDVIK-2026-02
+PSIRL,Major left hand cutting edge angle,SANDVIK-2026-02
+PSIRR,Major right hand cutting edge angle,SANDVIK-2026-02
+RADH,Radial body height,SANDVIK-2026-02
+RADW,Radial body width,SANDVIK-2026-02
+RE,Corner radius,SANDVIK-2026-02
+REEQ,Corner radius equivalent,SANDVIK-2026-02
+REL,Corner radius left,SANDVIK-2026-02
+RER,Corner radius right,SANDVIK-2026-02
+RETOLL,Corner radius lower tolerance,SANDVIK-2026-02
+RETOLU,Corner radius upper tolerance,SANDVIK-2026-02
+RIDOP,Reversed rotation direction output side,SANDVIK-2026-02
+RMPX,Maximum ramping angle,SANDVIK-2026-02
+RPMX,Rotational speed maximum,SANDVIK-2026-02
+S,Insert thickness,SANDVIK-2026-02
+SC,Insert shape code,SANDVIK-2026-02
+SCREW_TYPE,Screw type,SANDVIK-2026-02
+SDL,Step diameter length,SANDVIK-2026-02
+SEAL,Sealing property,SANDVIK-2026-02
+SEP,Sensor embedded property,SANDVIK-2026-02
+SIG,Point angle,SANDVIK-2026-02
+SPA,Sphere profile angle,SANDVIK-2026-02
+SSC,Insert seat size code,SANDVIK-2026-02
+STA,Step included angle,SANDVIK-2026-02
+SUBSTRATE,Substrate,SANDVIK-2026-02
+TA,Taper angle,SANDVIK-2026-02
+TCDC,Tolerance class cutting diameter,SANDVIK-2026-02
+TCDCON,Connection diameter tolerance,SANDVIK-2026-02
+TCDMM,Shank diameter tolerance,SANDVIK-2026-02
+TCHA,Achievable hole tolerance,SANDVIK-2026-02
+TCL,Tap chamfer length,SANDVIK-2026-02
+TCT,Tolerance class tool,SANDVIK-2026-02
+TCTR,Thread tolerance class,SANDVIK-2026-02
+TD,Thread diameter,SANDVIK-2026-02
+TDZ,Thread diameter size,SANDVIK-2026-02
+TFLA,Tap floating length ahead,SANDVIK-2026-02
+TFLB,Tap floating length behind,SANDVIK-2026-02
+TG,Taper gradient,SANDVIK-2026-02
+THBTP,Thread back taper property,SANDVIK-2026-02
+THCA,Thread helix correction angle,SANDVIK-2026-02
+THCHT,Threading chamfer type,SANDVIK-2026-02
+THDH,Thread hand,SANDVIK-2026-02
+THFT,Form type,SANDVIK-2026-02
+THL,Threading length,SANDVIK-2026-02
+THLGTH,Thread length,SANDVIK-2026-02
+THUB,Hub thickness,SANDVIK-2026-02
+TP,Thread pitch,SANDVIK-2026-02
+TPI,Threads per inch,SANDVIK-2026-02
+TPIN,Threads per inch minimum,SANDVIK-2026-02
+TPIX,Threads per inch maximum,SANDVIK-2026-02
+TPN,Thread pitch minimum,SANDVIK-2026-02
+TPX,Maximum thread pitch,SANDVIK-2026-02
+TQ,Torque,SANDVIK-2026-02
+TSYC,Tool style code,SANDVIK-2026-02
+ULDR,Usable length diameter ratio,SANDVIK-2026-02
+W1,Insert width,SANDVIK-2026-02
+WB,Body width,SANDVIK-2026-02
+WEP,Wiper edge property,SANDVIK-2026-02
+WF,Functional width,SANDVIK-2026-02
+WSC,Clamping width,SANDVIK-2026-02
+WT,Weight of item,SANDVIK-2026-02
+XYPFEEDIR,XY-plane feed direction,SANDVIK-2026-02
+ZEFF,Number of cutting edges that are effective on the face of a tool,SANDVIK-2026-02
+ZEFP,Peripheral effective cutting edge count,SANDVIK-2026-02
+ZWX,Maximum number of Wiper inserts,SANDVIK-2026-02
