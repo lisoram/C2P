@@ -472,3 +472,13 @@ def test_events_newest_first_with_limit(tooling_client, shop):
     error(
         tooling_client.get(f"{URL}/{shop}/events", params={"limit": 201}), 422, "VALIDATION_ERROR"
     )
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE", "PATCH"])
+def test_browser_may_send_the_shop_write_methods(tooling_client, method):
+    resp = tooling_client.options(
+        f"{URL}/DEV-SHARED/tools/{DRILL}",
+        headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": method},
+    )
+    assert resp.status_code == 200, resp.text
+    assert method in resp.headers["access-control-allow-methods"]

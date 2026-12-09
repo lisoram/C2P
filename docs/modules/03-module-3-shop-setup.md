@@ -1,7 +1,7 @@
 # Module 3: Shop setup (what we own, what's free now)
 
-**Status:** Phase 0 (tooling database), A (catalogue API), B (Step 1: owned) and C (Step 2:
-free now) done. Phases D–E not started.
+**Status:** Phase 0 (tooling database), A (catalogue API), B (Step 1: owned), C (Step 2:
+free now) and D (interim frontend, `/shop`) done. Phase E not started.
 **Branch:** `feature/m3-shop-setup`
 **Spec:** [module3/C2P-Module-3-Spec.md](module3/C2P-Module-3-Spec.md). Tooling database
 docs: [module3/README.md](module3/README.md), [DATA_DICTIONARY](module3/DATA_DICTIONARY.md),
@@ -109,6 +109,37 @@ changed, + `kit_code`. A PUT that changes nothing writes nothing.
   (`availability_changed`, old/new `{qty_owned, qty_available, unavailable_reason}`).
   `*_changed` counts those rows; `updated_at` is the save time, `null` when nothing changed.
 
+## Interim frontend (Phase D): `/shop`
+Disposable, like Module 2's: delete `frontend/app/shop/`, `frontend/components/shop/`,
+`frontend/lib/api/shop.ts` and the nav link in `app/layout.tsx`, and nothing else breaks.
+
+```
+npm run dev   (frontend)  →  http://localhost:3000/shop   ("Shop setup" in the nav)
+```
+- **Your name**: asked once (`NamePrompt`), kept in `localStorage` (`c2p.userName`), sent as
+  `updated_by` on every write. "Continue without a name" sends `anonymous`. Change it from
+  the "Editing as …" pill.
+- **Header**: shop name, `LastUpdated` ("Availability last updated 9 Dec, 10:30 pm by Prags",
+  IST), five counts from `/summary`, `WarningsBanner` (each tool opens its detail panel).
+- **1 · What we own**: "Apply starter kit" (confirm dialog, then what changed); **Tools**:
+  "+ Add tools from the catalogue" opens `CatalogueBrowser` (category tree, search, Ø from/to,
+  thread, ISO material group, "Show Sandvik products", 25 per page, qty box + Add; Add on an
+  owned row buys more), then the owned list (search, category, owned qty commits on Enter or
+  leaving the box, Remove with confirm; a clamped write says the free count was lowered);
+  **Machines**: owned machines, "Add a machine" from the catalogue list, "My machine isn't in
+  the list" → `CustomMachineForm` (type, make, model, qty, key specs for milling / turning).
+- **2 · What's free now** (`AvailabilityEditor`): every owned machine and tool with a
+  "free X of Y" stepper and a reason when X < Y (empty = `other`). Edits stay on screen
+  (highlighted) until **Save changes (n)**, one PATCH; on an error nothing is saved and every
+  bad row is listed. **Discard**, **Mark everything free** (confirm), search, "only items not
+  fully free".
+- **Tool detail panel** (`ToolDetailPanel`, extra to the spec): dimensions, ISO 513 ratings,
+  operations, and the holders (for an insert) or inserts (for a holder) that fit, each with
+  "+ Add 1". This is where a warning like "insert with no holder" gets fixed.
+- All calls are in `lib/api/shop.ts` (its own small fetch helper: `DELETE` answers 204 with no
+  body); types come from `lib/api/schema.d.ts`. No rules in the UI: clamping, ranges and
+  reasons come from the backend's answers.
+
 ## Decisions (9 Dec 2026)
 - Migration id `0005` (continues the project's numbering), file `0005_m3_tooling_reference.py`.
 - The tooling tables are not SQLAlchemy models (the SQL file is the source of truth).
@@ -127,6 +158,11 @@ changed, + `kit_code`. A PUT that changes nothing writes nothing.
   no other fitting action); duplicate codes in one bulk request are rejected
   (`DUPLICATE_CODES`); `DELETE` returns 204 with no body (the OpenAPI test accepts 204 without
   content); custom machines answer 201.
+- Phase D: `main.py` (Module 0) changed twice, both agreed: CORS now allows `PUT` and `DELETE`
+  (the browser blocked the shop's writes), and the 422 handler sends a validator's
+  `ValueError` as its message instead of failing to serialise it (it answered 500).
+  Tests: `tests/unit/test_validation_handler.py`, the CORS preflight test in
+  `test_shop_endpoints.py`.
 
 ## Tests
 `tests/integration/test_tooling_tables.py`: every Core description matches the real table

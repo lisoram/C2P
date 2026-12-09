@@ -16,6 +16,7 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -56,7 +57,7 @@ app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
-    allow_methods=["GET", "POST", "PATCH"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],  # PUT/DELETE: Module 3 shop
     allow_headers=["Content-Type"],
     expose_headers=["X-Request-Id"],
 )
@@ -99,7 +100,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "error": {
                 "code": "VALIDATION_ERROR",
                 "message": "Request payload validation failed",
-                "details": {"errors": exc.errors()},
+                # a validator's ValueError sits in ctx.error; send its message, not the object
+                "details": {
+                    "errors": jsonable_encoder(exc.errors(), custom_encoder={Exception: str})
+                },
             }
         },
     )
