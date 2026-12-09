@@ -229,6 +229,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/tool-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tool categories and types, with generic / vendor counts */
+        get: operations["tool_categories_api_v1_catalog_tool_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the tool catalogue (Sandvik hidden unless origin=vendor or all) */
+        get: operations["search_tools_api_v1_catalog_tools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/tools/{tool_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One tool: all columns, suitability, operations, compatible partners */
+        get: operations["tool_detail_api_v1_catalog_tools__tool_code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/machine-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Machine types and the operations each can do */
+        get: operations["machine_types_api_v1_catalog_machine_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Machine catalogue */
+        get: operations["machines_api_v1_catalog_machines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/starter-kits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Starter kits */
+        get: operations["starter_kits_api_v1_catalog_starter_kits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/starter-kits/{kit_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One starter kit with its tools and machines */
+        get: operations["starter_kit_api_v1_catalog_starter_kits__kit_code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -531,6 +650,106 @@ export interface components {
             status: "ok" | "degraded";
             services: components["schemas"]["ServiceStatuses"];
         };
+        /** MachineOut */
+        MachineOut: {
+            /** Machine Code */
+            machine_code: string;
+            /** Machine Type */
+            machine_type: string;
+            /** Machine Type Name */
+            machine_type_name: string;
+            /**
+             * Machine Kind
+             * @enum {string}
+             */
+            machine_kind: "milling" | "turning" | "both";
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "catalogue" | "user_entered";
+            /** Make */
+            make?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Is Generic Profile */
+            is_generic_profile: boolean;
+            /** Controller */
+            controller?: string | null;
+            /** Axes */
+            axes?: number | null;
+            /** Spindle Interface */
+            spindle_interface?: string | null;
+            /** Max Rpm */
+            max_rpm?: number | null;
+            /** Spindle Power Kw */
+            spindle_power_kw?: number | null;
+            /** X Travel Mm */
+            x_travel_mm?: number | null;
+            /** Y Travel Mm */
+            y_travel_mm?: number | null;
+            /** Z Travel Mm */
+            z_travel_mm?: number | null;
+            /** Table L Mm */
+            table_l_mm?: number | null;
+            /** Table W Mm */
+            table_w_mm?: number | null;
+            /** Max Table Load Kg */
+            max_table_load_kg?: number | null;
+            /** Atc Capacity */
+            atc_capacity?: number | null;
+            /** Max Tool Dia Mm */
+            max_tool_dia_mm?: number | null;
+            /** Max Tool Len Mm */
+            max_tool_len_mm?: number | null;
+            /** Through Spindle Coolant */
+            through_spindle_coolant?: boolean | null;
+            /** Chuck Size Mm */
+            chuck_size_mm?: number | null;
+            /** Max Turning Dia Mm */
+            max_turning_dia_mm?: number | null;
+            /** Max Turning Len Mm */
+            max_turning_len_mm?: number | null;
+            /** Bar Capacity Mm */
+            bar_capacity_mm?: number | null;
+            /** Turret Stations */
+            turret_stations?: number | null;
+            /** Tool Shank Mm */
+            tool_shank_mm?: string | null;
+            /** Max Boring Bar Mm */
+            max_boring_bar_mm?: number | null;
+            /** Live Tooling */
+            live_tooling?: boolean | null;
+            /** Positioning Accuracy Mm */
+            positioning_accuracy_mm?: number | null;
+            /** Source Id */
+            source_id: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** MachineTypeOperation */
+        MachineTypeOperation: {
+            /** Operation */
+            operation: string;
+            /** Name */
+            name: string;
+        };
+        /** MachineTypeOut */
+        MachineTypeOut: {
+            /** Machine Type */
+            machine_type: string;
+            /** Name */
+            name: string;
+            /**
+             * Machine Kind
+             * @enum {string}
+             */
+            machine_kind: "milling" | "turning" | "both";
+            /** Description */
+            description: string;
+            /** Operations */
+            operations: components["schemas"]["MachineTypeOperation"][];
+        };
         /** MaterialItem */
         MaterialItem: {
             /** Id */
@@ -743,6 +962,75 @@ export interface components {
              */
             gemini: "ok" | "error";
         };
+        /** SourceRef */
+        SourceRef: {
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Publisher */
+            publisher?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Page */
+            page?: string | null;
+        };
+        /** StarterKitDetail */
+        StarterKitDetail: {
+            /** Kit Code */
+            kit_code: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Tool Count */
+            tool_count: number;
+            /** Machine Count */
+            machine_count: number;
+            /** Tools */
+            tools: components["schemas"]["StarterKitTool"][];
+            /** Machines */
+            machines: components["schemas"]["StarterKitMachine"][];
+        };
+        /** StarterKitMachine */
+        StarterKitMachine: {
+            /** Machine Code */
+            machine_code: string;
+            /** Machine Type */
+            machine_type: string;
+            /** Make */
+            make?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Qty */
+            qty: number;
+        };
+        /** StarterKitSummary */
+        StarterKitSummary: {
+            /** Kit Code */
+            kit_code: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Tool Count */
+            tool_count: number;
+            /** Machine Count */
+            machine_count: number;
+        };
+        /** StarterKitTool */
+        StarterKitTool: {
+            /** Tool Code */
+            tool_code: string;
+            /** Name */
+            name: string;
+            /** Tool Type */
+            tool_type: string;
+            /** Category */
+            category: string;
+            /** Qty */
+            qty: number;
+        };
         /** SurfaceFinishItem */
         SurfaceFinishItem: {
             /** Id */
@@ -886,6 +1174,237 @@ export interface components {
              * @enum {string}
              */
             source: "title_block" | "notes_area" | "drawing_area";
+        };
+        /** ToolCategory */
+        ToolCategory: {
+            /** Category */
+            category: string;
+            /** Label */
+            label: string;
+            /** Tool Types */
+            tool_types: components["schemas"]["ToolTypeSummary"][];
+        };
+        /** ToolDetail */
+        ToolDetail: {
+            /** Tool Code */
+            tool_code: string;
+            /** Tool Type */
+            tool_type: string;
+            /** Tool Type Name */
+            tool_type_name: string;
+            /** Category */
+            category: string;
+            /** Is Insert */
+            is_insert: boolean;
+            /** Is Holder */
+            is_holder: boolean;
+            /**
+             * Machine Kind
+             * @enum {string}
+             */
+            machine_kind: "milling" | "turning" | "both";
+            /** Name */
+            name: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "generic_standard" | "vendor";
+            /** Vendor */
+            vendor?: string | null;
+            /** Vendor Ordering Code */
+            vendor_ordering_code?: string | null;
+            /** Product Family */
+            product_family?: string | null;
+            /** Generic Equivalent */
+            generic_equivalent?: string | null;
+            /** Standard Ref */
+            standard_ref?: string | null;
+            /** Substrate Code */
+            substrate_code?: string | null;
+            /** Coating */
+            coating?: string | null;
+            /** Grade Class */
+            grade_class?: string | null;
+            /** Dc Mm */
+            dc_mm?: number | null;
+            /** Dc Max Mm */
+            dc_max_mm?: number | null;
+            /** Lu Mm */
+            lu_mm?: number | null;
+            /** Apmx Mm */
+            apmx_mm?: number | null;
+            /** Oal Mm */
+            oal_mm?: number | null;
+            /** Dcon Mm */
+            dcon_mm?: number | null;
+            /** Nof */
+            nof?: number | null;
+            /** Re Mm */
+            re_mm?: number | null;
+            /** Sig Deg */
+            sig_deg?: number | null;
+            /** Kapr Deg */
+            kapr_deg?: number | null;
+            /** Depth Ratio Max */
+            depth_ratio_max?: number | null;
+            /** Hole Tol Capability */
+            hole_tol_capability?: string | null;
+            /** Thread Designation */
+            thread_designation?: string | null;
+            /** Tp Mm */
+            tp_mm?: number | null;
+            /** Thread Class */
+            thread_class?: string | null;
+            /** Min Thread D Mm */
+            min_thread_d_mm?: number | null;
+            /** Hole Type */
+            hole_type?: string | null;
+            /** Insert Iso Code */
+            insert_iso_code?: string | null;
+            /** Insert Interface */
+            insert_interface?: string | null;
+            /** Chipbreaker Class */
+            chipbreaker_class?: string | null;
+            /** Cw Mm */
+            cw_mm?: number | null;
+            /** Hand */
+            hand?: string | null;
+            /** Shank H Mm */
+            shank_h_mm?: number | null;
+            /** Shank B Mm */
+            shank_b_mm?: number | null;
+            /** Min Bore Mm */
+            min_bore_mm?: number | null;
+            /** Machine Interface */
+            machine_interface?: string | null;
+            /** Clamp Min Mm */
+            clamp_min_mm?: number | null;
+            /** Clamp Max Mm */
+            clamp_max_mm?: number | null;
+            /** Coolant Through */
+            coolant_through?: boolean | null;
+            /** Dimension Basis */
+            dimension_basis: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Is Active */
+            is_active: boolean;
+            /** Suitability */
+            suitability?: {
+                [key: string]: "first_choice" | "good_choice" | "not_recommended";
+            };
+            /**
+             * Operations
+             * @description Operations this tool type can perform
+             */
+            operations: components["schemas"]["ToolOperation"][];
+            /**
+             * Compatible Partners
+             * @description Holders for an insert, or inserts for a holder, with the same insert_interface (at most 50, generic first)
+             */
+            compatible_partners: components["schemas"]["ToolPartner"][];
+            source: components["schemas"]["SourceRef"];
+        };
+        /** ToolOperation */
+        ToolOperation: {
+            /** Operation */
+            operation: string;
+            /** Name */
+            name: string;
+            /**
+             * Preference
+             * @description 1 = the preferred tool type for this operation
+             */
+            preference: number;
+        };
+        /** ToolPage */
+        ToolPage: {
+            /** Items */
+            items: components["schemas"]["ToolSummary"][];
+            /**
+             * Total
+             * @description Matching tools across all pages
+             */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** ToolPartner */
+        ToolPartner: {
+            /** Tool Code */
+            tool_code: string;
+            /** Name */
+            name: string;
+            /** Tool Type */
+            tool_type: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "generic_standard" | "vendor";
+        };
+        /** ToolSummary */
+        ToolSummary: {
+            /** Tool Code */
+            tool_code: string;
+            /** Name */
+            name: string;
+            /** Tool Type */
+            tool_type: string;
+            /** Category */
+            category: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "generic_standard" | "vendor";
+            /** Vendor */
+            vendor?: string | null;
+            /** Dc Mm */
+            dc_mm?: number | null;
+            /** Thread Designation */
+            thread_designation?: string | null;
+            /** Insert Iso Code */
+            insert_iso_code?: string | null;
+            /** Insert Interface */
+            insert_interface?: string | null;
+            /** Substrate Code */
+            substrate_code?: string | null;
+            /** Suitability */
+            suitability?: {
+                [key: string]: "first_choice" | "good_choice" | "not_recommended";
+            };
+            /**
+             * Owned Qty
+             * @description Owned in the requested shop (0 = not owned)
+             * @default 0
+             */
+            owned_qty: number;
+        };
+        /** ToolTypeSummary */
+        ToolTypeSummary: {
+            /** Tool Type */
+            tool_type: string;
+            /** Name */
+            name: string;
+            /** Is Insert */
+            is_insert: boolean;
+            /** Is Holder */
+            is_holder: boolean;
+            /**
+             * Machine Kind
+             * @enum {string}
+             */
+            machine_kind: "milling" | "turning" | "both";
+            /** Count Generic */
+            count_generic: number;
+            /** Count Vendor */
+            count_vendor: number;
         };
         /** UnclassifiedItem */
         UnclassifiedItem: {
@@ -1765,6 +2284,323 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerifiedDrawing"][];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    tool_categories_api_v1_catalog_tool_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolCategory"][];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    search_tools_api_v1_catalog_tools_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                tool_type?: string | null;
+                origin?: "generic_standard" | "vendor" | "all";
+                /** @description Cutting diameter from (mm) */
+                dc_min?: number | null;
+                /** @description Cutting diameter to (mm) */
+                dc_max?: number | null;
+                /** @description Thread designation, e.g. M8 */
+                thread?: string | null;
+                /** @description Only tools rated first or good choice for this ISO 513 group */
+                iso_group?: ("P" | "M" | "K" | "N" | "S" | "H") | null;
+                /** @description Text in the tool code, name or vendor ordering code */
+                q?: string | null;
+                /** @description Shop for owned_qty (default shop if omitted) */
+                shop_code?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    tool_detail_api_v1_catalog_tools__tool_code__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    machine_types_api_v1_catalog_machine_types_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineTypeOut"][];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    machines_api_v1_catalog_machines_get: {
+        parameters: {
+            query?: {
+                machine_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineOut"][];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    starter_kits_api_v1_catalog_starter_kits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterKitSummary"][];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    starter_kit_api_v1_catalog_starter_kits__kit_code__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterKitDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Default Response */
