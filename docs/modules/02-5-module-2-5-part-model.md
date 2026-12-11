@@ -85,10 +85,37 @@ Tests: `tests/unit/test_part_model_schemas.py`; the vocabularies are checked aga
 database in `test_part_model_tables.py` (feature types, required params, param names,
 material-code form).
 
+## Step 3 — stock suggestion (`app/services/part_model/stock.py`)
+Pure functions (no database, clock or randomness): same bounding box + allowance + catalogue →
+same stock.
+- `suggest_stock(bbox, material_code, catalog, allowance_mm, round_part=…)`:
+  1. needed size = bounding box + allowance on every side (default
+     `STOCK_ALLOWANCE_PER_SIDE_MM` = 3 mm, from `.env`);
+  2. a round part gets a round bar (diameter = the larger of x / y, length = z), a prismatic
+     part a block or plate;
+  3. a size holds the part if it is at least the needed size **and** larger than the part on
+     every axis (so zero allowance still needs bigger stock, matching the confirm gate); the
+     part may be turned 90° (sorted sizes compared);
+  4. the smallest available size by volume wins (ties: shape, size, id), and its dimensions
+     are returned in the part's axes (largest stock size along the part's largest axis).
+- Status when nothing is suggested: `missing_input` (no material or bounding box),
+  `no_stock_fits` (no stock of that material and kind, or every size too small) or
+  `not_available` (only sizes marked not available would fit). The reason says which, with the
+  size needed, and asks the user to enter stock by hand.
+- `is_round_part(features)`: true if any feature has a rotational-only type
+  (`ROTATIONAL_TYPES` = tooling `feature_types.domain = 'rotational'`). Types valid on both
+  (`HOLE`, `CHAMFER_EDGE`, …) don't decide it.
+- `stock_fits(bbox, stock, round_part=…, allowance_mm=0)`: the same check for any stock,
+  including user-entered stock; the confirm gate will use it. A prismatic part in a round bar
+  needs its cross-section diagonal inside the diameter (any axis may be the bar axis).
+
+Tests: `tests/unit/test_stock_suggestion.py` (written first); the seeded catalogue is checked
+in `test_part_model_tables.py`.
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
 2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.
-3. Stock suggestion service (pure function, unit tested first).
+3. ~~Stock suggestion service (pure function, unit tested first).~~ Done.
 4. Feature structuring service (Gemini call, `source_refs` validation, `unassigned_facts`).
 5. Confirm gate service + endpoints.
 6. Frontend review screen.

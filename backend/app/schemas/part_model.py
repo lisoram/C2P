@@ -85,6 +85,23 @@ REQUIRED_PARAMS: dict[str, tuple[str, ...]] = {
     "PART_OFF": ("diameter",),
 }
 
+# feature_types.domain = 'rotational': only made by turning. A part with any of these is
+# turned from round bar ('both' types such as HOLE or CHAMFER_EDGE do not decide it).
+ROTATIONAL_TYPES: frozenset[str] = frozenset(
+    {
+        "TURNED_FACE",
+        "OD_CYLINDER",
+        "OD_PROFILE",
+        "ID_BORE",
+        "AXIAL_HOLE",
+        "GROOVE_OD",
+        "GROOVE_ID",
+        "THREAD_OD",
+        "THREAD_ID",
+        "PART_OFF",
+    }
+)
+
 Face = Literal["top", "bottom", "front", "back", "left", "right", "unknown"]
 Confidence = Literal["high", "medium", "low"]
 StockShape = Literal["block", "plate", "round_bar"]
@@ -315,12 +332,17 @@ class StockCatalogItemOut(BaseModel):
 
 
 class StockSuggestion(BaseModel):
-    status: Literal["suggested", "no_stock_fits"]
+    status: Literal["suggested", "no_stock_fits", "not_available", "missing_input"] = Field(
+        description="no_stock_fits: no stock of the material, or every size is too small. "
+        "not_available: only sizes marked not available would fit. missing_input: the "
+        "part's material or bounding box is not set yet."
+    )
     stock: Stock | None = Field(None, description="Set when status is 'suggested'")
+    required_dimensions: BlockDimensions | BarDimensions | None = Field(
+        None, description="Size needed: bounding box + allowance on every side"
+    )
     reason: str | None = Field(
-        None,
-        description="Why nothing fits: no stock for the material, or the part is larger "
-        "than every available size. The user then enters stock by hand.",
+        None, description="Why nothing was suggested; the user then enters stock by hand"
     )
 
 

@@ -274,6 +274,62 @@ def test_every_material_code_fits_the_schema_pattern(db):
         adapter.validate_python(code)
 
 
+def test_rotational_types_are_the_tooling_rotational_domain(db):
+    from app.schemas.part_model import ROTATIONAL_TYPES
+
+    rows = db.execute("SELECT feature_type FROM feature_types WHERE domain = 'rotational'")
+    assert ROTATIONAL_TYPES == {r[0] for r in rows}
+
+
+# ── Step 3: the suggestion on the seeded catalogue ───────────────────────────
+def seeded_catalog(db) -> list[dict]:
+    rows = db.execute(
+        "SELECT id, shape, material_code, dimensions, available FROM stock_catalog"
+    ).fetchall()
+    return [dict(zip(("id", "shape", "material_code", "dimensions", "available"), r)) for r in rows]
+
+
+@pytest.mark.parametrize(
+    "bbox, material, round_part, expected",
+    [
+        ((60, 40, 20), "AL_6061_T6", False, ("block", {"x": 75, "y": 50, "z": 30})),  # spec
+        ((180, 120, 5), "AL_6061_T6", False, ("plate", {"x": 200, "y": 150, "z": 12})),
+        ((30, 30, 90), "AL_6061_T6", True, ("round_bar", {"diameter": 40, "length": 150})),
+        ((80, 60, 30), "MS_E250", False, ("block", {"x": 100, "y": 75, "z": 40})),
+        ((40, 40, 180), "EN8_C40", True, ("round_bar", {"diameter": 63, "length": 250})),
+    ],
+)
+def test_suggestion_from_the_seeded_catalogue(db, bbox, material, round_part, expected):
+    from app.core.config import settings
+    from app.schemas.part_model import BoundingBox
+    from app.services.part_model.stock import suggest_stock
+
+    s = suggest_stock(
+        BoundingBox(x=bbox[0], y=bbox[1], z=bbox[2]),
+        material,
+        seeded_catalog(db),
+        settings.STOCK_ALLOWANCE_PER_SIDE_MM,
+        round_part=round_part,
+    )
+    assert s.status == "suggested"
+    assert (s.stock.shape, s.stock.dimensions.model_dump(exclude={"unit"})) == expected
+    row = db.execute(
+        "SELECT material_code, available FROM stock_catalog WHERE id = %s", (s.stock.catalog_id,)
+    ).fetchone()
+    assert row == (material, True)
+
+
+def test_seeded_catalogue_flags(db):
+    from app.schemas.part_model import BoundingBox
+    from app.services.part_model.stock import suggest_stock
+
+    catalog = seeded_catalog(db)
+    big = suggest_stock(BoundingBox(x=500, y=40, z=20), "AL_6061_T6", catalog, 3, round_part=False)
+    assert big.status == "no_stock_fits"
+    other = suggest_stock(BoundingBox(x=10, y=10, z=10), "AL_7075_T6", catalog, 3, round_part=False)
+    assert other.status == "no_stock_fits" and "no block or plate of AL_7075_T6" in other.reason
+
+
 # ── ORM models match the migration ──────────────────────────────────────────
 def test_models_match_the_migration(tooling_db):
     engine = create_engine(tooling_db.dsn.replace("postgresql://", "postgresql+psycopg2://", 1))

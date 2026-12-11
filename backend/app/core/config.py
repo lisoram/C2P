@@ -7,7 +7,7 @@ Never hardcode secrets here.
 import json
 from typing import Annotated, Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.schemas.extraction import LIST_SECTIONS
@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     BOT_TIMEOUT_S: int = 60
     # Browser origins allowed to call the API. Comma-separated (or a JSON list). Never "*".
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+
+    # ── Module 2.5: part model ───────────────────────────
+    # Machining allowance per side added to the part's bounding box when stock is suggested.
+    STOCK_ALLOWANCE_PER_SIDE_MM: float = Field(3.0, ge=0, le=50)
 
     @field_validator("REQUIRED_FIELDS", "CORS_ORIGINS", mode="before")
     @classmethod
