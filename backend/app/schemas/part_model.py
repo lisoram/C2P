@@ -1,0 +1,416 @@
+"""
+Module 2.5: part model (features + stock). Request/response models for
+/api/v1/drawings/{id}/part-model and /api/v1/stock.
+
+Shape of the stored data:
+    part_models.features_json  = PartFeatures  (material, bounding_box, features, unassigned_facts)
+    part_models.stock_json     = Stock
+
+- Feature types are the tooling DB's `feature_types` codes, and `params` uses that table's
+  attribute names, so tool selection and Module 4 can read features directly. A test checks
+  both lists against the database.
+- Material and stock use tooling `materials.material_code` (e.g. AL_6061_T6).
+- `source_refs` point into the confirmed verification snapshot's verified_json as
+  "<section>[<index>]", e.g. "dimensions[0]". Whether a ref exists is checked by the
+  structuring service (it needs the snapshot); here only the form is checked.
+- All lengths in mm, angles in degrees, Ra in micrometres.
+
+These models are strict (extra="forbid"). The schema sent to Gemini is a separate, looser
+model (Gemini rejects `additionalProperties`); its output is validated against these.
+"""
+
+import uuid
+from typing import Annotated, Any, Literal, get_args
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
+
+from app.core.timeutils import ISTDatetime
+from app.schemas.verification import PatchOperation
+
+# ── vocabularies ─────────────────────────────────────────────────────────────
+FeatureType = Literal[
+    "HOLE",
+    "THREADED_HOLE",
+    "COUNTERBORED_HOLE",
+    "COUNTERSUNK_HOLE",
+    "CHAMFER_EDGE",
+    "PLANAR_FACE",
+    "POCKET",
+    "SLOT",
+    "STEP_SHOULDER",
+    "PROFILE_2D",
+    "SURFACE_3D",
+    "TURNED_FACE",
+    "OD_CYLINDER",
+    "OD_PROFILE",
+    "ID_BORE",
+    "AXIAL_HOLE",
+    "GROOVE_OD",
+    "GROOVE_ID",
+    "THREAD_OD",
+    "THREAD_ID",
+    "PART_OFF",
+]
+FEATURE_TYPES: tuple[str, ...] = get_args(FeatureType)
+
+# feature_types.required_attributes, copied so the gate can check params without a query.
+REQUIRED_PARAMS: dict[str, tuple[str, ...]] = {
+    "HOLE": ("diameter",),
+    "THREADED_HOLE": ("thread_designation",),
+    "COUNTERBORED_HOLE": ("thread_designation",),
+    "COUNTERSUNK_HOLE": ("diameter", "csk_diameter"),
+    "CHAMFER_EDGE": ("size",),
+    "PLANAR_FACE": ("length", "width"),
+    "POCKET": ("length", "width", "depth"),
+    "SLOT": ("width", "depth", "length"),
+    "STEP_SHOULDER": ("depth", "width"),
+    "PROFILE_2D": ("depth",),
+    "SURFACE_3D": (),
+    "TURNED_FACE": ("diameter",),
+    "OD_CYLINDER": ("diameter", "length"),
+    "OD_PROFILE": ("max_diameter",),
+    "ID_BORE": ("diameter", "depth"),
+    "AXIAL_HOLE": ("diameter", "depth"),
+    "GROOVE_OD": ("width", "depth", "diameter"),
+    "GROOVE_ID": ("width", "depth", "diameter"),
+    "THREAD_OD": ("thread_designation", "length"),
+    "THREAD_ID": ("thread_designation", "depth"),
+    "PART_OFF": ("diameter",),
+}
+
+Face = Literal["top", "bottom", "front", "back", "left", "right", "unknown"]
+Confidence = Literal["high", "medium", "low"]
+StockShape = Literal["block", "plate", "round_bar"]
+PartModelStatus = Literal["draft", "blocked_missing_fields", "confirmed"]
+
+# verified_json sections that are lists (p1_check is an object and cannot be referenced)
+FACT_SECTIONS = (
+    "metadata",
+    "material",
+    "notes",
+    "features",
+    "dimensions",
+    "tolerances",
+    "gdt",
+    "threads",
+    "surface_finish",
+    "unclassified",
+)
+SourceRef = Annotated[
+    str,
+    StringConstraints(pattern=rf"^({'|'.join(FACT_SECTIONS)})\[(0|[1-9]\d*)\]$"),
+]
+FeatureId = Annotated[str, StringConstraints(pattern=r"^F[1-9]\d*$")]
+MaterialCode = Annotated[str, StringConstraints(pattern=r"^[A-Z0-9_]{2,40}$")]
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+
+Length = Annotated[float, Field(gt=0, le=10_000)]
+Angle = Annotated[float, Field(gt=0, lt=180)]
+Roughness = Annotated[float, Field(gt=0, le=100)]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def _unique(values: list[str], what: str) -> None:
+    seen, dupes = set(), []
+    for v in values:
+        if v in seen and v not in dupes:
+            dupes.append(v)
+        seen.add(v)
+    if dupes:
+        raise PydanticCustomError(
+            "duplicate",
+            "{what} listed more than once: {dupes}",
+            {"what": what, "dupes": ", ".join(dupes)},
+        )
+
+
+# ── features ─────────────────────────────────────────────────────────────────
+class FeatureParams(_Strict):
+    """The tooling `feature_types` attributes. Which are required depends on the type
+    (REQUIRED_PARAMS); missing ones are reported by the confirm gate, not rejected here."""
+
+    diameter: Length | None = None
+    depth: Length | None = None
+    length: Length | None = None
+    width: Length | None = None
+    size: Length | None = Field(None, description="Chamfer leg length")
+    angle: Angle | None = Field(None, description="Chamfer angle")
+    through: bool | None = None
+    open: bool | None = Field(None, description="Slot open at one or both ends")
+    max_diameter: Length | None = None
+    corner_radius: Length | None = None
+    min_concave_radius: Length | None = None
+    hole_diameter: Length | None = Field(None, description="Counterbored hole: through-hole")
+    cbore_diameter: Length | None = None
+    cbore_depth: Length | None = None
+    csk_diameter: Length | None = None
+    csk_angle: Angle | None = None
+    thread_designation: ShortText | None = Field(None, description="e.g. M8x1.25")
+    thread_class: ShortText | None = Field(None, description="e.g. 6H, 6g")
+    it_grade: int | None = Field(None, ge=1, le=18, description="ISO IT grade, e.g. 7 for H7")
+    ra: Roughness | None = Field(None, description="Surface roughness Ra, micrometres")
+    floor_ra: Roughness | None = None
+    flatness: Length | None = None
+    position_tol: Length | None = None
+
+
+PARAM_NAMES: tuple[str, ...] = tuple(FeatureParams.model_fields)
+
+
+class FeatureLocation(_Strict):
+    face: Face = Field(description="Never guessed: 'unknown' when the drawing does not show it")
+    note: ShortText = ""
+    face_acknowledged: bool = Field(
+        False, description="The user accepts 'unknown'; the confirm gate then lets it pass"
+    )
+
+
+class Feature(_Strict):
+    id: FeatureId
+    type: FeatureType
+    params: FeatureParams = Field(default_factory=FeatureParams)
+    tolerance: ShortText | None = Field(None, description="As on the drawing, e.g. H7")
+    surface_finish: ShortText | None = Field(None, description="As on the drawing, e.g. Ra 1.6")
+    location: FeatureLocation
+    source_refs: list[SourceRef] = Field(
+        default_factory=list, description="Verified facts this feature is built from"
+    )
+    confidence: Confidence
+    origin: Literal["generated", "user"] = Field(
+        "generated",
+        description="'user': added by hand in review; it may have no source_refs",
+    )
+
+    @model_validator(mode="after")
+    def _traceable(self):
+        _unique(self.source_refs, f"{self.id} source_refs")
+        if self.origin == "generated" and not self.source_refs:
+            raise PydanticCustomError(
+                "untraceable",
+                "{id}: a generated feature needs at least one source_ref",
+                {"id": self.id},
+            )
+        return self
+
+    def missing_params(self) -> list[str]:
+        return [p for p in REQUIRED_PARAMS[self.type] if getattr(self.params, p) is None]
+
+
+class PartMaterial(_Strict):
+    material_code: MaterialCode | None = Field(
+        None, description="Tooling materials code; null until resolved or chosen"
+    )
+    raw_text: ShortText | None = Field(None, description="As on the drawing")
+    source_refs: list[SourceRef] = Field(default_factory=list)
+
+
+class BoundingBox(_Strict):
+    """Finished part size. A round part: x = y = diameter, z = length."""
+
+    x: Length
+    y: Length
+    z: Length
+    unit: Literal["mm"] = "mm"
+    source_refs: list[SourceRef] = Field(default_factory=list)
+
+
+class PartFeatures(_Strict):
+    """part_models.features_json"""
+
+    material: PartMaterial = Field(default_factory=PartMaterial)
+    bounding_box: BoundingBox | None = None
+    features: list[Feature] = Field(default_factory=list)
+    unassigned_facts: list[SourceRef] = Field(
+        default_factory=list, description="Verified facts not used anywhere above"
+    )
+
+    @model_validator(mode="after")
+    def _consistent(self):
+        _unique([f.id for f in self.features], "feature id")
+        _unique(self.unassigned_facts, "unassigned fact")
+        used = self.used_refs()
+        both = [r for r in self.unassigned_facts if r in used]
+        if both:
+            raise PydanticCustomError(
+                "assigned_and_unassigned",
+                "used and also listed as unassigned: {refs}",
+                {"refs": ", ".join(both)},
+            )
+        return self
+
+    def used_refs(self) -> set[str]:
+        refs = set(self.material.source_refs)
+        if self.bounding_box:
+            refs.update(self.bounding_box.source_refs)
+        for f in self.features:
+            refs.update(f.source_refs)
+        return refs
+
+
+# ── stock ────────────────────────────────────────────────────────────────────
+class BlockDimensions(_Strict):
+    x: Length
+    y: Length
+    z: Length
+    unit: Literal["mm"] = "mm"
+
+
+class BarDimensions(_Strict):
+    diameter: Length
+    length: Length
+    unit: Literal["mm"] = "mm"
+
+
+class Stock(_Strict):
+    """part_models.stock_json"""
+
+    shape: StockShape
+    dimensions: BlockDimensions | BarDimensions
+    material_code: MaterialCode
+    source: Literal["user", "suggested"]
+    allowance_per_side_mm: float | None = Field(None, ge=0, le=50, description="Set when suggested")
+    catalog_id: uuid.UUID | None = Field(
+        None, description="The stock_catalog row it was suggested from"
+    )
+
+    @model_validator(mode="after")
+    def _shape_and_source(self):
+        bar = isinstance(self.dimensions, BarDimensions)
+        if bar != (self.shape == "round_bar"):
+            raise PydanticCustomError(
+                "shape_dimensions",
+                "{shape} needs {needs} dimensions",
+                {
+                    "shape": self.shape,
+                    "needs": "diameter + length" if self.shape == "round_bar" else "x + y + z",
+                },
+            )
+        if self.source == "suggested" and (
+            self.allowance_per_side_mm is None or self.catalog_id is None
+        ):
+            raise PydanticCustomError(
+                "suggestion_incomplete",
+                "a suggested stock records its allowance_per_side_mm and catalog_id",
+            )
+        return self
+
+
+class StockCatalogItemOut(BaseModel):
+    id: uuid.UUID
+    shape: StockShape
+    material_code: str
+    dimensions: BlockDimensions | BarDimensions
+    available: bool
+
+
+class StockSuggestion(BaseModel):
+    status: Literal["suggested", "no_stock_fits"]
+    stock: Stock | None = Field(None, description="Set when status is 'suggested'")
+    reason: str | None = Field(
+        None,
+        description="Why nothing fits: no stock for the material, or the part is larger "
+        "than every available size. The user then enters stock by hand.",
+    )
+
+
+# ── confirm gate ─────────────────────────────────────────────────────────────
+GateCode = Literal[
+    "MATERIAL_MISSING",
+    "BOUNDING_BOX_MISSING",
+    "NO_FEATURES",
+    "FACE_UNKNOWN",
+    "STOCK_MISSING",
+    "STOCK_MATERIAL_MISMATCH",
+    "STOCK_TOO_SMALL",
+]
+
+
+class GateIssue(BaseModel):
+    code: GateCode
+    feature_id: str | None = Field(None, description="Set for per-feature issues")
+    message: str
+
+
+class RejectedFeature(BaseModel):
+    """A feature from generation that was not stored (e.g. a source_ref that does not
+    exist in the verified data)."""
+
+    feature: dict[str, Any]
+    reasons: list[str]
+
+
+# ── requests ─────────────────────────────────────────────────────────────────
+class GenerateRequest(_Strict):
+    stock: Stock | None = Field(
+        None, description="User-entered stock (source 'user'); otherwise one is suggested"
+    )
+    allowance_per_side_mm: float | None = Field(
+        None, ge=0, le=50, description="For the suggestion; default from config"
+    )
+
+    @model_validator(mode="after")
+    def _user_stock(self):
+        if self.stock is not None and self.stock.source != "user":
+            raise PydanticCustomError(
+                "stock_source", "stock given with the request must have source 'user'"
+            )
+        return self
+
+
+class PartModelPatchRequest(_Strict):
+    """RFC 6902 operations on the draft, as in Module 2. Paths start with /material,
+    /bounding_box, /features or /stock; the result must still be a valid part model."""
+
+    expected_revision: int
+    operations: list[PatchOperation] = Field(min_length=1)
+
+
+class StockSuggestionRequest(_Strict):
+    allowance_per_side_mm: float | None = Field(None, ge=0, le=50)
+
+
+class PartModelConfirmRequest(_Strict):
+    expected_revision: int | None = Field(
+        None, description="If given, confirm only if the draft is still at this revision"
+    )
+    confirmed_by: Name | None = None
+
+
+# ── responses ────────────────────────────────────────────────────────────────
+class PartModelOut(BaseModel):
+    part_model_id: uuid.UUID
+    drawing_id: uuid.UUID
+    verification_id: uuid.UUID
+    verification_version: int = Field(description="The confirmed verification snapshot used")
+    version: int
+    status: PartModelStatus
+    revision: int
+    features_json: PartFeatures
+    stock_json: Stock | None = None
+    missing_fields: list[GateIssue] = Field(
+        description="What stops confirming; empty when it can be confirmed"
+    )
+    can_confirm: bool
+    generated_by: str
+    created_at: ISTDatetime
+    updated_at: ISTDatetime
+    confirmed_at: ISTDatetime | None = None
+    confirmed_by: str | None = None
+
+
+class PartModelGenerated(PartModelOut):
+    rejected_features: list[RejectedFeature] = Field(default_factory=list)
+    stock_suggestion: StockSuggestion | None = Field(
+        None, description="Set when no stock was given with the request"
+    )

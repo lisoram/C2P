@@ -54,9 +54,40 @@ rely on it never changing); deleting the drawing still removes its part models.
 ORM models: `app/models/part_model.py` (registered in `alembic/env.py`).
 Tests: `tests/integration/test_part_model_tables.py`.
 
+## Step 2 — Pydantic models (`app/schemas/part_model.py`)
+- `PartFeatures` (= `features_json`): `material` {`material_code`, `raw_text`,
+  `source_refs`}, `bounding_box` {x, y, z, unit mm, `source_refs`} (a round part:
+  x = y = diameter, z = length), `features`, `unassigned_facts`.
+- `Feature`: `id` (`F1`, `F2`…), `type` (tooling code), `params`, `tolerance` and
+  `surface_finish` (text as on the drawing), `location` {`face`, `note`,
+  `face_acknowledged`}, `source_refs`, `confidence`, `origin`.
+- `params` has exactly the tooling attribute names (`diameter`, `depth`, `through`,
+  `thread_designation`, `it_grade`, `ra`, … 23 in all), typed and range-checked; unknown keys are
+  rejected. Required ones per type (`REQUIRED_PARAMS`, copied from
+  `feature_types.required_attributes`) are *reported* (`Feature.missing_params()`), not
+  rejected, so a partly read feature is kept for the user to complete.
+- Traceability: a generated feature needs at least one `source_ref`; a feature the user adds in
+  review (`origin: "user"`) may have none. A ref may be shared by two features but cannot be
+  both used and listed in `unassigned_facts`; ids and refs may not repeat.
+  `PartFeatures.used_refs()` gives every ref in use (for the "nothing silently dropped" check).
+- `Stock` (= `stock_json`): `shape`, `dimensions` ({x,y,z} for block/plate,
+  {diameter,length} for round bar, must match the shape), `material_code`, `source`
+  (`user | suggested`); a suggested stock also records `allowance_per_side_mm` and the
+  `catalog_id` it came from. `StockSuggestion` carries `status: suggested | no_stock_fits`.
+- Requests: `GenerateRequest` (optional user stock, allowance), `PartModelPatchRequest`
+  (Module 2's RFC 6902 `PatchOperation`s + `expected_revision`), `StockSuggestionRequest`,
+  `PartModelConfirmRequest`. Responses: `PartModelOut` (with `missing_fields: GateIssue[]`,
+  `can_confirm`), `PartModelGenerated` (+ `rejected_features`, `stock_suggestion`).
+- Strict models (`extra="forbid"`). The Gemini output schema (Step 4) is a separate model:
+  Gemini rejects `additionalProperties`.
+
+Tests: `tests/unit/test_part_model_schemas.py`; the vocabularies are checked against the
+database in `test_part_model_tables.py` (feature types, required params, param names,
+material-code form).
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
-2. Pydantic models: Feature, Stock, PartModel (with enums).
+2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.
 3. Stock suggestion service (pure function, unit tested first).
 4. Feature structuring service (Gemini call, `source_refs` validation, `unassigned_facts`).
 5. Confirm gate service + endpoints.

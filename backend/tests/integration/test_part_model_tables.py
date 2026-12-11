@@ -246,6 +246,34 @@ def test_part_model_times_are_stored_with_time_zone(db):
     assert [r[0] for r in rows] == ["confirmed_at", "created_at", "updated_at"]
 
 
+# ── Step 2: the schema vocabularies match the tooling database ───────────────
+def test_feature_types_and_required_params_match_the_tooling_db(db):
+    from app.schemas.part_model import FEATURE_TYPES, REQUIRED_PARAMS
+
+    rows = db.execute("SELECT feature_type, required_attributes FROM feature_types").fetchall()
+    assert set(FEATURE_TYPES) == {r[0] for r in rows}
+    assert {t: set(req) for t, req in REQUIRED_PARAMS.items()} == {r[0]: set(r[1]) for r in rows}
+
+
+def test_params_are_exactly_the_tooling_attributes(db):
+    from app.schemas.part_model import PARAM_NAMES
+
+    attributes = db.execute(
+        "SELECT DISTINCT unnest(required_attributes || optional_attributes) FROM feature_types"
+    ).fetchall()
+    assert set(PARAM_NAMES) == {r[0] for r in attributes}
+
+
+def test_every_material_code_fits_the_schema_pattern(db):
+    from pydantic import TypeAdapter
+
+    from app.schemas.part_model import MaterialCode
+
+    adapter = TypeAdapter(MaterialCode)
+    for (code,) in db.execute("SELECT material_code FROM materials"):
+        adapter.validate_python(code)
+
+
 # ── ORM models match the migration ──────────────────────────────────────────
 def test_models_match_the_migration(tooling_db):
     engine = create_engine(tooling_db.dsn.replace("postgresql://", "postgresql+psycopg2://", 1))
