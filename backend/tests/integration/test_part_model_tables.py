@@ -255,6 +255,15 @@ def test_feature_types_and_required_params_match_the_tooling_db(db):
     assert {t: set(req) for t, req in REQUIRED_PARAMS.items()} == {r[0]: set(r[1]) for r in rows}
 
 
+def test_optional_params_and_names_match_the_tooling_db(db):
+    from app.schemas.part_model import FEATURE_TYPE_NAMES, OPTIONAL_PARAMS
+
+    rows = db.execute("SELECT feature_type, name, optional_attributes FROM feature_types")
+    rows = rows.fetchall()
+    assert {t: set(o) for t, o in OPTIONAL_PARAMS.items()} == {r[0]: set(r[2]) for r in rows}
+    assert FEATURE_TYPE_NAMES == {r[0]: r[1] for r in rows}
+
+
 def test_params_are_exactly_the_tooling_attributes(db):
     from app.schemas.part_model import PARAM_NAMES
 

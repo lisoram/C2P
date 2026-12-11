@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     # ── Module 2.5: part model ───────────────────────────
     # Machining allowance per side added to the part's bounding box when stock is suggested.
     STOCK_ALLOWANCE_PER_SIDE_MM: float = Field(3.0, ge=0, le=50)
+    # Time budget (seconds) for the Gemini call that groups verified facts into features.
+    PART_MODEL_TIMEOUT_S: int = Field(180, ge=10, le=600)
 
     @field_validator("REQUIRED_FIELDS", "CORS_ORIGINS", mode="before")
     @classmethod

@@ -85,6 +85,54 @@ REQUIRED_PARAMS: dict[str, tuple[str, ...]] = {
     "PART_OFF": ("diameter",),
 }
 
+# feature_types.optional_attributes and .name (checked against the database by a test).
+OPTIONAL_PARAMS: dict[str, tuple[str, ...]] = {
+    "HOLE": ("depth", "through", "it_grade", "ra", "position_tol"),
+    "THREADED_HOLE": ("depth", "through", "thread_class"),
+    "COUNTERBORED_HOLE": ("cbore_diameter", "cbore_depth", "hole_diameter"),
+    "COUNTERSUNK_HOLE": ("csk_angle",),
+    "CHAMFER_EDGE": ("angle",),
+    "PLANAR_FACE": ("ra", "flatness"),
+    "POCKET": ("corner_radius", "ra", "floor_ra"),
+    "SLOT": ("it_grade", "open"),
+    "STEP_SHOULDER": ("ra",),
+    "PROFILE_2D": ("ra", "corner_radius"),
+    "SURFACE_3D": ("ra", "min_concave_radius"),
+    "TURNED_FACE": ("ra",),
+    "OD_CYLINDER": ("it_grade", "ra"),
+    "OD_PROFILE": ("ra", "min_concave_radius"),
+    "ID_BORE": ("it_grade", "ra", "through"),
+    "AXIAL_HOLE": ("it_grade", "through"),
+    "GROOVE_OD": ("ra",),
+    "GROOVE_ID": (),
+    "THREAD_OD": ("thread_class",),
+    "THREAD_ID": ("thread_class",),
+    "PART_OFF": (),
+}
+FEATURE_TYPE_NAMES: dict[str, str] = {
+    "HOLE": "Plain hole",
+    "THREADED_HOLE": "Tapped / threaded hole",
+    "COUNTERBORED_HOLE": "Counterbored hole",
+    "COUNTERSUNK_HOLE": "Countersunk hole",
+    "CHAMFER_EDGE": "Edge chamfer / edge break",
+    "PLANAR_FACE": "Flat face",
+    "POCKET": "Pocket (closed)",
+    "SLOT": "Slot / keyway",
+    "STEP_SHOULDER": "Step / shoulder",
+    "PROFILE_2D": "Outside 2D profile",
+    "SURFACE_3D": "3D freeform surface",
+    "TURNED_FACE": "Turned face",
+    "OD_CYLINDER": "External cylinder",
+    "OD_PROFILE": "External profile (taper / radius / contour)",
+    "ID_BORE": "Internal bore (turned)",
+    "AXIAL_HOLE": "Axial hole on lathe",
+    "GROOVE_OD": "External groove / undercut",
+    "GROOVE_ID": "Internal groove",
+    "THREAD_OD": "External thread (turned)",
+    "THREAD_ID": "Internal thread on lathe",
+    "PART_OFF": "Part-off",
+}
+
 # feature_types.domain = 'rotational': only made by turning. A part with any of these is
 # turned from round bar ('both' types such as HOLE or CHAMFER_EDGE do not decide it).
 ROTATIONAL_TYPES: frozenset[str] = frozenset(

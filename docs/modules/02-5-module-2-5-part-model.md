@@ -112,11 +112,55 @@ same stock.
 Tests: `tests/unit/test_stock_suggestion.py` (written first); the seeded catalogue is checked
 in `test_part_model_tables.py`.
 
+## Step 4 — feature structuring (`app/services/part_model/`)
+`structuring.structure_features(verified, file_contents, aliases)`: one Gemini call
+(Module 1's `gemini_extractor.generate`: same retries, fallback model, usage log;
+`purpose="part_model"`, budget `PART_MODEL_TIMEOUT_S` = 180 s), then deterministic checks.
+- **Input to Gemini:** the original file (Module 1's `build_model_input`: image/PDF as is,
+  DXF/DWG/STEP as the parsed JSON) + the verified facts, one line per ref, with Module 1's
+  links (`feature_ref`, `dimension_ref`) rewritten as refs. Prompt:
+  `prompts/structure_features.md` (`PROMPT_VERSION = part-model-structure-v1`); its feature
+  type table is generated from the code, so it always matches the 21 codes and their params.
+- **Gemini's answer** uses a loose schema (`GeminiPartModel`, no `additionalProperties`),
+  parsed feature by feature, so one bad feature does not lose the others.
+- **A feature is rejected** (not stored; returned in `rejected_features` with all reasons, and
+  logged) when: a `source_ref` does not exist, repeats, or there are none; **any number** in its
+  params, tolerance, surface finish, thread size or location note is not a number of the facts
+  it references (no invented values); or it fails the `Feature` model.
+  Accepted features are numbered F1, F2… in Gemini's order.
+- **Bounding box:** same checks; if it fails or is missing it is left out with a note.
+- **Material:** not from Gemini — `material.resolve_material` looks the verified base material
+  (grade + condition, grade, raw text) up in `material_aliases`, normalised exactly like
+  `tools/tooling_db/resolve_feature.py`. Exact match only; unmatched or conflicting → code
+  null + a note, and the user picks it. All material facts are the material's refs.
+- **`unassigned_facts` is computed:** every verified fact not used by the material, the
+  bounding box or a kept feature (Gemini's own list is ignored). Every fact is therefore
+  used or listed — the acceptance criterion holds by construction and is tested.
+- **Inch drawings** (more inch than mm dimensions; Module 1 records the unit):
+  `facts.in_mm` converts dimension values, tolerances (in their dimension's unit), thread
+  depths and GD&T values to mm (3 decimals) and µin roughness to µm *before* Gemini sees the
+  facts, so Gemini copies mm values and never converts. Numeric params must be the mm numbers
+  (the inch value written in a converted fact's text is not accepted); text fields
+  (tolerance, finish, thread size) may keep the numbers as written. A chamfer's angle is never
+  converted. The result carries a note that numbers from free text are as written.
+- Failures (Gemini error, timeout, output not JSON / not the expected shape) raise
+  `ModelError`; nothing is produced, so nothing is stored (Step 5).
+
+Live check (11 Dec 2026, `gemini-3.5-flash-lite`, the two confirmed drawings in the dev
+database): the turned bush (mm, 28 facts) → bounding box 76 × 64 × 64, 4 OD cylinders, 2
+chamfers, material `GENERIC_STEEL` ("STEEL"); the inch locknut (73 facts) → 10 features in mm
+(e.g. bore Ø73.482), bounding box 216.916 × 89.535 × 89.535, nothing rejected. One run hit
+Gemini 503 "high demand" after retries → `ModelError`, as designed.
+
+Tests: `tests/unit/test_part_model_structuring.py` (Gemini replaced by a stand-in; both
+acceptance criteria checked on every result); the optional params and type names are checked
+against the database in `test_part_model_tables.py`.
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
 2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.
 3. ~~Stock suggestion service (pure function, unit tested first).~~ Done.
-4. Feature structuring service (Gemini call, `source_refs` validation, `unassigned_facts`).
+4. ~~Feature structuring service (Gemini call, `source_refs` validation, `unassigned_facts`).~~ Done.
 5. Confirm gate service + endpoints.
 6. Frontend review screen.
 7. Tests: unit tests for services 3–5, one integration test per endpoint.

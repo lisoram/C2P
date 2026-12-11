@@ -1,0 +1,181 @@
+"""
+Module 2.5: the verified facts of a confirmed verification snapshot, addressed by ref
+("dimensions[0]", "notes[2]", ...). Pure functions.
+
+- all_refs(): every fact, in schema order - the set that must end up either in a feature (or
+  the material / bounding box) or in unassigned_facts.
+- numbers_in(): every number a fact states (numeric fields, and numbers written in its texts,
+  e.g. "Kanten gebrochen 0,5 x 45°" -> 0.5, 45). A value in the part model is traceable only if
+  it is one of the numbers of the facts it references.
+- describe_facts(): the facts as the prompt shows them, one per line, with Module 1's links
+  (feature_ref, dimension_ref: item ids) rewritten as refs.
+"""
+
+import json
+import math
+import re
+from collections.abc import Iterable
+
+from app.schemas.part_model import FACT_SECTIONS
+
+_REF = re.compile(rf"^({'|'.join(FACT_SECTIONS)})\[(0|[1-9]\d*)\]$")
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+_LINK_FIELDS = ("feature_ref", "dimension_ref")
+_HIDDEN = ("id", "box_2d", "source")  # ids are replaced by refs; boxes/source are noise
+_PRECISION = 6
+
+
+MM_PER_INCH = 25.4
+UM_PER_UIN = 0.0254
+_MM_DECIMALS = 3
+
+
+def _to_mm(value, factor: float):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value
+    return round(value * factor, _MM_DECIMALS)
+
+
+def is_inch_drawing(verified: dict) -> bool:
+    """More dimensions in inches than in mm."""
+    units = [d.get("unit") for d in verified.get("dimensions") or [] if isinstance(d, dict)]
+    return units.count("inch") > units.count("mm")
+
+
+def in_mm(verified: dict) -> dict:
+    """
+    The facts with every inch length converted to mm (3 decimals) and µin roughness to µm,
+    so Gemini copies mm values and never converts. Refs are unchanged (same items, same
+    order); converted items get "converted_from". raw_text stays as written.
+    - dimensions with unit 'inch': value (secondary_value is a chamfer angle: degrees)
+    - tolerances: upper, lower, in the unit of their dimension (dimension_ref), else the
+      drawing's
+    - threads (depth) and GD&T (value): the drawing's unit; thread size stays as written
+    - surface_finish with unit 'uin': value
+    """
+    out = json.loads(json.dumps(verified))
+    inch = is_inch_drawing(verified)
+    dims = {d.get("id"): d for d in out.get("dimensions") or [] if isinstance(d, dict)}
+
+    def convert(item: dict, fields: tuple[str, ...], factor: float, unit_from, unit_to):
+        for f in fields:
+            if f in item:
+                item[f] = _to_mm(item[f], factor)
+        item["unit"] = unit_to
+        item["converted_from"] = unit_from
+
+    for d in dims.values():
+        if d.get("unit") == "inch":
+            convert(d, ("value",), MM_PER_INCH, "inch", "mm")
+    for t in out.get("tolerances") or []:
+        if not isinstance(t, dict):
+            continue
+        ref = dims.get(t.get("dimension_ref"))
+        tol_inch = ref.get("converted_from") == "inch" if ref else inch
+        if tol_inch:
+            convert(t, ("upper", "lower"), MM_PER_INCH, "inch", "mm")
+    if inch:
+        for th in out.get("threads") or []:
+            if isinstance(th, dict) and th.get("depth") is not None:
+                convert(th, ("depth",), MM_PER_INCH, "inch", "mm")
+        for g in out.get("gdt") or []:
+            if isinstance(g, dict) and g.get("value") is not None:
+                convert(g, ("value",), MM_PER_INCH, "inch", "mm")
+    for s in out.get("surface_finish") or []:
+        if isinstance(s, dict) and s.get("unit") == "uin":
+            convert(s, ("value",), UM_PER_UIN, "uin", "um")
+    return out
+
+
+def parse_ref(ref: str) -> tuple[str, int] | None:
+    m = _REF.match(ref) if isinstance(ref, str) else None
+    return (m.group(1), int(m.group(2))) if m else None
+
+
+def all_refs(verified: dict) -> list[str]:
+    return [
+        f"{section}[{i}]"
+        for section in FACT_SECTIONS
+        for i in range(len(verified.get(section) or []))
+    ]
+
+
+def fact_at(verified: dict, ref: str) -> dict | None:
+    parsed = parse_ref(ref)
+    if parsed is None:
+        return None
+    section, index = parsed
+    items = verified.get(section) or []
+    return items[index] if index < len(items) else None
+
+
+def _numbers_of_text(text: str) -> set[float]:
+    return {float(n.replace(",", ".")) for n in _NUMBER.findall(text)}
+
+
+def number_key(value: float) -> float:
+    return round(abs(float(value)), _PRECISION)
+
+
+def numbers_in(fact: dict) -> set[float]:
+    """Every number the fact states, as absolute values (a lower deviation -0.1 -> 0.1).
+    For a fact converted to mm (in_mm) its raw_text is skipped: it holds the inch numbers."""
+    found: set[float] = set()
+    if isinstance(fact, dict) and "converted_from" in fact:
+        fact = {k: v for k, v in fact.items() if k != "raw_text"}
+
+    def walk(value):
+        if isinstance(value, bool):
+            return
+        if isinstance(value, (int, float)) and math.isfinite(value):
+            found.add(number_key(value))
+        elif isinstance(value, str):
+            found.update(number_key(n) for n in _numbers_of_text(value))
+        elif isinstance(value, dict):
+            for k, v in value.items():
+                if k not in _HIDDEN:
+                    walk(v)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v)
+
+    walk(fact)
+    return found
+
+
+def numbers_of(verified: dict, refs: Iterable[str]) -> set[float]:
+    found: set[float] = set()
+    for ref in refs:
+        fact = fact_at(verified, ref)
+        if fact is not None:
+            found |= numbers_in(fact)
+    return found
+
+
+def numbers_in_text(text: str | None) -> set[float]:
+    return {number_key(n) for n in _numbers_of_text(text or "")}
+
+
+def _id_to_ref(verified: dict) -> dict[str, str]:
+    mapping = {}
+    for section in FACT_SECTIONS:
+        for i, item in enumerate(verified.get(section) or []):
+            if isinstance(item, dict) and item.get("id"):
+                mapping.setdefault(str(item["id"]), f"{section}[{i}]")
+    return mapping
+
+
+def describe_facts(verified: dict) -> str:
+    ids = _id_to_ref(verified)
+    lines = []
+    for ref in all_refs(verified):
+        fact = fact_at(verified, ref)
+        shown = (
+            {k: v for k, v in fact.items() if k not in _HIDDEN} if isinstance(fact, dict) else fact
+        )
+        if isinstance(shown, dict):
+            for field in _LINK_FIELDS:
+                if field in shown:
+                    shown[field] = ids.get(str(shown[field]), shown[field])
+        lines.append(f"{ref}: {json.dumps(shown, ensure_ascii=False, sort_keys=True)}")
+    return "\n".join(lines) if lines else "(no verified facts)"

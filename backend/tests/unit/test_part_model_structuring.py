@@ -1,0 +1,659 @@
+"""
+Module 2.5, Step 4: feature structuring. Gemini is replaced by a stand-in that returns a fixed
+answer; everything else (fact refs, traceability checks, material, unassigned facts) is real.
+"""
+
+import copy
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+from app.schemas.part_model import FEATURE_TYPES, PartFeatures
+from app.services.extraction.errors import ModelError
+from app.services.part_model import facts
+from app.services.part_model.material import normalise_alias, resolve_material
+from app.services.part_model.structuring import (
+    PROMPT_VERSION,
+    GeminiPartModel,
+    build_contents,
+    check_output,
+    load_system_prompt,
+    structure_features,
+)
+
+# The spec's example part: an aluminium block with a reamed hole and two tapped holes.
+VERIFIED = {
+    "metadata": [{"key": "part_name", "raw_text": "Bracket", "source": "title_block"}],
+    "material": [
+        {
+            "id": "m1",
+            "item_kind": "base_material",
+            "family": "aluminium",
+            "grade": "6061",
+            "condition": "T6",
+            "raw_text": "AlMgSi1 6061-T6",
+            "source": "title_block",
+        },
+    ],
+    "notes": [
+        {"id": "n1", "note_type": "manufacturing", "raw_text": "Break all edges 0,5 x 45°"},
+        {"id": "n2", "note_type": "marking", "raw_text": "Mark part no."},
+        {"id": "n3", "note_type": "general", "raw_text": "Unspecified tolerances ISO 2768-m"},
+    ],
+    "features": [
+        {"id": "f1", "feature_type": "hole", "count": 1, "raw_text": "Ø10 H7"},
+        {"id": "f2", "feature_type": "threaded_hole", "count": 2, "raw_text": "2x M8x1.25"},
+    ],
+    "dimensions": [
+        {
+            "id": "d1",
+            "dim_type": "diameter",
+            "value": 10,
+            "unit": "mm",
+            "feature_ref": "f1",
+            "raw_text": "Ø10 H7",
+        },
+        {
+            "id": "d2",
+            "dim_type": "depth",
+            "value": 25,
+            "unit": "mm",
+            "feature_ref": "f1",
+            "raw_text": "25",
+        },
+        {"id": "d3", "dim_type": "length", "value": 60, "unit": "mm", "raw_text": "60"},
+        {"id": "d4", "dim_type": "length", "value": 40, "unit": "mm", "raw_text": "40"},
+        {"id": "d5", "dim_type": "length", "value": 20, "unit": "mm", "raw_text": "20"},
+        {
+            "id": "d6",
+            "dim_type": "location",
+            "value": 20,
+            "unit": "mm",
+            "feature_ref": "f1",
+            "raw_text": "20",
+        },
+    ],
+    "tolerances": [
+        {"id": "t1", "tol_type": "fit", "fit_code": "H7", "dimension_ref": "d1", "raw_text": "H7"},
+    ],
+    "gdt": [],
+    "threads": [
+        {
+            "id": "th1",
+            "standard": "ISO",
+            "kind": "internal",
+            "nominal_diameter": 8,
+            "pitch": 1.25,
+            "depth": 15,
+            "feature_ref": "f2",
+            "raw_text": "2x M8x1.25 ↧15",
+        },
+    ],
+    "surface_finish": [
+        {
+            "id": "s1",
+            "parameter": "Ra",
+            "value": 1.6,
+            "unit": "um",
+            "feature_ref": "f1",
+            "raw_text": "Ra 1.6",
+        },
+    ],
+    "unclassified": [],
+    "p1_check": {"dimensions": "found"},
+}
+ALIASES = {"6061": "AL_6061_T6", "AL6061": "AL_6061_T6", "EN8": "EN8_C40", "C45": "C45_QT"}
+
+HOLE = {
+    "type": "HOLE",
+    "params": {"diameter": 10, "depth": 25, "through": False, "it_grade": 7, "ra": 1.6},
+    "tolerance": "H7",
+    "surface_finish": "Ra 1.6",
+    "face": "top",
+    "location_note": "20 mm from left edge",
+    "source_refs": [
+        "features[0]",
+        "dimensions[0]",
+        "dimensions[1]",
+        "dimensions[5]",
+        "tolerances[0]",
+        "surface_finish[0]",
+    ],
+    "confidence": "high",
+}
+TAPPED = {
+    "type": "THREADED_HOLE",
+    "params": {"thread_designation": "M8x1.25", "depth": 15},
+    "face": "unknown",
+    "source_refs": ["features[1]", "threads[0]"],
+    "confidence": "medium",
+}
+CHAMFER = {
+    "type": "CHAMFER_EDGE",
+    "params": {"size": 0.5, "angle": 45},
+    "face": "unknown",
+    "source_refs": ["notes[0]"],
+    "confidence": "medium",
+}
+BBOX = {
+    "x": 60,
+    "y": 40,
+    "z": 20,
+    "source_refs": ["dimensions[2]", "dimensions[3]", "dimensions[4]"],
+}
+GOOD = {"bounding_box": BBOX, "features": [HOLE, TAPPED, CHAMFER]}
+
+
+def check(output, verified=VERIFIED, aliases=ALIASES):
+    return check_output(copy.deepcopy(output), verified, aliases)
+
+
+def with_feature(index, **changes):
+    out = copy.deepcopy(GOOD)
+    out["features"][index] = out["features"][index] | changes
+    return out
+
+
+def assert_nothing_dropped(part: PartFeatures, verified=VERIFIED):
+    """Acceptance criterion: every verified fact is used or listed as unassigned, once."""
+    used = part.used_refs()
+    assert used.isdisjoint(part.unassigned_facts)
+    assert used | set(part.unassigned_facts) == set(facts.all_refs(verified))
+
+
+def assert_every_value_traceable(part: PartFeatures, verified=VERIFIED):
+    """Acceptance criterion: no feature value that is not in the facts it references."""
+    for f in part.features:
+        allowed = facts.numbers_of(verified, f.source_refs)
+        values = {
+            facts.number_key(v)
+            for v in f.params.model_dump(exclude_none=True).values()
+            if isinstance(v, (int, float)) and not isinstance(v, bool)
+        }
+        for text in (
+            f.tolerance,
+            f.surface_finish,
+            f.location.note,
+            f.params.thread_designation,
+            f.params.thread_class,
+        ):
+            values |= facts.numbers_in_text(text)
+        assert values <= allowed, (f.id, values - allowed)
+
+
+# ── the good case ───────────────────────────────────────────────────────────
+def test_good_output_becomes_the_part_model():
+    result = check(GOOD)
+    part = result.part
+    assert result.rejected_features == [] and result.notes == []
+    assert [(f.id, f.type) for f in part.features] == [
+        ("F1", "HOLE"),
+        ("F2", "THREADED_HOLE"),
+        ("F3", "CHAMFER_EDGE"),
+    ]
+    hole = part.features[0]
+    assert hole.params.model_dump(exclude_none=True) == {
+        "diameter": 10,
+        "depth": 25,
+        "through": False,
+        "it_grade": 7,
+        "ra": 1.6,
+    }
+    assert (hole.tolerance, hole.surface_finish) == ("H7", "Ra 1.6")
+    assert (hole.location.face, hole.location.note) == ("top", "20 mm from left edge")
+    assert hole.origin == "generated" and hole.confidence == "high"
+    assert part.bounding_box.model_dump() == {**BBOX, "unit": "mm"}
+    assert part.material.model_dump() == {
+        "material_code": "AL_6061_T6",
+        "raw_text": "AlMgSi1 6061-T6",
+        "source_refs": ["material[0]"],
+    }
+    assert part.unassigned_facts == ["metadata[0]", "notes[1]", "notes[2]"]
+    assert_nothing_dropped(part)
+    assert_every_value_traceable(part)
+
+
+def test_stored_result_is_a_valid_part_model():
+    part = check(GOOD).part
+    assert PartFeatures.model_validate(part.model_dump(mode="json")) == part
+
+
+def test_gemini_unassigned_list_is_ignored_and_recomputed():
+    result = check(GOOD | {"unassigned_facts": ["dimensions[0]"]})
+    assert result.part.unassigned_facts == ["metadata[0]", "notes[1]", "notes[2]"]
+
+
+# ── rejected features ───────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "refs, reason",
+    [
+        (["features[0]", "dimensions[9]"], "source_ref 'dimensions[9]' does not exist"),
+        (["features[0]", "dimension[0]"], "source_ref 'dimension[0]' does not exist"),
+        (["features[0]", "p1_check[0]"], "source_ref 'p1_check[0]' does not exist"),
+        (["features[0]", "gdt[0]"], "source_ref 'gdt[0]' does not exist"),  # empty section
+        ([], "it has no source_refs"),
+        (["threads[0]", "threads[0]"], "source_ref 'threads[0]' is listed twice"),
+    ],
+)
+def test_bad_refs_reject_the_feature(refs, reason):
+    result = check(with_feature(1, source_refs=refs))
+    assert [r.feature["type"] for r in result.rejected_features] == ["THREADED_HOLE"]
+    assert any(reason in r for r in result.rejected_features[0].reasons)
+    assert [f.id for f in result.part.features] == ["F1", "F2"]  # renumbered
+    assert [f.type for f in result.part.features] == ["HOLE", "CHAMFER_EDGE"]
+    assert_nothing_dropped(result.part)
+
+
+def test_facts_of_a_rejected_feature_become_unassigned():
+    result = check(with_feature(1, source_refs=["features[1]", "threads[0]", "dimensions[9]"]))
+    assert {"features[1]", "threads[0]"} <= set(result.part.unassigned_facts)
+
+
+@pytest.mark.parametrize(
+    "changes, reason",
+    [
+        ({"params": {**HOLE["params"], "depth": 30}}, "params.depth: 30 not in its source facts"),
+        (
+            {"params": {**HOLE["params"], "it_grade": 6}},
+            "params.it_grade: 6 not in its source facts",
+        ),
+        ({"tolerance": "H8"}, "tolerance: 8 not in its source facts"),
+        ({"surface_finish": "Ra 0.8"}, "surface_finish: 0.8 not in its source facts"),
+        ({"location_note": "35 mm from left edge"}, "location_note: 35 not in its source facts"),
+        # 25 is a verified number, but not in a fact this feature references
+        (
+            {"source_refs": [r for r in HOLE["source_refs"] if r != "dimensions[1]"]},
+            "params.depth: 25 not in its source facts",
+        ),
+    ],
+)
+def test_invented_values_reject_the_feature(changes, reason):
+    result = check(with_feature(0, **changes))
+    assert [r.feature["type"] for r in result.rejected_features] == ["HOLE"]
+    assert reason in result.rejected_features[0].reasons
+    assert_every_value_traceable(result.part)
+
+
+def test_invented_thread_size_is_rejected():
+    result = check(with_feature(1, params={"thread_designation": "M10x1.5", "depth": 15}))
+    assert result.rejected_features[0].reasons == [
+        "params.thread_designation: 1.5, 10 not in its source facts"
+    ]
+
+
+def test_all_problems_of_a_feature_are_listed():
+    result = check(with_feature(0, tolerance="H8", surface_finish="Ra 0.8"))
+    assert result.rejected_features[0].reasons == [
+        "tolerance: 8 not in its source facts",
+        "surface_finish: 0.8 not in its source facts",
+    ]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{"type": "fillet"}, {"face": "side"}, {"confidence": "sure"}, {"params": "Ø10"}],
+)
+def test_features_outside_the_schema_are_rejected_and_the_rest_kept(bad):
+    result = check(with_feature(2, **bad))
+    assert len(result.rejected_features) == 1
+    assert result.rejected_features[0].feature["source_refs"] == ["notes[0]"]
+    assert [f.type for f in result.part.features] == ["HOLE", "THREADED_HOLE"]
+    assert "notes[0]" in result.part.unassigned_facts
+
+
+def test_a_feature_that_is_not_an_object_is_rejected():
+    result = check(GOOD | {"features": [HOLE, "a hole"]})
+    assert result.rejected_features[0].feature == {"value": "a hole"}
+    assert len(result.part.features) == 1
+
+
+def test_values_valid_for_gemini_but_not_for_the_part_model_are_rejected():
+    verified = copy.deepcopy(VERIFIED)
+    verified["notes"][0]["raw_text"] = "Break all edges 0,5 x 200°"
+    result = check(with_feature(2, params={"size": 0.5, "angle": 200}), verified=verified)
+    assert any("angle" in r for r in result.rejected_features[0].reasons)
+
+
+# ── bounding box ────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "bbox, note",
+    [
+        (None, "overall size of the part was not found"),
+        (BBOX | {"x": 65}, "bounding_box: 65 not in its source facts"),
+        (
+            BBOX | {"source_refs": ["dimensions[2]", "dimensions[99]"]},
+            "source_ref 'dimensions[99]' does not exist",
+        ),
+        (BBOX | {"source_refs": []}, "it has no source_refs"),
+        (BBOX | {"z": 0, "source_refs": BBOX["source_refs"]}, "bounding_box: 0 not in"),
+        ({"x": 60}, "Field required"),
+    ],
+)
+def test_bounding_box_problems_leave_it_out_with_a_note(bbox, note):
+    result = check(GOOD | {"bounding_box": bbox})
+    assert result.part.bounding_box is None
+    assert any(note in n for n in result.notes), result.notes
+    assert {"dimensions[2]", "dimensions[3]", "dimensions[4]"} <= set(result.part.unassigned_facts)
+    assert_nothing_dropped(result.part)
+
+
+# ── material ────────────────────────────────────────────────────────────────
+def test_unmatched_material_is_left_for_the_user():
+    verified = copy.deepcopy(VERIFIED)
+    verified["material"][0].update(grade="C45E", condition="as supplied", raw_text="STEEL")
+    result = check(GOOD, verified=verified)
+    assert result.part.material.material_code is None
+    assert result.part.material.raw_text == "STEEL"
+    assert result.part.material.source_refs == ["material[0]"]
+    assert result.notes == [
+        "Material not matched to the tooling materials list (STEEL); choose it before confirming."
+    ]
+
+
+@pytest.mark.parametrize(
+    "items, code",
+    [
+        ([{"item_kind": "base_material", "grade": "6061", "condition": "T6"}], "AL_6061_T6"),
+        ([{"item_kind": "base_material", "grade": "AL-6061"}], "AL_6061_T6"),
+        ([{"item_kind": "base_material", "raw_text": "EN 8"}], "EN8_C40"),
+        (
+            [{"item_kind": "base_material", "grade": "C45", "raw_text": "EN8"}],
+            "C45_QT",
+        ),  # grade 1st
+        ([{"item_kind": "base_material", "grade": "C45E"}], None),  # no guessing
+        (
+            [
+                {"item_kind": "base_material", "grade": "6061"},
+                {"item_kind": "base_material", "grade": "EN8"},
+            ],
+            None,
+        ),  # conflicting
+        (
+            [
+                {"item_kind": "base_material", "grade": "6061"},
+                {"item_kind": "base_material", "grade": "unknown alloy"},
+            ],
+            None,
+        ),
+        (
+            [
+                {"item_kind": "base_material", "grade": "6061"},
+                {"item_kind": "base_material", "raw_text": "AL 6061"},
+            ],
+            "AL_6061_T6",
+        ),  # agree
+        ([{"item_kind": "heat_treatment", "raw_text": "EN8"}], None),  # not a base material
+        ([], None),
+    ],
+)
+def test_resolve_material(items, code):
+    material = resolve_material({"material": items}, ALIASES)
+    assert material.material_code == code
+    assert material.source_refs == [f"material[{i}]" for i in range(len(items))]
+
+
+def test_alias_normalisation_matches_the_tooling_script():
+    path = Path(__file__).resolve().parents[3] / "tools" / "tooling_db" / "resolve_feature.py"
+    spec = importlib.util.spec_from_file_location("resolve_feature", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    for text in ["EN 8", "AL-6061 (T6)", "is 2062/e250", "1.0503", "S275_JR", "  ss 304l "]:
+        assert normalise_alias(text) == module.norm(text)
+
+
+# ── facts ───────────────────────────────────────────────────────────────────
+def test_all_refs_in_schema_order():
+    assert facts.all_refs(VERIFIED) == [
+        "metadata[0]",
+        "material[0]",
+        "notes[0]",
+        "notes[1]",
+        "notes[2]",
+        "features[0]",
+        "features[1]",
+        "dimensions[0]",
+        "dimensions[1]",
+        "dimensions[2]",
+        "dimensions[3]",
+        "dimensions[4]",
+        "dimensions[5]",
+        "tolerances[0]",
+        "threads[0]",
+        "surface_finish[0]",
+    ]
+
+
+def test_numbers_of_a_fact():
+    assert facts.numbers_in(VERIFIED["notes"][0]) == {0.5, 45}  # "0,5" is a decimal comma
+    assert facts.numbers_in(VERIFIED["threads"][0]) == {2, 8, 1.25, 15}
+    assert facts.numbers_in({"id": "d3", "value": -0.1, "flag": True}) == {0.1}  # id, bool skipped
+    assert facts.numbers_in({"raw_text": "Ø55-0.1"}) == {55, 0.1}
+
+
+def test_fact_listing_for_the_prompt_uses_refs_for_links():
+    text = facts.describe_facts(VERIFIED)
+    line = next(x for x in text.splitlines() if x.startswith("dimensions[0]: "))
+    assert json.loads(line.split(": ", 1)[1]) == {
+        "dim_type": "diameter",
+        "value": 10,
+        "unit": "mm",
+        "feature_ref": "features[0]",
+        "raw_text": "Ø10 H7",
+    }
+    assert '"dimension_ref": "dimensions[0]"' in text
+    assert '"id"' not in text and "title_block" not in text
+    assert facts.describe_facts({}) == "(no verified facts)"
+
+
+# ── inch drawings ───────────────────────────────────────────────────────────
+INCH = {
+    "dimensions": [
+        {
+            "id": "d1",
+            "dim_type": "diameter",
+            "value": 3.524,
+            "unit": "inch",
+            "raw_text": "3.524-3.525",
+        },
+        {
+            "id": "d2",
+            "dim_type": "length",
+            "value": 1.5,
+            "unit": "inch",
+            "raw_text": "1.500 [38.1]",
+        },
+        {
+            "id": "d4",
+            "dim_type": "chamfer",
+            "value": 0.03,
+            "secondary_value": 45,
+            "unit": "inch",
+            "raw_text": ".03 x 45°",
+        },
+        {"id": "d3", "dim_type": "angle", "value": 45, "unit": "deg", "raw_text": "45°"},
+    ],
+    "tolerances": [
+        {
+            "id": "t1",
+            "tol_type": "plus_minus",
+            "upper": 0.001,
+            "lower": 0,
+            "dimension_ref": "d1",
+            "raw_text": "+.001/-0",
+        },
+    ],
+    "threads": [
+        {
+            "id": "th1",
+            "standard": "UNC",
+            "tpi": 16,
+            "depth": 0.75,
+            "raw_text": "3/8-16 UNC-2B .75 DEEP",
+        }
+    ],
+    "gdt": [{"id": "g1", "kind": "frame", "value": 0.002, "raw_text": "⌖ .002 A"}],
+    "surface_finish": [
+        {"id": "s1", "parameter": "Ra", "value": 63, "unit": "uin", "raw_text": "63"}
+    ],
+}
+
+
+def test_inch_facts_are_converted_to_mm():
+    mm = facts.in_mm(INCH)
+    assert facts.is_inch_drawing(INCH)
+    d1, d2, chamfer, angle = mm["dimensions"]
+    assert (d1["value"], d1["unit"], d1["converted_from"]) == (89.51, "mm", "inch")
+    assert d2["value"] == 38.1
+    assert (chamfer["value"], chamfer["secondary_value"]) == (0.762, 45)  # angle: degrees
+    assert d2["raw_text"] == "1.500 [38.1]"  # as written
+    assert angle == INCH["dimensions"][3]  # degrees untouched
+    assert (mm["tolerances"][0]["upper"], mm["tolerances"][0]["lower"]) == (0.025, 0)
+    assert mm["threads"][0]["depth"] == 19.05 and mm["threads"][0]["tpi"] == 16
+    assert mm["gdt"][0]["value"] == 0.051
+    assert (mm["surface_finish"][0]["value"], mm["surface_finish"][0]["unit"]) == (1.6, "um")
+    assert INCH["dimensions"][0]["value"] == 3.524  # input not changed
+    assert facts.all_refs(mm) == facts.all_refs(INCH)
+
+
+def test_mm_drawing_is_left_as_it_is():
+    assert not facts.is_inch_drawing(VERIFIED)
+    assert facts.in_mm(VERIFIED) == VERIFIED
+
+
+def test_tolerance_follows_the_unit_of_its_dimension():
+    mixed = {
+        "dimensions": [
+            {"id": "d1", "value": 10, "unit": "mm"},
+            {"id": "d2", "value": 10, "unit": "mm"},
+            {"id": "d3", "value": 1, "unit": "inch"},
+        ],
+        "tolerances": [
+            {"id": "t1", "upper": 0.1, "dimension_ref": "d1"},
+            {"id": "t2", "upper": 0.001, "dimension_ref": "d3"},
+            {"id": "t3", "upper": 0.2},
+        ],
+    }  # no dimension: drawing unit (mm)
+    t1, t2, t3 = facts.in_mm(mixed)["tolerances"]
+    assert (t1["upper"], t2["upper"], t3["upper"]) == (0.1, 0.025, 0.2)
+
+
+def test_inch_drawing_features_must_use_mm_values():
+    bore = {
+        "type": "OD_CYLINDER",
+        "params": {"diameter": 89.51, "it_grade": None},
+        "tolerance": "+.001/-0",
+        "face": "unknown",
+        "source_refs": ["dimensions[0]", "tolerances[0]"],
+        "confidence": "high",
+    }
+    result = check({"bounding_box": None, "features": [bore]}, verified=INCH)
+    assert [f.params.diameter for f in result.part.features] == [89.51]
+    assert any(n.startswith("Inch drawing:") for n in result.notes)
+
+    inches = bore | {"params": {"diameter": 3.524}}  # the inch value, from raw_text
+    result = check({"bounding_box": None, "features": [inches]}, verified=INCH)
+    assert result.rejected_features[0].reasons == ["params.diameter: 3.524 not in its source facts"]
+
+
+def test_inch_drawing_texts_may_keep_the_numbers_as_written():
+    finish = {
+        "type": "OD_CYLINDER",
+        "params": {"diameter": 89.51, "ra": 1.6},
+        "tolerance": "+.001/-0",
+        "surface_finish": "63",
+        "face": "unknown",
+        "source_refs": ["dimensions[0]", "tolerances[0]", "surface_finish[0]"],
+        "confidence": "high",
+    }
+    result = check({"bounding_box": None, "features": [finish]}, verified=INCH)
+    assert result.rejected_features == []
+    assert result.part.features[0].surface_finish == "63"
+    assert result.part.features[0].params.ra == 1.6
+
+
+def test_inch_chamfer_angle_is_traceable():
+    chamfer = {
+        "type": "CHAMFER_EDGE",
+        "params": {"size": 0.762, "angle": 45},
+        "face": "unknown",
+        "source_refs": ["dimensions[2]"],
+        "confidence": "high",
+    }
+    result = check({"bounding_box": None, "features": [chamfer]}, verified=INCH)
+    assert result.rejected_features == []
+
+
+def test_prompt_facts_are_in_mm():
+    listing = build_contents([], INCH)[0]
+    line = next(x for x in listing.splitlines() if x.startswith("dimensions[0]: "))
+    assert json.loads(line.split(": ", 1)[1])["value"] == 89.51
+
+
+# ── the Gemini call ─────────────────────────────────────────────────────────
+class FakeResponse:
+    def __init__(self, text):
+        self.text = text
+
+
+def fake_gemini(text, calls):
+    async def generate(contents, **kwargs):
+        calls.append((contents, kwargs))
+        return FakeResponse(text), "gemini-test-model"
+
+    return generate
+
+
+async def test_structure_features_sends_file_facts_and_instructions():
+    calls = []
+    file_part = object()
+    result = await structure_features(
+        VERIFIED, [file_part], ALIASES, generate=fake_gemini(json.dumps(GOOD), calls)
+    )
+    contents, kwargs = calls[0]
+    assert contents[0] is file_part
+    assert contents[1].startswith("VERIFIED FACTS:\n") and "dimensions[5]" in contents[1]
+    assert "Group the VERIFIED FACTS" in contents[2]
+    assert kwargs["schema"] is GeminiPartModel
+    assert kwargs["purpose"] == "part_model"
+    assert kwargs["system_prompt"] == load_system_prompt()
+    assert result.model == "gemini-test-model"
+    assert result.prompt_version == PROMPT_VERSION
+    assert result.generated_by == "gemini"
+    assert len(result.part.features) == 3
+
+
+@pytest.mark.parametrize("text", ["not json", "", "[1, 2]", '{"features": "none"}'])
+async def test_unusable_output_is_a_model_error(text):
+    with pytest.raises(ModelError):
+        await structure_features(VERIFIED, [], ALIASES, generate=fake_gemini(text, []))
+
+
+async def test_gemini_failure_propagates():
+    async def failing(*args, **kwargs):
+        raise ModelError("Gemini API error 429")
+
+    with pytest.raises(ModelError, match="429"):
+        await structure_features(VERIFIED, [], ALIASES, generate=failing)
+
+
+def test_build_contents_without_a_file():
+    assert build_contents([], {"dimensions": []})[0] == "VERIFIED FACTS:\n(no verified facts)"
+
+
+# ── prompt and Gemini schema ────────────────────────────────────────────────
+def test_prompt_lists_every_feature_type_with_its_params():
+    prompt = load_system_prompt()
+    assert "{feature_type_table}" not in prompt
+    for t in FEATURE_TYPES:
+        assert f"- {t} (" in prompt
+    assert (
+        "- POCKET (Pocket (closed)): required length, width, depth; optional corner_radius"
+        in prompt
+    )
+
+
+def test_gemini_schema_has_no_additional_properties():
+    """Gemini rejects `additionalProperties` in a response schema."""
+    assert "additionalProperties" not in json.dumps(GeminiPartModel.model_json_schema())
