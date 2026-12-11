@@ -1,0 +1,259 @@
+"""
+Module 2.5, Step 1: the stock_catalog and part_models tables (migration 0006) on the
+migrated + seeded test database. Run with RUN_LIVE_POSTGRES=1.
+"""
+
+import importlib.util
+import json
+import uuid
+from pathlib import Path
+
+import psycopg
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import create_engine
+
+import app.models.drawing  # noqa: F401  registers the app's models on Base.metadata
+import app.models.part_model  # noqa: F401
+import app.models.verification  # noqa: F401
+from app.core.db import Base
+from app.db.tooling import include_object
+
+pytestmark = pytest.mark.usefixtures("tooling_db")
+
+PART_TABLES = {"stock_catalog", "part_models"}
+
+
+# ── stock_catalog ────────────────────────────────────────────────────────────
+def test_stock_catalog_has_the_sample_sizes(db):
+    rows = db.execute(
+        "SELECT shape, material_code, count(*) FROM stock_catalog GROUP BY 1, 2 ORDER BY 2, 1"
+    ).fetchall()
+    assert rows == [
+        ("block", "AL_6061_T6", 4),
+        ("plate", "AL_6061_T6", 2),
+        ("round_bar", "AL_6061_T6", 3),
+        ("block", "AL_6082_T6", 1),
+        ("round_bar", "AL_6082_T6", 1),
+        ("round_bar", "EN3B_C20", 2),
+        ("round_bar", "EN8_C40", 2),
+        ("block", "MS_E250", 3),
+        ("plate", "MS_E250", 2),
+    ]
+    assert db.execute("SELECT bool_and(available) FROM stock_catalog").fetchone()[0]
+
+
+def test_every_stock_material_is_a_tooling_material(db):
+    """No foreign key (see migration 0006), so this test is the check."""
+    missing = db.execute(
+        "SELECT DISTINCT material_code FROM stock_catalog s "
+        "WHERE NOT EXISTS (SELECT 1 FROM materials m WHERE m.material_code = s.material_code)"
+    ).fetchall()
+    assert missing == []
+
+
+def test_stock_ids_are_the_same_in_every_database(db):
+    """Ids come from the row content (uuid5), not from random UUIDs."""
+    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "0006_m2_5_part_model.py"
+    spec = importlib.util.spec_from_file_location("m0006", path)  # name starts with a digit
+    m0006 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m0006)
+    expected = {m0006.stock_id(s, c, d) for s, c, d in m0006.SAMPLE_STOCK}
+    actual = {row[0] for row in db.execute("SELECT id FROM stock_catalog")}
+    assert actual == expected
+
+
+@pytest.mark.parametrize(
+    "shape, dimensions",
+    [
+        ("block", {"x": 10, "y": 10}),  # z missing
+        ("block", {"x": 10, "y": 10, "z": 0}),  # not positive
+        ("block", {"x": 10, "y": 10, "z": "5"}),  # not a number
+        ("plate", {"x": 10, "y": 10, "z": 5, "unit": "mm"}),  # extra key
+        ("round_bar", {"x": 10, "y": 10, "z": 5}),  # bar needs diameter + length
+        ("round_bar", {"diameter": 20}),
+        ("block", {"diameter": 20, "length": 50}),
+        ("sheet", {"x": 10, "y": 10, "z": 1}),  # unknown shape
+    ],
+)
+def test_stock_catalog_rejects_bad_rows(db, shape, dimensions):
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute(
+            "INSERT INTO stock_catalog (id, shape, material_code, dimensions) "
+            "VALUES (gen_random_uuid(), %s, 'AL_6061_T6', %s)",
+            (shape, json.dumps(dimensions)),
+        )
+
+
+def test_stock_catalog_rejects_a_duplicate_size(db):
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        db.execute(
+            "INSERT INTO stock_catalog (id, shape, material_code, dimensions) VALUES "
+            "(gen_random_uuid(), 'block', 'AL_6061_T6', '{\"z\": 30, \"x\": 75, \"y\": 50}')"
+        )
+
+
+def test_tooling_reset_leaves_the_stock_catalog_alone(tooling_db, db):
+    from scripts.tooling_db import run
+
+    before = db.execute("SELECT count(*) FROM stock_catalog").fetchone()[0]
+    assert run("load", ["--reset"], dsn=tooling_db.dsn) == 0
+    assert db.execute("SELECT count(*) FROM stock_catalog").fetchone()[0] == before > 0
+
+
+# ── part_models ──────────────────────────────────────────────────────────────
+FEATURES = {"material": "AL_6061_T6", "bounding_box": None, "features": [], "unassigned_facts": []}
+STOCK = {
+    "shape": "block",
+    "dimensions": {"x": 66, "y": 46, "z": 26, "unit": "mm"},
+    "material": "AL_6061_T6",
+    "source": "suggested",
+    "allowance_per_side_mm": 3,
+}
+
+
+@pytest.fixture
+def verified_drawing(db):
+    """A drawing with a confirmed verification snapshot (version 1). Removed afterwards."""
+    drawing_id, extraction_id, verification_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    db.execute(
+        "INSERT INTO drawings (id, file_name, file_type, mongo_file_id, status, created_at) "
+        "VALUES (%s, 'part.png', 'png', 'test', 'verified', now())",
+        (drawing_id,),
+    )
+    db.execute(
+        "INSERT INTO extractions (id, drawing_id, raw_json, checks_json, extracted_at) "
+        "VALUES (%s, %s, '{}', '{}', now())",
+        (extraction_id, drawing_id),
+    )
+    db.execute(
+        "INSERT INTO verifications (id, drawing_id, extraction_id, verified_json, status, "
+        "confirmed_version, verified_at, created_at, updated_at) "
+        "VALUES (%s, %s, %s, '{}', 'confirmed', 1, now(), now(), now())",
+        (verification_id, drawing_id, extraction_id),
+    )
+    db.execute(
+        "INSERT INTO verification_versions (id, verification_id, version, verified_json, "
+        "verified_at) VALUES (gen_random_uuid(), %s, 1, '{}', now())",
+        (verification_id,),
+    )
+    yield drawing_id, verification_id
+    db.execute("DELETE FROM drawings WHERE id = %s", (drawing_id,))
+
+
+def insert_part_model(
+    db, drawing, version=1, *, verification_version=1, status="draft", stock=None, confirmed=False
+):
+    drawing_id, verification_id = drawing
+    return db.execute(
+        "INSERT INTO part_models (id, drawing_id, verification_id, verification_version, "
+        "version, features_json, stock_json, status, generated_by, created_at, updated_at, "
+        "confirmed_at) VALUES (gen_random_uuid(), %s, %s, %s, %s, %s, %s, %s, 'gemini', "
+        "now(), now(), CASE WHEN %s THEN now() END) RETURNING id",
+        (
+            drawing_id,
+            verification_id,
+            verification_version,
+            version,
+            json.dumps(FEATURES),
+            json.dumps(stock) if stock else None,
+            status,
+            confirmed,
+        ),
+    ).fetchone()[0]
+
+
+def test_part_model_versions_are_unique_per_drawing(db, verified_drawing):
+    insert_part_model(db, verified_drawing, 1)
+    insert_part_model(db, verified_drawing, 2)
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        insert_part_model(db, verified_drawing, 2)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        insert_part_model(db, verified_drawing, 0)
+
+
+def test_part_model_needs_a_confirmed_verification_snapshot(db, verified_drawing):
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        insert_part_model(db, verified_drawing, verification_version=2)
+
+
+def test_part_model_status_values(db, verified_drawing):
+    with pytest.raises(psycopg.errors.CheckViolation):
+        insert_part_model(db, verified_drawing, status="pending")
+    insert_part_model(db, verified_drawing, 1, status="blocked_missing_fields")
+
+
+def test_confirmed_needs_confirmed_at_and_stock(db, verified_drawing):
+    with pytest.raises(psycopg.errors.CheckViolation):  # confirmed_at missing
+        insert_part_model(db, verified_drawing, status="confirmed", stock=STOCK)
+    with pytest.raises(psycopg.errors.CheckViolation):  # confirmed_at on a draft
+        insert_part_model(db, verified_drawing, status="draft", confirmed=True)
+    with pytest.raises(psycopg.errors.CheckViolation):  # no stock
+        insert_part_model(db, verified_drawing, status="confirmed", confirmed=True)
+    insert_part_model(db, verified_drawing, status="confirmed", stock=STOCK, confirmed=True)
+
+
+def test_a_draft_can_be_edited_and_then_confirmed(db, verified_drawing):
+    part_id = insert_part_model(db, verified_drawing)
+    db.execute(
+        "UPDATE part_models SET stock_json = %s, revision = revision + 1 WHERE id = %s",
+        (json.dumps(STOCK), part_id),
+    )
+    db.execute(
+        "UPDATE part_models SET status = 'confirmed', confirmed_at = now() WHERE id = %s",
+        (part_id,),
+    )
+    assert db.execute(
+        "SELECT status, revision FROM part_models WHERE id = %s", (part_id,)
+    ).fetchone() == ("confirmed", 2)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "status = 'draft', confirmed_at = NULL",
+        "features_json = '{}'",
+        "stock_json = NULL",
+        "revision = revision",
+    ],  # even a no-op update is refused
+)
+def test_a_confirmed_part_model_cannot_be_changed(db, verified_drawing, change):
+    part_id = insert_part_model(
+        db, verified_drawing, status="confirmed", stock=STOCK, confirmed=True
+    )
+    with pytest.raises(psycopg.errors.IntegrityConstraintViolation, match="cannot be changed"):
+        db.execute(f"UPDATE part_models SET {change} WHERE id = %s", (part_id,))
+
+
+def test_deleting_the_drawing_removes_its_part_models(db, verified_drawing):
+    insert_part_model(db, verified_drawing, status="confirmed", stock=STOCK, confirmed=True)
+    insert_part_model(db, verified_drawing, 2)
+    db.execute("DELETE FROM drawings WHERE id = %s", (verified_drawing[0],))
+    assert (
+        db.execute(
+            "SELECT count(*) FROM part_models WHERE drawing_id = %s", (verified_drawing[0],)
+        ).fetchone()[0]
+        == 0
+    )
+
+
+def test_part_model_times_are_stored_with_time_zone(db):
+    rows = db.execute(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'part_models' "
+        "AND data_type = 'timestamp with time zone' ORDER BY column_name"
+    ).fetchall()
+    assert [r[0] for r in rows] == ["confirmed_at", "created_at", "updated_at"]
+
+
+# ── ORM models match the migration ──────────────────────────────────────────
+def test_models_match_the_migration(tooling_db):
+    engine = create_engine(tooling_db.dsn.replace("postgresql://", "postgresql+psycopg2://", 1))
+    try:
+        with engine.connect() as conn:
+            context = MigrationContext.configure(conn, opts={"include_object": include_object})
+            diffs = compare_metadata(context, Base.metadata)
+    finally:
+        engine.dispose()
+
+    assert [d for d in diffs if any(t in repr(d) for t in PART_TABLES)] == []

@@ -1,0 +1,64 @@
+# Module 2.5 — Part Model (Features + Stock)
+
+Between Module 2 (verification) and Module 4 (process plan). From a confirmed verification it
+builds a part model (material, bounding box, features with `source_refs` into the verified
+facts, `unassigned_facts`) and a stock definition; the user reviews and confirms both, and
+Module 4 reads only confirmed part models. Module 1, 2 and 3 code is not changed.
+
+Branch `feature/m2.5-part-model`, based on `feature/m3-shop-setup` (it uses Module 3's tooling
+tables); it goes into `dev` after Module 3.
+
+## Decisions (agreed with the team before Step 1)
+- **Feature types** are the tooling DB's `feature_types` codes (`HOLE`, `THREADED_HOLE`,
+  `COUNTERBORED_HOLE`, `POCKET`, `OD_CYLINDER`, … 21 codes), not the spec's 12-type list:
+  `feature_operation_rules` (tool selection) and Module 4 key on them, so there is no third
+  vocabulary to map.
+- **Material** is a tooling `materials.material_code` (e.g. `AL_6061_T6`), resolved from the
+  verified material through `material_aliases`. `stock_catalog` stores the code and the
+  confirm gate compares codes, not free text.
+- **Which verification.** A part model points at the confirmed verification *snapshot*
+  (`verification_versions`: `verification_id` + `verification_version`), not the editable
+  `verifications` row. Reopening a verification for editing does not change what an existing
+  part model was built from; generation uses the latest confirmed version.
+- **`source_refs`** use the spec's form `"<section>[<index>]"` (e.g. `"dimensions[0]"`),
+  indexes into that snapshot's `verified_json` — stable, because snapshots never change.
+- **Module 1 already links facts** (`dimensions.feature_ref`, `tolerances.dimension_ref`,
+  `threads/gdt/surface_finish.feature_ref`, and a `features` section). Feature structuring
+  sends those links to Gemini as grounding and checks them.
+- **Module 4 note (not built here):** the spec's `machines_catalog` would duplicate Module 3's
+  `machines` table, which already has the work envelope (`x/y/z_travel_mm`,
+  `max_turning_dia_mm`, `max_turning_len_mm`) and per-shop availability (`shop_machines`).
+  To be settled when Module 4 is planned.
+
+## Step 1 — tables (migration 0006)
+`stock_catalog`: `id`, `shape` (`block | plate | round_bar`), `material_code`, `dimensions`
+(mm; `{x,y,z}` for block/plate, `{diameter,length}` for round bar — keys, positive numbers and
+no extra keys enforced by a check constraint), `available`; one row per size
+(`uq_stock_catalog_size`). 20 sample rows (aluminium 6061-T6 / 6082-T6 blocks, plates, bars;
+mild steel E250 blocks and plates; EN3B and EN8 bars) are inserted by the migration with ids
+derived from their content (uuid5), so every database has the same ids.
+`material_code` has **no foreign key**: `load_seed --reset` truncates `materials` with
+CASCADE (that would empty the stock catalogue) and on a fresh database the migration runs
+before the tooling seed is loaded. A test checks every code exists in `materials`.
+
+`part_models`: as in the spec, plus
+- `verification_version` (composite foreign key to `verification_versions`),
+- `revision` (optimistic locking for PATCH, the Module 2 pattern), `updated_at`,
+  `confirmed_by` (until auth exists).
+
+Constraints: `(drawing_id, version)` unique, `version >= 1`; status
+`draft | blocked_missing_fields | confirmed`; `confirmed_at` set exactly when confirmed; a
+confirmed row has stock. A trigger refuses **any** update of a confirmed row (Module 4 can
+rely on it never changing); deleting the drawing still removes its part models.
+
+ORM models: `app/models/part_model.py` (registered in `alembic/env.py`).
+Tests: `tests/integration/test_part_model_tables.py`.
+
+## Build order (spec)
+1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
+2. Pydantic models: Feature, Stock, PartModel (with enums).
+3. Stock suggestion service (pure function, unit tested first).
+4. Feature structuring service (Gemini call, `source_refs` validation, `unassigned_facts`).
+5. Confirm gate service + endpoints.
+6. Frontend review screen.
+7. Tests: unit tests for services 3–5, one integration test per endpoint.
