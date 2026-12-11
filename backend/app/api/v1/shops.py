@@ -129,7 +129,7 @@ async def owned_tools(
 @router.put(
     "/{shop_code}/tools/{tool_code:path}",
     response_model=OwnedToolWrite,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Set how many of a tool the shop owns (adds it if new)",
 )
 async def put_tool(
@@ -146,7 +146,7 @@ async def put_tool(
     "/{shop_code}/tools/{tool_code:path}",
     status_code=204,
     response_class=Response,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Stop owning a tool",
 )
 async def delete_tool(
@@ -162,7 +162,7 @@ async def delete_tool(
 @router.post(
     "/{shop_code}/tools/bulk",
     response_model=BulkResult,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Set many owned counts at once; one invalid item means nothing is saved",
 )
 async def bulk_tools(
@@ -174,7 +174,7 @@ async def bulk_tools(
 @router.post(
     "/{shop_code}/apply-kit",
     response_model=ApplyKitResult,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Apply a starter kit (owned = max(existing, kit qty); repeat-safe)",
 )
 async def apply_kit(
@@ -202,7 +202,7 @@ async def owned_machines(
     "/{shop_code}/machines/custom",
     response_model=OwnedMachineWrite,
     status_code=201,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Add a machine that isn't in the catalogue (specs not verified)",
 )
 async def add_custom_machine(
@@ -216,7 +216,7 @@ async def add_custom_machine(
 @router.put(
     "/{shop_code}/machines/{machine_code}",
     response_model=OwnedMachineWrite,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Set how many of a machine the shop owns (adds it if new)",
 )
 async def put_machine(
@@ -233,7 +233,7 @@ async def put_machine(
     "/{shop_code}/machines/{machine_code}",
     status_code=204,
     response_class=Response,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Stop owning a machine",
 )
 async def delete_machine(
@@ -250,7 +250,7 @@ async def delete_machine(
 @router.patch(
     "/{shop_code}/availability",
     response_model=AvailabilityResult,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Set how many of each owned item are free now; one bad row means nothing is saved",
 )
 async def patch_availability(
@@ -264,7 +264,7 @@ async def patch_availability(
 @router.post(
     "/{shop_code}/availability/reset",
     response_model=AvailabilityResult,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Mark everything free (free = owned, no reasons)",
 )
 async def reset_availability(

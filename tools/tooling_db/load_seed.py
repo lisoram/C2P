@@ -6,8 +6,9 @@ Load the C2P tooling reference data into PostgreSQL.
 
 * Without --schema-file the tables must already exist (e.g. created by your Alembic migration).
 * --reset truncates the tooling tables first (all of them, in reverse load order) so the load is repeatable.
-  It REFUSES if a non-sample shop (e.g. DEV-SHARED) has user inventory, unless --force is given,
-  because truncating the catalogue cascades into the shop tables.
+  It REFUSES, unless --force is given, if anything user-made exists: tools or machines owned by a
+  non-sample shop (e.g. DEV-SHARED), or machines users entered themselves (origin 'user_entered'),
+  because truncating the catalogue deletes them all.
 * Files in seed/ are loaded in their numeric order (01_ ... 27_), which respects foreign keys.
 * Each CSV is loaded with COPY; empty cells become NULL.
 """
@@ -32,10 +33,14 @@ with psycopg.connect(args.dsn) as conn:
         if args.schema_file:
             cur.execute(open(args.schema_file, encoding="utf-8").read())
         if args.reset:
-            cur.execute("""SELECT count(*) FROM shop_tool_inventory i JOIN shops s USING (shop_code) WHERE NOT s.is_sample""")
-            user_rows = cur.fetchone()[0]
-            if user_rows and not args.force:
-                sys.exit(f"refusing --reset: {user_rows} user inventory rows exist in non-sample shops (e.g. DEV-SHARED); "
+            cur.execute("""SELECT
+                (SELECT count(*) FROM shop_tool_inventory i JOIN shops s USING (shop_code) WHERE NOT s.is_sample),
+                (SELECT count(*) FROM shop_machines m JOIN shops s USING (shop_code) WHERE NOT s.is_sample),
+                (SELECT count(*) FROM machines WHERE origin = 'user_entered')""")
+            user_tools, user_machines, entered_machines = cur.fetchone()
+            if (user_tools or user_machines or entered_machines) and not args.force:
+                sys.exit(f"refusing --reset: non-sample shops (e.g. DEV-SHARED) own {user_tools} tool row(s) and "
+                         f"{user_machines} machine row(s), and {entered_machines} user-entered machine(s) exist; "
                          "--reset would delete them. Re-run with --force if that is really intended.")
             cur.execute("TRUNCATE " + ", ".join(reversed(tables)) + " CASCADE")
         for path, table in zip(files, tables):

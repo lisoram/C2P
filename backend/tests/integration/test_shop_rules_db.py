@@ -49,6 +49,21 @@ def fail_when(db):
     db.execute("DROP FUNCTION IF EXISTS c2p_test_fail()")
 
 
+def assert_internal_error(resp):
+    """A server fault: 500 in the envelope, with the request ID and nothing of the cause."""
+    assert resp.status_code == 500, resp.text
+    request_id = resp.headers["X-Request-Id"]
+    assert resp.json() == {
+        "error": {
+            "code": "INTERNAL_ERROR",
+            "message": "Something went wrong on the server. It has been logged; "
+            "quote the request ID if you report it.",
+            "details": {"request_id": request_id},
+        }
+    }
+    assert "injected" not in resp.text and "Traceback" not in resp.text
+
+
 def counts(db, shop):
     return tuple(
         db.execute(f"SELECT count(*) FROM {table} WHERE shop_code = %s", (shop,)).fetchone()[0]
@@ -93,14 +108,14 @@ def test_r10_kit_failing_on_its_last_event_leaves_nothing(api, shop, db, fail_wh
     # tools first, machines in code order: VMC-850-TYPICAL's event is the last of 218 writes
     fail_when("inventory_events", "INSERT", f"NEW.shop_code = '{shop}' AND NEW.item_code = '{VMC}'")
     resp = api.post(f"{URL}/{shop}/apply-kit", json={"kit_code": KIT})
-    assert resp.status_code == 500  # an injected internal failure
+    assert_internal_error(resp)  # an injected database failure
     assert counts(db, shop) == (0, 0, 0)
 
 
 def test_r10_kit_failing_on_an_inventory_row_leaves_no_events(api, shop, db, fail_when):
     fail_when("shop_machines", "INSERT", f"NEW.shop_code = '{shop}' AND NEW.machine_code = '{VMC}'")
     resp = api.post(f"{URL}/{shop}/apply-kit", json={"kit_code": KIT})
-    assert resp.status_code == 500
+    assert_internal_error(resp)
     assert counts(db, shop) == (0, 0, 0)
 
 
@@ -121,7 +136,7 @@ def test_r10_availability_failing_on_the_second_row_keeps_the_first_unchanged(
             ]
         },
     )
-    assert resp.status_code == 500
+    assert_internal_error(resp)
     assert db.execute(
         "SELECT tool_code, qty_available, availability_updated_by FROM shop_tool_inventory "
         "WHERE shop_code = %s ORDER BY 1",
@@ -133,7 +148,7 @@ def test_r10_availability_failing_on_the_second_row_keeps_the_first_unchanged(
 def test_r10_delete_failing_on_its_event_keeps_the_row(api, shop, db, fail_when):
     put_tool(api, shop, DRILL, 2)
     fail_when("inventory_events", "INSERT", f"NEW.shop_code = '{shop}' AND NEW.action = 'removed'")
-    assert api.delete(f"{URL}/{shop}/tools/{DRILL}").status_code == 500
+    assert_internal_error(api.delete(f"{URL}/{shop}/tools/{DRILL}"))
     assert counts(db, shop) == (1, 0, 1)
 
 

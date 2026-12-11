@@ -53,7 +53,7 @@ from app.schemas.shop import (
 )
 from app.services.shop import rules
 from app.services.shop.catalog import _clean, _escape_like
-from app.services.shop.common import Sessions, resolve_shop_code
+from app.services.shop.common import Sessions, lock_order, resolve_shop_code, write_transaction
 
 logger = get_logger(__name__)
 
@@ -439,7 +439,7 @@ class InventoryService:
     ) -> OwnedToolWrite:
         rules.check_owned(qty_owned)  # R4
         now = now_ist()
-        async with self.sessions() as session, session.begin():
+        async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
             await self._require_in_catalogue(session, TOOL, tool_code)
             outcome = await self._set_owned(
@@ -451,7 +451,7 @@ class InventoryService:
 
     async def remove(self, kind: Kind, shop_code: str, code: str, author: str) -> None:
         now = now_ist()
-        async with self.sessions() as session, session.begin():
+        async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
             current = await self._lock(session, kind, shop, code)
             if current is None:
@@ -503,7 +503,7 @@ class InventoryService:
             if not 1 <= i.qty_owned <= rules.MAX_QTY
         ]
         now = now_ist()
-        async with self.sessions() as session, session.begin():
+        async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
             known = set(
                 (
@@ -541,7 +541,7 @@ class InventoryService:
                     details,
                 )
             added = updated = 0
-            for item in sorted(items, key=lambda i: i.tool_code):  # fixed lock order
+            for item in sorted(items, key=lambda i: i.tool_code):  # lock_order: byte order
                 outcome = await self._set_owned(
                     session, TOOL, shop, item.tool_code, item.qty_owned, author=author, now=now
                 )
@@ -557,7 +557,7 @@ class InventoryService:
         """R8: owned = max(existing, kit qty); a second application changes nothing."""
         now = now_ist()
         result = {"tools_added": 0, "tools_updated": 0, "machines_added": 0, "machines_updated": 0}
-        async with self.sessions() as session, session.begin():
+        async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
             if (
                 await session.scalar(
@@ -587,7 +587,7 @@ class InventoryService:
                             ),
                         )
                         .where(kit_table.c.kit_code == kit_code)
-                        .order_by(kit_table.c[kind.code])
+                        .order_by(lock_order(kit_table.c[kind.code]))  # same order as bulk
                     )
                 ).all()
                 for code, kit_qty, existing in rows:
@@ -668,7 +668,7 @@ class InventoryService:
     ) -> OwnedMachineWrite:
         rules.check_owned(qty_owned)  # R4
         now = now_ist()
-        async with self.sessions() as session, session.begin():
+        async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
             await self._require_in_catalogue(session, MACHINE, machine_code)
             outcome = await self._set_owned(
@@ -692,7 +692,7 @@ class InventoryService:
         rules.check_owned(request.qty_owned)
         now = now_ist()
         author = request.author
-        async with self.sessions() as session, session.begin():
+        async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
             allowed = list(
                 (

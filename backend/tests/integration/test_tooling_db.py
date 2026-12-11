@@ -5,6 +5,7 @@ validate_db.py (exit 0) and demo_scenarios.py --check (24/24).
 """
 
 import psycopg
+import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
@@ -70,10 +71,13 @@ def test_tool_requests_exists_untouched_and_unused(tooling_db):
         if line.strip() and not line.strip().startswith(("--", "PRIMARY", "UNIQUE", "CHECK"))
     ]
     with psycopg.connect(tooling_db.dsn) as conn:
-        actual = [r[0] for r in conn.execute(
-            "SELECT column_name FROM information_schema.columns "
-            "WHERE table_name = 'tool_requests' ORDER BY ordinal_position"
-        ).fetchall()]
+        actual = [
+            r[0]
+            for r in conn.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = 'tool_requests' ORDER BY ordinal_position"
+            ).fetchall()
+        ]
     assert actual == declared and "request_id" in actual
     assert count(tooling_db, "tool_requests") == 0  # this file runs after the shop API tests
     app_dir = Path(__file__).resolve().parents[2] / "app"
@@ -81,18 +85,42 @@ def test_tool_requests_exists_untouched_and_unused(tooling_db):
     assert users == []
 
 
-def test_reset_refuses_while_dev_shared_holds_user_data(tooling_db):
-    with psycopg.connect(tooling_db.dsn, autocommit=True) as conn:
-        conn.execute(
+USER_DATA = {
+    "tools": (
+        (
             "INSERT INTO shop_tool_inventory (shop_code, tool_code, qty_owned, qty_available) "
             "VALUES ('DEV-SHARED', 'DRL-HSSE-JOB-01.00', 2, 2)"
-        )
+        ),
+        "DELETE FROM shop_tool_inventory WHERE shop_code = 'DEV-SHARED'",
+    ),
+    "machines only": (
+        (
+            "INSERT INTO shop_machines (shop_code, machine_code, qty_owned, qty_available) "
+            "VALUES ('DEV-SHARED', 'LMW-SMARTXPRS', 1, 1)"
+        ),
+        "DELETE FROM shop_machines WHERE shop_code = 'DEV-SHARED'",
+    ),
+    "user-entered machine": (  # owned by no one, still user data
+        (
+            "INSERT INTO machines (machine_code, machine_type, origin, model, source_id) "
+            "VALUES ('USR-TEST-GUARD-000000', 'VMC_3AX', 'user_entered', "
+            "'Guard test', 'USER-ENTERED')"
+        ),
+        "DELETE FROM machines WHERE machine_code = 'USR-TEST-GUARD-000000'",
+    ),
+}
+
+
+@pytest.mark.parametrize("kind", list(USER_DATA))
+def test_reset_refuses_while_user_data_exists(tooling_db, kind, capfd):
+    add, remove = USER_DATA[kind]
+    with psycopg.connect(tooling_db.dsn, autocommit=True) as conn:
+        conn.execute(add)
         try:
             assert run("load", ["--reset"], dsn=tooling_db.dsn) != 0  # no --force: refused
-            still = conn.execute(
-                "SELECT qty_owned FROM shop_tool_inventory WHERE shop_code = 'DEV-SHARED'"
-            ).fetchall()
-            assert still == [(2,)]
+            assert "refusing --reset" in capfd.readouterr().err
             assert count(tooling_db, "tools") == 5413  # nothing was truncated
+            assert count(tooling_db, "shops") >= 2
         finally:
-            conn.execute("DELETE FROM shop_tool_inventory WHERE shop_code = 'DEV-SHARED'")
+            conn.execute(remove)
+    assert count(tooling_db, "shop_tool_inventory WHERE shop_code = 'DEV-SHARED'") == 0

@@ -90,11 +90,6 @@ def test_criterion_9_every_endpoint_is_tested_and_every_error_is_an_envelope(req
 
 
 @pytest.mark.module3_audit
-@pytest.mark.xfail(
-    strict=True,
-    reason="unhandled server errors (deadlock, database fault) answer with Starlette's plain-text "
-    "'Internal Server Error', not the envelope; fix pending a decision (main.py, Module 0)",
-)
 def test_criterion_9_server_errors_also_use_the_envelope(request):
     ran = {item.path.name for item in request.session.items}
     if not MODULE3_TEST_FILES <= ran:

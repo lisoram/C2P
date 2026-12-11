@@ -30,7 +30,12 @@ logger = get_logger(__name__)
 
 from app.api.v1.router import router as v1_router  # noqa: E402  (import after logging)
 from app.core.config import settings  # noqa: E402
-from app.core.errors import AppError, app_error_handler, http_exception_handler  # noqa: E402
+from app.core.errors import (  # noqa: E402
+    AppError,
+    app_error_handler,
+    error_body,
+    http_exception_handler,
+)
 from app.openapi import install_openapi  # noqa: E402
 from app.services.extraction.service import sweep_stale_uploads  # noqa: E402
 
@@ -52,6 +57,35 @@ app = FastAPI(
 # ── Standard error envelope for AppError (400/404/409/413) and framework errors ─
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+
+
+# ── Anything else: 500 in the envelope. The details go to the log, never the response ─
+async def internal_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    # Starlette runs this outermost, after the request middleware and CORS were skipped:
+    # the request ID was already set on request.state; CORS headers are added here.
+    request_id = getattr(request.state, "request_id", None)
+    logger.error(
+        "Unhandled error",
+        exc_info=exc,
+        extra={"request_id": request_id, "method": request.method, "path": request.url.path},
+    )
+    headers = {"X-Request-Id": request_id} if request_id else {}
+    origin = request.headers.get("origin")
+    if origin and origin in settings.CORS_ORIGINS:
+        headers |= {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+    return JSONResponse(
+        status_code=500,
+        content=error_body(
+            "INTERNAL_ERROR",
+            "Something went wrong on the server. It has been logged; "
+            "quote the request ID if you report it.",
+            {"request_id": request_id},
+        ),
+        headers=headers,
+    )
+
+
+app.add_exception_handler(Exception, internal_error_handler)
 
 # ── CORS: the browser UI runs on another origin. Exact origins only (config) ───
 app.add_middleware(

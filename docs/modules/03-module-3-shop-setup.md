@@ -29,7 +29,8 @@ uv run python scripts/tooling_db.py demo --check  # 24/24 resolver scenarios
 ```
 - The seed is **not** part of the migration. A deployed database (Render / Railway) needs
   `scripts/tooling_db.py load` run once after its first `alembic upgrade head`.
-- `load --reset` reloads everything and refuses when `DEV-SHARED` holds user data.
+- `load --reset` reloads everything and refuses (unless `--force`) while any non-sample shop
+  has tools or machines, or any machine has `origin='user_entered'`.
   **Never add `--force` on a database the team shares**: it deletes every shop's selections.
 - To change catalogue data: edit `tools/tooling_db/generate_seed.py`, regenerate into
   `data/tooling/seed/`, reload. Seed files are kept byte-exact by `.gitattributes`
@@ -165,18 +166,34 @@ npm run dev   (frontend)  →  http://localhost:3000/shop   ("Shop setup" in the
   Tests: `tests/unit/test_validation_handler.py`, the CORS preflight test in
   `test_shop_endpoints.py`.
 
-## Concurrent writes (Phase E finding, open)
+## Concurrent writes
 Writes lock the rows they change (`SELECT … FOR UPDATE`), so when one writer finishes first the
 other works on the new state and answers cleanly (tested: free checked against an owned count
 just lowered, a tool just removed, clamping against a free count just changed, two writers
-adding the same tool). But bulk adds lock in Python sort order while kits, availability and
-reset lock in database order (`en_US.utf8` collation), and 14 pairs of kit codes sort
-differently (e.g. `TH-PCLNL2525M12` / `THB-SNR0016Q11`). Two such writers on the same rows
-can deadlock; Postgres aborts one and the API answers a plain-text 500. Same for any
-unexpected server error: Starlette's plain-text "Internal Server Error", not the envelope.
-Reproduced deterministically by `test_shop_concurrency.py::test_deadlock_is_a_clean_conflict_error`
-and `test_module3_audit.py::test_criterion_9_server_errors_also_use_the_envelope`, both
-`xfail(strict=True)` until the fix is decided.
+adding the same tool).
+
+Phase E found that bulk adds locked in Python sort order while kits, availability and reset
+locked in database order (`en_US.utf8`); 14 pairs of kit codes sort differently (e.g.
+`TH-PCLNL2525M12` / `THB-SNR0016Q11`), so two writers could deadlock and the API answered a
+plain-text 500. Fixed in three parts (agreed):
+1. **One lock order.** Every locking query orders by `lock_order(column)` (`COLLATE "C"`,
+   byte order, `app/services/shop/common.py`), which equals Python's `sorted()` on strings;
+   tools are always locked before machines.
+2. **Conflicts → 409.** `write_transaction()` wraps every Module 3 write; Postgres deadlock,
+   serialization and lock-timeout errors (`40P01`, `40001`, `55P03`) become
+   `409 CONCURRENT_UPDATE` — "Someone changed the same items at the same moment. Nothing was
+   saved - please try again." The transaction is rolled back; there is no automatic retry.
+   Scoped to Module 3, whose writes are database-only, so "nothing was saved" is true.
+3. **Catch-all 500.** `main.py` turns any unhandled exception into `500 INTERNAL_ERROR` in the
+   envelope with only the request ID in `details`; the exception and stack trace go to the log
+   with that request ID, never into the response. The handler sets `X-Request-Id` and the CORS
+   header itself (it runs outside those middlewares).
+
+Tests: `test_shop_concurrency.py` (forced deadlock → 409 envelope; every tool code's byte order
+equals Python order; bulk, availability, reset and kit each lock in byte order, checked with
+a probe transaction; kit and bulk on the same rows both succeed),
+`test_shop_rules_db.py` (R10 failures answer the 500 envelope with no exception text),
+`tests/unit/test_internal_error_handler.py`.
 
 ## Tests
 `tests/integration/test_tooling_tables.py`: every Core description matches the real table
@@ -197,7 +214,8 @@ transaction holds the lock; the test waits until Postgres shows the API request 
 `tests/integration/test_module3_audit.py` (ordered last): criterion 9 over the whole run —
 all 23 endpoints called, every 4xx in the envelope, every endpoint that can fail has an error
 case. `tests/integration/test_tooling_db.py` also checks `tool_requests` (as the SQL defines
-it, empty, unused by app code) and that `load --reset` refuses while DEV-SHARED has tools.
+it, empty, unused by app code) and that `load --reset` refuses while user data exists (a shop
+with tools, a shop with machines only, a user-entered machine).
 `tests/integration/test_tooling_db.py`: seed counts (5,413 tools, 9 machines, 2 shops,
 1 kit, `DEV-SHARED` default and empty), `validate_db.py` exits 0, `demo_scenarios.py --check`
 24/24, and autogenerate proposes no tooling-table drops.

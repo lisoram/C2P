@@ -18,7 +18,7 @@ from app.core.logging import get_logger
 from app.core.timeutils import now_ist
 from app.schemas.shop import AvailabilityPatch, AvailabilityResult
 from app.services.shop import rules
-from app.services.shop.common import Sessions, resolve_shop_code
+from app.services.shop.common import Sessions, lock_order, resolve_shop_code, write_transaction
 from app.services.shop.inventory import MACHINE, TOOL, Kind, counts_of, record_event
 
 logger = get_logger(__name__)
@@ -103,7 +103,7 @@ class AvailabilityService:
         author = request.author
         now = now_ist()
         changed = {"tool": 0, "machine": 0}
-        async with self.sessions() as session, session.begin():
+        async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
             if duplicates:
                 raise AppError(
@@ -121,7 +121,7 @@ class AvailabilityService:
                 rows = await session.execute(
                     select(kind.table)
                     .where(kind.table.c.shop_code == shop, kind.table.c[kind.code].in_(codes))
-                    .order_by(kind.table.c[kind.code])
+                    .order_by(lock_order(kind.table.c[kind.code]))
                     .with_for_update()
                 )
                 for row in rows.mappings():
@@ -173,7 +173,7 @@ class AvailabilityService:
         """'Everything is free': free = owned and no reason, on every row that differs."""
         now = now_ist()
         changed = {"tool": 0, "machine": 0}
-        async with self.sessions() as session, session.begin():
+        async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
             for kind in (TOOL, MACHINE):
                 table = kind.table
@@ -186,7 +186,7 @@ class AvailabilityService:
                             table.c.unavailable_reason.is_not(None),
                         ),
                     )
-                    .order_by(table.c[kind.code])
+                    .order_by(lock_order(table.c[kind.code]))
                     .with_for_update()
                 )
                 for row in rows.mappings().all():
