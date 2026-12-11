@@ -29,6 +29,15 @@ def test_list_shops_default_first(tooling_client):
     assert tooling_client.get(f"{URL}/default").json()["shop_code"] == "DEV-SHARED"
 
 
+def test_no_default_shop_is_404(tooling_client, db):
+    db.execute("UPDATE shops SET is_default = false WHERE shop_code = 'DEV-SHARED'")
+    try:
+        details = error(tooling_client.get(f"{URL}/default"), 404, "SHOP_NOT_FOUND")
+        assert details == {"shop_code": None}
+    finally:
+        db.execute("UPDATE shops SET is_default = true WHERE shop_code = 'DEV-SHARED'")
+
+
 def test_summary_of_an_empty_shop(tooling_client, shop):
     assert tooling_client.get(f"{URL}/{shop}/summary").json() == {
         "shop_code": shop,
@@ -42,7 +51,7 @@ def test_summary_of_an_empty_shop(tooling_client, shop):
     }
 
 
-def test_unknown_shop_is_404_everywhere(tooling_client):
+def test_unknown_shop_is_404_everywhere(tooling_client):  # every route with a shop_code
     for method, path, body in [
         ("get", "summary", None),
         ("get", "tools", None),
@@ -54,6 +63,10 @@ def test_unknown_shop_is_404_everywhere(tooling_client):
         ("post", "tools/bulk", {"items": [{"tool_code": DRILL, "qty_owned": 1}]}),
         ("post", "apply-kit", {"kit_code": KIT}),
         ("put", f"machines/{VMC}", {"qty_owned": 1}),
+        ("delete", f"machines/{VMC}", None),
+        ("post", "machines/custom", {"machine_type": "VMC_3AX", "model": "X"}),
+        ("patch", "availability", {"tools": [{"tool_code": DRILL, "qty_available": 1}]}),
+        ("post", "availability/reset", None),
     ]:
         kwargs = {"json": body} if body is not None else {}
         resp = tooling_client.request(method.upper(), f"{URL}/NO-SUCH-SHOP/{path}", **kwargs)
@@ -61,7 +74,7 @@ def test_unknown_shop_is_404_everywhere(tooling_client):
 
 
 # ── owned tools: R1-R4, R6, R7, R10, R11 ─────────────────────────────────────
-def test_new_tool_is_fully_free_and_logged(tooling_client, shop):  # R1, R10, R11, R12
+def test_r1_new_tool_is_fully_free_and_logged(tooling_client, shop):  # R1, R10, R11, R12
     resp = put_tool(tooling_client, shop, DRILL, 3, location="Rack A", updated_by="  Asha  ")
     assert resp.status_code == 200, resp.text
     row = resp.json()
@@ -86,7 +99,9 @@ def test_new_tool_is_fully_free_and_logged(tooling_client, shop):  # R1, R10, R1
     assert event["changed_at"].endswith("+05:30")
 
 
-def test_owned_changes_follow_r2_and_r3(tooling_client, shop, db):  # acceptance criterion 4
+def test_r2_r3_owned_changes_move_and_clamp_free(
+    tooling_client, shop, db
+):  # acceptance criterion 4
     put_tool(tooling_client, shop, DRILL, 3)
     row = put_tool(tooling_client, shop, DRILL, 5).json()
     assert (row["qty_owned"], row["qty_available"], row["clamped"]) == (5, 5, False)
@@ -145,7 +160,7 @@ def test_r7_note_only_change_keeps_availability_stamp(tooling_client, shop):
     assert second["updated_at"] != first["updated_at"]
 
 
-def test_put_without_changes_writes_nothing(tooling_client, shop):
+def test_r7_put_without_changes_writes_nothing(tooling_client, shop):
     put_tool(tooling_client, shop, DRILL, 2, location="Rack A")
     put_tool(tooling_client, shop, DRILL, 2)  # location left out: kept
     put_tool(tooling_client, shop, DRILL, 2, location="Rack A")
@@ -249,7 +264,7 @@ def test_bulk_adds_and_updates(tooling_client, shop):
     assert len(events(tooling_client, shop)) == 4
 
 
-def test_bulk_is_all_or_nothing_and_lists_every_problem(tooling_client, shop):
+def test_r9_bulk_is_all_or_nothing_and_lists_every_problem(tooling_client, shop):
     resp = tooling_client.post(
         f"{URL}/{shop}/tools/bulk",
         json={
@@ -285,7 +300,7 @@ def test_bulk_is_all_or_nothing_and_lists_every_problem(tooling_client, shop):
 
 
 # ── starter kits: R8 ─────────────────────────────────────────────────────────
-def test_typical_job_shop_kit_on_an_empty_shop(tooling_client, shop):  # acceptance criterion 6
+def test_r8_typical_job_shop_kit_on_an_empty_shop(tooling_client, shop):  # acceptance criterion 6
     resp = tooling_client.post(
         f"{URL}/{shop}/apply-kit", json={"kit_code": KIT, "updated_by": "Asha"}
     )
@@ -314,7 +329,7 @@ def test_typical_job_shop_kit_on_an_empty_shop(tooling_client, shop):  # accepta
     assert events(tooling_client, shop, limit=1)[0]["changed_by"] == "Asha"  # nothing new logged
 
 
-def test_kit_raises_counts_but_never_lowers_them(tooling_client, shop):
+def test_r8_kit_raises_counts_but_never_lowers_them(tooling_client, shop):
     put_tool(tooling_client, shop, DRILL, 99)  # kit has 5
     tooling_client.put(f"{URL}/{shop}/machines/{VMC}", json={"qty_owned": 3})  # kit has 1
     resp = tooling_client.post(f"{URL}/{shop}/apply-kit", json={"kit_code": KIT}).json()

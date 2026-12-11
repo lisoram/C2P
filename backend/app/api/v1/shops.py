@@ -49,8 +49,13 @@ from app.services.shop.inventory import MACHINE, TOOL, InventoryService
 
 router = APIRouter(prefix="/shops", tags=["shops"])
 
+# same rule as `updated_by` in bodies (R11): 1-50 characters, not blank, trimmed
 UPDATED_BY = Query(
-    None, min_length=1, max_length=50, description="Who made the change (default anonymous)"
+    None,
+    min_length=1,
+    max_length=50,
+    pattern=r"\S",
+    description="Who made the change (default anonymous)",
 )
 
 

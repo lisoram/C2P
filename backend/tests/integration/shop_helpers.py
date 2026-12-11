@@ -26,3 +26,19 @@ def events(client, shop, **params):
 
 def put_tool(client, shop, code, qty, **body):
     return client.put(f"{URL}/{shop}/tools/{quote(code, safe='')}", json={"qty_owned": qty, **body})
+
+
+# ── every Module 3 response seen by `tooling_client` (for the criterion 9 audit) ─
+ROUTE_LOG: list[tuple[str, str, int, object]] = []  # method, path, status, JSON body or None
+
+
+def record_response(response) -> None:
+    path = response.request.url.path
+    if not path.startswith(("/api/v1/shops", "/api/v1/catalog")):
+        return
+    response.read()
+    try:
+        body = response.json() if response.content else None
+    except ValueError:
+        body = response.text
+    ROUTE_LOG.append((response.request.method, path, response.status_code, body))

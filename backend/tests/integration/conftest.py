@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from starlette.testclient import TestClient
 
+from tests.integration.shop_helpers import record_response
+
 
 @pytest.fixture
 def tooling_client(tooling_db):
@@ -23,6 +25,7 @@ def tooling_client(tooling_db):
     app.dependency_overrides[get_tooling_sessions] = lambda: sessions
     try:
         with TestClient(app) as client:
+            client.event_hooks = {"request": [], "response": [record_response]}
             yield client
             # startup (Module 1's stale-upload sweep) pooled a main-engine connection on this
             # client's event loop; close it there, not at garbage collection after the loop died
@@ -30,6 +33,17 @@ def tooling_client(tooling_db):
     finally:
         app.dependency_overrides.pop(get_tooling_sessions, None)
         asyncio.run(engine.dispose())
+
+
+@pytest.fixture
+def api(tooling_client):
+    """Like tooling_client, but a 500 comes back as a response instead of raising in the
+    test (for tests that provoke server-side failures). Its answers are recorded too."""
+    from app.main import app
+
+    client = TestClient(app, raise_server_exceptions=False)
+    client.event_hooks = {"request": [], "response": [record_response]}
+    return client
 
 
 @pytest.fixture
@@ -54,3 +68,15 @@ def shop(db):
         "DELETE FROM machines m WHERE m.origin = 'user_entered' "
         "AND NOT EXISTS (SELECT 1 FROM shop_machines s WHERE s.machine_code = m.machine_code)"
     )
+
+
+# ── criterion 9 audit: runs after every other test ───────────────────────────
+def pytest_configure(config):
+    config.addinivalue_line("markers", "module3_audit: checks the whole run; always ordered last")
+
+
+def pytest_collection_modifyitems(config, items):
+    last = [item for item in items if item.get_closest_marker("module3_audit")]
+    for item in last:
+        items.remove(item)
+        items.append(item)

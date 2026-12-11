@@ -51,3 +51,48 @@ def test_autogenerate_never_proposes_dropping_tooling_tables(tooling_db):
         engine.dispose()
     dropped = {d[1].name for d in diffs if isinstance(d, tuple) and d[0] == "remove_table"}
     assert not dropped & TOOLING_TABLES
+
+
+# ── things Module 3 must leave alone ─────────────────────────────────────────
+def test_tool_requests_exists_untouched_and_unused(tooling_db):
+    """Future scope ("my tool isn't in the catalogue"): the table stays exactly as the SQL
+    file defines it, nothing writes to it, and no app code refers to it."""
+    import re
+    from pathlib import Path
+
+    from app.db.tooling import TOOLING_SQL
+
+    sql = TOOLING_SQL.read_text("utf-8")
+    block = re.search(r"CREATE TABLE tool_requests \((.*?)\n\);", sql, re.DOTALL)
+    declared = [
+        line.split()[0]
+        for line in block.group(1).splitlines()
+        if line.strip() and not line.strip().startswith(("--", "PRIMARY", "UNIQUE", "CHECK"))
+    ]
+    with psycopg.connect(tooling_db.dsn) as conn:
+        actual = [r[0] for r in conn.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'tool_requests' ORDER BY ordinal_position"
+        ).fetchall()]
+    assert actual == declared and "request_id" in actual
+    assert count(tooling_db, "tool_requests") == 0  # this file runs after the shop API tests
+    app_dir = Path(__file__).resolve().parents[2] / "app"
+    users = [p for p in app_dir.rglob("*.py") if "tool_requests" in p.read_text("utf-8")]
+    assert users == []
+
+
+def test_reset_refuses_while_dev_shared_holds_user_data(tooling_db):
+    with psycopg.connect(tooling_db.dsn, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO shop_tool_inventory (shop_code, tool_code, qty_owned, qty_available) "
+            "VALUES ('DEV-SHARED', 'DRL-HSSE-JOB-01.00', 2, 2)"
+        )
+        try:
+            assert run("load", ["--reset"], dsn=tooling_db.dsn) != 0  # no --force: refused
+            still = conn.execute(
+                "SELECT qty_owned FROM shop_tool_inventory WHERE shop_code = 'DEV-SHARED'"
+            ).fetchall()
+            assert still == [(2,)]
+            assert count(tooling_db, "tools") == 5413  # nothing was truncated
+        finally:
+            conn.execute("DELETE FROM shop_tool_inventory WHERE shop_code = 'DEV-SHARED'")

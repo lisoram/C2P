@@ -1,7 +1,8 @@
 # Module 3: Shop setup (what we own, what's free now)
 
 **Status:** Phase 0 (tooling database), A (catalogue API), B (Step 1: owned), C (Step 2:
-free now) and D (interim frontend, `/shop`) done. Phase E not started.
+free now), D (interim frontend, `/shop`) and E (test hardening) done; one open decision
+(concurrent writes, below).
 **Branch:** `feature/m3-shop-setup`
 **Spec:** [module3/C2P-Module-3-Spec.md](module3/C2P-Module-3-Spec.md). Tooling database
 docs: [module3/README.md](module3/README.md), [DATA_DICTIONARY](module3/DATA_DICTIONARY.md),
@@ -164,6 +165,19 @@ npm run dev   (frontend)  →  http://localhost:3000/shop   ("Shop setup" in the
   Tests: `tests/unit/test_validation_handler.py`, the CORS preflight test in
   `test_shop_endpoints.py`.
 
+## Concurrent writes (Phase E finding, open)
+Writes lock the rows they change (`SELECT … FOR UPDATE`), so when one writer finishes first the
+other works on the new state and answers cleanly (tested: free checked against an owned count
+just lowered, a tool just removed, clamping against a free count just changed, two writers
+adding the same tool). But bulk adds lock in Python sort order while kits, availability and
+reset lock in database order (`en_US.utf8` collation), and 14 pairs of kit codes sort
+differently (e.g. `TH-PCLNL2525M12` / `THB-SNR0016Q11`). Two such writers on the same rows
+can deadlock; Postgres aborts one and the API answers a plain-text 500. Same for any
+unexpected server error: Starlette's plain-text "Internal Server Error", not the envelope.
+Reproduced deterministically by `test_shop_concurrency.py::test_deadlock_is_a_clean_conflict_error`
+and `test_module3_audit.py::test_criterion_9_server_errors_also_use_the_envelope`, both
+`xfail(strict=True)` until the fix is decided.
+
 ## Tests
 `tests/integration/test_tooling_tables.py`: every Core description matches the real table
 (column names in order, primary keys). `tests/integration/test_catalog_endpoints.py`: every
@@ -176,6 +190,14 @@ every Step 1 endpoint on a fresh temporary shop per test, R7/R9/R10/R11, accepta
 marking items busy), 5 (one bad row: nothing written, every bad row listed) and 8 (every kind of
 write is in `/events` with `changed_by` and an IST time). Shared fixtures `db` and `shop` are in
 `tests/integration/conftest.py`, helpers in `tests/integration/shop_helpers.py`.
+`tests/integration/test_shop_rules_db.py`: R9–R12 on the test database (R10 rollbacks forced
+with a temporary trigger that fails half-way through a kit, an availability save, a delete).
+`tests/integration/test_shop_concurrency.py`: two writers at once, deterministic (a second
+transaction holds the lock; the test waits until Postgres shows the API request blocked).
+`tests/integration/test_module3_audit.py` (ordered last): criterion 9 over the whole run —
+all 23 endpoints called, every 4xx in the envelope, every endpoint that can fail has an error
+case. `tests/integration/test_tooling_db.py` also checks `tool_requests` (as the SQL defines
+it, empty, unused by app code) and that `load --reset` refuses while DEV-SHARED has tools.
 `tests/integration/test_tooling_db.py`: seed counts (5,413 tools, 9 machines, 2 shops,
 1 kit, `DEV-SHARED` default and empty), `validate_db.py` exits 0, `demo_scenarios.py --check`
 24/24, and autogenerate proposes no tooling-table drops.

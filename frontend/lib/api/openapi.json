@@ -1996,7 +1996,8 @@
                 {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 50
+                  "maxLength": 50,
+                  "pattern": "\\S"
                 },
                 {
                   "type": "null"
@@ -2441,7 +2442,8 @@
                 {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 50
+                  "maxLength": 50,
+                  "pattern": "\\S"
                 },
                 {
                   "type": "null"

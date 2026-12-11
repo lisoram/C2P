@@ -93,7 +93,7 @@ def test_r5_free_must_be_between_zero_and_owned(free, owned, ok):
         (0, "lost", Counts(3, 0, "lost")),
     ],
 )
-def test_step2_availability_set(free, reason, expected):
+def test_r6_step2_reason_follows_the_new_free_count(free, reason, expected):
     assert rules.availability_set(Counts(3, 2, "in_use"), free, reason) == expected
 
 

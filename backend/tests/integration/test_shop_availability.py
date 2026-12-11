@@ -55,7 +55,7 @@ def stocked(tooling_client, shop):
 
 
 # ── PATCH ────────────────────────────────────────────────────────────────────
-def test_patch_sets_free_counts_and_reasons(tooling_client, stocked):
+def test_r5_r6_patch_sets_free_counts_and_reasons(tooling_client, stocked):
     resp = patch(
         tooling_client,
         stocked,
@@ -116,7 +116,7 @@ def test_patch_reason_only_change_counts_as_a_change(tooling_client, stocked):
     assert owned(tooling_client, stocked)[DRILL][2] == "regrind"
 
 
-def test_patch_without_changes_writes_nothing(tooling_client, stocked):  # R7
+def test_r7_patch_without_changes_writes_nothing(tooling_client, stocked):  # R7
     before = len(events(tooling_client, stocked))
     body = patch(
         tooling_client,
@@ -130,7 +130,7 @@ def test_patch_without_changes_writes_nothing(tooling_client, stocked):  # R7
     assert owned(tooling_client, stocked)[DRILL] == (5, 5, None, "Setup")
 
 
-def test_one_invalid_row_writes_nothing_and_every_bad_row_is_listed(tooling_client, stocked):
+def test_r9_one_invalid_row_writes_nothing_and_every_bad_row_is_listed(tooling_client, stocked):
     before = len(events(tooling_client, stocked))  # acceptance criterion 5 (R9)
     resp = patch(
         tooling_client,
@@ -205,7 +205,7 @@ def test_invalid_bodies_are_validation_errors(tooling_client, stocked, body):
     error(resp, 422, "VALIDATION_ERROR")
 
 
-def test_clamping_after_marking_some_busy(tooling_client, stocked):  # acceptance criterion 4
+def test_r3_clamping_after_marking_some_busy(tooling_client, stocked):  # acceptance criterion 4
     patch(
         tooling_client,
         stocked,
@@ -280,7 +280,7 @@ def test_unknown_shop(tooling_client):
 
 
 # ── acceptance criterion 8: every write is logged with who and when ─────────
-def test_every_write_appears_in_events(tooling_client, shop):
+def test_r10_every_write_appears_in_events(tooling_client, shop):
     by = "Auditor"
     tooling_client.post(f"{URL}/{shop}/apply-kit", json={"kit_code": KIT, "updated_by": by})
     put_tool(tooling_client, shop, DRILL, 8, updated_by=by)
