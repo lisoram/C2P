@@ -11,6 +11,7 @@ PART_MODEL_CONFIRMED; to change it, generate a new version.
 
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
+from typing import get_args
 
 from app.core.config import settings
 from app.core.errors import AppError
@@ -18,13 +19,22 @@ from app.core.logging import get_logger
 from app.models.drawing import Drawing
 from app.models.part_model import PartModel
 from app.schemas.part_model import (
+    FEATURE_TYPE_NAMES,
+    FEATURE_TYPES,
+    OPTIONAL_PARAMS,
+    REQUIRED_PARAMS,
+    ROTATIONAL_TYPES,
+    Face,
+    FeatureTypeInfo,
     GateIssue,
     GenerateRequest,
+    MaterialInfo,
     PartFeatures,
     PartModelConfirmRequest,
     PartModelGenerated,
     PartModelOut,
     PartModelPatchRequest,
+    PartModelVocabulary,
     PartModelWithSuggestion,
     RejectedFeature,
     Stock,
@@ -255,6 +265,22 @@ class PartModelService:
     # ── read ─────────────────────────────────────────────────────────────────
     async def get(self, drawing_id: uuid.UUID) -> PartModelOut:
         return to_out(await self._latest(drawing_id))
+
+    async def vocabulary(self) -> PartModelVocabulary:
+        return PartModelVocabulary(
+            feature_types=[
+                FeatureTypeInfo(
+                    code=t,
+                    name=FEATURE_TYPE_NAMES[t],
+                    rotational=t in ROTATIONAL_TYPES,
+                    required_params=list(REQUIRED_PARAMS[t]),
+                    optional_params=list(OPTIONAL_PARAMS[t]),
+                )
+                for t in FEATURE_TYPES
+            ],
+            faces=list(get_args(Face)),
+            materials=[MaterialInfo(**m) for m in await self.repo.materials()],
+        )
 
     async def list_stock(
         self, material_code: str | None, shape: str | None

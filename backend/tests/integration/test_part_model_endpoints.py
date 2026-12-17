@@ -667,3 +667,25 @@ def test_list_stock(client):
     )
     plates = client.get("/api/v1/stock", params={"shape": "plate"}).json()
     assert {p["shape"] for p in plates} == {"plate"} and len(plates) == 4
+
+
+# ── GET /part-model/vocabulary (Step 6) ─────────────────────────────────────
+def test_vocabulary_lists_feature_types_faces_and_tooling_materials(client, db):
+    resp = client.get("/api/v1/part-model/vocabulary")
+    assert resp.status_code == 200
+    body = resp.json()
+    types = {t["code"]: t for t in body["feature_types"]}
+    assert len(types) == 21
+    assert types["POCKET"] == {
+        "code": "POCKET",
+        "name": "Pocket (closed)",
+        "rotational": False,
+        "required_params": ["length", "width", "depth"],
+        "optional_params": ["corner_radius", "ra", "floor_ra"],
+    }
+    assert types["OD_CYLINDER"]["rotational"] is True
+    assert body["faces"] == ["top", "bottom", "front", "back", "left", "right", "unknown"]
+    codes = [m["material_code"] for m in body["materials"]]
+    in_db = {r[0] for r in db.execute("SELECT material_code FROM materials").fetchall()}
+    assert set(codes) == in_db and len(codes) == len(in_db)
+    assert "EN8_C40" in codes

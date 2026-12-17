@@ -313,7 +313,66 @@ flag, no guessing, user axis, note clearing, low confidence, report entry) 12 of
 - **A4 spec:** the spec now matches the code on every difference listed in the Step 5 report.
 
 Rerun after A2 (17 Dec 2026, locknut 5.jpeg, `gemini-3.5-flash-lite`, one attempt, no retries
-or fallback): failed with 503 "high demand" after 3 s; not retried.
+or fallback): failed with 503 "high demand" after 3 s; not retried. A later real call from the
+review screen (Step 6 check, lite, temperature 0, first attempt) succeeded: 10 features /
+0 rejected / 35 unassigned in 5 s, 1 location note cleared.
+
+## Step 6 — review screen (interim frontend)
+Same approach as Module 2's verify page; kept apart so it can be replaced without touching
+Modules 1–3: `frontend/lib/api/partModel.ts` (like `lib/api/shop.ts`),
+`frontend/components/part-model/`, `frontend/app/drawings/[id]/part-model/page.tsx`, and a
+list at `frontend/app/part-models/page.tsx` (one "Part models" link in the shared nav,
+`app/layout.tsx`, as Module 3 did for /shop). Module 2's pages are not changed; the screen
+reads the confirmed snapshot's facts through Module 2's existing
+`GET /verification/versions/{n}`.
+
+Backend addition: `GET /api/v1/part-model/vocabulary` (feature types with names, rotational
+flag, required / optional params; faces; tooling materials) for the type, face and material
+pickers. Read-only, from `part_model.py` and the `materials` table.
+
+Screen states:
+| State | What the user sees |
+|---|---|
+| no part model (GET 404) | "No part model yet" + Generate |
+| generating | spinner, seconds counter and bar up to 180 s; every button and editor disabled; previous version stays on screen |
+| generation failed (503 `AI_UNAVAILABLE`) | red message "nothing was stored"; the previous version (if any) still shown, unchanged |
+| already running (409 `GENERATION_IN_PROGRESS`) | message; the page reloads every 5 s until the new version appears (gives up after 210 s) |
+| proxy cut-off (502/504/network) | "the generation may still finish"; same wait-and-reload |
+| verification reopened (409) | message with a link to the verification page |
+| draft / blocked | editable; each gate issue in red under its feature or in its panel (material, bounding box, stock, features) |
+| 409 on confirm (`PART_MODEL_INCOMPLETE`) | `details.issues` replace the shown issues, a red summary, scroll to the first one |
+| confirmed | read-only (no editors, pickers or attach), "Generate new version" (asks first; the confirmed version is kept) |
+| stale revision (409) | the current model from `details.current` is shown, "please make your change again" |
+
+Feature table: type (name + code), params (missing required ones in red), **each tolerance's
+drawing text in quotes with its `text_unit` (MM / INCH) next to the converted mm limits and
+its ref**, finishes with their text and unit, location (face / axial position / note),
+confidence badge (low = red row with a left bar, and a count above the table), origin
+(generated / added by user) and "edited". Editor per row: type picker, params for the type
+(required marked), face picker or axial input (rotational types; on a round part also for
+holes and chamfers), acknowledge unknown face, note, attach a verified fact, remove.
+Side panels: material (resolved code or picker), bounding box (edit; turning-axis picker
+x / y / z with each side's size, shown when the gate reports `TURNING_AXIS_UNCLEAR`, or the
+axis was picked), stock (current stock, last suggestion's status / reason / needed size, fit
+result, suggest with allowance, choose from catalogue, enter by hand), generation notes
+(cleared notes and axial positions listed first in red, with the original value). Below:
+rejected features with every reason and "Add by hand…" (form pre-filled from the rejected
+feature), unassigned facts with their text and "attach to F…". The inch-drawing note is a
+banner at the top.
+
+Checked by hand (17 Dec 2026, a copy of the dev database migrated to 0007; the live
+`c2p_db` untouched) with Chrome driven by Playwright from a scratch environment: every state
+above on the locknut (5.jpeg) and the bush (2.jpeg), including a feature saved through the
+editor (stored, `user_edited`, issues 8 → 6), the turning-axis pick after making the box
+64 × 63.99 × 76, stock entered by hand and the bush confirmed. Screenshots are outside the
+repository. Real Gemini calls from the screen (lite, temperature 0, first attempt each):
+locknut 10 features / 0 rejected / 35 unassigned in 5 s, 1 location note cleared; bush
+6 features / 0 rejected, 2 axial positions cleared ("8 mm from the left end": 8 is the
+shoulder length, not in the cited facts of those features). The bore/limits pairing error on
+the locknut (76.2 mm bore with the 2.766–2.770" limits) appeared again; the tolerance text
+column shows it.
+
+No frontend unit tests (Module 2 and 3 interim UIs have none); `tsc --noEmit` passes.
 
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
@@ -321,5 +380,5 @@ or fallback): failed with 503 "high demand" after 3 s; not retried.
 3. ~~Stock suggestion service (pure function, unit tested first).~~ Done.
 4. ~~Feature structuring service (Gemini call, `source_refs` validation, `unassigned_facts`).~~ Done.
 5. ~~Confirm gate service + endpoints.~~ Done.
-6. Frontend review screen.
+6. ~~Frontend review screen.~~ Done.
 7. Tests: unit tests for services 3–5, one integration test per endpoint.

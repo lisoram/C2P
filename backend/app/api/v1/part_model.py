@@ -11,6 +11,8 @@ POST  .../part-model/stock-suggestion   suggest stock from the catalogue (stored
 POST  .../part-model/confirm            check the gate and confirm (409 lists every issue;
                                         idempotent)
 GET   /stock                            the stock catalogue
+GET   /part-model/vocabulary            feature types (names, params, rotational), faces and
+                                        tooling materials, for the review screen's pickers
 """
 
 import uuid
@@ -25,6 +27,7 @@ from app.schemas.part_model import (
     PartModelGenerated,
     PartModelOut,
     PartModelPatchRequest,
+    PartModelVocabulary,
     PartModelWithSuggestion,
     StockCatalogItemOut,
     StockSuggestionRequest,
@@ -38,6 +41,7 @@ from app.services.part_model.service import PartModelService, Structurer, get_st
 
 router = APIRouter(prefix="/drawings/{drawing_id}/part-model", tags=["part-model"])
 stock_router = APIRouter(prefix="/stock", tags=["part-model"])
+vocabulary_router = APIRouter(prefix="/part-model", tags=["part-model"])
 
 
 def get_part_model_service(
@@ -126,3 +130,14 @@ async def list_stock(
     service: PartModelService = Depends(get_part_model_service),
 ) -> list[StockCatalogItemOut]:
     return await service.list_stock(material_code, shape)
+
+
+@vocabulary_router.get(
+    "/vocabulary",
+    response_model=PartModelVocabulary,
+    summary="Feature types, faces and tooling materials for the review screen",
+)
+async def part_model_vocabulary(
+    service: PartModelService = Depends(get_part_model_service),
+) -> PartModelVocabulary:
+    return await service.vocabulary()

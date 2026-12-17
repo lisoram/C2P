@@ -439,6 +439,30 @@ class StockCatalogItemOut(BaseModel):
     available: bool
 
 
+class FeatureTypeInfo(BaseModel):
+    code: FeatureType
+    name: str
+    rotational: bool = Field(
+        description="Turned-only type: placed by an axial position, no face; makes the part round"
+    )
+    required_params: list[str]
+    optional_params: list[str]
+
+
+class MaterialInfo(BaseModel):
+    material_code: str
+    common_name: str
+    category: str
+
+
+class PartModelVocabulary(BaseModel):
+    """What the review screen offers in its pickers (tooling DB vocabulary)."""
+
+    feature_types: list[FeatureTypeInfo]
+    faces: list[Face]
+    materials: list[MaterialInfo]
+
+
 class StockSuggestion(BaseModel):
     status: Literal["suggested", "no_stock_fits", "not_available", "missing_input"] = Field(
         description="no_stock_fits: no stock of the material, or every size is too small. "

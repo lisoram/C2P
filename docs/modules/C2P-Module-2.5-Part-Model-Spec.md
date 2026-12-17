@@ -163,7 +163,7 @@ The seeded `stock_catalog` is sample data. Replace it with the shop's real stock
 
 - Gemini gets the original drawing plus the verified facts, one line per ref. The call reuses Module 1's helper (retries, fallback model, usage logging).
 - Gemini model is a config setting (`PART_MODEL_GEMINI_MODEL`). Temperature 0 (Step 6 round, A2: Module 1's helper got an optional `temperature`, default unchanged; only this module passes 0). Timeout `PART_MODEL_TIMEOUT_S` = 180 s.
-  - **Decided: Gemini model.** Default `gemini-3.5-flash-lite` (`PART_MODEL_GEMINI_MODEL` empty = Module 1's `GEMINI_MODEL`). It is configurable: set `PART_MODEL_GEMINI_MODEL` to use another model for this module only. Locknut comparison (17 Dec 2026): flash-lite 8 features / 1 rejected / 42 unassigned in 6 s; flash 5 / 5 / 46 in 56 s (4 of its 5 rejections were location notes, which no longer reject). A rerun after fix 1: flash-lite 9 / 2 / 37 in 11 s; flash failed with 503 (not retried).
+  - **Decided: Gemini model.** Default `gemini-3.5-flash-lite` (`PART_MODEL_GEMINI_MODEL` empty = Module 1's `GEMINI_MODEL`). It is configurable: set `PART_MODEL_GEMINI_MODEL` to use another model for this module only. Locknut comparison (17 Dec 2026): flash-lite 8 features / 1 rejected / 42 unassigned in 6 s; flash 5 / 5 / 46 in 56 s (4 of its 5 rejections were location notes, which no longer reject). A rerun after fix 1: flash-lite 9 / 2 / 37 in 11 s; flash failed with 503 (not retried). At temperature 0 (Step 6 round): flash-lite 10 / 0 / 35 in 5 s, 1 location note cleared.
 - Material does not come from Gemini. It is resolved from the tooling DB aliases by exact match. Unmatched means the user picks it.
 - A Gemini feature is rejected (not stored; returned in `rejected_features` with every reason; logged) when:
   - a `source_ref` is missing, repeated or does not exist;
@@ -201,6 +201,7 @@ The seeded `stock_catalog` is sample data. Replace it with the shop's real stock
 - `POST /api/v1/drawings/{id}/part-model/stock-suggestion`: optional `allowance_per_side_mm`.
 - `POST /api/v1/drawings/{id}/part-model/confirm`: 409 with the full issue list. Idempotent if already confirmed.
 - `GET /api/v1/stock`: list the stock catalog.
+- `GET /api/v1/part-model/vocabulary` (added in Step 6): feature types (code, name, rotational, required and optional params), faces and tooling materials, for the review screen's pickers. Read-only; the lists come from `part_model.py` and the tooling `materials` table.
 
 ## Confirm gate
 
@@ -273,7 +274,7 @@ Interim frontend, same approach as Module 2 (easy to replace later). Must show:
 3. Stock suggestion: done (`b8d0703`).
 4. Feature structuring: done (`880eb6b`).
 5. Part A fixes (inch tolerances, model as config, milled drawing run) + confirm gate and endpoints: done (`da564c4`, `28ad4d9`, Step 5 fixes in the next commit). No confirmed milled drawing exists yet, so the milled run is still open.
-6. Review screen: to do.
+6. Review screen: done (Part A fixes `f975f63`; screen in the next commit). Interim UI at `/part-models` and `/drawings/{id}/part-model`.
 7. Final check (above): to do.
 
 ## Prompt for the coding assistant

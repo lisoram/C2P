@@ -658,6 +658,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/part-model/vocabulary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feature types, faces and tooling materials for the review screen */
+        get: operations["part_model_vocabulary_api_v1_part_model_vocabulary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1270,6 +1287,25 @@ export interface components {
              */
             text_unit: "mm" | "inch";
         };
+        /** FeatureTypeInfo */
+        FeatureTypeInfo: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "HOLE" | "THREADED_HOLE" | "COUNTERBORED_HOLE" | "COUNTERSUNK_HOLE" | "CHAMFER_EDGE" | "PLANAR_FACE" | "POCKET" | "SLOT" | "STEP_SHOULDER" | "PROFILE_2D" | "SURFACE_3D" | "TURNED_FACE" | "OD_CYLINDER" | "OD_PROFILE" | "ID_BORE" | "AXIAL_HOLE" | "GROOVE_OD" | "GROOVE_ID" | "THREAD_OD" | "THREAD_ID" | "PART_OFF";
+            /** Name */
+            name: string;
+            /**
+             * Rotational
+             * @description Turned-only type: placed by an axial position, no face; makes the part round
+             */
+            rotational: boolean;
+            /** Required Params */
+            required_params: string[];
+            /** Optional Params */
+            optional_params: string[];
+        };
         /** GateIssue */
         GateIssue: {
             /**
@@ -1601,6 +1637,15 @@ export interface components {
             description: string;
             /** Operations */
             operations: components["schemas"]["MachineTypeOperation"][];
+        };
+        /** MaterialInfo */
+        MaterialInfo: {
+            /** Material Code */
+            material_code: string;
+            /** Common Name */
+            common_name: string;
+            /** Category */
+            category: string;
         };
         /** MaterialItem */
         MaterialItem: {
@@ -2112,6 +2157,18 @@ export interface components {
             expected_revision: number;
             /** Operations */
             operations: components["schemas"]["PatchOperation"][];
+        };
+        /**
+         * PartModelVocabulary
+         * @description What the review screen offers in its pickers (tooling DB vocabulary).
+         */
+        PartModelVocabulary: {
+            /** Feature Types */
+            feature_types: components["schemas"]["FeatureTypeInfo"][];
+            /** Faces */
+            faces: ("top" | "bottom" | "front" | "back" | "left" | "right" | "unknown")[];
+            /** Materials */
+            materials: components["schemas"]["MaterialInfo"][];
         };
         /** PartModelWithSuggestion */
         PartModelWithSuggestion: {
@@ -5323,6 +5380,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    part_model_vocabulary_api_v1_part_model_vocabulary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartModelVocabulary"];
                 };
             };
             /** @description Default Response */

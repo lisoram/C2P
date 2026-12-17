@@ -105,6 +105,16 @@ class PartModelRepository:
         async with self.sessions() as session:
             return set(await session.scalars(text("SELECT material_code FROM materials")))
 
+    async def materials(self) -> list[dict]:
+        async with self.sessions() as session:
+            rows = await session.execute(
+                text(
+                    "SELECT material_code, common_name, category FROM materials "
+                    "ORDER BY category, common_name, material_code"
+                )
+            )
+            return [dict(r._mapping) for r in rows]
+
     async def stock_catalog(
         self, *, material_code: str | None = None, shape: str | None = None
     ) -> list[StockCatalogItem]:

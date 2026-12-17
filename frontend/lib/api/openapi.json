@@ -3384,6 +3384,37 @@
           }
         }
       }
+    },
+    "/api/v1/part-model/vocabulary": {
+      "get": {
+        "tags": [
+          "part-model"
+        ],
+        "summary": "Feature types, faces and tooling materials for the review screen",
+        "operationId": "part_model_vocabulary_api_v1_part_model_vocabulary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartModelVocabulary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5037,6 +5068,69 @@
         "title": "FeatureTolerance",
         "description": "A tolerance of the feature. Numbers are always mm; `text` is the drawing's own\ntext, whose numbers are in `text_unit` (an inch drawing keeps its inch text)."
       },
+      "FeatureTypeInfo": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "HOLE",
+              "THREADED_HOLE",
+              "COUNTERBORED_HOLE",
+              "COUNTERSUNK_HOLE",
+              "CHAMFER_EDGE",
+              "PLANAR_FACE",
+              "POCKET",
+              "SLOT",
+              "STEP_SHOULDER",
+              "PROFILE_2D",
+              "SURFACE_3D",
+              "TURNED_FACE",
+              "OD_CYLINDER",
+              "OD_PROFILE",
+              "ID_BORE",
+              "AXIAL_HOLE",
+              "GROOVE_OD",
+              "GROOVE_ID",
+              "THREAD_OD",
+              "THREAD_ID",
+              "PART_OFF"
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rotational": {
+            "type": "boolean",
+            "title": "Rotational",
+            "description": "Turned-only type: placed by an axial position, no face; makes the part round"
+          },
+          "required_params": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Required Params"
+          },
+          "optional_params": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Optional Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "rotational",
+          "required_params",
+          "optional_params"
+        ],
+        "title": "FeatureTypeInfo"
+      },
       "GateIssue": {
         "properties": {
           "code": {
@@ -6216,6 +6310,29 @@
           "operations"
         ],
         "title": "MachineTypeOut"
+      },
+      "MaterialInfo": {
+        "properties": {
+          "material_code": {
+            "type": "string",
+            "title": "Material Code"
+          },
+          "common_name": {
+            "type": "string",
+            "title": "Common Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material_code",
+          "common_name",
+          "category"
+        ],
+        "title": "MaterialInfo"
       },
       "MaterialItem": {
         "properties": {
@@ -7613,6 +7730,48 @@
         ],
         "title": "PartModelPatchRequest",
         "description": "RFC 6902 operations on the draft, as in Module 2. Paths start with /material,\n/bounding_box, /features or /stock; the result must still be a valid part model."
+      },
+      "PartModelVocabulary": {
+        "properties": {
+          "feature_types": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureTypeInfo"
+            },
+            "type": "array",
+            "title": "Feature Types"
+          },
+          "faces": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom",
+                "front",
+                "back",
+                "left",
+                "right",
+                "unknown"
+              ]
+            },
+            "type": "array",
+            "title": "Faces"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialInfo"
+            },
+            "type": "array",
+            "title": "Materials"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature_types",
+          "faces",
+          "materials"
+        ],
+        "title": "PartModelVocabulary",
+        "description": "What the review screen offers in its pickers (tooling DB vocabulary)."
       },
       "PartModelWithSuggestion": {
         "properties": {
