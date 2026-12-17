@@ -111,6 +111,7 @@ HOLE = {
     "type": "HOLE",
     "params": {"diameter": 10, "depth": 25, "through": False, "it_grade": 7, "ra": 1.6},
     "face": "top",
+    "face_view": "TOP VIEW",
     "location_note": "20 mm from left edge",
     "source_refs": [
         "features[0]",
@@ -210,7 +211,7 @@ def test_good_output_becomes_the_part_model():
             "upper_mm": None,
             "lower_mm": None,
             "text": "H7",
-            "text_unit": "mm",
+            "text_unit": None,  # a fit code has no unit
         }
     ]
     assert [f.model_dump() for f in hole.surface_finishes] == [
@@ -230,6 +231,7 @@ def test_good_output_becomes_the_part_model():
         "material_code": "AL_6061_T6",
         "raw_text": "AlMgSi1 6061-T6",
         "source_refs": ["material[0]"],
+        "candidates": [],
     }
     assert part.unassigned_facts == ["metadata[0]", "notes[1]", "notes[2]"]
     assert_nothing_dropped(part)
@@ -422,8 +424,8 @@ def test_unmatched_material_is_left_for_the_user():
         ([{"item_kind": "base_material", "raw_text": "EN 8"}], "EN8_C40"),
         (
             [{"item_kind": "base_material", "grade": "C45", "raw_text": "EN8"}],
-            "C45_QT",
-        ),  # grade 1st
+            None,
+        ),  # grade and text disagree: both offered, none picked (fix 4)
         ([{"item_kind": "base_material", "grade": "C45E"}], None),  # no guessing
         (
             [
@@ -955,7 +957,7 @@ def test_an_untraceable_axial_position_is_cleared_not_rejected():
     od = result.part.features[0]
     assert (od.location.axial_position, od.confidence) == (None, "low")
     assert od.params.diameter == 10 and od.params.length == 25  # the rest is kept
-    assert [n for n in result.notes if n.startswith("F1 ")] == [
+    assert [n for n in result.notes if n.startswith("F1 ") and " cleared " in n] == [
         (
             "F1 (OD_CYLINDER): axial position cleared and confidence set to low - "
             "axial_position.distance_mm: 42 not in its source facts (it was: 42 mm from the left "
@@ -980,7 +982,7 @@ def test_axial_position_and_note_are_both_cleared_with_one_note_each():
     )
     od = result.part.features[0]
     assert (od.location.axial_position, od.location.note, od.confidence) == (None, "", "low")
-    f1 = [n for n in result.notes if n.startswith("F1 ")]
+    f1 = [n for n in result.notes if n.startswith("F1 ") and " cleared " in n]
     assert [n.split(" cleared")[0] for n in f1] == [
         "F1 (OD_CYLINDER): location note",
         "F1 (OD_CYLINDER): axial position",

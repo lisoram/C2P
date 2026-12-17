@@ -1081,6 +1081,12 @@ export interface components {
             surface_finishes?: components["schemas"]["FeatureFinish"][];
             location: components["schemas"]["FeatureLocation"];
             /**
+             * Quantity
+             * @description How many of this feature (4X -> 4); from the verified feature's count
+             * @default 1
+             */
+            quantity: number;
+            /**
              * Source Refs
              * @description Verified facts this feature is built from
              */
@@ -1169,6 +1175,16 @@ export interface components {
             face_acknowledged: boolean;
             /** @description Distance along the turning axis. Required instead of a face for turned (rotational) features; on a round part any feature may use it instead of a face */
             axial_position?: components["schemas"]["AxialPosition"] | null;
+            /**
+             * View
+             * @description The drawing view the face was read from (as labelled, e.g. 'FRONT VIEW')
+             */
+            view?: string | null;
+            /**
+             * Position Refs
+             * @description Verified facts that locate the feature (e.g. distances from an edge to a hole centre). They place it; they are not its size
+             */
+            position_refs?: string[];
         };
         /**
          * FeatureParams
@@ -1282,10 +1298,9 @@ export interface components {
             text?: string | null;
             /**
              * Text Unit
-             * @description Unit of the numbers in `text`
-             * @enum {string}
+             * @description Unit of the numbers in `text`; null when the tolerance has no limits (a fit code such as H7, a general tolerance standard)
              */
-            text_unit: "mm" | "inch";
+            text_unit?: ("mm" | "inch") | null;
         };
         /** FeatureTypeInfo */
         FeatureTypeInfo: {
@@ -2004,6 +2019,11 @@ export interface components {
             raw_text?: string | null;
             /** Source Refs */
             source_refs?: string[];
+            /**
+             * Candidates
+             * @description When several tooling materials match the drawing: the ones to pick from (none is chosen for the user)
+             */
+            candidates?: string[];
         };
         /** PartModelConfirmRequest */
         PartModelConfirmRequest: {

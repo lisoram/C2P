@@ -10,7 +10,7 @@ PART_MODEL_CONFIRMED; to change it, generate a new version.
 """
 
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from typing import get_args
 
 from app.core.config import settings
@@ -44,6 +44,7 @@ from app.schemas.part_model import (
 )
 from app.services.extraction.errors import ModelError
 from app.services.part_model.gate import gate_issues
+from app.services.part_model.material import MaterialLookup
 from app.services.part_model.patching import apply_part_patch
 from app.services.part_model.repository import PartModelRepository, Snapshot
 from app.services.part_model.stock import is_round_part, suggest_stock
@@ -51,12 +52,12 @@ from app.services.part_model.structuring import StructuringResult, structure_fea
 
 logger = get_logger(__name__)
 
-# (drawing, confirmed verified_json, material aliases) -> result; raises ModelError
-Structurer = Callable[[Drawing, dict, Mapping[str, str]], Awaitable[StructuringResult]]
+# (drawing, confirmed verified_json, material lookup) -> result; raises ModelError
+Structurer = Callable[[Drawing, dict, MaterialLookup], Awaitable[StructuringResult]]
 
 
 async def structure_from_file(
-    drawing: Drawing, verified: dict, aliases: Mapping[str, str]
+    drawing: Drawing, verified: dict, aliases: MaterialLookup
 ) -> StructuringResult:
     """The real structurer: the original file (as Module 1 sends it to Gemini, without
     Module 1's extraction instruction) + the verified facts."""
@@ -190,7 +191,7 @@ class PartModelService:
             )
         if request.stock is not None:
             await self._check_materials(request.stock.material_code)
-        aliases = await self.repo.material_aliases()
+        aliases = await self.repo.material_lookup()
         catalog = await self._catalog()
         allowance = (
             request.allowance_per_side_mm

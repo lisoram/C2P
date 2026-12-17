@@ -440,7 +440,6 @@ def test_tolerance_numbers_are_mm_and_the_text_says_its_unit():
 @pytest.mark.parametrize(
     "tol",
     [
-        {"text": "H7"},  # text_unit missing
         {"text": "H7", "text_unit": "cm"},
         {"text_unit": "mm", "tol_type": "loose"},
         {"text_unit": "mm", "upper": 0.1},  # only *_mm fields exist

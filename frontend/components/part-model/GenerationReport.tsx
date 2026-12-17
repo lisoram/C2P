@@ -150,7 +150,7 @@ export function UnassignedFacts({
 }
 
 // ── add a feature by hand ────────────────────────────────────────────────────
-export type Draft = { type: string; params: Record<string, string>; face: Face; from: string; dist: string };
+export type Draft = { type: string; params: Record<string, string>; face: Face; from: string; dist: string; quantity: string };
 
 export function draftFrom(r: RejectedFeature | null, vocab: Vocabulary): Draft {
   const f = (r?.feature ?? {}) as Record<string, unknown>;
@@ -162,7 +162,14 @@ export function draftFrom(r: RejectedFeature | null, vocab: Vocabulary): Draft {
   );
   const face = vocab.faces.includes(f.face as Face) ? (f.face as Face) : "unknown";
   const axial = (f.axial_position ?? null) as { from_end?: string; distance_mm?: number } | null;
-  return { type, params, face, from: axial?.from_end ?? "", dist: axial?.distance_mm != null ? String(axial.distance_mm) : "" };
+  return {
+    type,
+    params,
+    face,
+    from: axial?.from_end ?? "",
+    dist: axial?.distance_mm != null ? String(axial.distance_mm) : "",
+    quantity: "1",
+  };
 }
 
 const NON_NUMBER = new Set(["thread_designation", "thread_class"]);
@@ -202,6 +209,7 @@ export function AddFeatureForm({
           axial_position: d.from ? { from_end: d.from, distance_mm: Number(d.dist || 0) } : null,
         },
         source_refs: [],
+        quantity: Math.max(1, Number.parseInt(d.quantity, 10) || 1),
         confidence: "high",
       },
     };
@@ -235,6 +243,15 @@ export function AddFeatureForm({
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <label className="flex items-center gap-1">
+            quantity
+            <input
+              value={d.quantity}
+              onChange={(e) => setD({ ...d, quantity: e.target.value })}
+              inputMode="numeric"
+              className={`${inputCls} w-14`}
+            />
+          </label>
           {!info?.rotational && (
             <label className="flex items-center gap-1">
               face

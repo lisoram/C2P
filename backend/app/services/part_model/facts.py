@@ -204,3 +204,19 @@ def describe_facts(verified: dict) -> str:
                     shown[field] = ids.get(str(shown[field]), shown[field])
         lines.append(f"{ref}: {json.dumps(shown, ensure_ascii=False, sort_keys=True)}")
     return "\n".join(lines) if lines else "(no verified facts)"
+
+
+def links(verified: dict) -> dict[str, list[str]]:
+    """Module 1's links, by ref: target ref -> refs of the facts whose feature_ref or
+    dimension_ref points at it (e.g. "features[1]" -> ["dimensions[15]", "surface_finish[0]"])."""
+    ids = _id_to_ref(verified)
+    out: dict[str, list[str]] = {}
+    for ref in all_refs(verified):
+        fact = fact_at(verified, ref)
+        if not isinstance(fact, dict):
+            continue
+        for field in _LINK_FIELDS:
+            target = ids.get(str(fact.get(field))) if fact.get(field) is not None else None
+            if target and target != ref:
+                out.setdefault(target, []).append(ref)
+    return out

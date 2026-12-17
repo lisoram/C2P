@@ -29,6 +29,21 @@ feature; on a round part a hole/chamfer needs a face or an axial position).
 Gemini's answer is kept exactly as returned (`raw_output`, the response text, before any
 check) so a feature can be traced back to what Gemini said. Gemini is called at temperature 0.
 
+After the checks, each kept feature is completed from the verified data (enrich.py); every
+change is a generation note:
+- facts the verified data links to the feature's facts (Module 1's feature_ref /
+  dimension_ref), when only this feature cites them, are attached to its source_refs;
+- a depth that a cited fact gives (a thread depth, or a dimension of dim_type "depth") but
+  Gemini left empty is filled - only when the cited facts give exactly one depth;
+- `quantity` = the count of the Module 1 feature it cites (4X -> 4; default 1);
+- the face is checked against the view Gemini read it from (`face_view`): no view caps the
+  confidence at medium, a view showing another face sets it to low. The face is not changed.
+`position_refs` are the dimensions that locate the feature; they may trace its location
+note, never its params. They count as used, so they are not unassigned.
+
+The material is resolved from the structured family + grade (material.py): one tooling
+material is used, several are listed as `candidates` for the user, never picked silently.
+
 Feature ids are given here (F1, F2, ... in Gemini's order, kept features only).
 """
 
@@ -51,6 +66,7 @@ from app.schemas.part_model import (
     OPTIONAL_PARAMS,
     PARAM_NAMES,
     REQUIRED_PARAMS,
+    ROTATIONAL_TYPES,
     BoundingBox,
     Confidence,
     Face,
@@ -63,12 +79,12 @@ from app.schemas.part_model import (
 )
 from app.services.extraction import gemini_extractor
 from app.services.extraction.errors import ModelError
-from app.services.part_model import facts
-from app.services.part_model.material import resolve_material
+from app.services.part_model import enrich, facts
+from app.services.part_model.material import MaterialLookup, resolve_material
 
 logger = get_logger(__name__)
 
-PROMPT_VERSION = "part-model-structure-v2"
+PROMPT_VERSION = "part-model-structure-v3"
 PROMPT_PATH = Path(__file__).parent / "prompts" / "structure_features.md"
 GENERATED_BY = "gemini"
 TEMPERATURE = 0.0  # same facts + drawing -> as far as Gemini allows, the same answer
@@ -121,9 +137,11 @@ class GeminiFeature(_Loose):
     type: FeatureType
     params: GeminiParams
     face: Face
+    face_view: str | None = None
     axial_position: GeminiAxialPosition | None = None
     location_note: str | None = None
     source_refs: list[str]
+    position_refs: list[str] = []
     confidence: Confidence
 
 
@@ -145,7 +163,10 @@ def feature_type_table() -> str:
     for t in FEATURE_TYPES:
         optional = ", ".join(OPTIONAL_PARAMS[t]) or "-"
         required = ", ".join(REQUIRED_PARAMS[t]) or "-"
-        lines.append(f"- {t} ({FEATURE_TYPE_NAMES[t]}): required {required}; optional {optional}")
+        turned = " [turned]" if t in ROTATIONAL_TYPES else ""
+        lines.append(
+            f"- {t} ({FEATURE_TYPE_NAMES[t]}){turned}: required {required}; optional {optional}"
+        )
     return "\n".join(lines)
 
 
@@ -220,10 +241,41 @@ class _Cleared:
     ask: str  # what the user should do
 
 
+_POSITION_DIM_TYPES = ("location", "length")  # a dimension that can place a feature
+
+
+def _clean_position_refs(
+    verified: dict, original: dict, g: GeminiFeature
+) -> tuple[GeminiFeature, list[str]]:
+    """Position refs that exist; the others are dropped (returned). A dimension Gemini listed
+    as both a source and a position ref is a position ref, taken out of source_refs - unless
+    it is a size (dim_type diameter, depth...) or a param needs its number (then it stays a
+    source ref only)."""
+    kept, dropped = [], []
+    source = list(g.source_refs)
+    for ref in dict.fromkeys(g.position_refs):
+        if facts.fact_at(verified, ref) is None:
+            dropped.append(ref)
+        elif ref not in source:
+            kept.append(ref)
+        elif (
+            len(source) > 1
+            and (facts.fact_at(verified, ref) or {}).get("dim_type") in _POSITION_DIM_TYPES
+        ):
+            without = [r for r in source if r != ref]
+            if not _value_problems(
+                verified, original, g.model_copy(update={"source_refs": without})
+            ):
+                source = without
+                kept.append(ref)
+    return g.model_copy(update={"source_refs": source, "position_refs": kept}), dropped
+
+
 def _location_problems(verified: dict, g: GeminiFeature) -> list[_Cleared]:
     """Numbers in the location note and the axial position must be numbers of the facts in
-    mm. What fails is cleared (not rejected)."""
-    allowed = facts.numbers_of(verified, g.source_refs)
+    mm - the facts the feature is built from or placed by (position_refs). What fails is
+    cleared (not rejected)."""
+    allowed = facts.numbers_of(verified, [*g.source_refs, *g.position_refs])
     out = []
     note = _untraceable("location note", facts.numbers_in_text(g.location_note), allowed)
     if note:
@@ -269,7 +321,12 @@ def _tolerances(refs: list[str], mm: dict, original: dict) -> list[FeatureTolera
                 upper_mm=fact.get("upper"),
                 lower_mm=fact.get("lower"),
                 text=(raw.get("raw_text") or None) and raw["raw_text"][:200],
-                text_unit="inch" if fact.get("converted_from") == "inch" else "mm",
+                # a fit code (H7) or a general standard has no limits, so its text has no unit
+                text_unit=None
+                if fact.get("upper") is None and fact.get("lower") is None
+                else "inch"
+                if fact.get("converted_from") == "inch"
+                else "mm",
             )
         )
     return out
@@ -307,6 +364,8 @@ def _to_feature(g: GeminiFeature, feature_id: str, mm: dict, original: dict) -> 
             "face": g.face,
             "note": (g.location_note or "")[:200],
             "axial_position": g.axial_position.model_dump() if g.axial_position else None,
+            "view": (g.face_view or "").strip()[:200] or None,
+            "position_refs": g.position_refs,
         },
         source_refs=g.source_refs,
         confidence=g.confidence,
@@ -329,15 +388,19 @@ class StructuringResult:
     temperature: float | None = None
 
 
-def check_output(output: Any, verified: dict, aliases: Mapping[str, str]) -> StructuringResult:
-    """Turn Gemini's parsed JSON into a part model; reject what cannot be traced."""
+def check_output(
+    output: Any, verified: dict, aliases: "MaterialLookup | Mapping[str, str]"
+) -> StructuringResult:
+    """Turn Gemini's parsed JSON into a part model; reject what cannot be traced, then add
+    what the verified facts give deterministically (enrich.py)."""
     if not isinstance(output, dict) or not isinstance(output.get("features", []), list):
         raise ModelError("Gemini part-model output is not an object with a features list")
     original, verified = verified, facts.in_mm(verified)  # values are checked in mm
 
     rejected: list[RejectedFeature] = []
-    kept: list[Feature] = []
     notes: list[str] = []
+    # pass 1: every check on Gemini's own answer
+    accepted: list[tuple[Any, GeminiFeature, list[_Cleared], list[str]]] = []
     for raw in output.get("features") or []:
         try:
             g = GeminiFeature.model_validate(raw)
@@ -349,26 +412,58 @@ def check_output(output: Any, verified: dict, aliases: Mapping[str, str]) -> Str
         reasons = _ref_problems(verified, g.source_refs)
         if not reasons:
             reasons = _value_problems(verified, original, g)
-        if not reasons:
-            cleared = _location_problems(verified, g)
-            if cleared:
-                g = g.model_copy(update={c.field: None for c in cleared} | {"confidence": "low"})
-            try:
-                feature = _to_feature(g, f"F{len(kept) + 1}", verified, original)
-                kept.append(feature)
-                notes += [
-                    f"{feature.id} ({feature.type}): {c.what} cleared and confidence set to "
-                    f"low - {c.problem} (it was: {c.was}). {c.ask}"
-                    for c in cleared
-                ]
-                continue
-            except ValidationError as exc:
-                reasons = _validation_reasons(exc)
-        rejected.append(RejectedFeature(feature=_as_dict(raw), reasons=reasons))
+        if reasons:
+            rejected.append(RejectedFeature(feature=_as_dict(raw), reasons=reasons))
+            continue
+        g, dropped = _clean_position_refs(verified, original, g)
+        cleared = _location_problems(verified, g)
+        if cleared:
+            g = g.model_copy(update={c.field: None for c in cleared} | {"confidence": "low"})
+        accepted.append((raw, g, cleared, dropped))
+
+    # pass 2: facts linked in the verified data, then build and enrich
+    cite_count: dict[str, int] = {}
+    for _, g, _, _ in accepted:
+        for ref in set(g.source_refs):
+            cite_count[ref] = cite_count.get(ref, 0) + 1
+    kept: list[Feature] = []
+    for raw, g, cleared, dropped in accepted:
+        linked = [
+            r for r in enrich.links(verified, g.source_refs, cite_count) if r not in g.position_refs
+        ]
+        if linked:
+            g = g.model_copy(update={"source_refs": [*g.source_refs, *linked]})
+        try:
+            feature = _to_feature(g, f"F{len(kept) + 1}", verified, original)
+        except ValidationError as exc:
+            rejected.append(
+                RejectedFeature(feature=_as_dict(raw), reasons=_validation_reasons(exc))
+            )
+            continue
+        label = f"{feature.id} ({feature.type})"
+        notes += [
+            f"{label}: {c.what} cleared and confidence set to low - {c.problem} "
+            f"(it was: {c.was}). {c.ask}"
+            for c in cleared
+        ]
+        if dropped:
+            notes.append(
+                f"{label}: position refs not in the verified data dropped: {', '.join(dropped)}."
+            )
+        if linked:
+            notes.append(
+                f"{label}: attached {', '.join(linked)} - linked to this feature's facts in the "
+                "verified data."
+            )
+        feature = enrich.fill_depth(feature, verified, notes)
+        feature = enrich.quantity(feature, verified, notes)
+        feature = enrich.check_face(feature, notes)
+        kept.append(feature)
 
     bbox = _bounding_box(output.get("bounding_box"), verified, notes)
-    material = resolve_material(original, aliases)
-    if material.material_code is None:
+    kept = enrich.check_turned_types(kept, bbox, notes)
+    material = resolve_material(original, aliases, notes)
+    if material.material_code is None and not material.candidates:
         notes.append(
             "Material not matched to the tooling materials list"
             + (f" ({material.raw_text})" if material.raw_text else "")
@@ -381,15 +476,9 @@ def check_output(output: Any, verified: dict, aliases: Mapping[str, str]) -> Str
             "to mm. Numbers taken from notes or other text are as written - check them."
         )
 
-    used = (
-        set(material.source_refs)
-        | set(bbox.source_refs if bbox else [])
-        | {r for f in kept for r in f.source_refs}
-    )
-    unassigned = [r for r in facts.all_refs(verified) if r not in used]
-    part = PartFeatures(
-        material=material, bounding_box=bbox, features=kept, unassigned_facts=unassigned
-    )
+    part = PartFeatures(material=material, bounding_box=bbox, features=kept)
+    used = part.used_refs()
+    part.unassigned_facts = [r for r in facts.all_refs(verified) if r not in used]
     for r in rejected:
         logger.warning(
             "Part-model feature rejected",
@@ -483,7 +572,7 @@ async def generate_with_model(
 async def structure_features(
     verified: dict,
     file_contents: list,
-    aliases: Mapping[str, str],
+    aliases: "MaterialLookup | Mapping[str, str]",
     *,
     generate: Generate | None = None,
 ) -> StructuringResult:

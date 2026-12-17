@@ -252,6 +252,15 @@ class FeatureLocation(_Strict):
         description="Distance along the turning axis. Required instead of a face for turned "
         "(rotational) features; on a round part any feature may use it instead of a face",
     )
+    view: ShortText | None = Field(
+        None,
+        description="The drawing view the face was read from (as labelled, e.g. 'FRONT VIEW')",
+    )
+    position_refs: list[SourceRef] = Field(
+        default_factory=list,
+        description="Verified facts that locate the feature (e.g. distances from an edge to a "
+        "hole centre). They place it; they are not its size",
+    )
 
 
 class FeatureTolerance(_Strict):
@@ -270,7 +279,11 @@ class FeatureTolerance(_Strict):
         None, description="plus_minus: signed deviation; limits: lower size (mm)"
     )
     text: ShortText | None = Field(None, description="As on the drawing")
-    text_unit: Literal["mm", "inch"] = Field(description="Unit of the numbers in `text`")
+    text_unit: Literal["mm", "inch"] | None = Field(
+        None,
+        description="Unit of the numbers in `text`; null when the tolerance has no limits "
+        "(a fit code such as H7, a general tolerance standard)",
+    )
 
 
 class FeatureFinish(_Strict):
@@ -296,6 +309,12 @@ class Feature(_Strict):
         default_factory=list, description="Built from the surface-finish facts it references"
     )
     location: FeatureLocation
+    quantity: int = Field(
+        1,
+        ge=1,
+        le=10_000,
+        description="How many of this feature (4X -> 4); from the verified feature's count",
+    )
     source_refs: list[SourceRef] = Field(
         default_factory=list, description="Verified facts this feature is built from"
     )
@@ -313,6 +332,7 @@ class Feature(_Strict):
     @model_validator(mode="after")
     def _traceable(self):
         _unique(self.source_refs, f"{self.id} source_refs")
+        _unique(self.location.position_refs, f"{self.id} position_refs")
         if self.origin == "generated" and not self.source_refs:
             raise PydanticCustomError(
                 "untraceable",
@@ -331,6 +351,11 @@ class PartMaterial(_Strict):
     )
     raw_text: ShortText | None = Field(None, description="As on the drawing")
     source_refs: list[SourceRef] = Field(default_factory=list)
+    candidates: list[MaterialCode] = Field(
+        default_factory=list,
+        description="When several tooling materials match the drawing: the ones to pick from "
+        "(none is chosen for the user)",
+    )
 
 
 class BoundingBox(_Strict):
@@ -380,6 +405,7 @@ class PartFeatures(_Strict):
             refs.update(self.bounding_box.source_refs)
         for f in self.features:
             refs.update(f.source_refs)
+            refs.update(f.location.position_refs)
         return refs
 
 

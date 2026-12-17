@@ -3,7 +3,8 @@
 /**
  * The feature table of the part-model review screen: one row per feature with its params,
  * each tolerance's / finish's ORIGINAL DRAWING TEXT (with the unit of that text) next to the
- * converted values, its location, confidence and origin. Gate issues are shown under the
+ * converted values, its quantity (4X -> 4), its location (face, the view the face was read
+ * from, the dimensions that place it), confidence and origin. Gate issues are shown under the
  * feature they belong to. "Edit" opens an editor under the row.
  *
  * Wrong tolerance matching (a tolerance attached to the wrong feature) can only be caught
@@ -144,7 +145,10 @@ function FeatureRows({
       <tr className={`border-b align-top ${rowCls}`}>
         <td className="p-2">
           <div className="font-mono text-xs text-slate-500">{f.id}</div>
-          <div className="font-medium text-slate-900">{info?.name ?? f.type}</div>
+          <div className="font-medium text-slate-900">
+            {(f.quantity ?? 1) > 1 && <span className="mr-1 rounded bg-slate-800 px-1.5 text-xs font-semibold text-white">{f.quantity}×</span>}
+            {info?.name ?? f.type}
+          </div>
           <div className="font-mono text-[11px] text-slate-400">{f.type}</div>
           <div className="mt-1 flex flex-wrap gap-1">
             <Pill>{f.origin === "user" ? "added by user" : "generated"}</Pill>
@@ -172,9 +176,11 @@ function FeatureRows({
               <li key={n} className="rounded border border-amber-200 bg-amber-50 px-1.5 py-1">
                 <div className="font-medium text-slate-900">
                   {t.text ? `“${t.text}”` : <span className="text-slate-400">(no drawing text)</span>}{" "}
-                  <span className="rounded bg-white px-1 text-[11px] font-semibold uppercase text-amber-800">
-                    {t.text_unit}
-                  </span>
+                  {t.text_unit && (
+                    <span className="rounded bg-white px-1 text-[11px] font-semibold uppercase text-amber-800">
+                      {t.text_unit}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-slate-600">
                   {t.fit_code ? `${t.fit_code} ` : ""}
@@ -205,7 +211,7 @@ function FeatureRows({
           </ul>
         </td>
         <td className="p-2">
-          <LocationText feature={f} rotational={!!info?.rotational} roundPart={roundPart} />
+          <LocationText feature={f} facts={facts} rotational={!!info?.rotational} roundPart={roundPart} />
         </td>
         <td className="p-2">
           <ConfidenceBadge value={f.confidence} />
@@ -248,7 +254,18 @@ function FeatureRows({
   );
 }
 
-function LocationText({ feature: f, rotational, roundPart }: { feature: Feature; rotational: boolean; roundPart: boolean }) {
+function LocationText({
+  feature: f,
+  facts,
+  rotational,
+  roundPart,
+}: {
+  feature: Feature;
+  facts: Facts | null;
+  rotational: boolean;
+  roundPart: boolean;
+}) {
+  const positions = f.location.position_refs ?? [];
   const loc = f.location;
   const axial = loc.axial_position
     ? `${num(loc.axial_position.distance_mm)} mm from the ${loc.axial_position.from_end} end`
@@ -263,10 +280,27 @@ function LocationText({ feature: f, rotational, roundPart }: { feature: Feature;
             face: <span className={loc.face === "unknown" ? "text-amber-700" : ""}>{loc.face}</span>
             {loc.face === "unknown" && loc.face_acknowledged && <span className="text-xs text-slate-500"> (acknowledged)</span>}
           </div>
+          {loc.face !== "unknown" && (
+            <div className="text-xs text-slate-500">
+              {loc.view ? <>read from: {loc.view}</> : <span className="text-amber-700">no view given for this face</span>}
+            </div>
+          )}
           {axial && <div className={roundPart ? "" : "text-slate-400"}>{axial}</div>}
         </>
       )}
       {loc.note && <div className="text-xs italic text-slate-500">{loc.note}</div>}
+      {positions.length > 0 && (
+        <details className="text-xs text-slate-500">
+          <summary className="cursor-pointer">placed by {positions.length} dimension(s)</summary>
+          <ul className="mt-0.5 space-y-0.5">
+            {positions.map((r) => (
+              <li key={r}>
+                <span className="font-mono">{r}</span> {factText(facts, r)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }
@@ -305,6 +339,7 @@ function FeatureEditor({
     f.location.axial_position ? String(f.location.axial_position.distance_mm) : "",
   );
   const [note, setNote] = useState<string>(f.location.note ?? "");
+  const [quantity, setQuantity] = useState<string>(String(f.quantity ?? 1));
   const [attach, setAttach] = useState("");
 
   const info = vocab.feature_types.find((t) => t.code === type);
@@ -319,6 +354,8 @@ function FeatureEditor({
   function save() {
     const ops: PatchOperation[] = [];
     if (type !== f.type) ops.push({ op: "replace", path: `${path}/type`, value: type });
+    const qty = Number.parseInt(quantity, 10);
+    if (qty !== (f.quantity ?? 1)) ops.push({ op: "add", path: `${path}/quantity`, value: qty });
     for (const p of new Set([...names, ...Object.keys(params)])) {
       const before = params[p];
       const text = values[p] ?? "";
@@ -331,12 +368,17 @@ function FeatureEditor({
       note: note.trim(),
       face_acknowledged: face === "unknown" ? ack : false,
       axial_position: axialEnd ? { from_end: axialEnd, distance_mm: Number(axialDist || 0) } : null,
+      // the view the face was read from no longer applies once the user changes the face
+      view: face === f.location.face ? (f.location.view ?? null) : null,
+      position_refs: f.location.position_refs ?? [],
     };
     const current = {
       face: f.location.face,
       note: f.location.note ?? "",
       face_acknowledged: !!f.location.face_acknowledged,
       axial_position: f.location.axial_position ?? null,
+      view: f.location.view ?? null,
+      position_refs: f.location.position_refs ?? [],
     };
     if (JSON.stringify(location) !== JSON.stringify(current))
       ops.push({ op: "replace", path: `${path}/location`, value: location });
@@ -357,6 +399,15 @@ function FeatureEditor({
             </option>
           ))}
         </select>
+        <label className="ml-3 flex items-center gap-1.5">
+          <span className="text-slate-600">Quantity</span>
+          <input
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            inputMode="numeric"
+            className={`${inputCls} w-16`}
+          />
+        </label>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

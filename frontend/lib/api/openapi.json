@@ -4422,6 +4422,14 @@
           "location": {
             "$ref": "#/components/schemas/FeatureLocation"
           },
+          "quantity": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "description": "How many of this feature (4X -> 4); from the verified feature's count",
+            "default": 1
+          },
           "source_refs": {
             "items": {
               "type": "string",
@@ -4650,6 +4658,28 @@
               }
             ],
             "description": "Distance along the turning axis. Required instead of a face for turned (rotational) features; on a round part any feature may use it instead of a face"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View",
+            "description": "The drawing view the face was read from (as labelled, e.g. 'FRONT VIEW')"
+          },
+          "position_refs": {
+            "items": {
+              "type": "string",
+              "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+            },
+            "type": "array",
+            "title": "Position Refs",
+            "description": "Verified facts that locate the feature (e.g. distances from an edge to a hole centre). They place it; they are not its size"
           }
         },
         "additionalProperties": false,
@@ -5051,20 +5081,24 @@
             "description": "As on the drawing"
           },
           "text_unit": {
-            "type": "string",
-            "enum": [
-              "mm",
-              "inch"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mm",
+                  "inch"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Text Unit",
-            "description": "Unit of the numbers in `text`"
+            "description": "Unit of the numbers in `text`; null when the tolerance has no limits (a fit code such as H7, a general tolerance standard)"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "text_unit"
-        ],
         "title": "FeatureTolerance",
         "description": "A tolerance of the feature. Numbers are always mm; `text` is the drawing's own\ntext, whose numbers are in `text_unit` (an inch drawing keeps its inch text)."
       },
@@ -7344,6 +7378,15 @@
             },
             "type": "array",
             "title": "Source Refs"
+          },
+          "candidates": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_]{2,40}$"
+            },
+            "type": "array",
+            "title": "Candidates",
+            "description": "When several tooling materials match the drawing: the ones to pick from (none is chosen for the user)"
           }
         },
         "additionalProperties": false,

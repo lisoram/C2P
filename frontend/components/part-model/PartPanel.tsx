@@ -24,7 +24,9 @@ export function MaterialPanel({
   readOnly: boolean;
   onPatch: ApplyPatch;
 }) {
-  const m = part.material ?? { material_code: null, raw_text: null, source_refs: [] };
+  const m = part.material ?? { material_code: null, raw_text: null, source_refs: [], candidates: [] };
+  const candidates = m.material_code ? [] : (m.candidates ?? []);
+  const nameOf = (code: string) => vocab.materials.find((x) => x.material_code === code)?.common_name;
   const [pick, setPick] = useState(m.material_code ?? "");
   const known = vocab.materials.find((x) => x.material_code === m.material_code);
   return (
@@ -41,6 +43,24 @@ export function MaterialPanel({
           )}
         </div>
         {m.raw_text && <div className="text-xs text-slate-500">On the drawing: “{m.raw_text}”</div>}
+        {candidates.length > 0 && (
+          <div className="rounded border border-amber-200 bg-amber-50 p-2 text-xs">
+            <div className="mb-1 text-amber-900">Several tooling materials match the drawing. Pick one:</div>
+            <div className="flex flex-wrap gap-1.5">
+              {candidates.map((c) => (
+                <button
+                  key={c}
+                  disabled={readOnly}
+                  onClick={() => onPatch([{ op: "add", path: "/material/material_code", value: c }], `Material set to ${c}.`)}
+                  className={buttonCls}
+                >
+                  {c}
+                  {nameOf(c) && <span className="text-slate-500"> — {nameOf(c)}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {!readOnly && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <select value={pick} onChange={(e) => setPick(e.target.value)} className={`${inputCls} max-w-[16rem]`}>

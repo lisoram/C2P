@@ -374,6 +374,55 @@ column shows it.
 
 No frontend unit tests (Module 2 and 3 interim UIs have none); `tsc --noEmit` passes.
 
+## Milled drawing round (C2P_TEST_001 mounting block)
+The first milled drawing (80 × 50 × 30 block, ALUMINIUM 6061-T6, third-angle) showed four
+problems. Causes (from the stored `raw_output` and the verified snapshot):
+1. **Depths missing** (pocket 8, thread 12, slot 6): Gemini cited the depth facts but left
+   `depth` empty; the code dropped nothing. The slot's 6 is a dimension with `dim_type` "length"
+   in the verified data, so it is not a depth fact.
+2. **Faces "top" at high confidence** for the M6 holes and the Ø10 H7 hole (front view): the
+   prompt never explained how a view gives a face, Gemini named no view, and nothing checked
+   the face. Flash (prompt v2, one attempt) put both on "front".
+3. **No quantity; position dimensions unassigned**: the Feature model had no quantity. The
+   position dimensions (10, 60, 10, 30, 22, 18, 18, 15) have no `feature_ref` in the verified
+   data and Gemini did not cite them.
+4. **Material not matched**: grade "6061-T6" normalises to "6061T6", which is no alias; the
+   family was not used, there was no temper stripping, and the materials' own names were not
+   searched. Also: a fit code ("H7") was labelled "mm".
+
+Fixes (prompt `part-model-structure-v3`; new `enrich.py`; `material.py` rewritten):
+- Code fills an empty depth from a cited depth fact (thread depth first for threaded types,
+  else a `dim_type` "depth" dimension); several different depths → not filled, note.
+- Gemini names the view it read each face from (`face_view` → `location.view`); code caps
+  confidence at medium without a view and sets it low when the view shows another face.
+- `quantity` (default 1) from the cited Module 1 feature's count; editable.
+- `location.position_refs`: dimensions that place the feature (trace the location note, never
+  params; count as used). A location/length dimension Gemini put in both lists is a position
+  ref unless a param needs it.
+- Facts linked in the verified data (feature_ref / dimension_ref, followed through) to a fact
+  only this feature cites are attached.
+- Material from family + grade against aliases and the materials' names, normalised, temper
+  stripped as a fallback; one → used, several → `candidates` (never picked silently).
+- `text_unit` null for a tolerance without limits.
+- Found on the rerun: lite (v3) typed the Ø10 H7 hole `ID_BORE` (turned), which made the block a
+  "round part" (stock suggestion: turning axis unclear). The prompt now marks turned types
+  `[turned]` and says a hole in a block is a HOLE; code flags an internal turned type on a part
+  with no outside turned feature and no round box section (confidence low, note "change the
+  type to HOLE"), without retyping it.
+
+Behaviour changes: a grade + raw text naming two different materials (C45 / EN8 → two codes)
+now gives candidates instead of none; the shop's aliases for a bare family word (STEEL →
+GENERIC_STEEL) still apply.
+
+Live (17 Dec 2026, `c2p_ui_demo`, one attempt, temperature 0): lite, prompt v3 — 7 features /
+0 rejected / 19 unassigned (was 6 / 0 / 31) in 8 s: 4× Ø6.6 top (6 position dims), pocket
+40 × 20 depth 8 top, 2× M6 depth 12 front, 2× Ø5 drill depth 15 front, Ø10 H7 depth 20 front,
+slot 12 front (no depth, no length), chamfer 1 × 45° unknown; material AL_6061_T6. The rerun
+after the ID_BORE fix got a 503 from lite (stopped, not retried; flash not called); that
+answer through the final checks flags F5, and after changing it to HOLE the stock suggestion is
+a 100 × 75 × 40 AL_6061_T6 block (needed 86 × 56 × 36). Test fixtures: the verified facts,
+the v2 and the v3 answers.
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
 2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.

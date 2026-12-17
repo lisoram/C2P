@@ -31,6 +31,7 @@ from app.core.timeutils import now_ist
 from app.models.drawing import Drawing
 from app.models.part_model import PartModel, StockCatalogItem
 from app.models.verification import Verification, VerificationVersion
+from app.services.part_model.material import MaterialLookup
 
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -93,6 +94,19 @@ class PartModelRepository:
                     )
                 )
             ).scalar_one()
+
+    async def material_lookup(self) -> MaterialLookup:
+        """Aliases + materials rows, for matching the drawing's material (material.py)."""
+        aliases = await self.material_aliases()
+        async with self.sessions() as session:
+            rows = await session.execute(
+                text(
+                    "SELECT material_code, category, common_name, aisi_sae, en_name, "
+                    "en_number, uns FROM materials"
+                )
+            )
+            materials = [dict(r._mapping) for r in rows]
+        return MaterialLookup(aliases=aliases, materials=materials)
 
     async def material_aliases(self) -> dict[str, str]:
         async with self.sessions() as session:

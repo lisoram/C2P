@@ -68,8 +68,10 @@ Stored in `part_models.features_json`:
         { "source_ref": "surface_finish[0]", "parameter": "Ra", "value": 1.6, "unit": "um",
           "text": "Ra 1.6", "text_unit": "um" }
       ],
+      "quantity": 1,
       "location": {
-        "face": "top", "note": "20 mm from left edge",
+        "face": "top", "view": "TOP VIEW", "note": "20 mm from left edge",
+        "position_refs": ["dimensions[4]"],
         "face_acknowledged": false, "axial_position": null
       },
       "source_refs": ["dimensions[0]", "dimensions[1]", "tolerances[0]", "surface_finish[0]"],
@@ -88,7 +90,8 @@ Rules:
 - `type`: one of the 21 tooling DB feature codes (e.g. `OD_CYLINDER`, `GROOVE_OD`, ...).
 - `params`: only the 23 tooling DB attribute names (`diameter`, `depth`, `thread_designation`, `it_grade`, `ra`, ...), each typed and range-checked. Unknown keys are refused.
 - Required params per feature type come from the tooling DB. A missing required param is reported by `missing_params()`, and the feature is still stored so the user can complete it. The confirm gate blocks it.
-- Material is one object: `material.material_code` (resolved from the tooling DB aliases, `null` until resolved or picked), `material.raw_text` (as on the drawing) and `material.source_refs`.
+- Material is one object: `material.material_code` (resolved from the tooling DB, `null` until resolved or picked), `material.raw_text` (as on the drawing), `material.source_refs` and `material.candidates` (the tooling materials that match when more than one does; the user picks one).
+- `quantity`: how many of the feature (a pattern of identical holes is one feature, `4X` → 4). Default 1; set from the `count` of the verified Module 1 feature it cites; editable in review (1–10 000).
 - Tolerances and surface finishes are lists (`tolerances[]`, `surface_finishes[]`), one entry per cited tolerance / finish fact, never free strings (see Units).
 - `origin`: `generated` (made by generation) or `user` (added by hand in review). Generated features need at least one `source_ref`; user-added features may have none. `user_edited: true` marks a generated feature the user changed in review: its values are the user's, no longer only what the facts say. The server sets `id`, `origin` and `user_edited`; a PATCH cannot.
 - `source_refs` use the `dimensions[0]` form. Ids and refs cannot repeat. A fact can be shared by two features, but cannot be both used and listed in `unassigned_facts`.
@@ -97,10 +100,12 @@ Rules:
   - Rotational (turned) feature types, from the rotational type list in `part_model.py`: placed by an axial position instead of a face (`location.axial_position: { from_end: left | right, distance_mm }`). Every feature has a `location.face` field (one shape for all features); on a turned feature it is normally `unknown` and the confirm gate ignores it.
   - **Decided (Step 5 fix 2): holes, chamfers and other non-rotational features on a turned part.** A part is round (turned) if it has a turned-only feature (same rule as the stock suggestion, `is_round_part`). On a round part, a non-rotational feature (`HOLE`, `CHAMFER_EDGE`, ...) may be placed by an axial position instead of a face: the confirm gate accepts either a face or an axial position for it (or an acknowledged unknown face). Non-round parts are unchanged: a face, or an acknowledged unknown face.
   - **Decided (Step 5 fix 1): location note.** The note is free text, not a value. If it contains a number that is not in the facts the feature cites, the feature is kept: the note is cleared, the feature's confidence is set to `low`, and the generation report (`generation_notes`) records why, with the original note text.
+  - **Decided (milled drawing round): face backed by a view.** Gemini names the drawing view it read the face from (`face_view`, stored as `location.view`): the view that looks straight at the face (a hole drawn as a circle in the FRONT VIEW is on the front face). The code checks it: no named view caps confidence at `medium`; a view that shows another face (FRONT VIEW but face `top`) sets confidence to `low` with a generation note. The face itself is not changed by code. When the user changes the face, `view` is cleared.
+  - **Decided (milled drawing round): position dimensions.** `location.position_refs` are the dimensions that locate a feature (edge or datum to its centre, hole spacing). They may trace numbers in the location note, never params. They count as used, so they are not in `unassigned_facts`; a ref that does not exist is dropped with a note (on PATCH: 422 `UNKNOWN_SOURCE_REF`).
   - **Decided (Step 6 round, A3): axial position.** Same as the note: an axial distance that is not a number of the cited facts (0 = "at that end" always passes) does not reject the feature. The axial position is cleared, confidence set to `low`, and `generation_notes` records it with the original value. The confirm gate then blocks until the user enters it (`AXIAL_POSITION_MISSING` on a turned feature; on a round part a hole/chamfer needs a face or an axial position). An unknown end (not `left`/`right`) still rejects the feature.
 - `confidence`: `high | medium | low`, shown in the review screen.
 - Units: all stored lengths in mm, angles in degrees, surface roughness (`params.ra`, `params.floor_ra`, finish `value`) in µm, `it_grade` a plain grade number. Inch drawings are converted to mm (µin → µm) before Gemini sees the facts. Tolerance units must never be ambiguous.
-  - **Decided (Step 5 Part A): conversion + `text_unit`.** Every stored tolerance number is mm (`upper_mm`, `lower_mm`), every surface-finish value µm (`unit: "um"`). The drawing's own text is kept next to them (`text`) with the unit its numbers are in (`text_unit`: `mm | inch` for tolerances, `um | uin` for finishes), so the user can compare with the drawing. Inch → mm at 4 decimals (exact for values given to 0.001"); µin → µm by the standard Ra series (63 µin = 1.6 µm). Tolerances and finishes are not written by Gemini: they are built from the tolerance / finish facts the feature cites.
+  - **Decided (Step 5 Part A): conversion + `text_unit`.** Every stored tolerance number is mm (`upper_mm`, `lower_mm`), every surface-finish value µm (`unit: "um"`). The drawing's own text is kept next to them (`text`) with the unit its numbers are in (`text_unit`: `mm | inch` for tolerances, `um | uin` for finishes), so the user can compare with the drawing. A tolerance without limits (a fit code such as `H7`, or a general standard) has no unit: `text_unit` is `null`. Inch → mm at 4 decimals (exact for values given to 0.001"); µin → µm by the standard Ra series (63 µin = 1.6 µm). Tolerances and finishes are not written by Gemini: they are built from the tolerance / finish facts the feature cites.
 
 ## Stock
 
@@ -164,13 +169,18 @@ The seeded `stock_catalog` is sample data. Replace it with the shop's real stock
 - Gemini gets the original drawing plus the verified facts, one line per ref. The call reuses Module 1's helper (retries, fallback model, usage logging).
 - Gemini model is a config setting (`PART_MODEL_GEMINI_MODEL`). Temperature 0 (Step 6 round, A2: Module 1's helper got an optional `temperature`, default unchanged; only this module passes 0). Timeout `PART_MODEL_TIMEOUT_S` = 180 s.
   - **Decided: Gemini model.** Default `gemini-3.5-flash-lite` (`PART_MODEL_GEMINI_MODEL` empty = Module 1's `GEMINI_MODEL`). It is configurable: set `PART_MODEL_GEMINI_MODEL` to use another model for this module only. Locknut comparison (17 Dec 2026): flash-lite 8 features / 1 rejected / 42 unassigned in 6 s; flash 5 / 5 / 46 in 56 s (4 of its 5 rejections were location notes, which no longer reject). A rerun after fix 1: flash-lite 9 / 2 / 37 in 11 s; flash failed with 503 (not retried). At temperature 0 (Step 6 round): flash-lite 10 / 0 / 35 in 5 s, 1 location note cleared.
-- Material does not come from Gemini. It is resolved from the tooling DB aliases by exact match. Unmatched means the user picks it.
+- Material does not come from Gemini. **Decided (milled drawing round):** it is resolved from the verified material's structured fields (`family`, `grade`, `condition`, `raw_text`), normalised (case, spaces, hyphens, dots, slashes ignored), against the tooling aliases and the materials' own names (`material_code`, `common_name`, AISI/SAE, EN name/number, UNS). The family narrows the match to its tooling categories (aluminium → `aluminium_wrought`/`aluminium_cast`, ...). If nothing matches, the grade is tried without its temper (`6061-T6` → `6061`, with a note to check the temper). Exactly one material → used. Several → listed in `material.candidates` with a note, the user picks; the code never picks between several. Only a family and no grade → every material of that family is a candidate, unless the shop's own alias for that word exists (e.g. `STEEL` → `GENERIC_STEEL`). Nothing → the user picks from the whole list.
 - A Gemini feature is rejected (not stored; returned in `rejected_features` with every reason; logged) when:
   - a `source_ref` is missing, repeated or does not exist;
   - any number in its params or thread size is not one of the numbers in the facts it cites (tolerances and finishes cannot fail this: they are built in code from the cited facts, not written by Gemini);
   - it fails the Pydantic model.
   One bad feature never fails the whole run. A number in the location note or the axial position that is not in the cited facts does not reject the feature (see Location: that field is cleared and confidence set to `low`).
 - `unassigned_facts` is computed in code: every verified fact the part model does not use.
+- **Decided (milled drawing round): completed from the verified data, in code, each step a generation note.**
+  - Facts the verified data links (Module 1 `feature_ref` / `dimension_ref`, followed through: feature → dimension → its tolerance) to a fact the feature cites are attached to its `source_refs`, but only when no other feature cites that fact (a link is never split).
+  - A depth a cited fact gives — the thread's depth for `THREADED_HOLE` / `THREAD_ID` first, otherwise a dimension with `dim_type` `depth` — fills an empty `depth` param. Several different depths → not filled, the note asks the user. A depth Gemini gave is kept.
+  - `quantity` from the count of the cited Module 1 feature; different counts → left at 1 with a note.
+  - The face check above.
 - Gemini is told to return `unknown` for a face it cannot read, and never to output a value that is not in the facts.
 
 ## Stock suggestion (Step 3, built)
@@ -232,11 +242,12 @@ Cannot confirm unless:
 
 Interim frontend, same approach as Module 2 (easy to replace later). Must show:
 - Loading state during generation (up to 180 s); the generate button is disabled while running.
-- Feature table: type, params, tolerance, finish, location, confidence badge, origin. Low-confidence rows first or highlighted. Type editable from the tooling feature list.
+- Feature table: type, quantity (`4×`, editable), params, tolerance, finish, location (face, the view it was read from, the dimensions that place it), confidence badge, origin. Low-confidence rows first or highlighted. Type editable from the tooling feature list.
 - Each tolerance's original drawing text, with its `text_unit`, next to the feature (and each finish's text likewise). Wrong tolerance matching (e.g. the locknut's 76.2 mm bore paired with the 2.766–2.770" limits by both models) can only be caught by the user comparing this text with the drawing.
 - Missing params shown on the feature row.
 - Location: face picker for non-rotational features; axial position input for rotational ones (and, on a turned part, for holes and chamfers too); "acknowledge unknown face" action.
 - Turning axis picker (x / y / z) when the gate reports `TURNING_AXIS_UNCLEAR`.
+- Material: when several tooling materials match, each candidate is a one-click choice.
 - Generation notes, including location notes that were cleared (the feature id and the original note).
 - Rejected features with their reasons, and an action to add a feature by hand.
 - Unassigned facts list, with an action to attach a fact to a feature.
