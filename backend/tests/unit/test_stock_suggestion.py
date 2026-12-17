@@ -165,8 +165,11 @@ def test_round_part_needs_diameter_and_length():
     assert dims(suggest(box(36, 36, 50), round_part=True)) == {"diameter": 63, "length": 200}
 
 
-def test_round_part_with_unequal_x_y_uses_the_larger():
-    assert dims(suggest(box(18, 33, 50), round_part=True)) == {"diameter": 40, "length": 150}
+def test_round_part_with_no_equal_sides_waits_for_the_turning_axis():
+    """Until Step 5 fix 3 this guessed (larger of x / y, length z); now the user picks."""
+    assert suggest(box(18, 33, 50), round_part=True).status == "missing_input"
+    picked = BoundingBox(x=18, y=33, z=50, turning_axis="z")
+    assert dims(suggest(picked, round_part=True)) == {"diameter": 40, "length": 150}
 
 
 def test_round_part_never_gets_a_block_and_prismatic_never_a_bar():
@@ -311,4 +314,64 @@ def test_round_part_axes():
 
     assert round_axes(box(216.916, 89.5096, 89.5096)) == (89.5096, 216.916)  # the locknut
     assert round_axes(box(89.5096, 89.5096, 216.916)) == (89.5096, 216.916)
-    assert round_axes(box(18, 33, 50)) == (33, 50)  # none equal: larger of x / y, length z
+
+
+# ── turning axis: never guessed ──────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "sides, why",
+    [
+        ((50, 50, 50), "all three bounding-box sides are equal (50 x 50 x 50 mm)"),
+        ((89.5, 89.49, 216.9), "no two bounding-box sides are equal (89.5 x 89.49 x 216.9 mm)"),
+        ((18, 33, 50), "no two bounding-box sides are equal"),
+    ],
+)
+def test_unclear_turning_axis_is_flagged_not_guessed(sides, why):
+    from app.services.part_model.stock import (
+        TurningAxisUnclear,
+        round_axes,
+        turning_axis,
+        turning_axis_problem,
+    )
+
+    bbox = box(*sides)
+    assert turning_axis(bbox) is None
+    assert why in turning_axis_problem(bbox)
+    assert turning_axis_problem(bbox).endswith("Pick the turning axis (x, y or z).")
+    with pytest.raises(TurningAxisUnclear):
+        round_axes(bbox)
+    with pytest.raises(TurningAxisUnclear):
+        stock_fits(bbox, stock("round_bar", diameter=300, length=300), round_part=True)
+
+    s = suggest(bbox, round_part=True)
+    assert (s.status, s.stock, s.required_dimensions) == ("missing_input", None, None)
+    assert s.reason.startswith("Turning axis unclear: ") and why in s.reason
+
+
+def test_a_prismatic_part_needs_no_turning_axis():
+    assert suggest(box(40, 40, 40)).status == "suggested"
+    assert stock_fits(box(18, 33, 50), stock("block", x=20, y=35, z=52), round_part=False)
+
+
+@pytest.mark.parametrize(
+    "sides, axis, expected",
+    [
+        ((50, 50, 50), "z", (50, 50)),
+        ((89.5, 89.49, 216.9), "z", (89.5, 216.9)),  # diameter: the larger of the other two
+        ((216.9, 89.5, 89.49), "x", (89.5, 216.9)),
+        ((30, 30, 90), "x", (90, 30)),  # the user's choice wins over the equal-sides rule
+    ],
+)
+def test_the_users_turning_axis_is_used_as_given(sides, axis, expected):
+    from app.services.part_model.stock import round_axes, turning_axis, turning_axis_problem
+
+    bbox = BoundingBox(x=sides[0], y=sides[1], z=sides[2], turning_axis=axis)
+    assert turning_axis(bbox) == axis and turning_axis_problem(bbox) is None
+    assert round_axes(bbox) == expected
+    assert suggest(bbox, round_part=True).status in ("suggested", "no_stock_fits")
+
+
+def test_sides_equal_to_a_thousandth_count_as_equal():
+    from app.services.part_model.stock import turning_axis
+
+    assert turning_axis(box(89.5096, 89.50961, 216.916)) == "z"  # float noise only
+    assert turning_axis(box(89.509, 89.51, 216.916)) is None  # 0.001 mm apart

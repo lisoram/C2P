@@ -249,7 +249,8 @@ class FeatureLocation(_Strict):
     )
     axial_position: AxialPosition | None = Field(
         None,
-        description="Turned (rotational) features: required instead of a face to confirm",
+        description="Distance along the turning axis. Required instead of a face for turned "
+        "(rotational) features; on a round part any feature may use it instead of a face",
     )
 
 
@@ -333,13 +334,20 @@ class PartMaterial(_Strict):
 
 
 class BoundingBox(_Strict):
-    """Finished part size. A round part: x = y = diameter, z = length."""
+    """Finished part size. A round part: two equal sides are its diameter, the third its
+    length (the turning axis); see stock.turning_axis for the rule."""
 
     x: Length
     y: Length
     z: Length
     unit: Literal["mm"] = "mm"
     source_refs: list[SourceRef] = Field(default_factory=list)
+    turning_axis: Literal["x", "y", "z"] | None = Field(
+        None,
+        description="Round parts: the axis the part is turned about (its length). Chosen by "
+        "the user when the sizes do not decide it (all three sides equal, or no two equal); "
+        "when set, it is used as given",
+    )
 
 
 class PartFeatures(_Strict):
@@ -435,7 +443,8 @@ class StockSuggestion(BaseModel):
     status: Literal["suggested", "no_stock_fits", "not_available", "missing_input"] = Field(
         description="no_stock_fits: no stock of the material, or every size is too small. "
         "not_available: only sizes marked not available would fit. missing_input: the "
-        "part's material or bounding box is not set yet."
+        "part's material or bounding box is not set yet, or (round part) its turning axis "
+        "is unclear."
     )
     stock: Stock | None = Field(None, description="Set when status is 'suggested'")
     required_dimensions: BlockDimensions | BarDimensions | None = Field(
@@ -454,6 +463,7 @@ GateCode = Literal[
     "PARAM_MISSING",
     "FACE_UNKNOWN",
     "AXIAL_POSITION_MISSING",
+    "TURNING_AXIS_UNCLEAR",
     "STOCK_MISSING",
     "STOCK_MATERIAL_MISMATCH",
     "STOCK_TOO_SMALL",

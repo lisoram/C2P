@@ -224,7 +224,7 @@ def test_good_output_becomes_the_part_model():
     ]
     assert (hole.location.face, hole.location.note) == ("top", "20 mm from left edge")
     assert hole.origin == "generated" and hole.confidence == "high"
-    assert part.bounding_box.model_dump() == {**BBOX, "unit": "mm"}
+    assert part.bounding_box.model_dump() == {**BBOX, "unit": "mm", "turning_axis": None}
     assert part.material.model_dump() == {
         "material_code": "AL_6061_T6",
         "raw_text": "AlMgSi1 6061-T6",
@@ -279,7 +279,6 @@ def test_facts_of_a_rejected_feature_become_unassigned():
             {"params": {**HOLE["params"], "it_grade": 6}},
             "params.it_grade: 6 not in its source facts",
         ),
-        ({"location_note": "35 mm from left edge"}, "location_note: 35 not in its source facts"),
         # 25 is a verified number, but not in a fact this feature references
         (
             {"source_refs": [r for r in HOLE["source_refs"] if r != "dimensions[1]"]},
@@ -304,13 +303,40 @@ def test_invented_thread_size_is_rejected():
 def test_all_problems_of_a_feature_are_listed():
     result = check(
         with_feature(
-            0, params={**HOLE["params"], "depth": 30}, location_note="35 mm from left edge"
+            0,
+            params={**HOLE["params"], "depth": 30, "it_grade": 6},
+            location_note="35 mm from left edge",
         )
     )
+    # the note is not a reason to reject (see the location-note tests)
     assert result.rejected_features[0].reasons == [
         "params.depth: 30 not in its source facts",
-        "location_note: 35 not in its source facts",
+        "params.it_grade: 6 not in its source facts",
     ]
+
+
+# ── location notes: free text, never a reason to reject ─────────────────────
+def test_an_untraceable_location_note_is_cleared_not_rejected():
+    result = check(with_feature(0, location_note="35 mm from left edge", confidence="high"))
+    assert result.rejected_features == []
+    hole = result.part.features[0]
+    assert (hole.type, hole.location.note, hole.confidence) == ("HOLE", "", "low")
+    assert hole.params.depth == 25  # the rest of the feature is kept as it was
+    assert [n for n in result.notes if n.startswith("F1 ")] == [
+        (
+            "F1 (HOLE): location note cleared and confidence set to low - location note: 35 "
+            "not in its source facts (the note was: '35 mm from left edge'). Check where the "
+            "feature is."
+        )
+    ]
+    assert_every_value_traceable(result.part)
+
+
+def test_a_traceable_location_note_is_kept_with_its_confidence():
+    result = check(with_feature(0, location_note="20 mm from left edge", confidence="high"))
+    hole = result.part.features[0]
+    assert (hole.location.note, hole.confidence) == ("20 mm from left edge", "high")
+    assert not [n for n in result.notes if "location note" in n]
 
 
 def test_tolerance_and_finish_text_from_gemini_is_ignored():
@@ -663,6 +689,7 @@ def test_inch_limit_tolerance_on_the_locknut_bore():
 
 
 def test_inch_location_note_must_use_mm():
+    """The drawing's inch text in a note is not a number of the facts (they are in mm)."""
     note = {
         "type": "CHAMFER_EDGE",
         "params": {"size": 0.762, "angle": 45},
@@ -672,8 +699,18 @@ def test_inch_location_note_must_use_mm():
     }
     ok = check({"features": [note | {"location_note": "38.1 from left end"}]}, verified=INCH)
     assert ok.rejected_features == []
-    inch = check({"features": [note | {"location_note": "1.5 from left end"}]}, verified=INCH)
-    assert inch.rejected_features[0].reasons == ["location_note: 1.5 not in its source facts"]
+    assert ok.part.features[0].location.note == "38.1 from left end"
+    # as Gemini wrote it in the flash run: inch value + bracketed mm
+    inch = check(
+        {"features": [note | {"location_note": "1.5 [38.1] from left end"}]}, verified=INCH
+    )
+    assert inch.rejected_features == []
+    chamfer = inch.part.features[0]
+    assert (chamfer.location.note, chamfer.confidence) == ("", "low")
+    assert any(
+        n.startswith("F1 (CHAMFER_EDGE): location note cleared") and "1.5 not in its" in n
+        for n in inch.notes
+    )
 
 
 @pytest.mark.parametrize("uin, um", [(63, 1.6), (125, 3.2), (32, 0.8), (250, 6.3), (100, 2.54)])

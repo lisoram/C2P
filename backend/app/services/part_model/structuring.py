@@ -8,8 +8,8 @@ verification snapshot into features; this module checks everything it returns.
 Checks on Gemini's output (a failing feature is NOT stored; it is returned in
 `rejected_features` with the reasons, and logged):
 - every source_ref exists in the verified facts (spec);
-- every number in the feature (params, location note, thread size) is one of the numbers
-  of the facts it references - so no value is invented;
+- every number in the feature's params and thread size is one of the numbers of the facts
+  it references - so no value is invented;
 - the feature is valid against the Feature model (type, face, ranges...).
 A feature's tolerances and surface finishes are not written by Gemini: they are built here
 from the tolerance / finish facts it references, numbers in mm (µm for roughness) and the
@@ -19,6 +19,10 @@ the confirm gate asks the user for it.
 
 `unassigned_facts` is computed, not taken from Gemini: every verified fact that is not used
 by the material, the bounding box or a kept feature. So nothing silently disappears.
+
+A location note is free text, not a value: a note with a number that is not in the facts
+(e.g. the drawing's inch text "2.75 [69.9]") does not reject the feature. The note is cleared,
+the feature's confidence is set to low and the generation notes say why.
 
 Feature ids are given here (F1, F2, ... in Gemini's order, kept features only).
 """
@@ -59,7 +63,7 @@ from app.services.part_model.material import resolve_material
 
 logger = get_logger(__name__)
 
-PROMPT_VERSION = "part-model-structure-v1"
+PROMPT_VERSION = "part-model-structure-v2"
 PROMPT_PATH = Path(__file__).parent / "prompts" / "structure_features.md"
 GENERATED_BY = "gemini"
 
@@ -183,8 +187,9 @@ def _untraceable(what: str, values: set[float], allowed: set[float]) -> list[str
 
 
 def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[str]:
-    """Numbers in params and in the location note must be numbers of the facts in mm.
-    A thread size is a designation as written (3/8-16 UNC), so the original numbers count."""
+    """Numbers in params (and the axial position) must be numbers of the facts in mm.
+    A thread size is a designation as written (3/8-16 UNC), so the original numbers count.
+    The location note is checked separately (_note_problem): it never rejects."""
     allowed = facts.numbers_of(verified, g.source_refs)
     as_written = allowed | facts.numbers_of(original, g.source_refs)
     problems = []
@@ -196,7 +201,6 @@ def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[st
         problems += _untraceable(
             f"params.{name}", facts.numbers_in_text(getattr(g.params, name)), as_written
         )
-    problems += _untraceable("location_note", facts.numbers_in_text(g.location_note), allowed)
     if g.axial_position is not None and g.axial_position.distance_mm != 0:  # 0 = at that end
         problems += _untraceable(
             "axial_position.distance_mm",
@@ -204,6 +208,16 @@ def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[st
             allowed,
         )
     return problems
+
+
+def _note_problem(verified: dict, g: GeminiFeature) -> str | None:
+    """Numbers in the location note must be numbers of the facts in mm."""
+    problems = _untraceable(
+        "location note",
+        facts.numbers_in_text(g.location_note),
+        facts.numbers_of(verified, g.source_refs),
+    )
+    return problems[0] if problems else None
 
 
 def _tolerances(refs: list[str], mm: dict, original: dict) -> list[FeatureTolerance]:
@@ -287,6 +301,7 @@ def check_output(output: Any, verified: dict, aliases: Mapping[str, str]) -> Str
 
     rejected: list[RejectedFeature] = []
     kept: list[Feature] = []
+    notes: list[str] = []
     for raw in output.get("features") or []:
         try:
             g = GeminiFeature.model_validate(raw)
@@ -299,14 +314,24 @@ def check_output(output: Any, verified: dict, aliases: Mapping[str, str]) -> Str
         if not reasons:
             reasons = _value_problems(verified, original, g)
         if not reasons:
+            note_problem = _note_problem(verified, g)
+            cleared = g.location_note
+            if note_problem:
+                g = g.model_copy(update={"location_note": None, "confidence": "low"})
             try:
-                kept.append(_to_feature(g, f"F{len(kept) + 1}", verified, original))
+                feature = _to_feature(g, f"F{len(kept) + 1}", verified, original)
+                kept.append(feature)
+                if note_problem:
+                    notes.append(
+                        f"{feature.id} ({feature.type}): location note cleared and confidence "
+                        f"set to low - {note_problem} (the note was: {cleared[:120]!r}). "
+                        "Check where the feature is."
+                    )
                 continue
             except ValidationError as exc:
                 reasons = _validation_reasons(exc)
         rejected.append(RejectedFeature(feature=_as_dict(raw), reasons=reasons))
 
-    notes: list[str] = []
     bbox = _bounding_box(output.get("bounding_box"), verified, notes)
     material = resolve_material(original, aliases)
     if material.material_code is None:

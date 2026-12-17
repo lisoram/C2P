@@ -140,17 +140,78 @@ def test_acknowledging_the_face_does_not_replace_the_axial_position():
     assert codes(issues(with_features(ROUND, od), BAR)) == [("AXIAL_POSITION_MISSING", "F1")]
 
 
-def test_a_both_domain_feature_on_a_turned_part_still_needs_a_face():
-    """Only the rotational type list skips the face check (CHAMFER_EDGE is 'both')."""
-    chamfer = {
-        "id": "F2",
-        "type": "CHAMFER_EDGE",
-        "params": {"size": 1},
-        "location": {"face": "unknown"},
-        "source_refs": ["notes[0]"],
-        "confidence": "medium",
-    }
-    assert codes(issues(with_features(ROUND, OD, chamfer), BAR)) == [("FACE_UNKNOWN", "F2")]
+CHAMFER = {
+    "id": "F2",
+    "type": "CHAMFER_EDGE",
+    "params": {"size": 1},
+    "location": {"face": "unknown"},
+    "source_refs": ["notes[0]"],
+    "confidence": "medium",
+}
+AT_RIGHT_END = {"from_end": "right", "distance_mm": 0}
+
+
+# ── holes, chamfers... ('both' types) on a round part: face OR axial position ─
+def test_on_a_round_part_a_both_domain_feature_may_use_an_axial_position():
+    chamfer = {**CHAMFER, "location": {"face": "unknown", "axial_position": AT_RIGHT_END}}
+    assert issues(with_features(ROUND, OD, chamfer), BAR) == []
+    hole = {**HOLE, "id": "F3", "location": {"face": "unknown", "axial_position": AT_RIGHT_END}}
+    assert issues(with_features(ROUND, OD, hole), BAR) == []
+
+
+def test_on_a_round_part_a_face_alone_still_places_it():
+    chamfer = {**CHAMFER, "location": {"face": "right"}}
+    assert issues(with_features(ROUND, OD, chamfer), BAR) == []
+
+
+def test_on_a_round_part_a_both_domain_feature_needs_a_face_or_an_axial_position():
+    found = issues(with_features(ROUND, OD, CHAMFER), BAR)
+    assert codes(found) == [("FACE_UNKNOWN", "F2")]
+    assert found[0].message == (
+        "F2 (CHAMFER_EDGE): face unknown - set a face or an axial position, or acknowledge "
+        "that it is unknown"
+    )
+    acknowledged = {**CHAMFER, "location": {"face": "unknown", "face_acknowledged": True}}
+    assert issues(with_features(ROUND, OD, acknowledged), BAR) == []
+
+
+def test_on_a_prismatic_part_an_axial_position_does_not_replace_the_face():
+    """Unchanged for non-round parts: no turned-only feature, so no turning axis."""
+    hole = {**HOLE, "location": {"face": "unknown", "axial_position": AT_RIGHT_END}}
+    found = issues(with_features(PRISMATIC, hole, POCKET))
+    assert codes(found) == [("FACE_UNKNOWN", "F1")]
+    assert "set it, or acknowledge" in found[0].message
+
+
+# ── round part: turning axis ─────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "bbox, why",
+    [
+        ({"x": 50, "y": 50, "z": 50}, "all three bounding-box sides are equal (50 x 50 x 50 mm)"),
+        ({"x": 89.5, "y": 89.49, "z": 216.9}, "no two bounding-box sides are equal"),
+    ],
+)
+def test_round_part_with_an_unclear_turning_axis_is_flagged(bbox, why):
+    found = issues(
+        {**ROUND, "bounding_box": bbox}, {**BAR, "dimensions": {"diameter": 10, "length": 10}}
+    )
+    # the stock size cannot be checked either, so it is not reported as too small
+    assert codes(found) == [("TURNING_AXIS_UNCLEAR", None)]
+    assert why in found[0].message
+    assert found[0].message.endswith("Pick the turning axis (x, y or z).")
+
+
+def test_the_turning_axis_picked_by_the_user_clears_the_flag():
+    bbox = {"x": 89.5, "y": 89.49, "z": 216.9, "turning_axis": "z"}
+    big = {**BAR, "dimensions": {"diameter": 100, "length": 250}}
+    assert issues({**ROUND, "bounding_box": bbox}, big) == []
+    too_small = {**BAR, "dimensions": {"diameter": 89.5, "length": 250}}
+    assert codes(issues({**ROUND, "bounding_box": bbox}, too_small)) == [("STOCK_TOO_SMALL", None)]
+
+
+def test_a_prismatic_cube_needs_no_turning_axis():
+    cube = {**PRISMATIC, "bounding_box": {"x": 30, "y": 30, "z": 30}}
+    assert issues(cube, {**BLOCK, "dimensions": {"x": 40, "y": 40, "z": 40}}) == []
 
 
 def test_stock_must_be_present():
@@ -211,7 +272,8 @@ def test_user_added_features_go_through_the_same_gate():
 def test_every_failed_condition_is_listed():
     part = {
         "material": {"material_code": None},
-        "bounding_box": {"x": 60, "y": 40, "z": 20},
+        # a turned feature makes it a round part; its turning axis is picked (x)
+        "bounding_box": {"x": 60, "y": 40, "z": 20, "turning_axis": "x"},
         "features": [
             {**HOLE, "params": {}, "location": {"face": "unknown"}},
             {**POCKET, "params": {"length": 20, "width": 10}},

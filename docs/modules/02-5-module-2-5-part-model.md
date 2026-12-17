@@ -102,10 +102,12 @@ same stock.
   1. needed size = bounding box + allowance on every side (default
      `STOCK_ALLOWANCE_PER_SIDE_MM` = 3 mm, from `.env`);
   2. a round part gets a round bar, a prismatic part a block or plate. A round part's
-     diameter and length come from `round_axes(bbox)`: the two equal sides are the diameter
-     and the third the length, whatever order they were written in (Gemini wrote the locknut
-     as 216.9 × 89.5 × 89.5, length first); if no two are equal, the larger of x / y is the
-     diameter and z the length;
+     length is along `turning_axis(bbox)` (Step 5 fix 3): the user's
+     `bounding_box.turning_axis` if set; else the odd side when exactly two sides are equal
+     (to 0.001 mm), whatever order they were written in (Gemini wrote the locknut as
+     216.9 × 89.5 × 89.5, length first); else **nothing is guessed** — all three sides equal or
+     no two equal gives `missing_input` ("Turning axis unclear: …, pick it") and the gate
+     reports `TURNING_AXIS_UNCLEAR`. The diameter is the larger of the other two sides;
   3. a size holds the part if it is at least the needed size **and** larger than the part on
      every axis (so zero allowance still needs bigger stock, matching the confirm gate); the
      part may be turned 90° (sorted sizes compared);
@@ -141,9 +143,14 @@ reused through its internal helpers, not changed.)
   parsed feature by feature, so one bad feature does not lose the others.
 - **A feature is rejected** (not stored; returned in `rejected_features` with all reasons, and
   logged) when: a `source_ref` does not exist, repeats, or there are none; **any number** in its
-  params or location note is not a number (in mm) of the facts it references, or a number in
+  params (or axial position) is not a number (in mm) of the facts it references, or a number in
   its thread size is not one as written (no invented values); or it fails the `Feature` model.
   Accepted features are numbered F1, F2… in Gemini's order.
+- **Location note (Step 5 fix 1):** free text, so it never rejects a feature. A note with a
+  number not in the cited facts (e.g. "2.75 [69.9]" on an inch drawing) is cleared, the
+  feature's confidence set to `low`, and a generation note records it with the original text
+  ("F3 (ID_BORE): location note cleared and confidence set to low - …"). Prompt
+  `part-model-structure-v2`.
 - **Tolerances and surface finishes are not written by Gemini**: they are built from the
   tolerance / surface-finish facts the feature references (numbers in mm / µm from the facts,
   the drawing's text kept with its `text_unit`). Gemini only has to reference the facts.
@@ -159,9 +166,9 @@ reused through its internal helpers, not changed.)
   `facts.in_mm` converts dimension values, tolerances (in their dimension's unit), thread
   depths and GD&T values to mm (4 decimals, exact for inch values given to 3 decimals:
   0.001" = 0.0254 mm) and µin roughness to µm (standard Ra series: 63 µin = 1.6 µm) *before*
-  Gemini sees the facts, so Gemini copies mm values and never converts. Numeric params and
-  location notes must use the mm numbers (the inch value written in a converted fact's text is
-  not accepted); a thread designation stays as written (3/8-16 UNC). A chamfer's angle is
+  Gemini sees the facts, so Gemini copies mm values and never converts. Numeric params must
+  use the mm numbers (the inch value written in a converted fact's text is not accepted; in a
+  location note it clears the note, see above); a thread designation stays as written (3/8-16 UNC). A chamfer's angle is
   never converted. **No number has an unclear unit:** tolerance and finish numbers are mm / µm,
   and their drawing text is labelled with `text_unit` (`inch` / `uin` on an inch drawing).
 - Failures (Gemini error, timeout, output not JSON / not the expected shape) raise
@@ -184,7 +191,14 @@ Model comparison (17 Dec 2026, locknut 5.jpeg, 73 facts, one attempt each, after
 drawing's inch and bracketed mm numbers ("2.75 [69.9]"), which are not numbers of the facts
 in mm, so 4 of its 5 rejections are for the note only. Both models paired the 76.2 mm bore with
 the 2.766–2.770" (70.26–70.36 mm) limits — a grouping error no number check can catch; the user
-must review it. The default stays `gemini-3.5-flash-lite` until decided.
+must review it (Step 6 shows each tolerance's drawing text next to the feature for this).
+
+Rerun after fix 1 (17 Dec 2026, one attempt each, no retries or fallback): `gemini-3.5-flash-lite`
+9 features / 2 rejected / 37 unassigned in 11 s, 0 location notes cleared (both rejections:
+`params.length` 216.916 not in the cited facts; the same bore/limits pairing error again);
+`gemini-3.5-flash` failed with 503 "high demand" after 3 s and was not retried. Lite's own
+numbers changed between runs (8/1/42 → 9/2/37): the call does not set temperature 0.
+Decided: default `gemini-3.5-flash-lite`, configurable with `PART_MODEL_GEMINI_MODEL`.
 
 No confirmed milled (prismatic) drawing exists in the dev database yet: both confirmed drawings
 are turned parts, and the unconfirmed extractions (1.jpeg, 3.jpeg, 4.jpeg) list bores, grooves
@@ -203,18 +217,21 @@ confirmed):
 |---|---|
 | `MATERIAL_MISSING` | part `material_code` resolved |
 | `BOUNDING_BOX_MISSING` | bounding box present |
+| `TURNING_AXIS_UNCLEAR` | round part: `stock.turning_axis()` known (fix 3); when unclear, the stock-fits check is skipped |
 | `NO_FEATURES` | at least one feature |
 | `PARAM_MISSING` | per feature, one issue per missing required param: "F3 (POCKET): depth missing" |
 | `AXIAL_POSITION_MISSING` | rotational feature types (`ROTATIONAL_TYPES`): no face check, but `location.axial_position` (`from_end` left/right + `distance_mm`) is required |
-| `FACE_UNKNOWN` | any other feature: face not `unknown`, unless `face_acknowledged` |
+| `FACE_UNKNOWN` | any other feature: face not `unknown`, unless `face_acknowledged`; on a round part an axial position also places it (fix 2) |
 | `STOCK_MISSING` | stock present |
 | `STOCK_MATERIAL_MISMATCH` | stock `material_code` = part `material_code` |
 | `STOCK_TOO_SMALL` | `stock.stock_fits()` (Step 3, not rewritten) |
 
 Missing params **block** confirm; a feature with missing params is still stored. Types valid
-for both domains (e.g. `CHAMFER_EDGE`, `HOLE`) are not rotational, so on a turned part they
-still need a face or an acknowledgement. Structuring asks Gemini for `axial_position` on turned
-features; its distance must be a number of the referenced facts like any other (0 = the end
+for both domains (e.g. `CHAMFER_EDGE`, `HOLE`) are not rotational; on a round part (one with a
+turned-only feature, `is_round_part` as in Step 3) they may use an axial position instead of a
+face (fix 2), on a prismatic part they need a face or an acknowledgement as before.
+Structuring asks Gemini for `axial_position` on turned features (and allows it for holes and
+chamfers on a turned part); its distance must be a number of the referenced facts like any other (0 = the end
 itself is allowed). The stored status follows the gate on every write: `draft` when it passes,
 `blocked_missing_fields` otherwise.
 
@@ -272,8 +289,11 @@ Tests: `tests/unit/test_part_model_gate.py` (one test per condition, several fai
 acknowledged face, user features, the turned locknut's axis order) and
 `tests/integration/test_part_model_endpoints.py` (every endpoint on the seeded test database,
 Gemini replaced by a fake: rejected features on GET and POST, failed generation, versions,
-the lock held by another connection and two overlapping requests). Deliberate-break check:
-each gate condition removed in turn → a test fails (13 of 13).
+the lock held by another connection and two overlapping requests, races, the turning-axis
+pick). Deliberate-break checks: each gate condition removed in turn → a test fails (13 of 13);
+service and database guards (lock, user origin, `user_edited`, user stock, conditional
+updates, revision counting) all caught; Step 5 fixes (axial position on round parts, axis
+flag, no guessing, user axis, note clearing, low confidence, report entry) 12 of 12.
 
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.

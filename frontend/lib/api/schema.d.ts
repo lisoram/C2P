@@ -795,7 +795,8 @@ export interface components {
         };
         /**
          * BoundingBox
-         * @description Finished part size. A round part: x = y = diameter, z = length.
+         * @description Finished part size. A round part: two equal sides are its diameter, the third its
+         *     length (the turning axis); see stock.turning_axis for the rule.
          */
         BoundingBox: {
             /** X */
@@ -812,6 +813,11 @@ export interface components {
             unit: "mm";
             /** Source Refs */
             source_refs?: string[];
+            /**
+             * Turning Axis
+             * @description Round parts: the axis the part is turned about (its length). Chosen by the user when the sizes do not decide it (all three sides equal, or no two equal); when set, it is used as given
+             */
+            turning_axis?: ("x" | "y" | "z") | null;
         };
         /** BulkItem */
         BulkItem: {
@@ -1144,7 +1150,7 @@ export interface components {
              * @default false
              */
             face_acknowledged: boolean;
-            /** @description Turned (rotational) features: required instead of a face to confirm */
+            /** @description Distance along the turning axis. Required instead of a face for turned (rotational) features; on a round part any feature may use it instead of a face */
             axial_position?: components["schemas"]["AxialPosition"] | null;
         };
         /**
@@ -1270,7 +1276,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "MATERIAL_MISSING" | "BOUNDING_BOX_MISSING" | "NO_FEATURES" | "PARAM_MISSING" | "FACE_UNKNOWN" | "AXIAL_POSITION_MISSING" | "STOCK_MISSING" | "STOCK_MATERIAL_MISMATCH" | "STOCK_TOO_SMALL";
+            code: "MATERIAL_MISSING" | "BOUNDING_BOX_MISSING" | "NO_FEATURES" | "PARAM_MISSING" | "FACE_UNKNOWN" | "AXIAL_POSITION_MISSING" | "TURNING_AXIS_UNCLEAR" | "STOCK_MISSING" | "STOCK_MATERIAL_MISMATCH" | "STOCK_TOO_SMALL";
             /**
              * Feature Id
              * @description Set for per-feature issues
@@ -2434,7 +2440,7 @@ export interface components {
         StockSuggestion: {
             /**
              * Status
-             * @description no_stock_fits: no stock of the material, or every size is too small. not_available: only sizes marked not available would fit. missing_input: the part's material or bounding box is not set yet.
+             * @description no_stock_fits: no stock of the material, or every size is too small. not_available: only sizes marked not available would fit. missing_input: the part's material or bounding box is not set yet, or (round part) its turning axis is unclear.
              * @enum {string}
              */
             status: "suggested" | "no_stock_fits" | "not_available" | "missing_input";

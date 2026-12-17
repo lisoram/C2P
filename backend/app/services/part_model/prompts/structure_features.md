@@ -22,7 +22,9 @@ Every value you return must come from the verified facts.
    (lathe) use `unknown` and give `axial_position` instead: `from_end` = the left or right end
    of the part as drawn, `distance_mm` = distance from that end to where the feature starts,
    taken from a dimension in its `source_refs` (0 if the feature starts at that end). If the
-   facts do not give that distance, set `axial_position` to null.
+   facts do not give that distance, set `axial_position` to null. On a turned part, other
+   features (holes, chamfers, ...) may also be placed by `axial_position` when they are on
+   the part's ends or along its axis; give a face too only when the drawing shows one.
 5. `confidence`: high = the facts clearly belong together; medium = probable; low = a guess
    about grouping that the user must check.
 6. `params` use only the names below; units mm, angles in degrees, Ra in micrometres.

@@ -11,13 +11,17 @@ Suggestion:
 4. the smallest available one wins (by volume; ties: shape, size, id) - "rounded up to the
    nearest available size". Its dimensions are given in the part's own axes.
 
-If nothing is suggested the status says why: missing_input (no material / bounding box),
-no_stock_fits (no stock of that material, or all too small) or not_available (only sizes
+Round parts: the turning axis (bar length) comes from turning_axis(); when the sizes do not
+decide it, nothing is guessed - the user picks it (bounding_box.turning_axis).
+
+If nothing is suggested the status says why: missing_input (no material / bounding box /
+unclear turning axis), no_stock_fits (no stock of that material, or all too small) or not_available (only sizes
 marked not available would fit). The user then enters stock by hand.
 """
 
 import math
 from collections.abc import Iterable, Sequence
+from typing import Literal
 
 from app.schemas.part_model import (
     ROTATIONAL_TYPES,
@@ -60,18 +64,54 @@ def _covers(have: Sequence[float], need: Sequence[float], part: Sequence[float])
     return all(_mm(h) >= _mm(n) and _mm(h) > _mm(p) for h, n, p in zip(have, need, part))
 
 
-def round_axes(bbox: BoundingBox) -> tuple[float, float]:
-    """(diameter, length) of a round part. The convention is x = y = diameter, z = length,
-    but whichever two sides are equal are taken as the diameter, so a box written as
-    length x dia x dia still reads right. None equal: the larger of x / y, length z."""
+class TurningAxisUnclear(ValueError):
+    """A round part whose turning axis the sizes do not decide and the user has not set."""
+
+
+def turning_axis(bbox: BoundingBox) -> Literal["x", "y", "z"] | None:
+    """The axis a round part is turned about (its length).
+    1. bounding_box.turning_axis, when the user set it;
+    2. otherwise exactly two sides equal (to 0.001 mm): those are the diameter, the third
+       side is the length - in any order (Gemini wrote the locknut as length x dia x dia);
+    3. otherwise None: all three sides equal, or no two exactly equal (89.5 vs 89.49) -
+       not guessed; the confirm gate and the stock suggestion ask the user to pick it."""
+    if bbox.turning_axis is not None:
+        return bbox.turning_axis
     x, y, z = _mm(bbox.x), _mm(bbox.y), _mm(bbox.z)
+    if x == y == z:
+        return None
     if x == y:
-        return (bbox.x, bbox.z)
+        return "z"
     if x == z:
-        return (bbox.x, bbox.y)
+        return "y"
     if y == z:
-        return (bbox.y, bbox.x)
-    return (max(bbox.x, bbox.y), bbox.z)
+        return "x"
+    return None
+
+
+def turning_axis_problem(bbox: BoundingBox) -> str | None:
+    """Why the turning axis is unclear, for the user; None when it is clear."""
+    if turning_axis(bbox) is not None:
+        return None
+    size = f"{_fmt(bbox.x)} x {_fmt(bbox.y)} x {_fmt(bbox.z)} mm"
+    if _mm(bbox.x) == _mm(bbox.y) == _mm(bbox.z):
+        why = f"all three bounding-box sides are equal ({size}), so the size does not show it"
+    else:
+        why = (
+            f"no two bounding-box sides are equal ({size}), so it is not clear which "
+            "sides are the diameter"
+        )
+    return f"Turning axis unclear: {why}. Pick the turning axis (x, y or z)."
+
+
+def round_axes(bbox: BoundingBox) -> tuple[float, float]:
+    """(diameter, length) of a round part: length along turning_axis(), diameter the larger
+    of the other two sides. Raises TurningAxisUnclear when the axis is not known."""
+    axis = turning_axis(bbox)
+    if axis is None:
+        raise TurningAxisUnclear(turning_axis_problem(bbox))
+    others = [getattr(bbox, a) for a in AXES if a != axis]
+    return (max(others), getattr(bbox, axis))
 
 
 def _part_size(bbox: BoundingBox, round_part: bool) -> tuple[float, ...]:
@@ -129,7 +169,8 @@ def _fits(
 def stock_fits(
     bbox: BoundingBox, stock: Stock, *, round_part: bool, allowance_mm: float = 0.0
 ) -> bool:
-    """Can `stock` hold the part (with `allowance_mm` per side)? Also used by the gate."""
+    """Can `stock` hold the part (with `allowance_mm` per side)? Also used by the gate.
+    Raises TurningAxisUnclear for a round part whose turning axis is not known."""
     return _fits(stock.shape, stock.dimensions, bbox, round_part, allowance_mm)
 
 
@@ -187,6 +228,12 @@ def suggest_stock(
         return StockSuggestion(
             status="missing_input",
             reason=f"The part's material is not set, so no stock can be suggested. {_BY_HAND}",
+        )
+    if round_part and turning_axis(bbox) is None:
+        return StockSuggestion(
+            status="missing_input",
+            reason=f"{turning_axis_problem(bbox)} Then ask for a suggestion again, or "
+            "enter the stock by hand.",
         )
 
     kind = "round bar" if round_part else "block or plate"

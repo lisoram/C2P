@@ -579,6 +579,63 @@ def test_an_edit_racing_a_confirm_is_not_written(client, drawing, tooling_db):
     assert client.get(url(drawing)).json() == confirmed
 
 
+# ── turned part: the user picks an unclear turning axis ──────────────────────
+TURNED = {
+    "material": {"material_code": "AL_6061_T6", "source_refs": ["material[0]"]},
+    # 20 vs 20.01: no two sides equal, so the diameter is not clear
+    "bounding_box": {"x": 20, "y": 20.01, "z": 60, "source_refs": ["dimensions[0]"]},
+    "features": [
+        {
+            "id": "F1",
+            "type": "OD_CYLINDER",
+            "params": {"diameter": 20, "length": 60},
+            "location": {
+                "face": "unknown",
+                "axial_position": {"from_end": "left", "distance_mm": 0},
+            },
+            "source_refs": ["dimensions[0]"],
+            "confidence": "high",
+        },
+        {
+            "id": "F2",
+            "type": "CHAMFER_EDGE",
+            "params": {"size": 1},
+            "location": {
+                "face": "unknown",
+                "axial_position": {"from_end": "right", "distance_mm": 0},
+            },
+            "source_refs": ["notes[0]"],
+            "confidence": "medium",
+        },
+    ],
+}
+
+
+def test_an_unclear_turning_axis_is_picked_by_the_user(client, drawing, fake):
+    fake.part = TURNED
+    body = generate(client, drawing)
+    assert body["stock_json"] is None
+    assert body["stock_suggestion"]["status"] == "missing_input"
+    assert body["stock_suggestion"]["reason"].startswith("Turning axis unclear: no two")
+    assert any(
+        n.startswith("Stock not suggested: Turning axis unclear") for n in body["generation_notes"]
+    )
+    # the chamfer is placed by its axial position: no face issue on a round part
+    assert [i["code"] for i in body["missing_fields"]] == ["TURNING_AXIS_UNCLEAR", "STOCK_MISSING"]
+
+    rev = patch(
+        client,
+        drawing,
+        body["revision"],
+        {"op": "add", "path": "/bounding_box/turning_axis", "value": "z"},
+    )["revision"]
+    resp = client.post(url(drawing, "/stock-suggestion"), json={"expected_revision": rev})
+    picked = resp.json()
+    # diameter 20.01 (the larger of x / y) + 3 per side = 26.01 -> the 40 mm bar, not 25
+    assert picked["stock_json"]["dimensions"] == {"diameter": 40, "length": 150, "unit": "mm"}
+    assert picked["missing_fields"] == [] and picked["can_confirm"] is True
+
+
 # ── GET /stock ───────────────────────────────────────────────────────────────
 def test_list_stock(client):
     resp = client.get("/api/v1/stock")
