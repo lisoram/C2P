@@ -235,6 +235,9 @@ class PartModelService:
                         r.model_dump(mode="json") for r in result.rejected_features
                     ],
                     "notes": notes,
+                    "temperature": result.temperature,
+                    # Gemini's answer exactly as returned, before any check (not in the API)
+                    "raw_output": result.raw_output,
                 },
             )
         logger.info(

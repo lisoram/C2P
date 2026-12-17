@@ -13,6 +13,7 @@ import pytest
 from app.schemas.part_model import FEATURE_TYPES, PartFeatures
 from app.services.extraction.errors import ModelError
 from app.services.part_model import facts
+from app.services.part_model.gate import gate_issues
 from app.services.part_model.material import normalise_alias, resolve_material
 from app.services.part_model.structuring import (
     PROMPT_VERSION,
@@ -325,7 +326,7 @@ def test_an_untraceable_location_note_is_cleared_not_rejected():
     assert [n for n in result.notes if n.startswith("F1 ")] == [
         (
             "F1 (HOLE): location note cleared and confidence set to low - location note: 35 "
-            "not in its source facts (the note was: '35 mm from left edge'). Check where the "
+            "not in its source facts (it was: '35 mm from left edge'). Check where the "
             "feature is."
         )
     ]
@@ -771,6 +772,15 @@ async def test_structure_features_sends_file_facts_and_instructions():
     assert len(result.part.features) == 3
 
 
+async def test_gemini_answer_is_kept_exactly_as_returned():
+    """Part A 1: the raw text, before any check - rejected features included."""
+    output = with_feature(0, params={**HOLE["params"], "depth": 30})  # rejected
+    text = json.dumps(output, indent=1) + "\n"
+    result = await structure_features(VERIFIED, [], ALIASES, generate=fake_gemini(text, []))
+    assert len(result.rejected_features) == 1
+    assert result.raw_output == text
+
+
 @pytest.mark.parametrize("text", ["not json", "", "[1, 2]", '{"features": "none"}'])
 async def test_unusable_output_is_a_model_error(text):
     with pytest.raises(ModelError):
@@ -811,6 +821,14 @@ class _APIError(Exception):
     pass
 
 
+class _Calls(list):
+    """The models called, in order; .temperatures: the temperature of each call."""
+
+    def __init__(self):
+        super().__init__()
+        self.temperatures = []
+
+
 @pytest.fixture
 def gemini_calls(monkeypatch):
     """Module 1's retry helper replaced: records the model of every call."""
@@ -818,10 +836,11 @@ def gemini_calls(monkeypatch):
 
     from app.services.extraction import gemini_extractor
 
-    calls, plan = [], {}
+    calls, plan = _Calls(), {}
 
-    async def fake_retries(model, contents, deadline, system_prompt, schema):
+    async def fake_retries(model, contents, deadline, system_prompt, schema, **kwargs):
         calls.append(model)
+        calls.temperatures.append(kwargs.get("temperature"))
         outcome = plan.get(model, "ok")
         if isinstance(outcome, int):
             raise genai_errors.APIError(outcome, {"error": {"message": "busy"}})
@@ -863,6 +882,15 @@ async def test_overloaded_model_falls_back_like_module_1(monkeypatch, gemini_cal
     plan["strong"] = 503
     result = await structure_features(VERIFIED, [], ALIASES)
     assert calls == ["strong", "backup"] and result.model == "backup"
+    assert calls.temperatures == [0, 0]  # the fallback call too
+
+
+async def test_structuring_asks_for_temperature_0(gemini_calls):
+    """Part A 2: the real call path passes temperature 0 to Module 1's helper."""
+    result = await structure_features(VERIFIED, [], ALIASES)
+    assert gemini_calls[0].temperatures == [0.0]
+    assert result.temperature == 0.0
+    assert result.raw_output == json.dumps(GOOD)
 
 
 @pytest.mark.parametrize("code", [503, 429, 400])
@@ -903,7 +931,7 @@ TURNED = {
     [
         ({"from_end": "left", "distance_mm": 60}, True),  # 60 is dimensions[2]
         ({"from_end": "right", "distance_mm": 0}, True),  # starts at that end
-        ({"from_end": "left", "distance_mm": 42}, False),  # invented
+        # an invented distance is cleared, not rejected (see below); a bad end is rejected
         ({"from_end": "middle", "distance_mm": 0}, False),
         (None, True),
     ],
@@ -915,6 +943,45 @@ def test_axial_position_is_traced_like_any_number(axial, kept):
         got = result.part.features[0].location.axial_position
         assert (got.model_dump() if got else None) == axial
     elif axial["from_end"] == "left":
-        assert result.rejected_features[0].reasons == [
-            "axial_position.distance_mm: 42 not in its source facts"
-        ]
+        assert "from_end" in result.rejected_features[0].reasons[0]
+
+
+def test_an_untraceable_axial_position_is_cleared_not_rejected():
+    """Part A 3: like a location note - cleared, confidence low, a note; the gate asks."""
+    result = check(
+        {"features": [TURNED | {"axial_position": {"from_end": "left", "distance_mm": 42}}]}
+    )
+    assert result.rejected_features == []
+    od = result.part.features[0]
+    assert (od.location.axial_position, od.confidence) == (None, "low")
+    assert od.params.diameter == 10 and od.params.length == 25  # the rest is kept
+    assert [n for n in result.notes if n.startswith("F1 ")] == [
+        (
+            "F1 (OD_CYLINDER): axial position cleared and confidence set to low - "
+            "axial_position.distance_mm: 42 not in its source facts (it was: 42 mm from the left "
+            "end). Enter the axial position."
+        )
+    ]
+    issues = gate_issues(result.part, None)
+    assert any(i.code == "AXIAL_POSITION_MISSING" and i.feature_id == "F1" for i in issues)
+
+
+def test_axial_position_and_note_are_both_cleared_with_one_note_each():
+    result = check(
+        {
+            "features": [
+                TURNED
+                | {
+                    "axial_position": {"from_end": "right", "distance_mm": 42},
+                    "location_note": "77 from shoulder",
+                }
+            ]
+        }
+    )
+    od = result.part.features[0]
+    assert (od.location.axial_position, od.location.note, od.confidence) == (None, "", "low")
+    f1 = [n for n in result.notes if n.startswith("F1 ")]
+    assert [n.split(" cleared")[0] for n in f1] == [
+        "F1 (OD_CYLINDER): location note",
+        "F1 (OD_CYLINDER): axial position",
+    ]

@@ -74,6 +74,8 @@ def result(part=PART) -> StructuringResult:
         rejected_features=[REJECTED],
         notes=["a generation note"],
         model="fake-model",
+        raw_output='{"features": ["as Gemini wrote it"]}',
+        temperature=0.0,
     )
 
 
@@ -210,6 +212,17 @@ def test_generate_stores_version_1_with_rejected_features_and_a_stock(client, dr
         ("FACE_UNKNOWN", "F2"),
     ]
     assert body["can_confirm"] is False
+    assert "raw_output" not in body  # stored for tracing, not sent to the screen
+
+
+def test_gemini_answer_is_stored_as_returned(client, db, drawing):
+    """Part A 1: generation_json keeps Gemini's raw answer and the temperature."""
+    generate(client, drawing)
+    gen = db.execute(
+        "SELECT generation_json FROM part_models WHERE drawing_id = %s", (drawing,)
+    ).fetchone()[0]
+    assert gen["raw_output"] == '{"features": ["as Gemini wrote it"]}'
+    assert gen["temperature"] == 0.0
 
 
 def test_generate_with_user_stock_suggests_nothing(client, drawing):

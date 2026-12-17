@@ -1,6 +1,6 @@
 # C2P — Module 2.5: Part Model (Features + Stock)
 
-Version 2 (17 Dec 2026). Replaces the original draft. Updated to match what was actually decided and built in Steps 1–4. Where this file and the code disagree, tell the user. Do not silently "fix" code back to an older rule.
+Version 2 (17 Dec 2026). Replaces the original draft. Updated to match what was actually decided and built in Steps 1–4, then (Step 6 round, Part A) updated again so every section matches the code as built. Where this file and the code disagree, tell the user. Do not silently "fix" code back to an older rule.
 
 Sits between Module 2 (Verification) and Module 4 (Process Plan). Module 3 (shop setup: owned and currently available tools and machines) is NOT modified by this module.
 
@@ -41,42 +41,65 @@ From a confirmed verification, build a part model (material, bounding box, featu
 
 ## Part model
 
+Stored in `part_models.features_json`:
+
 ```json
 {
-  "material_code": "<tooling DB material_code>",
-  "material_source_refs": ["material[0]"],
-  "bounding_box": { "x": 60, "y": 40, "z": 20, "unit": "mm", "source_refs": ["dimensions[4]"] },
+  "material": {
+    "material_code": "<tooling DB material_code, or null until the user picks it>",
+    "raw_text": "AISI 4140",
+    "source_refs": ["material[0]"]
+  },
+  "bounding_box": {
+    "x": 60, "y": 40, "z": 20, "unit": "mm",
+    "source_refs": ["dimensions[4]"],
+    "turning_axis": null
+  },
   "features": [
     {
       "id": "F1",
       "type": "<one of the 21 tooling feature codes>",
-      "params": { "diameter": 10, "depth": 25 },
-      "tolerance": "...",
-      "surface_finish": "...",
-      "location": { "face": "top", "note": "20 mm from left edge" },
-      "source_refs": ["dimensions[0]", "dimensions[1]", "tolerances[0]"],
-      "origin": "gemini",
-      "confidence": "high"
+      "params": { "diameter": 10, "depth": 25, "it_grade": 7 },
+      "tolerances": [
+        { "source_ref": "tolerances[0]", "tol_type": "fit", "fit_code": "H7",
+          "upper_mm": 0.015, "lower_mm": 0, "text": "Ø10 H7", "text_unit": "mm" }
+      ],
+      "surface_finishes": [
+        { "source_ref": "surface_finish[0]", "parameter": "Ra", "value": 1.6, "unit": "um",
+          "text": "Ra 1.6", "text_unit": "um" }
+      ],
+      "location": {
+        "face": "top", "note": "20 mm from left edge",
+        "face_acknowledged": false, "axial_position": null
+      },
+      "source_refs": ["dimensions[0]", "dimensions[1]", "tolerances[0]", "surface_finish[0]"],
+      "confidence": "high",
+      "origin": "generated",
+      "user_edited": false
     }
   ],
-  "unassigned_facts": ["notes[2]"],
-  "rejected_features": [ { "feature": { }, "reasons": ["..."] } ]
+  "unassigned_facts": ["notes[2]"]
 }
 ```
+
+Rejected features are not part of the part model: they are stored with the generation record (`generation_json`, see Data Model) and returned at the top level of every part-model response as `rejected_features: [{ "feature": {...as Gemini wrote it}, "reasons": ["..."] }]`.
 
 Rules:
 - `type`: one of the 21 tooling DB feature codes (e.g. `OD_CYLINDER`, `GROOVE_OD`, ...).
 - `params`: only the 23 tooling DB attribute names (`diameter`, `depth`, `thread_designation`, `it_grade`, `ra`, ...), each typed and range-checked. Unknown keys are refused.
 - Required params per feature type come from the tooling DB. A missing required param is reported by `missing_params()`, and the feature is still stored so the user can complete it. The confirm gate blocks it.
-- `origin`: `gemini` or `user`. Gemini features need at least one `source_ref`. User-added features may have none.
+- Material is one object: `material.material_code` (resolved from the tooling DB aliases, `null` until resolved or picked), `material.raw_text` (as on the drawing) and `material.source_refs`.
+- Tolerances and surface finishes are lists (`tolerances[]`, `surface_finishes[]`), one entry per cited tolerance / finish fact, never free strings (see Units).
+- `origin`: `generated` (made by generation) or `user` (added by hand in review). Generated features need at least one `source_ref`; user-added features may have none. `user_edited: true` marks a generated feature the user changed in review: its values are the user's, no longer only what the facts say. The server sets `id`, `origin` and `user_edited`; a PATCH cannot.
 - `source_refs` use the `dimensions[0]` form. Ids and refs cannot repeat. A fact can be shared by two features, but cannot be both used and listed in `unassigned_facts`.
 - Location:
   - Non-rotational features: `location.face` is `top | bottom | front | back | left | right | unknown`. Never guess: `unknown` if it cannot be read.
-  - Rotational (turned) feature types, from the rotational type list in `part_model.py`: no face. They record an axial position instead: the distance in mm from a named end of the part.
+  - Rotational (turned) feature types, from the rotational type list in `part_model.py`: placed by an axial position instead of a face (`location.axial_position: { from_end: left | right, distance_mm }`). Every feature has a `location.face` field (one shape for all features); on a turned feature it is normally `unknown` and the confirm gate ignores it.
   - **Decided (Step 5 fix 2): holes, chamfers and other non-rotational features on a turned part.** A part is round (turned) if it has a turned-only feature (same rule as the stock suggestion, `is_round_part`). On a round part, a non-rotational feature (`HOLE`, `CHAMFER_EDGE`, ...) may be placed by an axial position instead of a face: the confirm gate accepts either a face or an axial position for it (or an acknowledged unknown face). Non-round parts are unchanged: a face, or an acknowledged unknown face.
   - **Decided (Step 5 fix 1): location note.** The note is free text, not a value. If it contains a number that is not in the facts the feature cites, the feature is kept: the note is cleared, the feature's confidence is set to `low`, and the generation report (`generation_notes`) records why, with the original note text.
+  - **Decided (Step 6 round, A3): axial position.** Same as the note: an axial distance that is not a number of the cited facts (0 = "at that end" always passes) does not reject the feature. The axial position is cleared, confidence set to `low`, and `generation_notes` records it with the original value. The confirm gate then blocks until the user enters it (`AXIAL_POSITION_MISSING` on a turned feature; on a round part a hole/chamfer needs a face or an axial position). An unknown end (not `left`/`right`) still rejects the feature.
 - `confidence`: `high | medium | low`, shown in the review screen.
-- Units: all stored numbers in mm, except angles in degrees. Inch drawings are converted to mm before Gemini sees the facts. Tolerance units must never be ambiguous.
+- Units: all stored lengths in mm, angles in degrees, surface roughness (`params.ra`, `params.floor_ra`, finish `value`) in µm, `it_grade` a plain grade number. Inch drawings are converted to mm (µin → µm) before Gemini sees the facts. Tolerance units must never be ambiguous.
   - **Decided (Step 5 Part A): conversion + `text_unit`.** Every stored tolerance number is mm (`upper_mm`, `lower_mm`), every surface-finish value µm (`unit: "um"`). The drawing's own text is kept next to them (`text`) with the unit its numbers are in (`text_unit`: `mm | inch` for tolerances, `um | uin` for finishes), so the user can compare with the drawing. Inch → mm at 4 decimals (exact for values given to 0.001"); µin → µm by the standard Ra series (63 µin = 1.6 µm). Tolerances and finishes are not written by Gemini: they are built from the tolerance / finish facts the feature cites.
 
 ## Stock
@@ -109,17 +132,28 @@ stock_catalog
 
 part_models
   id UUID PK
-  drawing_id UUID FK -> drawings.id
-  verification_id UUID FK -> verifications.id
+  drawing_id UUID FK -> drawings.id (ON DELETE CASCADE)
+  verification_id UUID      -- (verification_id, verification_version) FK ->
+  verification_version INT  --   verification_versions: the confirmed snapshot it was built from
   version INTEGER           -- increments per drawing_id; never reused or renumbered
-  features_json JSONB       -- material, bounding box, features, unassigned, rejected
-  stock_json JSONB
+  features_json JSONB       -- material, bounding box, features, unassigned facts
+  stock_json JSONB          -- NULL allowed until confirmed
   status TEXT               -- 'draft' | 'blocked_missing_fields' | 'confirmed'
-  generated_by TEXT         -- Gemini model name used
-  raw_llm_response JSONB    -- kept for "why did it call this X?" questions
+  generated_by TEXT         -- 'gemini' (the model name is generation_json.model)
+  generation_json JSONB     -- how it was generated, see below (migration 0007)
+  revision INTEGER          -- optimistic lock for PATCH/confirm; continues per drawing
   created_at TIMESTAMPTZ
-  confirmed_at TIMESTAMPTZ
+  updated_at TIMESTAMPTZ
+  confirmed_at TIMESTAMPTZ  -- set iff status = 'confirmed'
+  confirmed_by TEXT
+  UNIQUE (drawing_id, version); a trigger refuses any UPDATE of a confirmed row
 ```
+
+`generation_json`:
+- `model`: the Gemini model that answered (the fallback model if it was used); `prompt_version`; `temperature` (0).
+- `rejected_features`: Gemini features not stored, with every reason.
+- `notes`: the generation notes (`generation_notes` in responses): cleared notes / axial positions, unmatched material, missing bounding box, inch drawing, stock not suggested.
+- `raw_output`: Gemini's response text exactly as returned, before any check or rejection. Kept for "why did it call this X?" questions; not sent in API responses.
 
 The seeded `stock_catalog` is sample data. Replace it with the shop's real stock sizes before real use.
 
@@ -128,14 +162,14 @@ The seeded `stock_catalog` is sample data. Replace it with the shop's real stock
 ## Feature structuring (Step 4, built)
 
 - Gemini gets the original drawing plus the verified facts, one line per ref. The call reuses Module 1's helper (retries, fallback model, usage logging).
-- Gemini model is a config setting (`PART_MODEL_GEMINI_MODEL`). Temperature 0. Timeout `PART_MODEL_TIMEOUT_S` = 180 s.
+- Gemini model is a config setting (`PART_MODEL_GEMINI_MODEL`). Temperature 0 (Step 6 round, A2: Module 1's helper got an optional `temperature`, default unchanged; only this module passes 0). Timeout `PART_MODEL_TIMEOUT_S` = 180 s.
   - **Decided: Gemini model.** Default `gemini-3.5-flash-lite` (`PART_MODEL_GEMINI_MODEL` empty = Module 1's `GEMINI_MODEL`). It is configurable: set `PART_MODEL_GEMINI_MODEL` to use another model for this module only. Locknut comparison (17 Dec 2026): flash-lite 8 features / 1 rejected / 42 unassigned in 6 s; flash 5 / 5 / 46 in 56 s (4 of its 5 rejections were location notes, which no longer reject). A rerun after fix 1: flash-lite 9 / 2 / 37 in 11 s; flash failed with 503 (not retried).
 - Material does not come from Gemini. It is resolved from the tooling DB aliases by exact match. Unmatched means the user picks it.
 - A Gemini feature is rejected (not stored; returned in `rejected_features` with every reason; logged) when:
   - a `source_ref` is missing, repeated or does not exist;
-  - any number in it (params, tolerance, finish, thread size) is not one of the numbers in the facts it cites;
+  - any number in its params or thread size is not one of the numbers in the facts it cites (tolerances and finishes cannot fail this: they are built in code from the cited facts, not written by Gemini);
   - it fails the Pydantic model.
-  One bad feature never fails the whole run. A number in the location note that is not in the cited facts does not reject the feature (see Location: the note is cleared and confidence set to `low`).
+  One bad feature never fails the whole run. A number in the location note or the axial position that is not in the cited facts does not reject the feature (see Location: that field is cleared and confidence set to `low`).
 - `unassigned_facts` is computed in code: every verified fact the part model does not use.
 - Gemini is told to return `unknown` for a face it cannot read, and never to output a value that is not in the facts.
 
@@ -159,8 +193,10 @@ The seeded `stock_catalog` is sample data. Replace it with the shop's real stock
 ## API Endpoints (Step 5)
 
 - `POST /api/v1/drawings/{id}/part-model`: generate. 409 if verification is not confirmed. 409 if a generation for this drawing is already running. Runs synchronously (up to 180 s). Any server or proxy timeout must be set above 180 s.
-- `GET /api/v1/drawings/{id}/part-model`: current model + gate issues + `rejected_features` + `unassigned_facts`.
-- `PATCH /api/v1/drawings/{id}/part-model`: add, update or delete features, change type, set location, edit stock, acknowledge an unknown face. A user-added feature gets `origin: "user"`. Behaviour on an already-confirmed model: decided in Step 5 (reject with 409, or create a new draft version). Record the decision here.
+  - Generation needs the drawing's verification to be confirmed now (a reopened verification gives 409 `VERIFICATION_NOT_CONFIRMED`); it uses the latest confirmed snapshot.
+  - Overlapping clicks: while one generation runs, a second gets 409 `GENERATION_IN_PROGRESS` (database advisory lock). A second click after the first has finished is a new request and creates the next version, by design.
+- `GET /api/v1/drawings/{id}/part-model`: the latest version + gate issues (`missing_fields`, `can_confirm`) + `rejected_features` + `generation_notes`. 404 `PART_MODEL_NOT_FOUND` when the drawing has no part model yet.
+- `PATCH /api/v1/drawings/{id}/part-model`: JSON-patch operations (Module 2 style, with `expected_revision`) on `/material`, `/bounding_box`, `/features`, `/stock`: add, update or delete features, change type, set location, edit stock, acknowledge an unknown face, set the turning axis. Features are edited one at a time (`/features/-`, `/features/2/...`); replacing the whole `/features` list is refused. A user-added feature gets `origin: "user"` and the next free id. Behaviour on an already-confirmed model: decided in Step 5 (reject with 409, or create a new draft version). Record the decision here.
   - **Decided: PATCH on a confirmed model is rejected with 409 `PART_MODEL_CONFIRMED`.** A confirmed part model never changes (a database trigger also refuses any update of a confirmed row). To change it, generate a new version, which starts as a new draft; the confirmed version is kept. The stock-suggestion endpoint answers the same 409 on a confirmed model.
 - `POST /api/v1/drawings/{id}/part-model/stock-suggestion`: optional `allowance_per_side_mm`.
 - `POST /api/v1/drawings/{id}/part-model/confirm`: 409 with the full issue list. Idempotent if already confirmed.
@@ -185,7 +221,7 @@ Cannot confirm unless:
 
 - Verification not confirmed: 409, generation does not run.
 - Generation already running for this drawing: 409.
-- Generation failure (timeout, 503, rate limit): status stays `draft`, previous part model untouched, nothing stored.
+- Generation failure (timeout, 503, rate limit, unusable answer): 503 `AI_UNAVAILABLE`, nothing is stored. A previous version (if any) is untouched and keeps its own status; with no previous version there is still no part model (GET returns 404).
 - Regenerating creates a new version. Old versions are kept.
 - Re-confirming is idempotent.
 
@@ -218,7 +254,7 @@ Interim frontend, same approach as Module 2 (easy to replace later). Must show:
 - Rejected features are visible to the user with reasons, and the user can add the feature by hand.
 - Stock suggestion is deterministic for the same bounding box, allowance and catalog.
 - Cannot confirm with a missing or invalid stock, material or feature, and the response names exactly what is wrong.
-- Two quick generate clicks never create two versions.
+- Two overlapping generate clicks never create two versions (the second gets 409 while the first runs).
 - Module 1, 2 and 3 work unchanged on the same drawings.
 - Module 4 can read the confirmed part model without touching Module 1 or Module 2 tables.
 

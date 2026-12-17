@@ -231,8 +231,8 @@ for both domains (e.g. `CHAMFER_EDGE`, `HOLE`) are not rotational; on a round pa
 turned-only feature, `is_round_part` as in Step 3) they may use an axial position instead of a
 face (fix 2), on a prismatic part they need a face or an acknowledgement as before.
 Structuring asks Gemini for `axial_position` on turned features (and allows it for holes and
-chamfers on a turned part); its distance must be a number of the referenced facts like any other (0 = the end
-itself is allowed). The stored status follows the gate on every write: `draft` when it passes,
+chamfers on a turned part); its distance must be a number of the referenced facts (0 = the end
+itself is allowed), otherwise it is cleared, not rejected (Part A 3 below). The stored status follows the gate on every write: `draft` when it passes,
 `blocked_missing_fields` otherwise.
 
 ### Endpoints (`app/api/v1/part_model.py`)
@@ -274,7 +274,8 @@ dependency (`get_structurer`): the original file from GridFS through Module 1's
   recomputed from the snapshot. Values are validated strictly ("10" is not a number); every
   `source_ref` must exist in the snapshot and every material code in tooling `materials`.
 - `generation_json` (migration 0007, JSONB) keeps what generation reported: model, prompt
-  version, `rejected_features` with reasons, notes. GET and POST both return them.
+  version, `rejected_features` with reasons, notes (GET and POST return them), plus the
+  temperature and Gemini's raw answer (stored only; Part A 1 below).
 
 ### Synchronous generation (MVP)
 Generation runs inside the request, up to `PART_MODEL_TIMEOUT_S` = 180 s.
@@ -294,6 +295,25 @@ pick). Deliberate-break checks: each gate condition removed in turn → a test f
 service and database guards (lock, user origin, `user_edited`, user stock, conditional
 updates, revision counting) all caught; Step 5 fixes (axial position on round parts, axis
 flag, no guessing, user axis, note clearing, low confidence, report entry) 12 of 12.
+
+## Step 6 round — Part A (small fixes)
+- **A1 Gemini's raw answer kept:** `generation_json.raw_output` = Gemini's response text exactly
+  as returned, before parsing, checks or rejection (and `generation_json.temperature`). Stored
+  only; not in API responses (it can be large). A failed generation still stores nothing.
+- **A2 temperature 0:** Module 1's `gemini_extractor._config` / `_generate_with_retries` got an
+  optional keyword `temperature` (default `None` = not sent, the request is the same as before;
+  `tests/unit/test_gemini_temperature.py` compares it with the previous config). Module 1's call
+  sites are unchanged. Structuring passes `temperature=0.0` on the main and the fallback call.
+- **A3 axial position cleared, not rejected:** like the location note (fix 1). An axial
+  distance that is not a number of the cited facts clears `location.axial_position`, sets
+  confidence low and adds a generation note ("F1 (OD_CYLINDER): axial position cleared ... (it
+  was: 42 mm from the left end). Enter the axial position."). The gate then reports
+  `AXIAL_POSITION_MISSING` on a turned feature (on a round part a hole/chamfer needs a face or
+  an axial position). An unknown `from_end` is a schema error and still rejects.
+- **A4 spec:** the spec now matches the code on every difference listed in the Step 5 report.
+
+Rerun after A2 (17 Dec 2026, locknut 5.jpeg, `gemini-3.5-flash-lite`, one attempt, no retries
+or fallback): failed with 503 "high demand" after 3 s; not retried.
 
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.

@@ -20,9 +20,14 @@ the confirm gate asks the user for it.
 `unassigned_facts` is computed, not taken from Gemini: every verified fact that is not used
 by the material, the bounding box or a kept feature. So nothing silently disappears.
 
-A location note is free text, not a value: a note with a number that is not in the facts
-(e.g. the drawing's inch text "2.75 [69.9]") does not reject the feature. The note is cleared,
-the feature's confidence is set to low and the generation notes say why.
+A location note or an axial position with a number that is not in the facts (e.g. the
+drawing's inch text "2.75 [69.9]" in a note) does not reject the feature: that field is
+cleared, the feature's confidence is set to low and the generation notes say why. A cleared
+axial position is then asked for by the confirm gate (AXIAL_POSITION_MISSING on a turned
+feature; on a round part a hole/chamfer needs a face or an axial position).
+
+Gemini's answer is kept exactly as returned (`raw_output`, the response text, before any
+check) so a feature can be traced back to what Gemini said. Gemini is called at temperature 0.
 
 Feature ids are given here (F1, F2, ... in Gemini's order, kept features only).
 """
@@ -66,6 +71,7 @@ logger = get_logger(__name__)
 PROMPT_VERSION = "part-model-structure-v2"
 PROMPT_PATH = Path(__file__).parent / "prompts" / "structure_features.md"
 GENERATED_BY = "gemini"
+TEMPERATURE = 0.0  # same facts + drawing -> as far as Gemini allows, the same answer
 
 _NUMERIC_PARAMS = tuple(
     p for p in PARAM_NAMES if p not in ("through", "open", "thread_designation", "thread_class")
@@ -187,9 +193,10 @@ def _untraceable(what: str, values: set[float], allowed: set[float]) -> list[str
 
 
 def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[str]:
-    """Numbers in params (and the axial position) must be numbers of the facts in mm.
+    """Numbers in params must be numbers of the facts in mm.
     A thread size is a designation as written (3/8-16 UNC), so the original numbers count.
-    The location note is checked separately (_note_problem): it never rejects."""
+    The location note and the axial position are checked separately (_location_problems):
+    they never reject the feature."""
     allowed = facts.numbers_of(verified, g.source_refs)
     as_written = allowed | facts.numbers_of(original, g.source_refs)
     problems = []
@@ -201,23 +208,50 @@ def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[st
         problems += _untraceable(
             f"params.{name}", facts.numbers_in_text(getattr(g.params, name)), as_written
         )
-    if g.axial_position is not None and g.axial_position.distance_mm != 0:  # 0 = at that end
-        problems += _untraceable(
-            "axial_position.distance_mm",
-            {facts.number_key(g.axial_position.distance_mm)},
-            allowed,
-        )
     return problems
 
 
-def _note_problem(verified: dict, g: GeminiFeature) -> str | None:
-    """Numbers in the location note must be numbers of the facts in mm."""
-    problems = _untraceable(
-        "location note",
-        facts.numbers_in_text(g.location_note),
-        facts.numbers_of(verified, g.source_refs),
-    )
-    return problems[0] if problems else None
+@dataclass
+class _Cleared:
+    field: str  # GeminiFeature field that is cleared
+    what: str  # for the note: "location note", "axial position"
+    problem: str
+    was: str  # the cleared value, as text
+    ask: str  # what the user should do
+
+
+def _location_problems(verified: dict, g: GeminiFeature) -> list[_Cleared]:
+    """Numbers in the location note and the axial position must be numbers of the facts in
+    mm. What fails is cleared (not rejected)."""
+    allowed = facts.numbers_of(verified, g.source_refs)
+    out = []
+    note = _untraceable("location note", facts.numbers_in_text(g.location_note), allowed)
+    if note:
+        out.append(
+            _Cleared(
+                "location_note",
+                "location note",
+                note[0],
+                repr((g.location_note or "")[:120]),
+                "Check where the feature is.",
+            )
+        )
+    axial = g.axial_position
+    if axial is not None and axial.distance_mm != 0:  # 0 = at that end
+        problem = _untraceable(
+            "axial_position.distance_mm", {facts.number_key(axial.distance_mm)}, allowed
+        )
+        if problem:
+            out.append(
+                _Cleared(
+                    "axial_position",
+                    "axial position",
+                    problem[0],
+                    f"{axial.distance_mm:g} mm from the {axial.from_end} end",
+                    "Enter the axial position.",
+                )
+            )
+    return out
 
 
 def _tolerances(refs: list[str], mm: dict, original: dict) -> list[FeatureTolerance]:
@@ -291,6 +325,8 @@ class StructuringResult:
     model: str | None = None
     prompt_version: str = PROMPT_VERSION
     generated_by: str = GENERATED_BY
+    raw_output: str | None = None  # Gemini's response text exactly as returned
+    temperature: float | None = None
 
 
 def check_output(output: Any, verified: dict, aliases: Mapping[str, str]) -> StructuringResult:
@@ -314,19 +350,17 @@ def check_output(output: Any, verified: dict, aliases: Mapping[str, str]) -> Str
         if not reasons:
             reasons = _value_problems(verified, original, g)
         if not reasons:
-            note_problem = _note_problem(verified, g)
-            cleared = g.location_note
-            if note_problem:
-                g = g.model_copy(update={"location_note": None, "confidence": "low"})
+            cleared = _location_problems(verified, g)
+            if cleared:
+                g = g.model_copy(update={c.field: None for c in cleared} | {"confidence": "low"})
             try:
                 feature = _to_feature(g, f"F{len(kept) + 1}", verified, original)
                 kept.append(feature)
-                if note_problem:
-                    notes.append(
-                        f"{feature.id} ({feature.type}): location note cleared and confidence "
-                        f"set to low - {note_problem} (the note was: {cleared[:120]!r}). "
-                        "Check where the feature is."
-                    )
+                notes += [
+                    f"{feature.id} ({feature.type}): {c.what} cleared and confidence set to "
+                    f"low - {c.problem} (it was: {c.was}). {c.ask}"
+                    for c in cleared
+                ]
                 continue
             except ValidationError as exc:
                 reasons = _validation_reasons(exc)
@@ -412,14 +446,14 @@ async def generate_with_model(
     purpose: str,
     model: str | None = None,
 ):
-    """Module 1's generate() with a chosen model (PART_MODEL_GEMINI_MODEL): same retries,
-    same fallback to GEMINI_FALLBACK_MODEL after a 503, same usage log and errors.
-    Module 1's generate() always uses GEMINI_MODEL and is not changed by this module."""
+    """Module 1's generate() with a chosen model (PART_MODEL_GEMINI_MODEL) and temperature 0:
+    same retries, same fallback to GEMINI_FALLBACK_MODEL after a 503, same usage log and
+    errors. Module 1's generate() always uses GEMINI_MODEL and is not changed by this module."""
     model = model or structuring_model()
     try:
         try:
             response = await gemini_extractor._generate_with_retries(
-                model, contents, deadline, system_prompt, schema
+                model, contents, deadline, system_prompt, schema, temperature=TEMPERATURE
             )
         except genai_errors.APIError as exc:
             fallback = settings.GEMINI_FALLBACK_MODEL
@@ -431,7 +465,7 @@ async def generate_with_model(
             )
             model = fallback
             response = await gemini_extractor._generate_with_retries(
-                model, contents, deadline, system_prompt, schema
+                model, contents, deadline, system_prompt, schema, temperature=TEMPERATURE
             )
     except genai_errors.APIError as exc:
         raise ModelError(f"Gemini API error {exc.code} ({model}): {exc.message}") from exc
@@ -469,6 +503,8 @@ async def structure_features(
         raise ModelError(f"Gemini part-model output ({model}) is not JSON: {exc}") from exc
     result = check_output(output, verified, aliases)
     result.model = model
+    result.raw_output = response.text
+    result.temperature = TEMPERATURE
     logger.info(
         "Part model structured",
         extra={
