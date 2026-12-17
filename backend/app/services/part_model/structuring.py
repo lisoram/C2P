@@ -29,7 +29,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from google.genai import errors as genai_errors
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -102,10 +102,16 @@ class GeminiParams(_Loose):
     position_tol: float | None = None
 
 
+class GeminiAxialPosition(_Loose):
+    from_end: Literal["left", "right"]
+    distance_mm: float
+
+
 class GeminiFeature(_Loose):
     type: FeatureType
     params: GeminiParams
     face: Face
+    axial_position: GeminiAxialPosition | None = None
     location_note: str | None = None
     source_refs: list[str]
     confidence: Confidence
@@ -191,6 +197,12 @@ def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[st
             f"params.{name}", facts.numbers_in_text(getattr(g.params, name)), as_written
         )
     problems += _untraceable("location_note", facts.numbers_in_text(g.location_note), allowed)
+    if g.axial_position is not None and g.axial_position.distance_mm != 0:  # 0 = at that end
+        problems += _untraceable(
+            "axial_position.distance_mm",
+            {facts.number_key(g.axial_position.distance_mm)},
+            allowed,
+        )
     return problems
 
 
@@ -243,7 +255,11 @@ def _to_feature(g: GeminiFeature, feature_id: str, mm: dict, original: dict) -> 
         params=g.params.model_dump(exclude_none=True),
         tolerances=_tolerances(g.source_refs, mm, original),
         surface_finishes=_finishes(g.source_refs, mm, original),
-        location={"face": g.face, "note": (g.location_note or "")[:200]},
+        location={
+            "face": g.face,
+            "note": (g.location_note or "")[:200],
+            "axial_position": g.axial_position.model_dump() if g.axial_position else None,
+        },
         source_refs=g.source_refs,
         confidence=g.confidence,
     )

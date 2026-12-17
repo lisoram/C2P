@@ -19,7 +19,10 @@ Every value you return must come from the verified facts.
    (the count stays in its facts).
 4. `face`: the side the feature is machined from - top, bottom, front, back, left, right - only
    when the drawing shows it. If you cannot tell, use `unknown`. Never guess. Turned features
-   (lathe) use `unknown`.
+   (lathe) use `unknown` and give `axial_position` instead: `from_end` = the left or right end
+   of the part as drawn, `distance_mm` = distance from that end to where the feature starts,
+   taken from a dimension in its `source_refs` (0 if the feature starts at that end). If the
+   facts do not give that distance, set `axial_position` to null.
 5. `confidence`: high = the facts clearly belong together; medium = probable; low = a guess
    about grouping that the user must check.
 6. `params` use only the names below; units mm, angles in degrees, Ra in micrometres.

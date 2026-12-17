@@ -60,9 +60,23 @@ def _covers(have: Sequence[float], need: Sequence[float], part: Sequence[float])
     return all(_mm(h) >= _mm(n) and _mm(h) > _mm(p) for h, n, p in zip(have, need, part))
 
 
+def round_axes(bbox: BoundingBox) -> tuple[float, float]:
+    """(diameter, length) of a round part. The convention is x = y = diameter, z = length,
+    but whichever two sides are equal are taken as the diameter, so a box written as
+    length x dia x dia still reads right. None equal: the larger of x / y, length z."""
+    x, y, z = _mm(bbox.x), _mm(bbox.y), _mm(bbox.z)
+    if x == y:
+        return (bbox.x, bbox.z)
+    if x == z:
+        return (bbox.x, bbox.y)
+    if y == z:
+        return (bbox.y, bbox.x)
+    return (max(bbox.x, bbox.y), bbox.z)
+
+
 def _part_size(bbox: BoundingBox, round_part: bool) -> tuple[float, ...]:
     if round_part:
-        return (max(bbox.x, bbox.y), bbox.z)  # (diameter, length)
+        return round_axes(bbox)  # (diameter, length)
     return (bbox.x, bbox.y, bbox.z)
 
 
@@ -104,11 +118,11 @@ def _fits(
 ) -> bool:
     if shape == "round_bar":
         return _bar_fits(dims.diameter, dims.length, bbox, round_part, allowance)
-    part = (
-        (max(bbox.x, bbox.y), max(bbox.x, bbox.y), bbox.z)
-        if round_part
-        else (bbox.x, bbox.y, bbox.z)
-    )
+    if round_part:  # a cylinder in a block: its bounding square prism
+        diameter, length = round_axes(bbox)
+        part = (diameter, diameter, length)
+    else:
+        part = (bbox.x, bbox.y, bbox.z)
     return _block_fits((dims.x, dims.y, dims.z), part, allowance)
 
 

@@ -233,11 +233,23 @@ class FeatureParams(_Strict):
 PARAM_NAMES: tuple[str, ...] = tuple(FeatureParams.model_fields)
 
 
+class AxialPosition(_Strict):
+    """Where a turned feature is along the part: distance from a named end (as drawn)
+    to the start of the feature."""
+
+    from_end: Literal["left", "right"]
+    distance_mm: float = Field(ge=0, le=10_000)
+
+
 class FeatureLocation(_Strict):
     face: Face = Field(description="Never guessed: 'unknown' when the drawing does not show it")
     note: ShortText = ""
     face_acknowledged: bool = Field(
         False, description="The user accepts 'unknown'; the confirm gate then lets it pass"
+    )
+    axial_position: AxialPosition | None = Field(
+        None,
+        description="Turned (rotational) features: required instead of a face to confirm",
     )
 
 
@@ -290,6 +302,11 @@ class Feature(_Strict):
     origin: Literal["generated", "user"] = Field(
         "generated",
         description="'user': added by hand in review; it may have no source_refs",
+    )
+    user_edited: bool = Field(
+        False,
+        description="A generated feature the user changed in review: its values are the "
+        "user's, no longer only what the facts say",
     )
 
     @model_validator(mode="after")
@@ -434,7 +451,9 @@ GateCode = Literal[
     "MATERIAL_MISSING",
     "BOUNDING_BOX_MISSING",
     "NO_FEATURES",
+    "PARAM_MISSING",
     "FACE_UNKNOWN",
+    "AXIAL_POSITION_MISSING",
     "STOCK_MISSING",
     "STOCK_MATERIAL_MISMATCH",
     "STOCK_TOO_SMALL",
@@ -444,6 +463,8 @@ GateCode = Literal[
 class GateIssue(BaseModel):
     code: GateCode
     feature_id: str | None = Field(None, description="Set for per-feature issues")
+    feature_type: str | None = None
+    param: str | None = Field(None, description="PARAM_MISSING: the missing param")
     message: str
 
 
@@ -482,7 +503,12 @@ class PartModelPatchRequest(_Strict):
 
 
 class StockSuggestionRequest(_Strict):
-    allowance_per_side_mm: float | None = Field(None, ge=0, le=50)
+    allowance_per_side_mm: float | None = Field(
+        None, ge=0, le=50, description="Default: STOCK_ALLOWANCE_PER_SIDE_MM"
+    )
+    expected_revision: int | None = Field(
+        None, description="If given, act only if the draft is still at this revision"
+    )
 
 
 class PartModelConfirmRequest(_Strict):
@@ -507,7 +533,14 @@ class PartModelOut(BaseModel):
         description="What stops confirming; empty when it can be confirmed"
     )
     can_confirm: bool
+    rejected_features: list[RejectedFeature] = Field(
+        description="Features Gemini proposed that were not stored, with the reasons; "
+        "the user can add them by hand"
+    )
+    generation_notes: list[str] = Field(description="What generation could not fill in")
     generated_by: str
+    generation_model: str | None = None
+    prompt_version: str | None = None
     created_at: ISTDatetime
     updated_at: ISTDatetime
     confirmed_at: ISTDatetime | None = None
@@ -515,7 +548,10 @@ class PartModelOut(BaseModel):
 
 
 class PartModelGenerated(PartModelOut):
-    rejected_features: list[RejectedFeature] = Field(default_factory=list)
     stock_suggestion: StockSuggestion | None = Field(
         None, description="Set when no stock was given with the request"
     )
+
+
+class PartModelWithSuggestion(PartModelOut):
+    stock_suggestion: StockSuggestion

@@ -44,7 +44,9 @@ before the tooling seed is loaded. A test checks every code exists in `materials
 `part_models`: as in the spec, plus
 - `verification_version` (composite foreign key to `verification_versions`),
 - `revision` (optimistic locking for PATCH, the Module 2 pattern), `updated_at`,
-  `confirmed_by` (until auth exists).
+  `confirmed_by` (until auth exists),
+- `generation_json` (JSONB, default `{}`; migration **0007**, Step 5): what generation
+  reported — model, prompt version, rejected features with reasons, notes.
 
 Constraints: `(drawing_id, version)` unique, `version >= 1`; status
 `draft | blocked_missing_fields | confirmed`; `confirmed_at` set exactly when confirmed; a
@@ -59,8 +61,10 @@ Tests: `tests/integration/test_part_model_tables.py`.
   `source_refs`}, `bounding_box` {x, y, z, unit mm, `source_refs`} (a round part:
   x = y = diameter, z = length), `features`, `unassigned_facts`.
 - `Feature`: `id` (`F1`, `F2`…), `type` (tooling code), `params`, `tolerances`,
-  `surface_finishes`, `location` {`face`, `note`, `face_acknowledged`}, `source_refs`,
-  `confidence`, `origin`.
+  `surface_finishes`, `location` {`face`, `note`, `face_acknowledged`, `axial_position`
+  {`from_end` left|right, `distance_mm`} — Step 5, for turned features}, `source_refs`,
+  `confidence`, `origin` (`generated | user`), `user_edited` (Step 5: a generated feature
+  changed by the user in review).
 - `FeatureTolerance` {`source_ref`, `tol_type`, `fit_code`, `upper_mm`, `lower_mm`, `text`,
   `text_unit`} and `FeatureFinish` {`source_ref`, `parameter`, `value` (µm), `unit`, `text`,
   `text_unit`}: every number is mm (µm); `text` is the drawing's own text and `text_unit` says
@@ -82,7 +86,8 @@ Tests: `tests/integration/test_part_model_tables.py`.
 - Requests: `GenerateRequest` (optional user stock, allowance), `PartModelPatchRequest`
   (Module 2's RFC 6902 `PatchOperation`s + `expected_revision`), `StockSuggestionRequest`,
   `PartModelConfirmRequest`. Responses: `PartModelOut` (with `missing_fields: GateIssue[]`,
-  `can_confirm`), `PartModelGenerated` (+ `rejected_features`, `stock_suggestion`).
+  `can_confirm`, `rejected_features`, `generation_notes`), `PartModelGenerated` (+
+  `stock_suggestion`, optional) and `PartModelWithSuggestion` (+ `stock_suggestion`).
 - Strict models (`extra="forbid"`). The Gemini output schema (Step 4) is a separate model:
   Gemini rejects `additionalProperties`.
 
@@ -96,8 +101,11 @@ same stock.
 - `suggest_stock(bbox, material_code, catalog, allowance_mm, round_part=…)`:
   1. needed size = bounding box + allowance on every side (default
      `STOCK_ALLOWANCE_PER_SIDE_MM` = 3 mm, from `.env`);
-  2. a round part gets a round bar (diameter = the larger of x / y, length = z), a prismatic
-     part a block or plate;
+  2. a round part gets a round bar, a prismatic part a block or plate. A round part's
+     diameter and length come from `round_axes(bbox)`: the two equal sides are the diameter
+     and the third the length, whatever order they were written in (Gemini wrote the locknut
+     as 216.9 × 89.5 × 89.5, length first); if no two are equal, the larger of x / y is the
+     diameter and z the length;
   3. a size holds the part if it is at least the needed size **and** larger than the part on
      every axis (so zero allowance still needs bigger stock, matching the confirm gate); the
      part may be turned 90° (sorted sizes compared);
@@ -186,11 +194,92 @@ Tests: `tests/unit/test_part_model_structuring.py` (Gemini replaced by a stand-i
 acceptance criteria checked on every result); the optional params and type names are checked
 against the database in `test_part_model_tables.py`.
 
+## Step 5 — confirm gate + endpoints
+### Confirm gate (`gate.py`, pure)
+`gate_issues(part, stock)` returns **every** unmet condition, in this order (empty = can be
+confirmed):
+
+| Code | Condition |
+|---|---|
+| `MATERIAL_MISSING` | part `material_code` resolved |
+| `BOUNDING_BOX_MISSING` | bounding box present |
+| `NO_FEATURES` | at least one feature |
+| `PARAM_MISSING` | per feature, one issue per missing required param: "F3 (POCKET): depth missing" |
+| `AXIAL_POSITION_MISSING` | rotational feature types (`ROTATIONAL_TYPES`): no face check, but `location.axial_position` (`from_end` left/right + `distance_mm`) is required |
+| `FACE_UNKNOWN` | any other feature: face not `unknown`, unless `face_acknowledged` |
+| `STOCK_MISSING` | stock present |
+| `STOCK_MATERIAL_MISMATCH` | stock `material_code` = part `material_code` |
+| `STOCK_TOO_SMALL` | `stock.stock_fits()` (Step 3, not rewritten) |
+
+Missing params **block** confirm; a feature with missing params is still stored. Types valid
+for both domains (e.g. `CHAMFER_EDGE`, `HOLE`) are not rotational, so on a turned part they
+still need a face or an acknowledgement. Structuring asks Gemini for `axial_position` on turned
+features; its distance must be a number of the referenced facts like any other (0 = the end
+itself is allowed). The stored status follows the gate on every write: `draft` when it passes,
+`blocked_missing_fields` otherwise.
+
+### Endpoints (`app/api/v1/part_model.py`)
+| Method + path | Does | Errors |
+|---|---|---|
+| `POST /drawings/{id}/part-model` | generate a new version (201); body optional: user `stock`, `allowance_per_side_mm`; returns the model + `stock_suggestion` | 404 `DRAWING_NOT_FOUND`; 409 `VERIFICATION_NOT_CONFIRMED`, `GENERATION_IN_PROGRESS`; 422 `UNKNOWN_MATERIAL`; 503 `AI_UNAVAILABLE` |
+| `GET /drawings/{id}/part-model` | latest version + `missing_fields` (gate) + `rejected_features` + `generation_notes` | 404 `DRAWING_NOT_FOUND`, `PART_MODEL_NOT_FOUND` |
+| `PATCH /drawings/{id}/part-model` | JSON Patch (Module 2's `PatchOperation`) on `/material`, `/bounding_box`, `/features`, `/stock` with `expected_revision` | 409 `STALE_REVISION`, `PART_MODEL_CONFIRMED`; 422 `INVALID_PATCH`, `SCHEMA_VALIDATION_FAILED`, `UNKNOWN_SOURCE_REF`, `UNKNOWN_MATERIAL` |
+| `POST /drawings/{id}/part-model/stock-suggestion` | suggest from the catalogue (optional `allowance_per_side_mm`, `expected_revision`); a suggestion found becomes the stock, otherwise nothing changes | 409 `STALE_REVISION`, `PART_MODEL_CONFIRMED` |
+| `POST /drawings/{id}/part-model/confirm` | gate, then confirm (optional `expected_revision`, `confirmed_by`); already confirmed → 200 with it unchanged | 409 `PART_MODEL_INCOMPLETE` (`details.issues` = the full gate list), `STALE_REVISION` |
+| `GET /stock` | the stock catalogue (filters `material_code`, `shape`) | |
+
+Generation reads the **latest confirmed verification snapshot**, and only while the
+verification is confirmed (one reopened for editing → 409). The structurer is a FastAPI
+dependency (`get_structurer`): the original file from GridFS through Module 1's
+`build_model_input` (without Module 1's extraction instruction) + the snapshot → Step 4.
+
+### Rules
+- **Versions:** each generation inserts version max + 1; rows are never deleted, so a number is
+  never reused. **A failed generation writes nothing:** the previous version is untouched.
+- **Revisions count per drawing:** a new version starts one above the drawing's highest
+  revision, so a client holding a previous version's revision gets `STALE_REVISION`, never an
+  edit of the wrong version.
+- **One generation per drawing at a time:** a transaction-scoped Postgres advisory lock
+  (`pg_try_advisory_xact_lock(hashtextextended('part_model:<drawing id>', 0))`) is taken before
+  the Gemini call and held until the new version commits. A second request gets 409
+  `GENERATION_IN_PROGRESS` at once (before any Gemini call), across workers and servers. The
+  lock ends with its transaction, so a crash or error never leaves it stuck. Cost: one database
+  connection is held per running generation.
+- **A confirmed part model is final** (decision): PATCH and stock-suggestion answer 409
+  `PART_MODEL_CONFIRMED`; to change it, generate a new version (a new draft). The database
+  trigger from Step 1 also refuses any update of a confirmed row.
+- **PATCH:** features are edited one at a time (`add /features/-`, `replace`/`remove
+  /features/<n>`, or a path inside one); replacing the whole list is refused. `id`, `origin`
+  and `user_edited` are set by the server: an added feature gets the next id and
+  `origin: "user"` and goes through the same gate; a generated feature the user changed gets
+  `user_edited: true` (it keeps `origin: "generated"` and its `source_refs`). A changed stock
+  becomes `source: "user"` (catalogue id and allowance cleared). `unassigned_facts` is
+  recomputed from the snapshot. Values are validated strictly ("10" is not a number); every
+  `source_ref` must exist in the snapshot and every material code in tooling `materials`.
+- `generation_json` (migration 0007, JSONB) keeps what generation reported: model, prompt
+  version, `rejected_features` with reasons, notes. GET and POST both return them.
+
+### Synchronous generation (MVP)
+Generation runs inside the request, up to `PART_MODEL_TIMEOUT_S` = 180 s.
+- **Any server or proxy timeout in front of the API (uvicorn/gunicorn worker timeout, nginx
+  `proxy_read_timeout`, load balancer idle timeout) must be above 180 s**, or the client sees
+  a gateway error while the generation still finishes and stores its version.
+- **Step 6:** the frontend must show a loading state for the whole call (and disable the
+  generate button); on 409 `GENERATION_IN_PROGRESS` it should say a generation is already
+  running and reload the part model afterwards.
+
+Tests: `tests/unit/test_part_model_gate.py` (one test per condition, several failures at once,
+acknowledged face, user features, the turned locknut's axis order) and
+`tests/integration/test_part_model_endpoints.py` (every endpoint on the seeded test database,
+Gemini replaced by a fake: rejected features on GET and POST, failed generation, versions,
+the lock held by another connection and two overlapping requests). Deliberate-break check:
+each gate condition removed in turn → a test fails (13 of 13).
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
 2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.
 3. ~~Stock suggestion service (pure function, unit tested first).~~ Done.
 4. ~~Feature structuring service (Gemini call, `source_refs` validation, `unassigned_facts`).~~ Done.
-5. Confirm gate service + endpoints.
+5. ~~Confirm gate service + endpoints.~~ Done.
 6. Frontend review screen.
 7. Tests: unit tests for services 3–5, one integration test per endpoint.

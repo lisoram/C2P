@@ -2876,6 +2876,514 @@
           }
         }
       }
+    },
+    "/api/v1/drawings/{drawing_id}/part-model": {
+      "post": {
+        "tags": [
+          "part-model"
+        ],
+        "summary": "Generate a new part model version from the confirmed verification",
+        "operationId": "generate_part_model_api_v1_drawings__drawing_id__part_model_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GenerateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartModelGenerated"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "part-model"
+        ],
+        "summary": "The latest part model version with its confirm-gate issues",
+        "operationId": "get_part_model_api_v1_drawings__drawing_id__part_model_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartModelOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "part-model"
+        ],
+        "summary": "Edit the draft with JSON Patch operations",
+        "operationId": "patch_part_model_api_v1_drawings__drawing_id__part_model_patch",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartModelPatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartModelOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/part-model/stock-suggestion": {
+      "post": {
+        "tags": [
+          "part-model"
+        ],
+        "summary": "Suggest stock from the catalogue; a suggestion found becomes the stock",
+        "operationId": "suggest_part_model_stock_api_v1_drawings__drawing_id__part_model_stock_suggestion_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StockSuggestionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartModelWithSuggestion"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/part-model/confirm": {
+      "post": {
+        "tags": [
+          "part-model"
+        ],
+        "summary": "Confirm the part model (409 lists every unmet condition)",
+        "operationId": "confirm_part_model_api_v1_drawings__drawing_id__part_model_confirm_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PartModelConfirmRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartModelOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/stock": {
+      "get": {
+        "tags": [
+          "part-model"
+        ],
+        "summary": "The stock catalogue (sizes in mm)",
+        "operationId": "list_stock_api_v1_stock_get",
+        "parameters": [
+          {
+            "name": "material_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tooling material code",
+              "title": "Material Code"
+            },
+            "description": "Tooling material code"
+          },
+          {
+            "name": "shape",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "block",
+                    "plate",
+                    "round_bar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shape"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockCatalogItemOut"
+                  },
+                  "title": "Response List Stock Api V1 Stock Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3027,6 +3535,97 @@
         ],
         "title": "AvailabilityResult"
       },
+      "AxialPosition": {
+        "properties": {
+          "from_end": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "From End"
+          },
+          "distance_mm": {
+            "type": "number",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Distance Mm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "from_end",
+          "distance_mm"
+        ],
+        "title": "AxialPosition",
+        "description": "Where a turned feature is along the part: distance from a named end (as drawn)\nto the start of the feature."
+      },
+      "BarDimensions": {
+        "properties": {
+          "diameter": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Diameter"
+          },
+          "length": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Length"
+          },
+          "unit": {
+            "type": "string",
+            "const": "mm",
+            "title": "Unit",
+            "default": "mm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "diameter",
+          "length"
+        ],
+        "title": "BarDimensions"
+      },
+      "BlockDimensions": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Y"
+          },
+          "z": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Z"
+          },
+          "unit": {
+            "type": "string",
+            "const": "mm",
+            "title": "Unit",
+            "default": "mm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "z"
+        ],
+        "title": "BlockDimensions"
+      },
       "Body_upload_drawing_api_v1_drawings_post": {
         "properties": {
           "file": {
@@ -3114,6 +3713,51 @@
           "revision"
         ],
         "title": "BotRequest"
+      },
+      "BoundingBox": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Y"
+          },
+          "z": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Z"
+          },
+          "unit": {
+            "type": "string",
+            "const": "mm",
+            "title": "Unit",
+            "default": "mm"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string",
+              "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+            },
+            "type": "array",
+            "title": "Source Refs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "z"
+        ],
+        "title": "BoundingBox",
+        "description": "Finished part size. A round part: x = y = diameter, z = length."
       },
       "BulkItem": {
         "properties": {
@@ -3674,6 +4318,197 @@
         "title": "ExtractionResult",
         "type": "object"
       },
+      "Feature": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^F[1-9]\\d*$",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "HOLE",
+              "THREADED_HOLE",
+              "COUNTERBORED_HOLE",
+              "COUNTERSUNK_HOLE",
+              "CHAMFER_EDGE",
+              "PLANAR_FACE",
+              "POCKET",
+              "SLOT",
+              "STEP_SHOULDER",
+              "PROFILE_2D",
+              "SURFACE_3D",
+              "TURNED_FACE",
+              "OD_CYLINDER",
+              "OD_PROFILE",
+              "ID_BORE",
+              "AXIAL_HOLE",
+              "GROOVE_OD",
+              "GROOVE_ID",
+              "THREAD_OD",
+              "THREAD_ID",
+              "PART_OFF"
+            ],
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/FeatureParams"
+          },
+          "tolerances": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureTolerance"
+            },
+            "type": "array",
+            "title": "Tolerances",
+            "description": "Built from the tolerance facts the feature references"
+          },
+          "surface_finishes": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureFinish"
+            },
+            "type": "array",
+            "title": "Surface Finishes",
+            "description": "Built from the surface-finish facts it references"
+          },
+          "location": {
+            "$ref": "#/components/schemas/FeatureLocation"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string",
+              "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+            },
+            "type": "array",
+            "title": "Source Refs",
+            "description": "Verified facts this feature is built from"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "generated",
+              "user"
+            ],
+            "title": "Origin",
+            "description": "'user': added by hand in review; it may have no source_refs",
+            "default": "generated"
+          },
+          "user_edited": {
+            "type": "boolean",
+            "title": "User Edited",
+            "description": "A generated feature the user changed in review: its values are the user's, no longer only what the facts say",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "location",
+          "confidence"
+        ],
+        "title": "Feature"
+      },
+      "FeatureFinish": {
+        "properties": {
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "parameter": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Ra",
+                  "Rz",
+                  "N_grade",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "um"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "'um' for Ra/Rz values; null for N"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "text_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "um",
+                  "uin"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Unit",
+            "description": "Unit of the number in `text`"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FeatureFinish",
+        "description": "A surface-finish requirement. `value` is in µm for Ra/Rz (an N grade has no unit);\n`text` is the drawing's own text, in `text_unit`."
+      },
       "FeatureItem": {
         "properties": {
           "id": {
@@ -3728,6 +4563,526 @@
         ],
         "title": "FeatureItem",
         "type": "object"
+      },
+      "FeatureLocation": {
+        "properties": {
+          "face": {
+            "type": "string",
+            "enum": [
+              "top",
+              "bottom",
+              "front",
+              "back",
+              "left",
+              "right",
+              "unknown"
+            ],
+            "title": "Face",
+            "description": "Never guessed: 'unknown' when the drawing does not show it"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Note",
+            "default": ""
+          },
+          "face_acknowledged": {
+            "type": "boolean",
+            "title": "Face Acknowledged",
+            "description": "The user accepts 'unknown'; the confirm gate then lets it pass",
+            "default": false
+          },
+          "axial_position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AxialPosition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Turned (rotational) features: required instead of a face to confirm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "face"
+        ],
+        "title": "FeatureLocation"
+      },
+      "FeatureParams": {
+        "properties": {
+          "diameter": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter"
+          },
+          "depth": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth"
+          },
+          "length": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size",
+            "description": "Chamfer leg length"
+          },
+          "angle": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 180.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angle",
+            "description": "Chamfer angle"
+          },
+          "through": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open",
+            "description": "Slot open at one or both ends"
+          },
+          "max_diameter": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Diameter"
+          },
+          "corner_radius": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corner Radius"
+          },
+          "min_concave_radius": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Concave Radius"
+          },
+          "hole_diameter": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hole Diameter",
+            "description": "Counterbored hole: through-hole"
+          },
+          "cbore_diameter": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cbore Diameter"
+          },
+          "cbore_depth": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cbore Depth"
+          },
+          "csk_diameter": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csk Diameter"
+          },
+          "csk_angle": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 180.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csk Angle"
+          },
+          "thread_designation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Designation",
+            "description": "e.g. M8x1.25"
+          },
+          "thread_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Class",
+            "description": "e.g. 6H, 6g"
+          },
+          "it_grade": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 18.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "It Grade",
+            "description": "ISO IT grade, e.g. 7 for H7"
+          },
+          "ra": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ra",
+            "description": "Surface roughness Ra, micrometres"
+          },
+          "floor_ra": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Ra"
+          },
+          "flatness": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flatness"
+          },
+          "position_tol": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Tol"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FeatureParams",
+        "description": "The tooling `feature_types` attributes. Which are required depends on the type\n(REQUIRED_PARAMS); missing ones are reported by the confirm gate, not rejected here."
+      },
+      "FeatureTolerance": {
+        "properties": {
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref",
+            "description": "The tolerance fact (null: entered by the user)"
+          },
+          "tol_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plus_minus",
+                  "limits",
+                  "fit",
+                  "general"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tol Type"
+          },
+          "fit_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Code",
+            "description": "e.g. H7, h6"
+          },
+          "upper_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper Mm",
+            "description": "plus_minus: signed deviation; limits: upper size (mm)"
+          },
+          "lower_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower Mm",
+            "description": "plus_minus: signed deviation; limits: lower size (mm)"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "As on the drawing"
+          },
+          "text_unit": {
+            "type": "string",
+            "enum": [
+              "mm",
+              "inch"
+            ],
+            "title": "Text Unit",
+            "description": "Unit of the numbers in `text`"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text_unit"
+        ],
+        "title": "FeatureTolerance",
+        "description": "A tolerance of the feature. Numbers are always mm; `text` is the drawing's own\ntext, whose numbers are in `text_unit` (an inch drawing keeps its inch text)."
+      },
+      "GateIssue": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "MATERIAL_MISSING",
+              "BOUNDING_BOX_MISSING",
+              "NO_FEATURES",
+              "PARAM_MISSING",
+              "FACE_UNKNOWN",
+              "AXIAL_POSITION_MISSING",
+              "STOCK_MISSING",
+              "STOCK_MATERIAL_MISMATCH",
+              "STOCK_TOO_SMALL"
+            ],
+            "title": "Code"
+          },
+          "feature_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feature Id",
+            "description": "Set for per-feature issues"
+          },
+          "feature_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feature Type"
+          },
+          "param": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Param",
+            "description": "PARAM_MISSING: the missing param"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "GateIssue"
       },
       "GdtItem": {
         "properties": {
@@ -3890,6 +5245,38 @@
         ],
         "title": "GdtItem",
         "type": "object"
+      },
+      "GenerateRequest": {
+        "properties": {
+          "stock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User-entered stock (source 'user'); otherwise one is suggested"
+          },
+          "allowance_per_side_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance Per Side Mm",
+            "description": "For the suggestion; default from config"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GenerateRequest"
       },
       "HealthResponse": {
         "properties": {
@@ -5750,6 +7137,626 @@
         "title": "P1Check",
         "type": "object"
       },
+      "PartFeatures": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/PartMaterial"
+          },
+          "bounding_box": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoundingBox"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "unassigned_facts": {
+            "items": {
+              "type": "string",
+              "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+            },
+            "type": "array",
+            "title": "Unassigned Facts",
+            "description": "Verified facts not used anywhere above"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PartFeatures",
+        "description": "part_models.features_json"
+      },
+      "PartMaterial": {
+        "properties": {
+          "material_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_]{2,40}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Code",
+            "description": "Tooling materials code; null until resolved or chosen"
+          },
+          "raw_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text",
+            "description": "As on the drawing"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string",
+              "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+            },
+            "type": "array",
+            "title": "Source Refs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PartMaterial"
+      },
+      "PartModelConfirmRequest": {
+        "properties": {
+          "expected_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision",
+            "description": "If given, confirm only if the draft is still at this revision"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PartModelConfirmRequest"
+      },
+      "PartModelGenerated": {
+        "properties": {
+          "part_model_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Part Model Id"
+          },
+          "drawing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drawing Id"
+          },
+          "verification_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Verification Id"
+          },
+          "verification_version": {
+            "type": "integer",
+            "title": "Verification Version",
+            "description": "The confirmed verification snapshot used"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "blocked_missing_fields",
+              "confirmed"
+            ],
+            "title": "Status"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "features_json": {
+            "$ref": "#/components/schemas/PartFeatures"
+          },
+          "stock_json": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing_fields": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "type": "array",
+            "title": "Missing Fields",
+            "description": "What stops confirming; empty when it can be confirmed"
+          },
+          "can_confirm": {
+            "type": "boolean",
+            "title": "Can Confirm"
+          },
+          "rejected_features": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedFeature"
+            },
+            "type": "array",
+            "title": "Rejected Features",
+            "description": "Features Gemini proposed that were not stored, with the reasons; the user can add them by hand"
+          },
+          "generation_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Generation Notes",
+            "description": "What generation could not fill in"
+          },
+          "generated_by": {
+            "type": "string",
+            "title": "Generated By"
+          },
+          "generation_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "stock_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StockSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when no stock was given with the request"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part_model_id",
+          "drawing_id",
+          "verification_id",
+          "verification_version",
+          "version",
+          "status",
+          "revision",
+          "features_json",
+          "missing_fields",
+          "can_confirm",
+          "rejected_features",
+          "generation_notes",
+          "generated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PartModelGenerated"
+      },
+      "PartModelOut": {
+        "properties": {
+          "part_model_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Part Model Id"
+          },
+          "drawing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drawing Id"
+          },
+          "verification_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Verification Id"
+          },
+          "verification_version": {
+            "type": "integer",
+            "title": "Verification Version",
+            "description": "The confirmed verification snapshot used"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "blocked_missing_fields",
+              "confirmed"
+            ],
+            "title": "Status"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "features_json": {
+            "$ref": "#/components/schemas/PartFeatures"
+          },
+          "stock_json": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing_fields": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "type": "array",
+            "title": "Missing Fields",
+            "description": "What stops confirming; empty when it can be confirmed"
+          },
+          "can_confirm": {
+            "type": "boolean",
+            "title": "Can Confirm"
+          },
+          "rejected_features": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedFeature"
+            },
+            "type": "array",
+            "title": "Rejected Features",
+            "description": "Features Gemini proposed that were not stored, with the reasons; the user can add them by hand"
+          },
+          "generation_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Generation Notes",
+            "description": "What generation could not fill in"
+          },
+          "generated_by": {
+            "type": "string",
+            "title": "Generated By"
+          },
+          "generation_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part_model_id",
+          "drawing_id",
+          "verification_id",
+          "verification_version",
+          "version",
+          "status",
+          "revision",
+          "features_json",
+          "missing_fields",
+          "can_confirm",
+          "rejected_features",
+          "generation_notes",
+          "generated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PartModelOut"
+      },
+      "PartModelPatchRequest": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "title": "Expected Revision"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/PatchOperation"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Operations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_revision",
+          "operations"
+        ],
+        "title": "PartModelPatchRequest",
+        "description": "RFC 6902 operations on the draft, as in Module 2. Paths start with /material,\n/bounding_box, /features or /stock; the result must still be a valid part model."
+      },
+      "PartModelWithSuggestion": {
+        "properties": {
+          "part_model_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Part Model Id"
+          },
+          "drawing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drawing Id"
+          },
+          "verification_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Verification Id"
+          },
+          "verification_version": {
+            "type": "integer",
+            "title": "Verification Version",
+            "description": "The confirmed verification snapshot used"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "blocked_missing_fields",
+              "confirmed"
+            ],
+            "title": "Status"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "features_json": {
+            "$ref": "#/components/schemas/PartFeatures"
+          },
+          "stock_json": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing_fields": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "type": "array",
+            "title": "Missing Fields",
+            "description": "What stops confirming; empty when it can be confirmed"
+          },
+          "can_confirm": {
+            "type": "boolean",
+            "title": "Can Confirm"
+          },
+          "rejected_features": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedFeature"
+            },
+            "type": "array",
+            "title": "Rejected Features",
+            "description": "Features Gemini proposed that were not stored, with the reasons; the user can add them by hand"
+          },
+          "generation_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Generation Notes",
+            "description": "What generation could not fill in"
+          },
+          "generated_by": {
+            "type": "string",
+            "title": "Generated By"
+          },
+          "generation_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "stock_suggestion": {
+            "$ref": "#/components/schemas/StockSuggestion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part_model_id",
+          "drawing_id",
+          "verification_id",
+          "verification_version",
+          "version",
+          "status",
+          "revision",
+          "features_json",
+          "missing_fields",
+          "can_confirm",
+          "rejected_features",
+          "generation_notes",
+          "generated_by",
+          "created_at",
+          "updated_at",
+          "stock_suggestion"
+        ],
+        "title": "PartModelWithSuggestion"
+      },
       "PatchOperation": {
         "properties": {
           "op": {
@@ -5800,6 +7807,29 @@
           "operations"
         ],
         "title": "PatchRequest"
+      },
+      "RejectedFeature": {
+        "properties": {
+          "feature": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Feature"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature",
+          "reasons"
+        ],
+        "title": "RejectedFeature",
+        "description": "A feature from generation that was not stored (e.g. a source_ref that does not\nexist in the verified data)."
       },
       "ReviewCheck": {
         "properties": {
@@ -6245,6 +8275,217 @@
           "qty"
         ],
         "title": "StarterKitTool"
+      },
+      "Stock": {
+        "properties": {
+          "shape": {
+            "type": "string",
+            "enum": [
+              "block",
+              "plate",
+              "round_bar"
+            ],
+            "title": "Shape"
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockDimensions"
+              },
+              {
+                "$ref": "#/components/schemas/BarDimensions"
+              }
+            ],
+            "title": "Dimensions"
+          },
+          "material_code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{2,40}$",
+            "title": "Material Code"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "user",
+              "suggested"
+            ],
+            "title": "Source"
+          },
+          "allowance_per_side_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance Per Side Mm",
+            "description": "Set when suggested"
+          },
+          "catalog_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog Id",
+            "description": "The stock_catalog row it was suggested from"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shape",
+          "dimensions",
+          "material_code",
+          "source"
+        ],
+        "title": "Stock",
+        "description": "part_models.stock_json"
+      },
+      "StockCatalogItemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "block",
+              "plate",
+              "round_bar"
+            ],
+            "title": "Shape"
+          },
+          "material_code": {
+            "type": "string",
+            "title": "Material Code"
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockDimensions"
+              },
+              {
+                "$ref": "#/components/schemas/BarDimensions"
+              }
+            ],
+            "title": "Dimensions"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shape",
+          "material_code",
+          "dimensions",
+          "available"
+        ],
+        "title": "StockCatalogItemOut"
+      },
+      "StockSuggestion": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "suggested",
+              "no_stock_fits",
+              "not_available",
+              "missing_input"
+            ],
+            "title": "Status",
+            "description": "no_stock_fits: no stock of the material, or every size is too small. not_available: only sizes marked not available would fit. missing_input: the part's material or bounding box is not set yet."
+          },
+          "stock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when status is 'suggested'"
+          },
+          "required_dimensions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockDimensions"
+              },
+              {
+                "$ref": "#/components/schemas/BarDimensions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Dimensions",
+            "description": "Size needed: bounding box + allowance on every side"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why nothing was suggested; the user then enters stock by hand"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StockSuggestion"
+      },
+      "StockSuggestionRequest": {
+        "properties": {
+          "allowance_per_side_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance Per Side Mm",
+            "description": "Default: STOCK_ALLOWANCE_PER_SIDE_MM"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision",
+            "description": "If given, act only if the draft is still at this revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "StockSuggestionRequest"
       },
       "SurfaceFinishItem": {
         "properties": {

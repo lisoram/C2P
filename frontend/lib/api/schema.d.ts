@@ -588,6 +588,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/part-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest part model version with its confirm-gate issues */
+        get: operations["get_part_model_api_v1_drawings__drawing_id__part_model_get"];
+        put?: never;
+        /** Generate a new part model version from the confirmed verification */
+        post: operations["generate_part_model_api_v1_drawings__drawing_id__part_model_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit the draft with JSON Patch operations */
+        patch: operations["patch_part_model_api_v1_drawings__drawing_id__part_model_patch"];
+        trace?: never;
+    };
+    "/api/v1/drawings/{drawing_id}/part-model/stock-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest stock from the catalogue; a suggestion found becomes the stock */
+        post: operations["suggest_part_model_stock_api_v1_drawings__drawing_id__part_model_stock_suggestion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drawings/{drawing_id}/part-model/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the part model (409 lists every unmet condition) */
+        post: operations["confirm_part_model_api_v1_drawings__drawing_id__part_model_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stock catalogue (sizes in mm) */
+        get: operations["list_stock_api_v1_stock_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -645,6 +715,48 @@ export interface components {
              */
             updated_at: string | null;
         };
+        /**
+         * AxialPosition
+         * @description Where a turned feature is along the part: distance from a named end (as drawn)
+         *     to the start of the feature.
+         */
+        AxialPosition: {
+            /**
+             * From End
+             * @enum {string}
+             */
+            from_end: "left" | "right";
+            /** Distance Mm */
+            distance_mm: number;
+        };
+        /** BarDimensions */
+        BarDimensions: {
+            /** Diameter */
+            diameter: number;
+            /** Length */
+            length: number;
+            /**
+             * Unit
+             * @default mm
+             * @constant
+             */
+            unit: "mm";
+        };
+        /** BlockDimensions */
+        BlockDimensions: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Z */
+            z: number;
+            /**
+             * Unit
+             * @default mm
+             * @constant
+             */
+            unit: "mm";
+        };
         /** Body_upload_drawing_api_v1_drawings_post */
         Body_upload_drawing_api_v1_drawings_post: {
             /** File */
@@ -680,6 +792,26 @@ export interface components {
             instruction: string;
             /** Revision */
             revision: number;
+        };
+        /**
+         * BoundingBox
+         * @description Finished part size. A round part: x = y = diameter, z = length.
+         */
+        BoundingBox: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Z */
+            z: number;
+            /**
+             * Unit
+             * @default mm
+             * @constant
+             */
+            unit: "mm";
+            /** Source Refs */
+            source_refs?: string[];
         };
         /** BulkItem */
         BulkItem: {
@@ -904,6 +1036,76 @@ export interface components {
             unclassified: components["schemas"]["UnclassifiedItem"][];
             p1_check: components["schemas"]["P1Check"];
         };
+        /** Feature */
+        Feature: {
+            /** Id */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "HOLE" | "THREADED_HOLE" | "COUNTERBORED_HOLE" | "COUNTERSUNK_HOLE" | "CHAMFER_EDGE" | "PLANAR_FACE" | "POCKET" | "SLOT" | "STEP_SHOULDER" | "PROFILE_2D" | "SURFACE_3D" | "TURNED_FACE" | "OD_CYLINDER" | "OD_PROFILE" | "ID_BORE" | "AXIAL_HOLE" | "GROOVE_OD" | "GROOVE_ID" | "THREAD_OD" | "THREAD_ID" | "PART_OFF";
+            params?: components["schemas"]["FeatureParams"];
+            /**
+             * Tolerances
+             * @description Built from the tolerance facts the feature references
+             */
+            tolerances?: components["schemas"]["FeatureTolerance"][];
+            /**
+             * Surface Finishes
+             * @description Built from the surface-finish facts it references
+             */
+            surface_finishes?: components["schemas"]["FeatureFinish"][];
+            location: components["schemas"]["FeatureLocation"];
+            /**
+             * Source Refs
+             * @description Verified facts this feature is built from
+             */
+            source_refs?: string[];
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "high" | "medium" | "low";
+            /**
+             * Origin
+             * @description 'user': added by hand in review; it may have no source_refs
+             * @default generated
+             * @enum {string}
+             */
+            origin: "generated" | "user";
+            /**
+             * User Edited
+             * @description A generated feature the user changed in review: its values are the user's, no longer only what the facts say
+             * @default false
+             */
+            user_edited: boolean;
+        };
+        /**
+         * FeatureFinish
+         * @description A surface-finish requirement. `value` is in µm for Ra/Rz (an N grade has no unit);
+         *     `text` is the drawing's own text, in `text_unit`.
+         */
+        FeatureFinish: {
+            /** Source Ref */
+            source_ref?: string | null;
+            /** Parameter */
+            parameter?: ("Ra" | "Rz" | "N_grade" | "other") | null;
+            /** Value */
+            value?: number | null;
+            /**
+             * Unit
+             * @description 'um' for Ra/Rz values; null for N
+             */
+            unit?: "um" | null;
+            /** Text */
+            text?: string | null;
+            /**
+             * Text Unit
+             * @description Unit of the number in `text`
+             */
+            text_unit?: ("um" | "uin") | null;
+        };
         /** FeatureItem */
         FeatureItem: {
             /** Id */
@@ -922,6 +1124,167 @@ export interface components {
              * @enum {string}
              */
             source: "title_block" | "notes_area" | "drawing_area";
+        };
+        /** FeatureLocation */
+        FeatureLocation: {
+            /**
+             * Face
+             * @description Never guessed: 'unknown' when the drawing does not show it
+             * @enum {string}
+             */
+            face: "top" | "bottom" | "front" | "back" | "left" | "right" | "unknown";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Face Acknowledged
+             * @description The user accepts 'unknown'; the confirm gate then lets it pass
+             * @default false
+             */
+            face_acknowledged: boolean;
+            /** @description Turned (rotational) features: required instead of a face to confirm */
+            axial_position?: components["schemas"]["AxialPosition"] | null;
+        };
+        /**
+         * FeatureParams
+         * @description The tooling `feature_types` attributes. Which are required depends on the type
+         *     (REQUIRED_PARAMS); missing ones are reported by the confirm gate, not rejected here.
+         */
+        FeatureParams: {
+            /** Diameter */
+            diameter?: number | null;
+            /** Depth */
+            depth?: number | null;
+            /** Length */
+            length?: number | null;
+            /** Width */
+            width?: number | null;
+            /**
+             * Size
+             * @description Chamfer leg length
+             */
+            size?: number | null;
+            /**
+             * Angle
+             * @description Chamfer angle
+             */
+            angle?: number | null;
+            /** Through */
+            through?: boolean | null;
+            /**
+             * Open
+             * @description Slot open at one or both ends
+             */
+            open?: boolean | null;
+            /** Max Diameter */
+            max_diameter?: number | null;
+            /** Corner Radius */
+            corner_radius?: number | null;
+            /** Min Concave Radius */
+            min_concave_radius?: number | null;
+            /**
+             * Hole Diameter
+             * @description Counterbored hole: through-hole
+             */
+            hole_diameter?: number | null;
+            /** Cbore Diameter */
+            cbore_diameter?: number | null;
+            /** Cbore Depth */
+            cbore_depth?: number | null;
+            /** Csk Diameter */
+            csk_diameter?: number | null;
+            /** Csk Angle */
+            csk_angle?: number | null;
+            /**
+             * Thread Designation
+             * @description e.g. M8x1.25
+             */
+            thread_designation?: string | null;
+            /**
+             * Thread Class
+             * @description e.g. 6H, 6g
+             */
+            thread_class?: string | null;
+            /**
+             * It Grade
+             * @description ISO IT grade, e.g. 7 for H7
+             */
+            it_grade?: number | null;
+            /**
+             * Ra
+             * @description Surface roughness Ra, micrometres
+             */
+            ra?: number | null;
+            /** Floor Ra */
+            floor_ra?: number | null;
+            /** Flatness */
+            flatness?: number | null;
+            /** Position Tol */
+            position_tol?: number | null;
+        };
+        /**
+         * FeatureTolerance
+         * @description A tolerance of the feature. Numbers are always mm; `text` is the drawing's own
+         *     text, whose numbers are in `text_unit` (an inch drawing keeps its inch text).
+         */
+        FeatureTolerance: {
+            /**
+             * Source Ref
+             * @description The tolerance fact (null: entered by the user)
+             */
+            source_ref?: string | null;
+            /** Tol Type */
+            tol_type?: ("plus_minus" | "limits" | "fit" | "general") | null;
+            /**
+             * Fit Code
+             * @description e.g. H7, h6
+             */
+            fit_code?: string | null;
+            /**
+             * Upper Mm
+             * @description plus_minus: signed deviation; limits: upper size (mm)
+             */
+            upper_mm?: number | null;
+            /**
+             * Lower Mm
+             * @description plus_minus: signed deviation; limits: lower size (mm)
+             */
+            lower_mm?: number | null;
+            /**
+             * Text
+             * @description As on the drawing
+             */
+            text?: string | null;
+            /**
+             * Text Unit
+             * @description Unit of the numbers in `text`
+             * @enum {string}
+             */
+            text_unit: "mm" | "inch";
+        };
+        /** GateIssue */
+        GateIssue: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "MATERIAL_MISSING" | "BOUNDING_BOX_MISSING" | "NO_FEATURES" | "PARAM_MISSING" | "FACE_UNKNOWN" | "AXIAL_POSITION_MISSING" | "STOCK_MISSING" | "STOCK_MATERIAL_MISMATCH" | "STOCK_TOO_SMALL";
+            /**
+             * Feature Id
+             * @description Set for per-feature issues
+             */
+            feature_id?: string | null;
+            /** Feature Type */
+            feature_type?: string | null;
+            /**
+             * Param
+             * @description PARAM_MISSING: the missing param
+             */
+            param?: string | null;
+            /** Message */
+            message: string;
         };
         /** GdtItem */
         GdtItem: {
@@ -980,6 +1343,16 @@ export interface components {
              * @default null
              */
             box_2d: number[] | null;
+        };
+        /** GenerateRequest */
+        GenerateRequest: {
+            /** @description User-entered stock (source 'user'); otherwise one is suggested */
+            stock?: components["schemas"]["Stock"] | null;
+            /**
+             * Allowance Per Side Mm
+             * @description For the suggestion; default from config
+             */
+            allowance_per_side_mm?: number | null;
         };
         /** HealthResponse */
         HealthResponse: {
@@ -1552,6 +1925,255 @@ export interface components {
             threads: "found" | "not_present" | "unreadable";
         };
         /**
+         * PartFeatures
+         * @description part_models.features_json
+         */
+        PartFeatures: {
+            material?: components["schemas"]["PartMaterial"];
+            bounding_box?: components["schemas"]["BoundingBox"] | null;
+            /** Features */
+            features?: components["schemas"]["Feature"][];
+            /**
+             * Unassigned Facts
+             * @description Verified facts not used anywhere above
+             */
+            unassigned_facts?: string[];
+        };
+        /** PartMaterial */
+        PartMaterial: {
+            /**
+             * Material Code
+             * @description Tooling materials code; null until resolved or chosen
+             */
+            material_code?: string | null;
+            /**
+             * Raw Text
+             * @description As on the drawing
+             */
+            raw_text?: string | null;
+            /** Source Refs */
+            source_refs?: string[];
+        };
+        /** PartModelConfirmRequest */
+        PartModelConfirmRequest: {
+            /**
+             * Expected Revision
+             * @description If given, confirm only if the draft is still at this revision
+             */
+            expected_revision?: number | null;
+            /** Confirmed By */
+            confirmed_by?: string | null;
+        };
+        /** PartModelGenerated */
+        PartModelGenerated: {
+            /**
+             * Part Model Id
+             * Format: uuid
+             */
+            part_model_id: string;
+            /**
+             * Drawing Id
+             * Format: uuid
+             */
+            drawing_id: string;
+            /**
+             * Verification Id
+             * Format: uuid
+             */
+            verification_id: string;
+            /**
+             * Verification Version
+             * @description The confirmed verification snapshot used
+             */
+            verification_version: number;
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "blocked_missing_fields" | "confirmed";
+            /** Revision */
+            revision: number;
+            features_json: components["schemas"]["PartFeatures"];
+            stock_json?: components["schemas"]["Stock"] | null;
+            /**
+             * Missing Fields
+             * @description What stops confirming; empty when it can be confirmed
+             */
+            missing_fields: components["schemas"]["GateIssue"][];
+            /** Can Confirm */
+            can_confirm: boolean;
+            /**
+             * Rejected Features
+             * @description Features Gemini proposed that were not stored, with the reasons; the user can add them by hand
+             */
+            rejected_features: components["schemas"]["RejectedFeature"][];
+            /**
+             * Generation Notes
+             * @description What generation could not fill in
+             */
+            generation_notes: string[];
+            /** Generated By */
+            generated_by: string;
+            /** Generation Model */
+            generation_model?: string | null;
+            /** Prompt Version */
+            prompt_version?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /** Confirmed At */
+            confirmed_at?: string | null;
+            /** Confirmed By */
+            confirmed_by?: string | null;
+            /** @description Set when no stock was given with the request */
+            stock_suggestion?: components["schemas"]["StockSuggestion"] | null;
+        };
+        /** PartModelOut */
+        PartModelOut: {
+            /**
+             * Part Model Id
+             * Format: uuid
+             */
+            part_model_id: string;
+            /**
+             * Drawing Id
+             * Format: uuid
+             */
+            drawing_id: string;
+            /**
+             * Verification Id
+             * Format: uuid
+             */
+            verification_id: string;
+            /**
+             * Verification Version
+             * @description The confirmed verification snapshot used
+             */
+            verification_version: number;
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "blocked_missing_fields" | "confirmed";
+            /** Revision */
+            revision: number;
+            features_json: components["schemas"]["PartFeatures"];
+            stock_json?: components["schemas"]["Stock"] | null;
+            /**
+             * Missing Fields
+             * @description What stops confirming; empty when it can be confirmed
+             */
+            missing_fields: components["schemas"]["GateIssue"][];
+            /** Can Confirm */
+            can_confirm: boolean;
+            /**
+             * Rejected Features
+             * @description Features Gemini proposed that were not stored, with the reasons; the user can add them by hand
+             */
+            rejected_features: components["schemas"]["RejectedFeature"][];
+            /**
+             * Generation Notes
+             * @description What generation could not fill in
+             */
+            generation_notes: string[];
+            /** Generated By */
+            generated_by: string;
+            /** Generation Model */
+            generation_model?: string | null;
+            /** Prompt Version */
+            prompt_version?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /** Confirmed At */
+            confirmed_at?: string | null;
+            /** Confirmed By */
+            confirmed_by?: string | null;
+        };
+        /**
+         * PartModelPatchRequest
+         * @description RFC 6902 operations on the draft, as in Module 2. Paths start with /material,
+         *     /bounding_box, /features or /stock; the result must still be a valid part model.
+         */
+        PartModelPatchRequest: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operations */
+            operations: components["schemas"]["PatchOperation"][];
+        };
+        /** PartModelWithSuggestion */
+        PartModelWithSuggestion: {
+            /**
+             * Part Model Id
+             * Format: uuid
+             */
+            part_model_id: string;
+            /**
+             * Drawing Id
+             * Format: uuid
+             */
+            drawing_id: string;
+            /**
+             * Verification Id
+             * Format: uuid
+             */
+            verification_id: string;
+            /**
+             * Verification Version
+             * @description The confirmed verification snapshot used
+             */
+            verification_version: number;
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "blocked_missing_fields" | "confirmed";
+            /** Revision */
+            revision: number;
+            features_json: components["schemas"]["PartFeatures"];
+            stock_json?: components["schemas"]["Stock"] | null;
+            /**
+             * Missing Fields
+             * @description What stops confirming; empty when it can be confirmed
+             */
+            missing_fields: components["schemas"]["GateIssue"][];
+            /** Can Confirm */
+            can_confirm: boolean;
+            /**
+             * Rejected Features
+             * @description Features Gemini proposed that were not stored, with the reasons; the user can add them by hand
+             */
+            rejected_features: components["schemas"]["RejectedFeature"][];
+            /**
+             * Generation Notes
+             * @description What generation could not fill in
+             */
+            generation_notes: string[];
+            /** Generated By */
+            generated_by: string;
+            /** Generation Model */
+            generation_model?: string | null;
+            /** Prompt Version */
+            prompt_version?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /** Confirmed At */
+            confirmed_at?: string | null;
+            /** Confirmed By */
+            confirmed_by?: string | null;
+            stock_suggestion: components["schemas"]["StockSuggestion"];
+        };
+        /**
          * PatchOperation
          * @description One RFC 6902 operation. move / copy / test are not supported.
          */
@@ -1578,6 +2200,19 @@ export interface components {
             expected_revision: number;
             /** Operations */
             operations: components["schemas"]["PatchOperation"][];
+        };
+        /**
+         * RejectedFeature
+         * @description A feature from generation that was not stored (e.g. a source_ref that does not
+         *     exist in the verified data).
+         */
+        RejectedFeature: {
+            /** Feature */
+            feature: {
+                [key: string]: unknown;
+            };
+            /** Reasons */
+            reasons: string[];
         };
         /**
          * ReviewCheck
@@ -1745,6 +2380,89 @@ export interface components {
             category: string;
             /** Qty */
             qty: number;
+        };
+        /**
+         * Stock
+         * @description part_models.stock_json
+         */
+        Stock: {
+            /**
+             * Shape
+             * @enum {string}
+             */
+            shape: "block" | "plate" | "round_bar";
+            /** Dimensions */
+            dimensions: components["schemas"]["BlockDimensions"] | components["schemas"]["BarDimensions"];
+            /** Material Code */
+            material_code: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "suggested";
+            /**
+             * Allowance Per Side Mm
+             * @description Set when suggested
+             */
+            allowance_per_side_mm?: number | null;
+            /**
+             * Catalog Id
+             * @description The stock_catalog row it was suggested from
+             */
+            catalog_id?: string | null;
+        };
+        /** StockCatalogItemOut */
+        StockCatalogItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Shape
+             * @enum {string}
+             */
+            shape: "block" | "plate" | "round_bar";
+            /** Material Code */
+            material_code: string;
+            /** Dimensions */
+            dimensions: components["schemas"]["BlockDimensions"] | components["schemas"]["BarDimensions"];
+            /** Available */
+            available: boolean;
+        };
+        /** StockSuggestion */
+        StockSuggestion: {
+            /**
+             * Status
+             * @description no_stock_fits: no stock of the material, or every size is too small. not_available: only sizes marked not available would fit. missing_input: the part's material or bounding box is not set yet.
+             * @enum {string}
+             */
+            status: "suggested" | "no_stock_fits" | "not_available" | "missing_input";
+            /** @description Set when status is 'suggested' */
+            stock?: components["schemas"]["Stock"] | null;
+            /**
+             * Required Dimensions
+             * @description Size needed: bounding box + allowance on every side
+             */
+            required_dimensions?: components["schemas"]["BlockDimensions"] | components["schemas"]["BarDimensions"] | null;
+            /**
+             * Reason
+             * @description Why nothing was suggested; the user then enters stock by hand
+             */
+            reason?: string | null;
+        };
+        /** StockSuggestionRequest */
+        StockSuggestionRequest: {
+            /**
+             * Allowance Per Side Mm
+             * @description Default: STOCK_ALLOWANCE_PER_SIDE_MM
+             */
+            allowance_per_side_mm?: number | null;
+            /**
+             * Expected Revision
+             * @description If given, act only if the draft is still at this revision
+             */
+            expected_revision?: number | null;
         };
         /** SurfaceFinishItem */
         SurfaceFinishItem: {
@@ -4242,6 +4960,354 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_part_model_api_v1_drawings__drawing_id__part_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartModelOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    generate_part_model_api_v1_drawings__drawing_id__part_model_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GenerateRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartModelGenerated"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_part_model_api_v1_drawings__drawing_id__part_model_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartModelPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartModelOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    suggest_part_model_stock_api_v1_drawings__drawing_id__part_model_stock_suggestion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StockSuggestionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartModelWithSuggestion"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_part_model_api_v1_drawings__drawing_id__part_model_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PartModelConfirmRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartModelOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_stock_api_v1_stock_get: {
+        parameters: {
+            query?: {
+                /** @description Tooling material code */
+                material_code?: string | null;
+                shape?: ("block" | "plate" | "round_bar") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCatalogItemOut"][];
                 };
             };
             /** @description Unprocessable Content */

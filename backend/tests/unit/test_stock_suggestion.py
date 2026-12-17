@@ -293,3 +293,22 @@ def feat(i, type_):
 )
 def test_is_round_part(types, expected):
     assert is_round_part([feat(i, t) for i, t in enumerate(types, 1)]) is expected
+
+
+# ── round part: which axis is the length (found in the live model comparison) ──
+@pytest.mark.parametrize(
+    "part",
+    [(30, 30, 90), (90, 30, 30), (30, 90, 30)],  # the two equal sides are the diameter
+)
+def test_round_part_axis_does_not_depend_on_which_side_gemini_called_z(part):
+    s = suggest(box(*part), round_part=True)
+    assert dims(s) == {"diameter": 40, "length": 150}
+    assert s.required_dimensions.model_dump(exclude={"unit"}) == {"diameter": 36, "length": 96}
+
+
+def test_round_part_axes():
+    from app.services.part_model.stock import round_axes
+
+    assert round_axes(box(216.916, 89.5096, 89.5096)) == (89.5096, 216.916)  # the locknut
+    assert round_axes(box(89.5096, 89.5096, 216.916)) == (89.5096, 216.916)
+    assert round_axes(box(18, 33, 50)) == (33, 50)  # none equal: larger of x / y, length z

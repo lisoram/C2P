@@ -849,3 +849,35 @@ async def test_empty_answer_is_a_model_error(monkeypatch, gemini_calls):
     plan["strong"] = ""
     with pytest.raises(ModelError, match="empty response"):
         await structure_features(VERIFIED, [], ALIASES)
+
+
+# ── axial position (Part B 2) ───────────────────────────────────────────────
+TURNED = {
+    "type": "OD_CYLINDER",
+    "params": {"diameter": 10, "length": 25},
+    "face": "unknown",
+    "source_refs": ["dimensions[0]", "dimensions[1]", "dimensions[2]"],
+    "confidence": "high",
+}
+
+
+@pytest.mark.parametrize(
+    "axial, kept",
+    [
+        ({"from_end": "left", "distance_mm": 60}, True),  # 60 is dimensions[2]
+        ({"from_end": "right", "distance_mm": 0}, True),  # starts at that end
+        ({"from_end": "left", "distance_mm": 42}, False),  # invented
+        ({"from_end": "middle", "distance_mm": 0}, False),
+        (None, True),
+    ],
+)
+def test_axial_position_is_traced_like_any_number(axial, kept):
+    result = check({"features": [TURNED | {"axial_position": axial}]})
+    assert (len(result.part.features) == 1) is kept
+    if kept:
+        got = result.part.features[0].location.axial_position
+        assert (got.model_dump() if got else None) == axial
+    elif axial["from_end"] == "left":
+        assert result.rejected_features[0].reasons == [
+            "axial_position.distance_mm: 42 not in its source facts"
+        ]
