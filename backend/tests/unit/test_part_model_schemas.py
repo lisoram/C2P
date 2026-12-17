@@ -33,8 +33,25 @@ SPEC_EXAMPLE = {
             "id": "F1",
             "type": "HOLE",
             "params": {"diameter": 10, "depth": 25, "through": False, "it_grade": 7, "ra": 1.6},
-            "tolerance": "H7",
-            "surface_finish": "Ra 1.6",
+            "tolerances": [
+                {
+                    "source_ref": "tolerances[0]",
+                    "tol_type": "fit",
+                    "fit_code": "H7",
+                    "text": "H7",
+                    "text_unit": "mm",
+                }
+            ],
+            "surface_finishes": [
+                {
+                    "source_ref": "surface_finish[0]",
+                    "parameter": "Ra",
+                    "value": 1.6,
+                    "unit": "um",
+                    "text": "Ra 1.6",
+                    "text_unit": "um",
+                }
+            ],
             "location": {"face": "top", "note": "20 mm from left edge"},
             "source_refs": ["dimensions[0]", "dimensions[1]", "tolerances[0]", "surface_finish[0]"],
             "confidence": "high",
@@ -43,8 +60,6 @@ SPEC_EXAMPLE = {
             "id": "F2",
             "type": "THREADED_HOLE",
             "params": {"thread_designation": "M8x1.25", "depth": 15, "through": False},
-            "tolerance": None,
-            "surface_finish": None,
             "location": {"face": "front", "note": ""},
             "source_refs": ["threads[0]"],
             "confidence": "medium",
@@ -401,3 +416,68 @@ def test_confirmed_by(name, ok):
     else:
         with pytest.raises(ValidationError, match="confirmed_by"):
             PartModelConfirmRequest.model_validate({"confirmed_by": name})
+
+
+# ── tolerances and finishes (Part A: no number with an unclear unit) ────────
+def test_tolerance_numbers_are_mm_and_the_text_says_its_unit():
+    f = Feature.model_validate(
+        feature(
+            tolerances=[
+                {
+                    "source_ref": "tolerances[0]",
+                    "tol_type": "limits",
+                    "upper_mm": 89.535,
+                    "lower_mm": 89.51,
+                    "text": "3.524-3.525",
+                    "text_unit": "inch",
+                }
+            ]
+        )
+    )
+    assert f.tolerances[0].upper_mm == 89.535 and f.tolerances[0].text_unit == "inch"
+
+
+@pytest.mark.parametrize(
+    "tol",
+    [
+        {"text": "H7"},  # text_unit missing
+        {"text": "H7", "text_unit": "cm"},
+        {"text_unit": "mm", "tol_type": "loose"},
+        {"text_unit": "mm", "upper": 0.1},  # only *_mm fields exist
+        {"text_unit": "mm", "source_ref": "dimensions"},
+    ],
+)
+def test_bad_tolerances(tol):
+    with pytest.raises(ValidationError, match="tolerances"):
+        Feature.model_validate(feature(tolerances=[tol]))
+
+
+def test_user_entered_tolerance_has_no_source_ref():
+    f = Feature.model_validate(
+        feature(
+            origin="user",
+            source_refs=[],
+            tolerances=[
+                {"tol_type": "plus_minus", "upper_mm": 0.05, "lower_mm": -0.05, "text_unit": "mm"}
+            ],
+        )
+    )
+    assert f.tolerances[0].source_ref is None
+
+
+@pytest.mark.parametrize(
+    "finish, ok",
+    [
+        ({"parameter": "Ra", "value": 1.6, "unit": "um", "text": "63", "text_unit": "uin"}, True),
+        ({"parameter": "N_grade", "value": 7, "unit": None, "text": "N7"}, True),
+        ({"parameter": "Ra", "value": 0}, False),
+        ({"parameter": "Ra", "value": 1.6, "unit": "uin"}, False),  # values are never in µin
+        ({"parameter": "Ra", "value": 1.6, "text_unit": "mm"}, False),
+    ],
+)
+def test_finishes(finish, ok):
+    if ok:
+        assert Feature.model_validate(feature(surface_finishes=[finish])).surface_finishes
+    else:
+        with pytest.raises(ValidationError, match="surface_finishes"):
+            Feature.model_validate(feature(surface_finishes=[finish]))

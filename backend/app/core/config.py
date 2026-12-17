@@ -83,6 +83,13 @@ class Settings(BaseSettings):
     STOCK_ALLOWANCE_PER_SIDE_MM: float = Field(3.0, ge=0, le=50)
     # Time budget (seconds) for the Gemini call that groups verified facts into features.
     PART_MODEL_TIMEOUT_S: int = Field(180, ge=10, le=600)
+    # Gemini model for that call. Empty/unset = GEMINI_MODEL.
+    PART_MODEL_GEMINI_MODEL: str | None = None
+
+    @field_validator("PART_MODEL_GEMINI_MODEL", mode="before")
+    @classmethod
+    def _part_model_empty_is_none(cls, v):
+        return v or None
 
     @field_validator("REQUIRED_FIELDS", "CORS_ORIGINS", mode="before")
     @classmethod

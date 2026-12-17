@@ -27,13 +27,37 @@ _PRECISION = 6
 
 MM_PER_INCH = 25.4
 UM_PER_UIN = 0.0254
-_MM_DECIMALS = 3
+# 4 decimals: an inch value with 3 decimals converts exactly (0.001" = 0.0254 mm)
+_MM_DECIMALS = 4
+# Roughness: the standard Ra series (µin -> µm) as drawings use it; 63 µin is 1.6 µm, not 1.6002
+RA_SERIES_UIN_TO_UM = {
+    1: 0.025,
+    2: 0.05,
+    4: 0.1,
+    8: 0.2,
+    16: 0.4,
+    32: 0.8,
+    63: 1.6,
+    125: 3.2,
+    250: 6.3,
+    500: 12.5,
+    1000: 25.0,
+    2000: 50.0,
+}
 
 
 def _to_mm(value, factor: float):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return value
     return round(value * factor, _MM_DECIMALS)
+
+
+def _uin_to_um(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value
+    if float(value).is_integer() and int(value) in RA_SERIES_UIN_TO_UM:
+        return RA_SERIES_UIN_TO_UM[int(value)]
+    return round(value * UM_PER_UIN, 3)
 
 
 def is_inch_drawing(verified: dict) -> bool:
@@ -44,7 +68,8 @@ def is_inch_drawing(verified: dict) -> bool:
 
 def in_mm(verified: dict) -> dict:
     """
-    The facts with every inch length converted to mm (3 decimals) and µin roughness to µm,
+    The facts with every inch length converted to mm (4 decimals) and µin roughness to µm
+    (standard Ra series),
     so Gemini copies mm values and never converts. Refs are unchanged (same items, same
     order); converted items get "converted_from". raw_text stays as written.
     - dimensions with unit 'inch': value (secondary_value is a chamfer angle: degrees)
@@ -60,7 +85,7 @@ def in_mm(verified: dict) -> dict:
     def convert(item: dict, fields: tuple[str, ...], factor: float, unit_from, unit_to):
         for f in fields:
             if f in item:
-                item[f] = _to_mm(item[f], factor)
+                item[f] = _uin_to_um(item[f]) if unit_from == "uin" else _to_mm(item[f], factor)
         item["unit"] = unit_to
         item["converted_from"] = unit_from
 

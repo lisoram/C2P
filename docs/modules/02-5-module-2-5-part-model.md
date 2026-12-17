@@ -58,9 +58,14 @@ Tests: `tests/integration/test_part_model_tables.py`.
 - `PartFeatures` (= `features_json`): `material` {`material_code`, `raw_text`,
   `source_refs`}, `bounding_box` {x, y, z, unit mm, `source_refs`} (a round part:
   x = y = diameter, z = length), `features`, `unassigned_facts`.
-- `Feature`: `id` (`F1`, `F2`…), `type` (tooling code), `params`, `tolerance` and
-  `surface_finish` (text as on the drawing), `location` {`face`, `note`,
-  `face_acknowledged`}, `source_refs`, `confidence`, `origin`.
+- `Feature`: `id` (`F1`, `F2`…), `type` (tooling code), `params`, `tolerances`,
+  `surface_finishes`, `location` {`face`, `note`, `face_acknowledged`}, `source_refs`,
+  `confidence`, `origin`.
+- `FeatureTolerance` {`source_ref`, `tol_type`, `fit_code`, `upper_mm`, `lower_mm`, `text`,
+  `text_unit`} and `FeatureFinish` {`source_ref`, `parameter`, `value` (µm), `unit`, `text`,
+  `text_unit`}: every number is mm (µm); `text` is the drawing's own text and `text_unit` says
+  which unit its numbers are in. (Changed in the Step 4 fix, see below: the spec's single
+  `tolerance` / `surface_finish` strings could hold inch numbers next to mm values.)
 - `params` has exactly the tooling attribute names (`diameter`, `depth`, `through`,
   `thread_designation`, `it_grade`, `ra`, … 23 in all), typed and range-checked; unknown keys are
   rejected. Required ones per type (`REQUIRED_PARAMS`, copied from
@@ -113,9 +118,12 @@ Tests: `tests/unit/test_stock_suggestion.py` (written first); the seeded catalog
 in `test_part_model_tables.py`.
 
 ## Step 4 — feature structuring (`app/services/part_model/`)
-`structuring.structure_features(verified, file_contents, aliases)`: one Gemini call
-(Module 1's `gemini_extractor.generate`: same retries, fallback model, usage log;
-`purpose="part_model"`, budget `PART_MODEL_TIMEOUT_S` = 180 s), then deterministic checks.
+`structuring.structure_features(verified, file_contents, aliases)`: one Gemini call, then
+deterministic checks. The model is `PART_MODEL_GEMINI_MODEL` (empty = `GEMINI_MODEL`, the
+default); `generate_with_model` is Module 1's `generate` with that model — same retries,
+fallback after a 503 (`GEMINI_FALLBACK_MODEL`), usage log (`purpose="part_model"`) and errors;
+budget `PART_MODEL_TIMEOUT_S` = 180 s. (Module 1's `generate` always uses `GEMINI_MODEL`; it is
+reused through its internal helpers, not changed.)
 - **Input to Gemini:** the original file (Module 1's `build_model_input`: image/PDF as is,
   DXF/DWG/STEP as the parsed JSON) + the verified facts, one line per ref, with Module 1's
   links (`feature_ref`, `dimension_ref`) rewritten as refs. Prompt:
@@ -125,9 +133,12 @@ in `test_part_model_tables.py`.
   parsed feature by feature, so one bad feature does not lose the others.
 - **A feature is rejected** (not stored; returned in `rejected_features` with all reasons, and
   logged) when: a `source_ref` does not exist, repeats, or there are none; **any number** in its
-  params, tolerance, surface finish, thread size or location note is not a number of the facts
-  it references (no invented values); or it fails the `Feature` model.
+  params or location note is not a number (in mm) of the facts it references, or a number in
+  its thread size is not one as written (no invented values); or it fails the `Feature` model.
   Accepted features are numbered F1, F2… in Gemini's order.
+- **Tolerances and surface finishes are not written by Gemini**: they are built from the
+  tolerance / surface-finish facts the feature references (numbers in mm / µm from the facts,
+  the drawing's text kept with its `text_unit`). Gemini only has to reference the facts.
 - **Bounding box:** same checks; if it fails or is missing it is left out with a note.
 - **Material:** not from Gemini — `material.resolve_material` looks the verified base material
   (grade + condition, grade, raw text) up in `material_aliases`, normalised exactly like
@@ -138,11 +149,13 @@ in `test_part_model_tables.py`.
   used or listed — the acceptance criterion holds by construction and is tested.
 - **Inch drawings** (more inch than mm dimensions; Module 1 records the unit):
   `facts.in_mm` converts dimension values, tolerances (in their dimension's unit), thread
-  depths and GD&T values to mm (3 decimals) and µin roughness to µm *before* Gemini sees the
-  facts, so Gemini copies mm values and never converts. Numeric params must be the mm numbers
-  (the inch value written in a converted fact's text is not accepted); text fields
-  (tolerance, finish, thread size) may keep the numbers as written. A chamfer's angle is never
-  converted. The result carries a note that numbers from free text are as written.
+  depths and GD&T values to mm (4 decimals, exact for inch values given to 3 decimals:
+  0.001" = 0.0254 mm) and µin roughness to µm (standard Ra series: 63 µin = 1.6 µm) *before*
+  Gemini sees the facts, so Gemini copies mm values and never converts. Numeric params and
+  location notes must use the mm numbers (the inch value written in a converted fact's text is
+  not accepted); a thread designation stays as written (3/8-16 UNC). A chamfer's angle is
+  never converted. **No number has an unclear unit:** tolerance and finish numbers are mm / µm,
+  and their drawing text is labelled with `text_unit` (`inch` / `uin` on an inch drawing).
 - Failures (Gemini error, timeout, output not JSON / not the expected shape) raise
   `ModelError`; nothing is produced, so nothing is stored (Step 5).
 
@@ -151,6 +164,23 @@ database): the turned bush (mm, 28 facts) → bounding box 76 × 64 × 64, 4 OD 
 chamfers, material `GENERIC_STEEL` ("STEEL"); the inch locknut (73 facts) → 10 features in mm
 (e.g. bore Ø73.482), bounding box 216.916 × 89.535 × 89.535, nothing rejected. One run hit
 Gemini 503 "high demand" after retries → `ModelError`, as designed.
+
+Model comparison (17 Dec 2026, locknut 5.jpeg, 73 facts, one attempt each, after the fix):
+
+| Model | Features | Rejected | Unassigned | Time |
+|---|---|---|---|---|
+| `gemini-3.5-flash-lite` (default) | 8 | 1 | 42 | 6 s |
+| `gemini-3.5-flash` | 5 | 5 | 46 | 56 s |
+
+`gemini-3.5-flash` fills more params (bore depths, Ra) but writes location notes with the
+drawing's inch and bracketed mm numbers ("2.75 [69.9]"), which are not numbers of the facts
+in mm, so 4 of its 5 rejections are for the note only. Both models paired the 76.2 mm bore with
+the 2.766–2.770" (70.26–70.36 mm) limits — a grouping error no number check can catch; the user
+must review it. The default stays `gemini-3.5-flash-lite` until decided.
+
+No confirmed milled (prismatic) drawing exists in the dev database yet: both confirmed drawings
+are turned parts, and the unconfirmed extractions (1.jpeg, 3.jpeg, 4.jpeg) list bores, grooves
+and diameters too. `location.face` on milled parts is untested live.
 
 Tests: `tests/unit/test_part_model_structuring.py` (Gemini replaced by a stand-in; both
 acceptance criteria checked on every result); the optional params and type names are checked

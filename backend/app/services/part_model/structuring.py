@@ -8,9 +8,12 @@ verification snapshot into features; this module checks everything it returns.
 Checks on Gemini's output (a failing feature is NOT stored; it is returned in
 `rejected_features` with the reasons, and logged):
 - every source_ref exists in the verified facts (spec);
-- every number in the feature (params, tolerance, surface_finish, location note) is one of
-  the numbers of the facts it references - so no value is invented;
+- every number in the feature (params, location note, thread size) is one of the numbers
+  of the facts it references - so no value is invented;
 - the feature is valid against the Feature model (type, face, ranges...).
+A feature's tolerances and surface finishes are not written by Gemini: they are built here
+from the tolerance / finish facts it references, numbers in mm (µm for roughness) and the
+drawing's text kept with its unit (`text_unit`), so no number has an unclear unit.
 The bounding box gets the same checks; if it fails it is left out (a note says why) and
 the confirm gate asks the user for it.
 
@@ -28,6 +31,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from google.genai import errors as genai_errors
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.core.config import settings
@@ -42,6 +46,8 @@ from app.schemas.part_model import (
     Confidence,
     Face,
     Feature,
+    FeatureFinish,
+    FeatureTolerance,
     FeatureType,
     PartFeatures,
     RejectedFeature,
@@ -99,8 +105,6 @@ class GeminiParams(_Loose):
 class GeminiFeature(_Loose):
     type: FeatureType
     params: GeminiParams
-    tolerance: str | None = None
-    surface_finish: str | None = None
     face: Face
     location_note: str | None = None
     source_refs: list[str]
@@ -173,10 +177,10 @@ def _untraceable(what: str, values: set[float], allowed: set[float]) -> list[str
 
 
 def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[str]:
-    """Numeric params must be numbers of the facts in mm. Texts (tolerance, finish, thread
-    size, note) are as written on the drawing, so the original numbers count for them too."""
+    """Numbers in params and in the location note must be numbers of the facts in mm.
+    A thread size is a designation as written (3/8-16 UNC), so the original numbers count."""
     allowed = facts.numbers_of(verified, g.source_refs)
-    allowed_in_text = allowed | facts.numbers_of(original, g.source_refs)
+    as_written = allowed | facts.numbers_of(original, g.source_refs)
     problems = []
     for name in _NUMERIC_PARAMS:
         value = getattr(g.params, name)
@@ -184,20 +188,61 @@ def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[st
             problems += _untraceable(f"params.{name}", {facts.number_key(value)}, allowed)
     for name in _TEXT_PARAMS:
         problems += _untraceable(
-            f"params.{name}", facts.numbers_in_text(getattr(g.params, name)), allowed_in_text
+            f"params.{name}", facts.numbers_in_text(getattr(g.params, name)), as_written
         )
-    for name in ("tolerance", "surface_finish", "location_note"):
-        problems += _untraceable(name, facts.numbers_in_text(getattr(g, name)), allowed_in_text)
+    problems += _untraceable("location_note", facts.numbers_in_text(g.location_note), allowed)
     return problems
 
 
-def _to_feature(g: GeminiFeature, feature_id: str) -> Feature:
+def _tolerances(refs: list[str], mm: dict, original: dict) -> list[FeatureTolerance]:
+    """From the referenced tolerance facts: numbers in mm, the text as written + its unit."""
+    out = []
+    for ref in refs:
+        if not ref.startswith("tolerances["):
+            continue
+        fact, raw = facts.fact_at(mm, ref), facts.fact_at(original, ref)
+        out.append(
+            FeatureTolerance(
+                source_ref=ref,
+                tol_type=fact.get("tol_type"),
+                fit_code=fact.get("fit_code"),
+                upper_mm=fact.get("upper"),
+                lower_mm=fact.get("lower"),
+                text=(raw.get("raw_text") or None) and raw["raw_text"][:200],
+                text_unit="inch" if fact.get("converted_from") == "inch" else "mm",
+            )
+        )
+    return out
+
+
+def _finishes(refs: list[str], mm: dict, original: dict) -> list[FeatureFinish]:
+    out = []
+    for ref in refs:
+        if not ref.startswith("surface_finish["):
+            continue
+        fact, raw = facts.fact_at(mm, ref), facts.fact_at(original, ref)
+        parameter = fact.get("parameter")
+        value = fact.get("value") or None
+        out.append(
+            FeatureFinish(
+                source_ref=ref,
+                parameter=parameter,
+                value=value,
+                unit="um" if value is not None and parameter in ("Ra", "Rz") else None,
+                text=(raw.get("raw_text") or None) and raw["raw_text"][:200],
+                text_unit=raw.get("unit"),
+            )
+        )
+    return out
+
+
+def _to_feature(g: GeminiFeature, feature_id: str, mm: dict, original: dict) -> Feature:
     return Feature(
         id=feature_id,
         type=g.type,
         params=g.params.model_dump(exclude_none=True),
-        tolerance=g.tolerance or None,
-        surface_finish=g.surface_finish or None,
+        tolerances=_tolerances(g.source_refs, mm, original),
+        surface_finishes=_finishes(g.source_refs, mm, original),
         location={"face": g.face, "note": (g.location_note or "")[:200]},
         source_refs=g.source_refs,
         confidence=g.confidence,
@@ -239,7 +284,7 @@ def check_output(output: Any, verified: dict, aliases: Mapping[str, str]) -> Str
             reasons = _value_problems(verified, original, g)
         if not reasons:
             try:
-                kept.append(_to_feature(g, f"F{len(kept) + 1}"))
+                kept.append(_to_feature(g, f"F{len(kept) + 1}", verified, original))
                 continue
             except ValidationError as exc:
                 reasons = _validation_reasons(exc)
@@ -313,6 +358,53 @@ def _bounding_box(raw: Any, verified: dict, notes: list[str]) -> BoundingBox | N
 Generate = Callable[..., Awaitable[tuple[Any, str]]]
 
 
+def structuring_model() -> str:
+    return settings.PART_MODEL_GEMINI_MODEL or settings.GEMINI_MODEL
+
+
+async def generate_with_model(
+    contents: list,
+    *,
+    deadline: float,
+    system_prompt: str,
+    schema: type,
+    purpose: str,
+    model: str | None = None,
+):
+    """Module 1's generate() with a chosen model (PART_MODEL_GEMINI_MODEL): same retries,
+    same fallback to GEMINI_FALLBACK_MODEL after a 503, same usage log and errors.
+    Module 1's generate() always uses GEMINI_MODEL and is not changed by this module."""
+    model = model or structuring_model()
+    try:
+        try:
+            response = await gemini_extractor._generate_with_retries(
+                model, contents, deadline, system_prompt, schema
+            )
+        except genai_errors.APIError as exc:
+            fallback = settings.GEMINI_FALLBACK_MODEL
+            if exc.code != 503 or not fallback or fallback == model:
+                raise
+            logger.warning(
+                "Part-model model overloaded after retries, using fallback model",
+                extra={"model": model, "fallback_model": fallback},
+            )
+            model = fallback
+            response = await gemini_extractor._generate_with_retries(
+                model, contents, deadline, system_prompt, schema
+            )
+    except genai_errors.APIError as exc:
+        raise ModelError(f"Gemini API error {exc.code} ({model}): {exc.message}") from exc
+    except ModelError:
+        raise
+    except Exception as exc:  # network errors, client timeouts
+        raise ModelError(f"Gemini request failed ({model}): {type(exc).__name__}: {exc}") from exc
+    gemini_extractor._log_usage(model, response, purpose)
+    if not response.text:
+        reason = response.candidates[0].finish_reason if response.candidates else None
+        raise ModelError(f"Gemini returned an empty response ({model}, finish_reason={reason})")
+    return response, model
+
+
 async def structure_features(
     verified: dict,
     file_contents: list,
@@ -322,7 +414,7 @@ async def structure_features(
 ) -> StructuringResult:
     """One Gemini call + the checks. Raises ModelError (nothing to store) when Gemini fails
     or answers with something that is not JSON in the expected shape."""
-    generate = generate or gemini_extractor.generate
+    generate = generate or generate_with_model
     response, model = await generate(
         build_contents(file_contents, verified),
         deadline=time.monotonic() + settings.PART_MODEL_TIMEOUT_S,

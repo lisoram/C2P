@@ -241,12 +241,47 @@ class FeatureLocation(_Strict):
     )
 
 
+class FeatureTolerance(_Strict):
+    """A tolerance of the feature. Numbers are always mm; `text` is the drawing's own
+    text, whose numbers are in `text_unit` (an inch drawing keeps its inch text)."""
+
+    source_ref: SourceRef | None = Field(
+        None, description="The tolerance fact (null: entered by the user)"
+    )
+    tol_type: Literal["plus_minus", "limits", "fit", "general"] | None = None
+    fit_code: ShortText | None = Field(None, description="e.g. H7, h6")
+    upper_mm: float | None = Field(
+        None, description="plus_minus: signed deviation; limits: upper size (mm)"
+    )
+    lower_mm: float | None = Field(
+        None, description="plus_minus: signed deviation; limits: lower size (mm)"
+    )
+    text: ShortText | None = Field(None, description="As on the drawing")
+    text_unit: Literal["mm", "inch"] = Field(description="Unit of the numbers in `text`")
+
+
+class FeatureFinish(_Strict):
+    """A surface-finish requirement. `value` is in µm for Ra/Rz (an N grade has no unit);
+    `text` is the drawing's own text, in `text_unit`."""
+
+    source_ref: SourceRef | None = None
+    parameter: Literal["Ra", "Rz", "N_grade", "other"] | None = None
+    value: float | None = Field(None, gt=0)
+    unit: Literal["um"] | None = Field(None, description="'um' for Ra/Rz values; null for N")
+    text: ShortText | None = None
+    text_unit: Literal["um", "uin"] | None = Field(None, description="Unit of the number in `text`")
+
+
 class Feature(_Strict):
     id: FeatureId
     type: FeatureType
     params: FeatureParams = Field(default_factory=FeatureParams)
-    tolerance: ShortText | None = Field(None, description="As on the drawing, e.g. H7")
-    surface_finish: ShortText | None = Field(None, description="As on the drawing, e.g. Ra 1.6")
+    tolerances: list[FeatureTolerance] = Field(
+        default_factory=list, description="Built from the tolerance facts the feature references"
+    )
+    surface_finishes: list[FeatureFinish] = Field(
+        default_factory=list, description="Built from the surface-finish facts it references"
+    )
     location: FeatureLocation
     source_refs: list[SourceRef] = Field(
         default_factory=list, description="Verified facts this feature is built from"

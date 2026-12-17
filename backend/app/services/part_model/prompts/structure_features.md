@@ -8,10 +8,9 @@ thread or finish belongs to which hole, pocket, diameter...) and on which face e
 Every value you return must come from the verified facts.
 
 ## Rules
-1. NEVER invent a value. Every number you write (in params, tolerance, surface_finish,
-   location.note, bounding box) must appear in one of the facts listed in that item's
-   `source_refs`. If a value is not in the facts, leave it null. A feature with missing values
-   is fine; the user completes it.
+1. NEVER invent a value. Every number you write (in params, location_note, bounding box)
+   must appear in one of the facts listed in that item's `source_refs`. If a value is not in
+   the facts, leave it null. A feature with missing values is fine; the user completes it.
 2. `source_refs` lists every fact the feature is built from: its dimensions, tolerances,
    threads, surface finishes, GD&T frames, notes, and the Module 1 feature it corresponds to.
    Use only refs from the VERIFIED FACTS list, exactly as written. A fact may belong to more than
@@ -29,8 +28,9 @@ Every value you return must come from the verified facts.
    yourself and never take a length from `raw_text` when the fact has it as a field.
    `it_grade` is the number of an ISO fit (H7 -> 7). `thread_designation` as written (M8x1.25).
    `through` true only if the drawing says so (THRU, durchgehend) or shows it.
-7. `tolerance` and `surface_finish`: the text as on the drawing (e.g. `H7`, `+0.1/-0`,
-   `Ra 1.6`), or null.
+7. Tolerances and surface finishes: do not write them out. Put the tolerance facts and
+   surface-finish facts that belong to the feature in its `source_refs`; they are attached
+   from there. Still fill `it_grade` (from a fit such as H7) and `ra` when the facts give them.
 8. `bounding_box`: the finished part's overall size from its overall dimensions, with their
    refs. Prismatic part: x = length, y = width, z = height. Round (turned) part: x = y = largest
    diameter, z = overall length. Null if the overall size is not in the facts.

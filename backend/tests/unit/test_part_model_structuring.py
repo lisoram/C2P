@@ -109,8 +109,6 @@ ALIASES = {"6061": "AL_6061_T6", "AL6061": "AL_6061_T6", "EN8": "EN8_C40", "C45"
 HOLE = {
     "type": "HOLE",
     "params": {"diameter": 10, "depth": 25, "through": False, "it_grade": 7, "ra": 1.6},
-    "tolerance": "H7",
-    "surface_finish": "Ra 1.6",
     "face": "top",
     "location_note": "20 mm from left edge",
     "source_refs": [
@@ -163,8 +161,10 @@ def assert_nothing_dropped(part: PartFeatures, verified=VERIFIED):
     assert used | set(part.unassigned_facts) == set(facts.all_refs(verified))
 
 
-def assert_every_value_traceable(part: PartFeatures, verified=VERIFIED):
-    """Acceptance criterion: no feature value that is not in the facts it references."""
+def assert_every_value_traceable(part: PartFeatures, original=VERIFIED):
+    """Acceptance criterion: no feature value that is not in the facts it references
+    (numbers compared in mm; a thread designation as written)."""
+    verified = facts.in_mm(original)
     for f in part.features:
         allowed = facts.numbers_of(verified, f.source_refs)
         values = {
@@ -172,15 +172,15 @@ def assert_every_value_traceable(part: PartFeatures, verified=VERIFIED):
             for v in f.params.model_dump(exclude_none=True).values()
             if isinstance(v, (int, float)) and not isinstance(v, bool)
         }
-        for text in (
-            f.tolerance,
-            f.surface_finish,
-            f.location.note,
-            f.params.thread_designation,
-            f.params.thread_class,
-        ):
-            values |= facts.numbers_in_text(text)
+        values |= facts.numbers_in_text(f.location.note)
+        for t in f.tolerances:  # tolerance numbers are mm values of the referenced fact
+            values |= {facts.number_key(v) for v in (t.upper_mm, t.lower_mm) if v is not None}
+        for fin in f.surface_finishes:
+            values |= {facts.number_key(fin.value)} if fin.value is not None else set()
         assert values <= allowed, (f.id, values - allowed)
+        as_written = allowed | facts.numbers_of(original, f.source_refs)
+        for text in (f.params.thread_designation, f.params.thread_class):
+            assert facts.numbers_in_text(text) <= as_written
 
 
 # ── the good case ───────────────────────────────────────────────────────────
@@ -201,7 +201,27 @@ def test_good_output_becomes_the_part_model():
         "it_grade": 7,
         "ra": 1.6,
     }
-    assert (hole.tolerance, hole.surface_finish) == ("H7", "Ra 1.6")
+    assert [t.model_dump() for t in hole.tolerances] == [
+        {
+            "source_ref": "tolerances[0]",
+            "tol_type": "fit",
+            "fit_code": "H7",
+            "upper_mm": None,
+            "lower_mm": None,
+            "text": "H7",
+            "text_unit": "mm",
+        }
+    ]
+    assert [f.model_dump() for f in hole.surface_finishes] == [
+        {
+            "source_ref": "surface_finish[0]",
+            "parameter": "Ra",
+            "value": 1.6,
+            "unit": "um",
+            "text": "Ra 1.6",
+            "text_unit": "um",
+        }
+    ]
     assert (hole.location.face, hole.location.note) == ("top", "20 mm from left edge")
     assert hole.origin == "generated" and hole.confidence == "high"
     assert part.bounding_box.model_dump() == {**BBOX, "unit": "mm"}
@@ -259,8 +279,6 @@ def test_facts_of_a_rejected_feature_become_unassigned():
             {"params": {**HOLE["params"], "it_grade": 6}},
             "params.it_grade: 6 not in its source facts",
         ),
-        ({"tolerance": "H8"}, "tolerance: 8 not in its source facts"),
-        ({"surface_finish": "Ra 0.8"}, "surface_finish: 0.8 not in its source facts"),
         ({"location_note": "35 mm from left edge"}, "location_note: 35 not in its source facts"),
         # 25 is a verified number, but not in a fact this feature references
         (
@@ -284,11 +302,28 @@ def test_invented_thread_size_is_rejected():
 
 
 def test_all_problems_of_a_feature_are_listed():
-    result = check(with_feature(0, tolerance="H8", surface_finish="Ra 0.8"))
+    result = check(
+        with_feature(
+            0, params={**HOLE["params"], "depth": 30}, location_note="35 mm from left edge"
+        )
+    )
     assert result.rejected_features[0].reasons == [
-        "tolerance: 8 not in its source facts",
-        "surface_finish: 0.8 not in its source facts",
+        "params.depth: 30 not in its source facts",
+        "location_note: 35 not in its source facts",
     ]
+
+
+def test_tolerance_and_finish_text_from_gemini_is_ignored():
+    """They are built from the referenced facts, never from Gemini's text."""
+    result = check(with_feature(0, tolerance="H8", surface_finish="Ra 0.8"))
+    hole = result.part.features[0]
+    assert [t.fit_code for t in hole.tolerances] == ["H7"]
+    assert [f.value for f in hole.surface_finishes] == [1.6]
+
+
+def test_a_feature_without_tolerance_facts_has_no_tolerances():
+    tapped = check(GOOD).part.features[1]
+    assert tapped.tolerances == [] and tapped.surface_finishes == []
 
 
 @pytest.mark.parametrize(
@@ -504,14 +539,14 @@ def test_inch_facts_are_converted_to_mm():
     mm = facts.in_mm(INCH)
     assert facts.is_inch_drawing(INCH)
     d1, d2, chamfer, angle = mm["dimensions"]
-    assert (d1["value"], d1["unit"], d1["converted_from"]) == (89.51, "mm", "inch")
+    assert (d1["value"], d1["unit"], d1["converted_from"]) == (89.5096, "mm", "inch")
     assert d2["value"] == 38.1
     assert (chamfer["value"], chamfer["secondary_value"]) == (0.762, 45)  # angle: degrees
     assert d2["raw_text"] == "1.500 [38.1]"  # as written
     assert angle == INCH["dimensions"][3]  # degrees untouched
-    assert (mm["tolerances"][0]["upper"], mm["tolerances"][0]["lower"]) == (0.025, 0)
+    assert (mm["tolerances"][0]["upper"], mm["tolerances"][0]["lower"]) == (0.0254, 0)
     assert mm["threads"][0]["depth"] == 19.05 and mm["threads"][0]["tpi"] == 16
-    assert mm["gdt"][0]["value"] == 0.051
+    assert mm["gdt"][0]["value"] == 0.0508
     assert (mm["surface_finish"][0]["value"], mm["surface_finish"][0]["unit"]) == (1.6, "um")
     assert INCH["dimensions"][0]["value"] == 3.524  # input not changed
     assert facts.all_refs(mm) == facts.all_refs(INCH)
@@ -536,20 +571,19 @@ def test_tolerance_follows_the_unit_of_its_dimension():
         ],
     }  # no dimension: drawing unit (mm)
     t1, t2, t3 = facts.in_mm(mixed)["tolerances"]
-    assert (t1["upper"], t2["upper"], t3["upper"]) == (0.1, 0.025, 0.2)
+    assert (t1["upper"], t2["upper"], t3["upper"]) == (0.1, 0.0254, 0.2)
 
 
 def test_inch_drawing_features_must_use_mm_values():
     bore = {
         "type": "OD_CYLINDER",
-        "params": {"diameter": 89.51, "it_grade": None},
-        "tolerance": "+.001/-0",
+        "params": {"diameter": 89.5096},
         "face": "unknown",
         "source_refs": ["dimensions[0]", "tolerances[0]"],
         "confidence": "high",
     }
     result = check({"bounding_box": None, "features": [bore]}, verified=INCH)
-    assert [f.params.diameter for f in result.part.features] == [89.51]
+    assert [f.params.diameter for f in result.part.features] == [89.5096]
     assert any(n.startswith("Inch drawing:") for n in result.notes)
 
     inches = bore | {"params": {"diameter": 3.524}}  # the inch value, from raw_text
@@ -557,20 +591,95 @@ def test_inch_drawing_features_must_use_mm_values():
     assert result.rejected_features[0].reasons == ["params.diameter: 3.524 not in its source facts"]
 
 
-def test_inch_drawing_texts_may_keep_the_numbers_as_written():
-    finish = {
+def test_inch_tolerance_numbers_are_mm_and_the_text_is_labelled_inch():
+    """Part A 1: no number with an unclear unit."""
+    bore = {
         "type": "OD_CYLINDER",
-        "params": {"diameter": 89.51, "ra": 1.6},
-        "tolerance": "+.001/-0",
-        "surface_finish": "63",
+        "params": {"diameter": 89.5096, "ra": 1.6},
         "face": "unknown",
         "source_refs": ["dimensions[0]", "tolerances[0]", "surface_finish[0]"],
         "confidence": "high",
     }
-    result = check({"bounding_box": None, "features": [finish]}, verified=INCH)
+    result = check({"bounding_box": None, "features": [bore]}, verified=INCH)
     assert result.rejected_features == []
-    assert result.part.features[0].surface_finish == "63"
-    assert result.part.features[0].params.ra == 1.6
+    f = result.part.features[0]
+    assert [t.model_dump() for t in f.tolerances] == [
+        {
+            "source_ref": "tolerances[0]",
+            "tol_type": "plus_minus",
+            "fit_code": None,
+            "upper_mm": 0.0254,
+            "lower_mm": 0,
+            "text": "+.001/-0",
+            "text_unit": "inch",
+        }
+    ]
+    assert [fin.model_dump() for fin in f.surface_finishes] == [
+        {
+            "source_ref": "surface_finish[0]",
+            "parameter": "Ra",
+            "value": 1.6,
+            "unit": "um",
+            "text": "63",
+            "text_unit": "uin",
+        }
+    ]
+    assert f.params.ra == 1.6
+
+
+def test_inch_limit_tolerance_on_the_locknut_bore():
+    """The case from the review: a Ø3.524-3.525 bore must not end up with inch limits."""
+    verified = {
+        "dimensions": [
+            {
+                "id": "d1",
+                "dim_type": "diameter",
+                "value": 3.524,
+                "unit": "inch",
+                "raw_text": "Ø3.524-3.525",
+            }
+        ],
+        "tolerances": [
+            {
+                "id": "t1",
+                "tol_type": "limits",
+                "upper": 3.525,
+                "lower": 3.524,
+                "dimension_ref": "d1",
+                "raw_text": "3.524-3.525",
+            }
+        ],
+    }
+    bore = {
+        "type": "ID_BORE",
+        "params": {"diameter": 89.5096},
+        "face": "unknown",
+        "source_refs": ["dimensions[0]", "tolerances[0]"],
+        "confidence": "high",
+    }
+    f = check({"bounding_box": None, "features": [bore]}, verified=verified).part.features[0]
+    t = f.tolerances[0]
+    assert (t.upper_mm, t.lower_mm, t.text, t.text_unit) == (89.535, 89.5096, "3.524-3.525", "inch")
+
+
+def test_inch_location_note_must_use_mm():
+    note = {
+        "type": "CHAMFER_EDGE",
+        "params": {"size": 0.762, "angle": 45},
+        "face": "unknown",
+        "source_refs": ["dimensions[2]", "dimensions[1]"],
+        "confidence": "high",
+    }
+    ok = check({"features": [note | {"location_note": "38.1 from left end"}]}, verified=INCH)
+    assert ok.rejected_features == []
+    inch = check({"features": [note | {"location_note": "1.5 from left end"}]}, verified=INCH)
+    assert inch.rejected_features[0].reasons == ["location_note: 1.5 not in its source facts"]
+
+
+@pytest.mark.parametrize("uin, um", [(63, 1.6), (125, 3.2), (32, 0.8), (250, 6.3), (100, 2.54)])
+def test_roughness_uses_the_standard_series(uin, um):
+    mm = facts.in_mm({"surface_finish": [{"parameter": "Ra", "value": uin, "unit": "uin"}]})
+    assert mm["surface_finish"][0]["value"] == um
 
 
 def test_inch_chamfer_angle_is_traceable():
@@ -588,13 +697,14 @@ def test_inch_chamfer_angle_is_traceable():
 def test_prompt_facts_are_in_mm():
     listing = build_contents([], INCH)[0]
     line = next(x for x in listing.splitlines() if x.startswith("dimensions[0]: "))
-    assert json.loads(line.split(": ", 1)[1])["value"] == 89.51
+    assert json.loads(line.split(": ", 1)[1])["value"] == 89.5096
 
 
 # ── the Gemini call ─────────────────────────────────────────────────────────
 class FakeResponse:
     def __init__(self, text):
         self.text = text
+        self.candidates = []
 
 
 def fake_gemini(text, calls):
@@ -657,3 +767,85 @@ def test_prompt_lists_every_feature_type_with_its_params():
 def test_gemini_schema_has_no_additional_properties():
     """Gemini rejects `additionalProperties` in a response schema."""
     assert "additionalProperties" not in json.dumps(GeminiPartModel.model_json_schema())
+
+
+# ── PART_MODEL_GEMINI_MODEL (Part A 2) ──────────────────────────────────────
+class _APIError(Exception):
+    pass
+
+
+@pytest.fixture
+def gemini_calls(monkeypatch):
+    """Module 1's retry helper replaced: records the model of every call."""
+    from google.genai import errors as genai_errors
+
+    from app.services.extraction import gemini_extractor
+
+    calls, plan = [], {}
+
+    async def fake_retries(model, contents, deadline, system_prompt, schema):
+        calls.append(model)
+        outcome = plan.get(model, "ok")
+        if isinstance(outcome, int):
+            raise genai_errors.APIError(outcome, {"error": {"message": "busy"}})
+        return FakeResponse(outcome if outcome != "ok" else json.dumps(GOOD))
+
+    monkeypatch.setattr(gemini_extractor, "_generate_with_retries", fake_retries)
+    monkeypatch.setattr(gemini_extractor, "_log_usage", lambda *a, **k: None)
+    return calls, plan
+
+
+@pytest.mark.parametrize(
+    "configured, expected",
+    [(None, "gemini-3.5-flash-lite"), ("gemini-3.5-flash", "gemini-3.5-flash")],
+)
+async def test_structuring_uses_the_configured_model(
+    monkeypatch, gemini_calls, configured, expected
+):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite")
+    monkeypatch.setattr(settings, "PART_MODEL_GEMINI_MODEL", configured)
+    result = await structure_features(VERIFIED, [], ALIASES)
+    assert gemini_calls[0] == [expected]
+    assert result.model == expected
+
+
+def test_empty_setting_means_the_default_model():
+    from app.core.config import Settings
+
+    assert Settings(PART_MODEL_GEMINI_MODEL="").PART_MODEL_GEMINI_MODEL is None
+
+
+async def test_overloaded_model_falls_back_like_module_1(monkeypatch, gemini_calls):
+    from app.core.config import settings
+
+    calls, plan = gemini_calls
+    monkeypatch.setattr(settings, "PART_MODEL_GEMINI_MODEL", "strong")
+    monkeypatch.setattr(settings, "GEMINI_FALLBACK_MODEL", "backup")
+    plan["strong"] = 503
+    result = await structure_features(VERIFIED, [], ALIASES)
+    assert calls == ["strong", "backup"] and result.model == "backup"
+
+
+@pytest.mark.parametrize("code", [503, 429, 400])
+async def test_api_errors_become_model_errors(monkeypatch, gemini_calls, code):
+    from app.core.config import settings
+
+    calls, plan = gemini_calls
+    monkeypatch.setattr(settings, "PART_MODEL_GEMINI_MODEL", "strong")
+    monkeypatch.setattr(settings, "GEMINI_FALLBACK_MODEL", None)
+    plan["strong"] = code
+    with pytest.raises(ModelError, match=f"Gemini API error {code} \\(strong\\)"):
+        await structure_features(VERIFIED, [], ALIASES)
+    assert calls == ["strong"]
+
+
+async def test_empty_answer_is_a_model_error(monkeypatch, gemini_calls):
+    from app.core.config import settings
+
+    _calls, plan = gemini_calls
+    monkeypatch.setattr(settings, "PART_MODEL_GEMINI_MODEL", "strong")
+    plan["strong"] = ""
+    with pytest.raises(ModelError, match="empty response"):
+        await structure_features(VERIFIED, [], ALIASES)
