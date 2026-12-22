@@ -1,0 +1,2 @@
+kit_code,name,description,source_id
+TYPICAL-JOB-SHOP,Typical small CNC job shop (milling + turning),"2 VMCs + 2 CNC lathes and 214 common tools: HSS & carbide drills, taps M3-M16, H7 reamers Ø4-12, end mills, face/shoulder cutters, turning, grooving and threading tooling. Apply it, then remove what you don't have.",C2P-ASSUMPTION

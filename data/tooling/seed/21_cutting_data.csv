@@ -1,0 +1,731 @@
+cutting_data_id,tool_family,substrate_code,cutting_class,application,dia_over_mm,dia_upto_mm,vc_min,vc_max,feed_kind,feed_min,feed_max,ap_min_mm,ap_max_mm,ae_note,confidence,source_id,note
+CD-0001,DRILL_CARBIDE,HM,P_LOW,general,0,5,80,120,fn_mm_rev,0.1,0.18,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0002,DRILL_CARBIDE_DEEP,HM,P_LOW,general,0,5,64,96,fn_mm_rev,0.08,0.144,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0003,DRILL_CARBIDE,HM,P_LOW,general,5,8,80,120,fn_mm_rev,0.15,0.25,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0004,DRILL_CARBIDE_DEEP,HM,P_LOW,general,5,8,64,96,fn_mm_rev,0.12,0.2,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0005,DRILL_CARBIDE,HM,P_LOW,general,8,12,80,120,fn_mm_rev,0.2,0.3,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0006,DRILL_CARBIDE_DEEP,HM,P_LOW,general,8,12,64,96,fn_mm_rev,0.16,0.24,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0007,DRILL_CARBIDE,HM,P_LOW,general,12,16,80,120,fn_mm_rev,0.2,0.35,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0008,DRILL_CARBIDE_DEEP,HM,P_LOW,general,12,16,64,96,fn_mm_rev,0.16,0.28,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0009,DRILL_CARBIDE,HM,P_LOW,general,16,20.01,80,120,fn_mm_rev,0.25,0.4,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0010,DRILL_CARBIDE_DEEP,HM,P_LOW,general,16,20.01,64,96,fn_mm_rev,0.2,0.32,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0011,DRILL_CARBIDE,HM,P_MED,general,0,5,70,100,fn_mm_rev,0.1,0.18,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0012,DRILL_CARBIDE_DEEP,HM,P_MED,general,0,5,56,80,fn_mm_rev,0.08,0.144,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0013,DRILL_CARBIDE,HM,P_MED,general,5,8,70,100,fn_mm_rev,0.14,0.24,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0014,DRILL_CARBIDE_DEEP,HM,P_MED,general,5,8,56,80,fn_mm_rev,0.112,0.192,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0015,DRILL_CARBIDE,HM,P_MED,general,8,12,70,100,fn_mm_rev,0.18,0.3,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0016,DRILL_CARBIDE_DEEP,HM,P_MED,general,8,12,56,80,fn_mm_rev,0.144,0.24,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0017,DRILL_CARBIDE,HM,P_MED,general,12,16,70,100,fn_mm_rev,0.2,0.34,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0018,DRILL_CARBIDE_DEEP,HM,P_MED,general,12,16,56,80,fn_mm_rev,0.16,0.272,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0019,DRILL_CARBIDE,HM,P_MED,general,16,20.01,70,100,fn_mm_rev,0.24,0.4,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0020,DRILL_CARBIDE_DEEP,HM,P_MED,general,16,20.01,56,80,fn_mm_rev,0.192,0.32,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0021,DRILL_CARBIDE,HM,P_HIGH,general,0,5,50,70,fn_mm_rev,0.08,0.15,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0022,DRILL_CARBIDE_DEEP,HM,P_HIGH,general,0,5,40,56,fn_mm_rev,0.064,0.12,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0023,DRILL_CARBIDE,HM,P_HIGH,general,5,8,50,70,fn_mm_rev,0.12,0.2,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0024,DRILL_CARBIDE_DEEP,HM,P_HIGH,general,5,8,40,56,fn_mm_rev,0.096,0.16,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0025,DRILL_CARBIDE,HM,P_HIGH,general,8,12,50,70,fn_mm_rev,0.15,0.25,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0026,DRILL_CARBIDE_DEEP,HM,P_HIGH,general,8,12,40,56,fn_mm_rev,0.12,0.2,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0027,DRILL_CARBIDE,HM,P_HIGH,general,12,16,50,70,fn_mm_rev,0.18,0.3,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0028,DRILL_CARBIDE_DEEP,HM,P_HIGH,general,12,16,40,56,fn_mm_rev,0.144,0.24,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0029,DRILL_CARBIDE,HM,P_HIGH,general,16,20.01,50,70,fn_mm_rev,0.2,0.35,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0030,DRILL_CARBIDE_DEEP,HM,P_HIGH,general,16,20.01,40,56,fn_mm_rev,0.16,0.28,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0031,DRILL_CARBIDE,HM,P_SS,general,0,5,50,70,fn_mm_rev,0.06,0.12,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0032,DRILL_CARBIDE_DEEP,HM,P_SS,general,0,5,40,56,fn_mm_rev,0.048,0.096,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0033,DRILL_CARBIDE,HM,P_SS,general,5,8,50,70,fn_mm_rev,0.08,0.15,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0034,DRILL_CARBIDE_DEEP,HM,P_SS,general,5,8,40,56,fn_mm_rev,0.064,0.12,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0035,DRILL_CARBIDE,HM,P_SS,general,8,12,50,70,fn_mm_rev,0.1,0.2,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0036,DRILL_CARBIDE_DEEP,HM,P_SS,general,8,12,40,56,fn_mm_rev,0.08,0.16,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0037,DRILL_CARBIDE,HM,P_SS,general,12,16,50,70,fn_mm_rev,0.12,0.24,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0038,DRILL_CARBIDE_DEEP,HM,P_SS,general,12,16,40,56,fn_mm_rev,0.096,0.192,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0039,DRILL_CARBIDE,HM,P_SS,general,16,20.01,50,70,fn_mm_rev,0.15,0.28,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0040,DRILL_CARBIDE_DEEP,HM,P_SS,general,16,20.01,40,56,fn_mm_rev,0.12,0.224,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0041,DRILL_CARBIDE,HM,M_AUST,general,0,5,35,60,fn_mm_rev,0.04,0.1,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0042,DRILL_CARBIDE_DEEP,HM,M_AUST,general,0,5,28,48,fn_mm_rev,0.032,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0043,DRILL_CARBIDE,HM,M_AUST,general,5,8,35,60,fn_mm_rev,0.06,0.12,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0044,DRILL_CARBIDE_DEEP,HM,M_AUST,general,5,8,28,48,fn_mm_rev,0.048,0.096,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0045,DRILL_CARBIDE,HM,M_AUST,general,8,12,35,60,fn_mm_rev,0.08,0.15,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0046,DRILL_CARBIDE_DEEP,HM,M_AUST,general,8,12,28,48,fn_mm_rev,0.064,0.12,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0047,DRILL_CARBIDE,HM,M_AUST,general,12,16,35,60,fn_mm_rev,0.1,0.18,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0048,DRILL_CARBIDE_DEEP,HM,M_AUST,general,12,16,28,48,fn_mm_rev,0.08,0.144,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0049,DRILL_CARBIDE,HM,M_AUST,general,16,20.01,35,60,fn_mm_rev,0.1,0.2,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0050,DRILL_CARBIDE_DEEP,HM,M_AUST,general,16,20.01,28,48,fn_mm_rev,0.08,0.16,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0051,DRILL_CARBIDE,HM,K_GREY,general,0,5,85,105,fn_mm_rev,0.15,0.25,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0052,DRILL_CARBIDE_DEEP,HM,K_GREY,general,0,5,68,84,fn_mm_rev,0.12,0.2,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0053,DRILL_CARBIDE,HM,K_GREY,general,5,8,85,105,fn_mm_rev,0.2,0.32,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0054,DRILL_CARBIDE_DEEP,HM,K_GREY,general,5,8,68,84,fn_mm_rev,0.16,0.256,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0055,DRILL_CARBIDE,HM,K_GREY,general,8,12,85,105,fn_mm_rev,0.25,0.4,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0056,DRILL_CARBIDE_DEEP,HM,K_GREY,general,8,12,68,84,fn_mm_rev,0.2,0.32,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0057,DRILL_CARBIDE,HM,K_GREY,general,12,16,85,105,fn_mm_rev,0.3,0.48,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0058,DRILL_CARBIDE_DEEP,HM,K_GREY,general,12,16,68,84,fn_mm_rev,0.24,0.384,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0059,DRILL_CARBIDE,HM,K_GREY,general,16,20.01,85,105,fn_mm_rev,0.35,0.55,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0060,DRILL_CARBIDE_DEEP,HM,K_GREY,general,16,20.01,68,84,fn_mm_rev,0.28,0.44,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0061,DRILL_CARBIDE,HM,K_DUCT,general,0,5,70,90,fn_mm_rev,0.12,0.2,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0062,DRILL_CARBIDE_DEEP,HM,K_DUCT,general,0,5,56,72,fn_mm_rev,0.096,0.16,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0063,DRILL_CARBIDE,HM,K_DUCT,general,5,8,70,90,fn_mm_rev,0.16,0.28,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0064,DRILL_CARBIDE_DEEP,HM,K_DUCT,general,5,8,56,72,fn_mm_rev,0.128,0.224,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0065,DRILL_CARBIDE,HM,K_DUCT,general,8,12,70,90,fn_mm_rev,0.2,0.35,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0066,DRILL_CARBIDE_DEEP,HM,K_DUCT,general,8,12,56,72,fn_mm_rev,0.16,0.28,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0067,DRILL_CARBIDE,HM,K_DUCT,general,12,16,70,90,fn_mm_rev,0.25,0.4,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0068,DRILL_CARBIDE_DEEP,HM,K_DUCT,general,12,16,56,72,fn_mm_rev,0.2,0.32,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0069,DRILL_CARBIDE,HM,K_DUCT,general,16,20.01,70,90,fn_mm_rev,0.3,0.45,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0070,DRILL_CARBIDE_DEEP,HM,K_DUCT,general,16,20.01,56,72,fn_mm_rev,0.24,0.36,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0071,DRILL_CARBIDE,HM,N_AL,general,0,5,100,250,fn_mm_rev,0.1,0.25,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0072,DRILL_CARBIDE_DEEP,HM,N_AL,general,0,5,80,200,fn_mm_rev,0.08,0.2,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0073,DRILL_CARBIDE,HM,N_AL,general,5,8,100,250,fn_mm_rev,0.15,0.3,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0074,DRILL_CARBIDE_DEEP,HM,N_AL,general,5,8,80,200,fn_mm_rev,0.12,0.24,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0075,DRILL_CARBIDE,HM,N_AL,general,8,12,100,250,fn_mm_rev,0.2,0.4,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0076,DRILL_CARBIDE_DEEP,HM,N_AL,general,8,12,80,200,fn_mm_rev,0.16,0.32,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0077,DRILL_CARBIDE,HM,N_AL,general,12,16,100,250,fn_mm_rev,0.25,0.45,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0078,DRILL_CARBIDE_DEEP,HM,N_AL,general,12,16,80,200,fn_mm_rev,0.2,0.36,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0079,DRILL_CARBIDE,HM,N_AL,general,16,20.01,100,250,fn_mm_rev,0.3,0.55,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0080,DRILL_CARBIDE_DEEP,HM,N_AL,general,16,20.01,80,200,fn_mm_rev,0.24,0.44,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0081,DRILL_CARBIDE,HM,N_CU,general,0,5,70,150,fn_mm_rev,0.08,0.18,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0082,DRILL_CARBIDE_DEEP,HM,N_CU,general,0,5,56,120,fn_mm_rev,0.064,0.144,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0083,DRILL_CARBIDE,HM,N_CU,general,5,8,70,150,fn_mm_rev,0.1,0.22,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0084,DRILL_CARBIDE_DEEP,HM,N_CU,general,5,8,56,120,fn_mm_rev,0.08,0.176,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0085,DRILL_CARBIDE,HM,N_CU,general,8,12,70,150,fn_mm_rev,0.15,0.3,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0086,DRILL_CARBIDE_DEEP,HM,N_CU,general,8,12,56,120,fn_mm_rev,0.12,0.24,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0087,DRILL_CARBIDE,HM,N_CU,general,12,16,70,150,fn_mm_rev,0.18,0.35,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0088,DRILL_CARBIDE_DEEP,HM,N_CU,general,12,16,56,120,fn_mm_rev,0.144,0.28,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0089,DRILL_CARBIDE,HM,N_CU,general,16,20.01,70,150,fn_mm_rev,0.2,0.4,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0090,DRILL_CARBIDE_DEEP,HM,N_CU,general,16,20.01,56,120,fn_mm_rev,0.16,0.32,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0091,DRILL_CARBIDE,HM,N_PLASTIC,general,0,5,50,150,fn_mm_rev,0.05,0.15,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0092,DRILL_CARBIDE_DEEP,HM,N_PLASTIC,general,0,5,40,120,fn_mm_rev,0.04,0.12,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0093,DRILL_CARBIDE,HM,N_PLASTIC,general,5,8,50,150,fn_mm_rev,0.08,0.2,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0094,DRILL_CARBIDE_DEEP,HM,N_PLASTIC,general,5,8,40,120,fn_mm_rev,0.064,0.16,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0095,DRILL_CARBIDE,HM,N_PLASTIC,general,8,12,50,150,fn_mm_rev,0.1,0.25,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0096,DRILL_CARBIDE_DEEP,HM,N_PLASTIC,general,8,12,40,120,fn_mm_rev,0.08,0.2,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0097,DRILL_CARBIDE,HM,N_PLASTIC,general,12,16,50,150,fn_mm_rev,0.12,0.3,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0098,DRILL_CARBIDE_DEEP,HM,N_PLASTIC,general,12,16,40,120,fn_mm_rev,0.096,0.24,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0099,DRILL_CARBIDE,HM,N_PLASTIC,general,16,20.01,50,150,fn_mm_rev,0.15,0.35,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0100,DRILL_CARBIDE_DEEP,HM,N_PLASTIC,general,16,20.01,40,120,fn_mm_rev,0.12,0.28,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0101,DRILL_CARBIDE,HM,S_HRSA,general,0,5,15,35,fn_mm_rev,0.02,0.07,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0102,DRILL_CARBIDE_DEEP,HM,S_HRSA,general,0,5,12,28,fn_mm_rev,0.016,0.056,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0103,DRILL_CARBIDE,HM,S_HRSA,general,5,8,15,35,fn_mm_rev,0.04,0.09,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0104,DRILL_CARBIDE_DEEP,HM,S_HRSA,general,5,8,12,28,fn_mm_rev,0.032,0.072,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0105,DRILL_CARBIDE,HM,S_HRSA,general,8,12,15,35,fn_mm_rev,0.05,0.12,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0106,DRILL_CARBIDE_DEEP,HM,S_HRSA,general,8,12,12,28,fn_mm_rev,0.04,0.096,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0107,DRILL_CARBIDE,HM,S_HRSA,general,12,16,15,35,fn_mm_rev,0.06,0.15,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0108,DRILL_CARBIDE_DEEP,HM,S_HRSA,general,12,16,12,28,fn_mm_rev,0.048,0.12,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0109,DRILL_CARBIDE,HM,S_HRSA,general,16,20.01,15,35,fn_mm_rev,0.08,0.18,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0110,DRILL_CARBIDE_DEEP,HM,S_HRSA,general,16,20.01,12,28,fn_mm_rev,0.064,0.144,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0111,DRILL_CARBIDE,HM,S_TI,general,0,5,30,55,fn_mm_rev,0.05,0.1,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0112,DRILL_CARBIDE_DEEP,HM,S_TI,general,0,5,24,44,fn_mm_rev,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0113,DRILL_CARBIDE,HM,S_TI,general,5,8,30,55,fn_mm_rev,0.06,0.12,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0114,DRILL_CARBIDE_DEEP,HM,S_TI,general,5,8,24,44,fn_mm_rev,0.048,0.096,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0115,DRILL_CARBIDE,HM,S_TI,general,8,12,30,55,fn_mm_rev,0.08,0.15,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0116,DRILL_CARBIDE_DEEP,HM,S_TI,general,8,12,24,44,fn_mm_rev,0.064,0.12,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0117,DRILL_CARBIDE,HM,S_TI,general,12,16,30,55,fn_mm_rev,0.1,0.16,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0118,DRILL_CARBIDE_DEEP,HM,S_TI,general,12,16,24,44,fn_mm_rev,0.08,0.128,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0119,DRILL_CARBIDE,HM,S_TI,general,16,20.01,30,55,fn_mm_rev,0.12,0.18,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0120,DRILL_CARBIDE_DEEP,HM,S_TI,general,16,20.01,24,44,fn_mm_rev,0.096,0.144,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0121,DRILL_CARBIDE,HM,H_LOW,general,0,5,25,45,fn_mm_rev,0.02,0.05,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0122,DRILL_CARBIDE_DEEP,HM,H_LOW,general,0,5,20,36,fn_mm_rev,0.016,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0123,DRILL_CARBIDE,HM,H_LOW,general,5,8,25,45,fn_mm_rev,0.03,0.06,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0124,DRILL_CARBIDE_DEEP,HM,H_LOW,general,5,8,20,36,fn_mm_rev,0.024,0.048,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0125,DRILL_CARBIDE,HM,H_LOW,general,8,12,25,45,fn_mm_rev,0.04,0.08,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0126,DRILL_CARBIDE_DEEP,HM,H_LOW,general,8,12,20,36,fn_mm_rev,0.032,0.064,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0127,DRILL_CARBIDE,HM,H_LOW,general,12,16,25,45,fn_mm_rev,0.05,0.1,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0128,DRILL_CARBIDE_DEEP,HM,H_LOW,general,12,16,20,36,fn_mm_rev,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0129,DRILL_CARBIDE,HM,H_LOW,general,16,20.01,25,45,fn_mm_rev,0.05,0.1,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0130,DRILL_CARBIDE_DEEP,HM,H_LOW,general,16,20.01,20,36,fn_mm_rev,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE (-20 % vc and fn); pilot hole required
+CD-0131,DRILL_CARBIDE,HM,H_HIGH,general,0,5,15,30,fn_mm_rev,0.01,0.03,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0132,DRILL_CARBIDE,HM,H_HIGH,general,5,8,15,30,fn_mm_rev,0.02,0.04,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0133,DRILL_CARBIDE,HM,H_HIGH,general,8,12,15,30,fn_mm_rev,0.03,0.06,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0134,DRILL_CARBIDE,HM,H_HIGH,general,12,16,15,30,fn_mm_rev,0.03,0.06,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0135,DRILL_CARBIDE,HM,H_HIGH,general,16,20.01,15,30,fn_mm_rev,0.04,0.08,,,,cross_checked_range,ISCAR-DRILL-DATA,Internal coolant. External coolant: -10 % vc. Start mid-range.
+CD-0136,DRILL_HSS,HSS-E,P_LOW,general,0,5,25,35,fn_mm_rev,0.05,0.1,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0137,DRILL_HSS,HSS-E,P_LOW,general,5,10,25,35,fn_mm_rev,0.1,0.18,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0138,DRILL_HSS,HSS-E,P_LOW,general,10,15,25,35,fn_mm_rev,0.15,0.25,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0139,DRILL_HSS,HSS-E,P_LOW,general,15,20.01,25,35,fn_mm_rev,0.2,0.3,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0140,DRILL_HSS,HSS-E,P_MED,general,0,5,18,25,fn_mm_rev,0.045,0.09,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0141,DRILL_HSS,HSS-E,P_MED,general,5,10,18,25,fn_mm_rev,0.09,0.162,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0142,DRILL_HSS,HSS-E,P_MED,general,10,15,18,25,fn_mm_rev,0.135,0.225,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0143,DRILL_HSS,HSS-E,P_MED,general,15,20.01,18,25,fn_mm_rev,0.18,0.27,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0144,DRILL_HSS,HSS-E,P_HIGH,general,0,5,10,15,fn_mm_rev,0.035,0.07,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0145,DRILL_HSS,HSS-E,P_HIGH,general,5,10,10,15,fn_mm_rev,0.07,0.126,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0146,DRILL_HSS,HSS-E,P_HIGH,general,10,15,10,15,fn_mm_rev,0.105,0.175,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0147,DRILL_HSS,HSS-E,P_HIGH,general,15,20.01,10,15,fn_mm_rev,0.14,0.21,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0148,DRILL_HSS,HSS-E,P_SS,general,0,5,10,15,fn_mm_rev,0.035,0.07,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0149,DRILL_HSS,HSS-E,P_SS,general,5,10,10,15,fn_mm_rev,0.07,0.126,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0150,DRILL_HSS,HSS-E,P_SS,general,10,15,10,15,fn_mm_rev,0.105,0.175,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0151,DRILL_HSS,HSS-E,P_SS,general,15,20.01,10,15,fn_mm_rev,0.14,0.21,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0152,DRILL_HSS,HSS-E,M_AUST,general,0,5,8,12,fn_mm_rev,0.03,0.06,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0153,DRILL_HSS,HSS-E,M_AUST,general,5,10,8,12,fn_mm_rev,0.06,0.108,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0154,DRILL_HSS,HSS-E,M_AUST,general,10,15,8,12,fn_mm_rev,0.09,0.15,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0155,DRILL_HSS,HSS-E,M_AUST,general,15,20.01,8,12,fn_mm_rev,0.12,0.18,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0156,DRILL_HSS,HSS-E,K_GREY,general,0,5,20,30,fn_mm_rev,0.06,0.12,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0157,DRILL_HSS,HSS-E,K_GREY,general,5,10,20,30,fn_mm_rev,0.12,0.216,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0158,DRILL_HSS,HSS-E,K_GREY,general,10,15,20,30,fn_mm_rev,0.18,0.3,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0159,DRILL_HSS,HSS-E,K_GREY,general,15,20.01,20,30,fn_mm_rev,0.24,0.36,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0160,DRILL_HSS,HSS-E,K_DUCT,general,0,5,15,25,fn_mm_rev,0.05,0.1,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0161,DRILL_HSS,HSS-E,K_DUCT,general,5,10,15,25,fn_mm_rev,0.1,0.18,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0162,DRILL_HSS,HSS-E,K_DUCT,general,10,15,15,25,fn_mm_rev,0.15,0.25,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0163,DRILL_HSS,HSS-E,K_DUCT,general,15,20.01,15,25,fn_mm_rev,0.2,0.3,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0164,DRILL_HSS,HSS-E,N_AL,general,0,5,50,100,fn_mm_rev,0.06,0.12,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0165,DRILL_HSS,HSS-E,N_AL,general,5,10,50,100,fn_mm_rev,0.12,0.216,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0166,DRILL_HSS,HSS-E,N_AL,general,10,15,50,100,fn_mm_rev,0.18,0.3,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0167,DRILL_HSS,HSS-E,N_AL,general,15,20.01,50,100,fn_mm_rev,0.24,0.36,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0168,DRILL_HSS,HSS-E,N_CU,general,0,5,35,60,fn_mm_rev,0.05,0.1,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0169,DRILL_HSS,HSS-E,N_CU,general,5,10,35,60,fn_mm_rev,0.1,0.18,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0170,DRILL_HSS,HSS-E,N_CU,general,10,15,35,60,fn_mm_rev,0.15,0.25,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0171,DRILL_HSS,HSS-E,N_CU,general,15,20.01,35,60,fn_mm_rev,0.2,0.3,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0172,DRILL_HSS,HSS-E,N_PLASTIC,general,0,5,20,40,fn_mm_rev,0.05,0.1,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0173,DRILL_HSS,HSS-E,N_PLASTIC,general,5,10,20,40,fn_mm_rev,0.1,0.18,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0174,DRILL_HSS,HSS-E,N_PLASTIC,general,10,15,20,40,fn_mm_rev,0.15,0.25,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0175,DRILL_HSS,HSS-E,N_PLASTIC,general,15,20.01,20,40,fn_mm_rev,0.2,0.3,,,,engineering_estimate,C2P-ASSUMPTION,External coolant; peck beyond 3xD
+CD-0176,SPOT_DRILL,HM,P_LOW,general,0,9999,64,96,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0177,SPOT_DRILL,HM,P_MED,general,0,9999,56,80,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0178,SPOT_DRILL,HM,P_HIGH,general,0,9999,40,56,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0179,SPOT_DRILL,HM,P_SS,general,0,9999,40,56,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0180,SPOT_DRILL,HM,M_AUST,general,0,9999,28,48,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0181,SPOT_DRILL,HM,K_GREY,general,0,9999,68,84,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0182,SPOT_DRILL,HM,K_DUCT,general,0,9999,56,72,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0183,SPOT_DRILL,HM,N_AL,general,0,9999,80,200,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0184,SPOT_DRILL,HM,N_CU,general,0,9999,56,120,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0185,SPOT_DRILL,HM,N_PLASTIC,general,0,9999,40,120,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0186,SPOT_DRILL,HM,S_HRSA,general,0,9999,12,28,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0187,SPOT_DRILL,HM,S_TI,general,0,9999,24,44,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0188,SPOT_DRILL,HM,H_LOW,general,0,9999,20,36,fn_mm_rev,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0189,SPOT_DRILL,HM,H_HIGH,general,0,9999,12,24,fn_mm_rev,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,Derived from DRILL_CARBIDE
+CD-0190,CENTRE_DRILL,HSS,P_LOW,general,0,9999,15,25,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0191,CENTRE_DRILL,HSS,P_MED,general,0,9999,12,20,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0192,CENTRE_DRILL,HSS,P_SS,general,0,9999,8,12,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0193,CENTRE_DRILL,HSS,M_AUST,general,0,9999,6,10,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0194,CENTRE_DRILL,HSS,K_GREY,general,0,9999,15,25,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0195,CENTRE_DRILL,HSS,K_DUCT,general,0,9999,12,20,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0196,CENTRE_DRILL,HSS,N_AL,general,0,9999,30,60,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0197,CENTRE_DRILL,HSS,N_CU,general,0,9999,20,40,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0198,DRILL_INDEXABLE,HM,P_LOW,general,0,25,180,260,fn_mm_rev,0.06,0.14,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0199,DRILL_INDEXABLE,HM,P_LOW,general,25,9999,180,260,fn_mm_rev,0.08,0.16,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0200,DRILL_INDEXABLE,HM,P_MED,general,0,25,150,220,fn_mm_rev,0.06,0.12,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0201,DRILL_INDEXABLE,HM,P_MED,general,25,9999,150,220,fn_mm_rev,0.08,0.14,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0202,DRILL_INDEXABLE,HM,P_HIGH,general,0,25,110,160,fn_mm_rev,0.05,0.1,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0203,DRILL_INDEXABLE,HM,P_HIGH,general,25,9999,110,160,fn_mm_rev,0.06,0.12,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0204,DRILL_INDEXABLE,HM,P_SS,general,0,25,120,180,fn_mm_rev,0.05,0.1,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0205,DRILL_INDEXABLE,HM,P_SS,general,25,9999,120,180,fn_mm_rev,0.06,0.12,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0206,DRILL_INDEXABLE,HM,M_AUST,general,0,25,100,160,fn_mm_rev,0.05,0.1,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0207,DRILL_INDEXABLE,HM,M_AUST,general,25,9999,100,160,fn_mm_rev,0.06,0.12,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0208,DRILL_INDEXABLE,HM,K_GREY,general,0,25,120,200,fn_mm_rev,0.06,0.14,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0209,DRILL_INDEXABLE,HM,K_GREY,general,25,9999,120,200,fn_mm_rev,0.08,0.18,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0210,DRILL_INDEXABLE,HM,K_DUCT,general,0,25,110,170,fn_mm_rev,0.06,0.12,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0211,DRILL_INDEXABLE,HM,K_DUCT,general,25,9999,110,170,fn_mm_rev,0.08,0.16,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0212,DRILL_INDEXABLE,HM,N_AL,general,0,25,200,400,fn_mm_rev,0.06,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0213,DRILL_INDEXABLE,HM,N_AL,general,25,9999,200,400,fn_mm_rev,0.08,0.18,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0214,DRILL_INDEXABLE,HM,N_CU,general,0,25,150,250,fn_mm_rev,0.06,0.12,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0215,DRILL_INDEXABLE,HM,N_CU,general,25,9999,150,250,fn_mm_rev,0.08,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0216,DRILL_INDEXABLE,HM,S_HRSA,general,0,25,25,45,fn_mm_rev,0.03,0.06,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0217,DRILL_INDEXABLE,HM,S_HRSA,general,25,9999,25,45,fn_mm_rev,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0218,DRILL_INDEXABLE,HM,S_TI,general,0,25,40,60,fn_mm_rev,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0219,DRILL_INDEXABLE,HM,S_TI,general,25,9999,40,60,fn_mm_rev,0.05,0.1,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0220,REAMER,HSS-E,P_LOW,general,0,6,8,15,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0221,REAMER,HSS-E,P_LOW,general,6,12,8,15,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0222,REAMER,HSS-E,P_LOW,general,12,9999,8,15,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0223,REAMER,HSS-E,P_MED,general,0,6,6,12,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0224,REAMER,HSS-E,P_MED,general,6,12,6,12,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0225,REAMER,HSS-E,P_MED,general,12,9999,6,12,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0226,REAMER,HSS-E,P_HIGH,general,0,6,4,8,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0227,REAMER,HSS-E,P_HIGH,general,6,12,4,8,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0228,REAMER,HSS-E,P_HIGH,general,12,9999,4,8,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0229,REAMER,HSS-E,P_SS,general,0,6,4,8,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0230,REAMER,HSS-E,P_SS,general,6,12,4,8,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0231,REAMER,HSS-E,P_SS,general,12,9999,4,8,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0232,REAMER,HSS-E,M_AUST,general,0,6,3,6,fn_mm_rev,0.08,0.16,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0233,REAMER,HSS-E,M_AUST,general,6,12,3,6,fn_mm_rev,0.12,0.24,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0234,REAMER,HSS-E,M_AUST,general,12,9999,3,6,fn_mm_rev,0.16,0.36,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0235,REAMER,HSS-E,K_GREY,general,0,6,8,15,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0236,REAMER,HSS-E,K_GREY,general,6,12,8,15,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0237,REAMER,HSS-E,K_GREY,general,12,9999,8,15,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0238,REAMER,HSS-E,K_DUCT,general,0,6,6,12,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0239,REAMER,HSS-E,K_DUCT,general,6,12,6,12,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0240,REAMER,HSS-E,K_DUCT,general,12,9999,6,12,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0241,REAMER,HSS-E,N_AL,general,0,6,15,30,fn_mm_rev,0.12,0.24,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0242,REAMER,HSS-E,N_AL,general,6,12,15,30,fn_mm_rev,0.18,0.36,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0243,REAMER,HSS-E,N_AL,general,12,9999,15,30,fn_mm_rev,0.24,0.54,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0244,REAMER,HSS-E,N_CU,general,0,6,10,20,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0245,REAMER,HSS-E,N_CU,general,6,12,10,20,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0246,REAMER,HSS-E,N_CU,general,12,9999,10,20,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0247,REAMER,HM,P_LOW,general,0,6,60,120,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0248,REAMER,HM,P_LOW,general,6,12,60,120,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0249,REAMER,HM,P_LOW,general,12,9999,60,120,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0250,REAMER,HM,P_MED,general,0,6,50,100,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0251,REAMER,HM,P_MED,general,6,12,50,100,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0252,REAMER,HM,P_MED,general,12,9999,50,100,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0253,REAMER,HM,P_HIGH,general,0,6,40,70,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0254,REAMER,HM,P_HIGH,general,6,12,40,70,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0255,REAMER,HM,P_HIGH,general,12,9999,40,70,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0256,REAMER,HM,P_SS,general,0,6,30,60,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0257,REAMER,HM,P_SS,general,6,12,30,60,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0258,REAMER,HM,P_SS,general,12,9999,30,60,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0259,REAMER,HM,M_AUST,general,0,6,20,40,fn_mm_rev,0.08,0.16,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0260,REAMER,HM,M_AUST,general,6,12,20,40,fn_mm_rev,0.12,0.24,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0261,REAMER,HM,M_AUST,general,12,9999,20,40,fn_mm_rev,0.16,0.36,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0262,REAMER,HM,K_GREY,general,0,6,60,100,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0263,REAMER,HM,K_GREY,general,6,12,60,100,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0264,REAMER,HM,K_GREY,general,12,9999,60,100,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0265,REAMER,HM,K_DUCT,general,0,6,50,90,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0266,REAMER,HM,K_DUCT,general,6,12,50,90,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0267,REAMER,HM,K_DUCT,general,12,9999,50,90,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0268,REAMER,HM,N_AL,general,0,6,100,250,fn_mm_rev,0.12,0.24,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0269,REAMER,HM,N_AL,general,6,12,100,250,fn_mm_rev,0.18,0.36,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0270,REAMER,HM,N_AL,general,12,9999,100,250,fn_mm_rev,0.24,0.54,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0271,REAMER,HM,N_CU,general,0,6,60,120,fn_mm_rev,0.1,0.2,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0272,REAMER,HM,N_CU,general,6,12,60,120,fn_mm_rev,0.15,0.3,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0273,REAMER,HM,N_CU,general,12,9999,60,120,fn_mm_rev,0.2,0.45,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0274,REAMER,HM,S_HRSA,general,0,6,10,20,fn_mm_rev,0.08,0.16,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0275,REAMER,HM,S_HRSA,general,6,12,10,20,fn_mm_rev,0.12,0.24,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0276,REAMER,HM,S_HRSA,general,12,9999,10,20,fn_mm_rev,0.16,0.36,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0277,REAMER,HM,S_TI,general,0,6,20,35,fn_mm_rev,0.08,0.16,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0278,REAMER,HM,S_TI,general,6,12,20,35,fn_mm_rev,0.12,0.24,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0279,REAMER,HM,S_TI,general,12,9999,20,35,fn_mm_rev,0.16,0.36,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0280,REAMER,HM,H_LOW,general,0,6,15,30,fn_mm_rev,0.08,0.16,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0281,REAMER,HM,H_LOW,general,6,12,15,30,fn_mm_rev,0.12,0.24,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0282,REAMER,HM,H_LOW,general,12,9999,15,30,fn_mm_rev,0.16,0.36,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0283,TAP_HSSE,HSS-E-PM,P_LOW,general,0,9999,12,20,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0284,TAP_HSSE,HSS-E-PM,P_MED,general,0,9999,8,15,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0285,TAP_HSSE,HSS-E-PM,P_HIGH,general,0,9999,5,10,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0286,TAP_HSSE,HSS-E-PM,P_SS,general,0,9999,5,10,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0287,TAP_HSSE,HSS-E-PM,M_AUST,general,0,9999,4,8,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0288,TAP_HSSE,HSS-E-PM,K_GREY,general,0,9999,10,20,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0289,TAP_HSSE,HSS-E-PM,K_DUCT,general,0,9999,8,15,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0290,TAP_HSSE,HSS-E-PM,N_AL,general,0,9999,15,30,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0291,TAP_HSSE,HSS-E-PM,N_CU,general,0,9999,10,20,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0292,TAP_HSSE,HSS-E-PM,S_TI,general,0,9999,3,6,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0293,TAP_HSSE,HSS-E-PM,S_HRSA,general,0,9999,2,4,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Feed per rev = thread pitch (rigid tapping)
+CD-0294,TAP_FORMING,HSS-E-PM,P_LOW,general,0,9999,15,25,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Use oil / emulsion >= 8 %; pre-drill D - P/2
+CD-0295,TAP_FORMING,HSS-E-PM,P_MED,general,0,9999,10,20,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Use oil / emulsion >= 8 %; pre-drill D - P/2
+CD-0296,TAP_FORMING,HSS-E-PM,P_SS,general,0,9999,6,12,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Use oil / emulsion >= 8 %; pre-drill D - P/2
+CD-0297,TAP_FORMING,HSS-E-PM,M_AUST,general,0,9999,6,12,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Use oil / emulsion >= 8 %; pre-drill D - P/2
+CD-0298,TAP_FORMING,HSS-E-PM,N_AL,general,0,9999,20,40,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Use oil / emulsion >= 8 %; pre-drill D - P/2
+CD-0299,TAP_FORMING,HSS-E-PM,N_CU,general,0,9999,15,30,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,Use oil / emulsion >= 8 %; pre-drill D - P/2
+CD-0300,THREAD_MILL,HM,P_LOW,general,0,6,100,140,fz_mm_tooth,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0301,THREAD_MILL,HM,P_LOW,general,6,9999,100,140,fz_mm_tooth,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0302,THREAD_MILL,HM,P_MED,general,0,6,80,120,fz_mm_tooth,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0303,THREAD_MILL,HM,P_MED,general,6,9999,80,120,fz_mm_tooth,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0304,THREAD_MILL,HM,P_HIGH,general,0,6,60,90,fz_mm_tooth,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0305,THREAD_MILL,HM,P_HIGH,general,6,9999,60,90,fz_mm_tooth,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0306,THREAD_MILL,HM,P_SS,general,0,6,60,90,fz_mm_tooth,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0307,THREAD_MILL,HM,P_SS,general,6,9999,60,90,fz_mm_tooth,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0308,THREAD_MILL,HM,M_AUST,general,0,6,50,80,fz_mm_tooth,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0309,THREAD_MILL,HM,M_AUST,general,6,9999,50,80,fz_mm_tooth,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0310,THREAD_MILL,HM,K_GREY,general,0,6,80,120,fz_mm_tooth,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0311,THREAD_MILL,HM,K_GREY,general,6,9999,80,120,fz_mm_tooth,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0312,THREAD_MILL,HM,K_DUCT,general,0,6,70,110,fz_mm_tooth,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0313,THREAD_MILL,HM,K_DUCT,general,6,9999,70,110,fz_mm_tooth,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0314,THREAD_MILL,HM,N_AL,general,0,6,150,300,fz_mm_tooth,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0315,THREAD_MILL,HM,N_AL,general,6,9999,150,300,fz_mm_tooth,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0316,THREAD_MILL,HM,N_CU,general,0,6,100,200,fz_mm_tooth,0.02,0.05,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0317,THREAD_MILL,HM,N_CU,general,6,9999,100,200,fz_mm_tooth,0.04,0.08,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0318,THREAD_MILL,HM,S_HRSA,general,0,6,15,30,fz_mm_tooth,0.01,0.025,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0319,THREAD_MILL,HM,S_HRSA,general,6,9999,15,30,fz_mm_tooth,0.02,0.04,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0320,THREAD_MILL,HM,S_TI,general,0,6,30,50,fz_mm_tooth,0.01,0.025,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0321,THREAD_MILL,HM,S_TI,general,6,9999,30,50,fz_mm_tooth,0.02,0.04,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0322,THREAD_MILL,HM,H_LOW,general,0,6,40,70,fz_mm_tooth,0.01,0.025,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0323,THREAD_MILL,HM,H_LOW,general,6,9999,40,70,fz_mm_tooth,0.02,0.04,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0324,THREAD_MILL,HM,H_HIGH,general,0,6,25,45,fz_mm_tooth,0.01,0.025,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0325,THREAD_MILL,HM,H_HIGH,general,6,9999,25,45,fz_mm_tooth,0.02,0.04,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0326,ENDMILL,HM,P_LOW,side,0,6,150,200,fz_mm_tooth,0.015,0.03,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0327,ENDMILL,HM,P_LOW,slot,0,6,82.5,110,fz_mm_tooth,0.011,0.022,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0328,CHAMFER_MILL,HM,P_LOW,general,0,6,120,160,fz_mm_tooth,0.012,0.024,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0329,ENDMILL,HM,P_LOW,side,6,10,150,200,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0330,ENDMILL,HM,P_LOW,slot,6,10,82.5,110,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0331,CHAMFER_MILL,HM,P_LOW,general,6,10,120,160,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0332,ENDMILL,HM,P_LOW,side,10,16,150,200,fz_mm_tooth,0.05,0.08,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0333,ENDMILL,HM,P_LOW,slot,10,16,82.5,110,fz_mm_tooth,0.038,0.06,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0334,CHAMFER_MILL,HM,P_LOW,general,10,16,120,160,fz_mm_tooth,0.04,0.064,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0335,ENDMILL,HM,P_LOW,side,16,9999,150,200,fz_mm_tooth,0.07,0.11,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0336,ENDMILL,HM,P_LOW,slot,16,9999,82.5,110,fz_mm_tooth,0.053,0.083,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0337,CHAMFER_MILL,HM,P_LOW,general,16,9999,120,160,fz_mm_tooth,0.056,0.088,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0338,ENDMILL,HM,P_MED,side,0,6,120,170,fz_mm_tooth,0.015,0.03,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0339,ENDMILL,HM,P_MED,slot,0,6,66,93.5,fz_mm_tooth,0.011,0.022,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0340,CHAMFER_MILL,HM,P_MED,general,0,6,96,136,fz_mm_tooth,0.012,0.024,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0341,ENDMILL,HM,P_MED,side,6,10,120,170,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0342,ENDMILL,HM,P_MED,slot,6,10,66,93.5,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0343,CHAMFER_MILL,HM,P_MED,general,6,10,96,136,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0344,ENDMILL,HM,P_MED,side,10,16,120,170,fz_mm_tooth,0.05,0.08,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0345,ENDMILL,HM,P_MED,slot,10,16,66,93.5,fz_mm_tooth,0.038,0.06,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0346,CHAMFER_MILL,HM,P_MED,general,10,16,96,136,fz_mm_tooth,0.04,0.064,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0347,ENDMILL,HM,P_MED,side,16,9999,120,170,fz_mm_tooth,0.07,0.11,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0348,ENDMILL,HM,P_MED,slot,16,9999,66,93.5,fz_mm_tooth,0.053,0.083,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0349,CHAMFER_MILL,HM,P_MED,general,16,9999,96,136,fz_mm_tooth,0.056,0.088,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0350,ENDMILL,HM,P_HIGH,side,0,6,80,120,fz_mm_tooth,0.015,0.03,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0351,ENDMILL,HM,P_HIGH,slot,0,6,44,66,fz_mm_tooth,0.011,0.022,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0352,CHAMFER_MILL,HM,P_HIGH,general,0,6,64,96,fz_mm_tooth,0.012,0.024,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0353,ENDMILL,HM,P_HIGH,side,6,10,80,120,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0354,ENDMILL,HM,P_HIGH,slot,6,10,44,66,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0355,CHAMFER_MILL,HM,P_HIGH,general,6,10,64,96,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0356,ENDMILL,HM,P_HIGH,side,10,16,80,120,fz_mm_tooth,0.05,0.08,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0357,ENDMILL,HM,P_HIGH,slot,10,16,44,66,fz_mm_tooth,0.038,0.06,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0358,CHAMFER_MILL,HM,P_HIGH,general,10,16,64,96,fz_mm_tooth,0.04,0.064,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0359,ENDMILL,HM,P_HIGH,side,16,9999,80,120,fz_mm_tooth,0.07,0.11,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0360,ENDMILL,HM,P_HIGH,slot,16,9999,44,66,fz_mm_tooth,0.053,0.083,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0361,CHAMFER_MILL,HM,P_HIGH,general,16,9999,64,96,fz_mm_tooth,0.056,0.088,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0362,ENDMILL,HM,P_SS,side,0,6,100,130,fz_mm_tooth,0.015,0.03,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0363,ENDMILL,HM,P_SS,slot,0,6,55,71.5,fz_mm_tooth,0.011,0.022,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0364,CHAMFER_MILL,HM,P_SS,general,0,6,80,104,fz_mm_tooth,0.012,0.024,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0365,ENDMILL,HM,P_SS,side,6,10,100,130,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0366,ENDMILL,HM,P_SS,slot,6,10,55,71.5,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0367,CHAMFER_MILL,HM,P_SS,general,6,10,80,104,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0368,ENDMILL,HM,P_SS,side,10,16,100,130,fz_mm_tooth,0.05,0.08,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0369,ENDMILL,HM,P_SS,slot,10,16,55,71.5,fz_mm_tooth,0.038,0.06,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0370,CHAMFER_MILL,HM,P_SS,general,10,16,80,104,fz_mm_tooth,0.04,0.064,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0371,ENDMILL,HM,P_SS,side,16,9999,100,130,fz_mm_tooth,0.07,0.11,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0372,ENDMILL,HM,P_SS,slot,16,9999,55,71.5,fz_mm_tooth,0.053,0.083,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0373,CHAMFER_MILL,HM,P_SS,general,16,9999,80,104,fz_mm_tooth,0.056,0.088,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0374,ENDMILL,HM,M_AUST,side,0,6,80,110,fz_mm_tooth,0.012,0.025,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0375,ENDMILL,HM,M_AUST,slot,0,6,44,60.5,fz_mm_tooth,0.009,0.019,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0376,CHAMFER_MILL,HM,M_AUST,general,0,6,64,88,fz_mm_tooth,0.01,0.02,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0377,ENDMILL,HM,M_AUST,side,6,10,80,110,fz_mm_tooth,0.025,0.045,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0378,ENDMILL,HM,M_AUST,slot,6,10,44,60.5,fz_mm_tooth,0.019,0.034,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0379,CHAMFER_MILL,HM,M_AUST,general,6,10,64,88,fz_mm_tooth,0.02,0.036,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0380,ENDMILL,HM,M_AUST,side,10,16,80,110,fz_mm_tooth,0.04,0.07,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0381,ENDMILL,HM,M_AUST,slot,10,16,44,60.5,fz_mm_tooth,0.03,0.053,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0382,CHAMFER_MILL,HM,M_AUST,general,10,16,64,88,fz_mm_tooth,0.032,0.056,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0383,ENDMILL,HM,M_AUST,side,16,9999,80,110,fz_mm_tooth,0.06,0.1,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0384,ENDMILL,HM,M_AUST,slot,16,9999,44,60.5,fz_mm_tooth,0.045,0.075,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0385,CHAMFER_MILL,HM,M_AUST,general,16,9999,64,88,fz_mm_tooth,0.048,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0386,ENDMILL,HM,K_GREY,side,0,6,100,150,fz_mm_tooth,0.015,0.03,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0387,ENDMILL,HM,K_GREY,slot,0,6,55,82.5,fz_mm_tooth,0.011,0.022,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0388,CHAMFER_MILL,HM,K_GREY,general,0,6,80,120,fz_mm_tooth,0.012,0.024,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0389,ENDMILL,HM,K_GREY,side,6,10,100,150,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0390,ENDMILL,HM,K_GREY,slot,6,10,55,82.5,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0391,CHAMFER_MILL,HM,K_GREY,general,6,10,80,120,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0392,ENDMILL,HM,K_GREY,side,10,16,100,150,fz_mm_tooth,0.04,0.07,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0393,ENDMILL,HM,K_GREY,slot,10,16,55,82.5,fz_mm_tooth,0.03,0.053,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0394,CHAMFER_MILL,HM,K_GREY,general,10,16,80,120,fz_mm_tooth,0.032,0.056,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0395,ENDMILL,HM,K_GREY,side,16,9999,100,150,fz_mm_tooth,0.06,0.1,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0396,ENDMILL,HM,K_GREY,slot,16,9999,55,82.5,fz_mm_tooth,0.045,0.075,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0397,CHAMFER_MILL,HM,K_GREY,general,16,9999,80,120,fz_mm_tooth,0.048,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0398,ENDMILL,HM,K_DUCT,side,0,6,90,130,fz_mm_tooth,0.015,0.03,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0399,ENDMILL,HM,K_DUCT,slot,0,6,49.5,71.5,fz_mm_tooth,0.011,0.022,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0400,CHAMFER_MILL,HM,K_DUCT,general,0,6,72,104,fz_mm_tooth,0.012,0.024,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0401,ENDMILL,HM,K_DUCT,side,6,10,90,130,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0402,ENDMILL,HM,K_DUCT,slot,6,10,49.5,71.5,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0403,CHAMFER_MILL,HM,K_DUCT,general,6,10,72,104,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0404,ENDMILL,HM,K_DUCT,side,10,16,90,130,fz_mm_tooth,0.04,0.07,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0405,ENDMILL,HM,K_DUCT,slot,10,16,49.5,71.5,fz_mm_tooth,0.03,0.053,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0406,CHAMFER_MILL,HM,K_DUCT,general,10,16,72,104,fz_mm_tooth,0.032,0.056,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0407,ENDMILL,HM,K_DUCT,side,16,9999,90,130,fz_mm_tooth,0.06,0.1,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0408,ENDMILL,HM,K_DUCT,slot,16,9999,49.5,71.5,fz_mm_tooth,0.045,0.075,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0409,CHAMFER_MILL,HM,K_DUCT,general,16,9999,72,104,fz_mm_tooth,0.048,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0410,ENDMILL,HM,N_AL,side,0,6,300,600,fz_mm_tooth,0.02,0.04,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0411,ENDMILL,HM,N_AL,slot,0,6,165,330,fz_mm_tooth,0.015,0.03,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0412,CHAMFER_MILL,HM,N_AL,general,0,6,240,480,fz_mm_tooth,0.016,0.032,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0413,ENDMILL,HM,N_AL,side,6,10,300,600,fz_mm_tooth,0.04,0.07,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0414,ENDMILL,HM,N_AL,slot,6,10,165,330,fz_mm_tooth,0.03,0.053,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0415,CHAMFER_MILL,HM,N_AL,general,6,10,240,480,fz_mm_tooth,0.032,0.056,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0416,ENDMILL,HM,N_AL,side,10,16,300,600,fz_mm_tooth,0.06,0.1,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0417,ENDMILL,HM,N_AL,slot,10,16,165,330,fz_mm_tooth,0.045,0.075,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0418,CHAMFER_MILL,HM,N_AL,general,10,16,240,480,fz_mm_tooth,0.048,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0419,ENDMILL,HM,N_AL,side,16,9999,300,600,fz_mm_tooth,0.08,0.14,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0420,ENDMILL,HM,N_AL,slot,16,9999,165,330,fz_mm_tooth,0.06,0.105,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0421,CHAMFER_MILL,HM,N_AL,general,16,9999,240,480,fz_mm_tooth,0.064,0.112,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0422,ENDMILL,HM,N_CU,side,0,6,150,250,fz_mm_tooth,0.02,0.04,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0423,ENDMILL,HM,N_CU,slot,0,6,82.5,137.5,fz_mm_tooth,0.015,0.03,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0424,CHAMFER_MILL,HM,N_CU,general,0,6,120,200,fz_mm_tooth,0.016,0.032,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0425,ENDMILL,HM,N_CU,side,6,10,150,250,fz_mm_tooth,0.04,0.07,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0426,ENDMILL,HM,N_CU,slot,6,10,82.5,137.5,fz_mm_tooth,0.03,0.053,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0427,CHAMFER_MILL,HM,N_CU,general,6,10,120,200,fz_mm_tooth,0.032,0.056,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0428,ENDMILL,HM,N_CU,side,10,16,150,250,fz_mm_tooth,0.06,0.1,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0429,ENDMILL,HM,N_CU,slot,10,16,82.5,137.5,fz_mm_tooth,0.045,0.075,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0430,CHAMFER_MILL,HM,N_CU,general,10,16,120,200,fz_mm_tooth,0.048,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0431,ENDMILL,HM,N_CU,side,16,9999,150,250,fz_mm_tooth,0.08,0.14,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0432,ENDMILL,HM,N_CU,slot,16,9999,82.5,137.5,fz_mm_tooth,0.06,0.105,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0433,CHAMFER_MILL,HM,N_CU,general,16,9999,120,200,fz_mm_tooth,0.064,0.112,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0434,ENDMILL,HM,N_PLASTIC,side,0,6,150,300,fz_mm_tooth,0.02,0.04,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0435,ENDMILL,HM,N_PLASTIC,slot,0,6,82.5,165,fz_mm_tooth,0.015,0.03,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0436,CHAMFER_MILL,HM,N_PLASTIC,general,0,6,120,240,fz_mm_tooth,0.016,0.032,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0437,ENDMILL,HM,N_PLASTIC,side,6,10,150,300,fz_mm_tooth,0.04,0.07,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0438,ENDMILL,HM,N_PLASTIC,slot,6,10,82.5,165,fz_mm_tooth,0.03,0.053,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0439,CHAMFER_MILL,HM,N_PLASTIC,general,6,10,120,240,fz_mm_tooth,0.032,0.056,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0440,ENDMILL,HM,N_PLASTIC,side,10,16,150,300,fz_mm_tooth,0.06,0.1,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0441,ENDMILL,HM,N_PLASTIC,slot,10,16,82.5,165,fz_mm_tooth,0.045,0.075,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0442,CHAMFER_MILL,HM,N_PLASTIC,general,10,16,120,240,fz_mm_tooth,0.048,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0443,ENDMILL,HM,N_PLASTIC,side,16,9999,150,300,fz_mm_tooth,0.08,0.14,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0444,ENDMILL,HM,N_PLASTIC,slot,16,9999,82.5,165,fz_mm_tooth,0.06,0.105,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0445,CHAMFER_MILL,HM,N_PLASTIC,general,16,9999,120,240,fz_mm_tooth,0.064,0.112,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0446,ENDMILL,HM,S_HRSA,side,0,6,25,40,fz_mm_tooth,0.01,0.02,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0447,ENDMILL,HM,S_HRSA,slot,0,6,13.8,22,fz_mm_tooth,0.007,0.015,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0448,CHAMFER_MILL,HM,S_HRSA,general,0,6,20,32,fz_mm_tooth,0.008,0.016,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0449,ENDMILL,HM,S_HRSA,side,6,10,25,40,fz_mm_tooth,0.02,0.035,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0450,ENDMILL,HM,S_HRSA,slot,6,10,13.8,22,fz_mm_tooth,0.015,0.026,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0451,CHAMFER_MILL,HM,S_HRSA,general,6,10,20,32,fz_mm_tooth,0.016,0.028,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0452,ENDMILL,HM,S_HRSA,side,10,16,25,40,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0453,ENDMILL,HM,S_HRSA,slot,10,16,13.8,22,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0454,CHAMFER_MILL,HM,S_HRSA,general,10,16,20,32,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0455,ENDMILL,HM,S_HRSA,side,16,9999,25,40,fz_mm_tooth,0.04,0.06,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0456,ENDMILL,HM,S_HRSA,slot,16,9999,13.8,22,fz_mm_tooth,0.03,0.045,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0457,CHAMFER_MILL,HM,S_HRSA,general,16,9999,20,32,fz_mm_tooth,0.032,0.048,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0458,ENDMILL,HM,S_TI,side,0,6,40,60,fz_mm_tooth,0.01,0.02,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0459,ENDMILL,HM,S_TI,slot,0,6,22,33,fz_mm_tooth,0.007,0.015,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0460,CHAMFER_MILL,HM,S_TI,general,0,6,32,48,fz_mm_tooth,0.008,0.016,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0461,ENDMILL,HM,S_TI,side,6,10,40,60,fz_mm_tooth,0.02,0.035,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0462,ENDMILL,HM,S_TI,slot,6,10,22,33,fz_mm_tooth,0.015,0.026,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0463,CHAMFER_MILL,HM,S_TI,general,6,10,32,48,fz_mm_tooth,0.016,0.028,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0464,ENDMILL,HM,S_TI,side,10,16,40,60,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0465,ENDMILL,HM,S_TI,slot,10,16,22,33,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0466,CHAMFER_MILL,HM,S_TI,general,10,16,32,48,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0467,ENDMILL,HM,S_TI,side,16,9999,40,60,fz_mm_tooth,0.04,0.06,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0468,ENDMILL,HM,S_TI,slot,16,9999,22,33,fz_mm_tooth,0.03,0.045,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0469,CHAMFER_MILL,HM,S_TI,general,16,9999,32,48,fz_mm_tooth,0.032,0.048,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0470,ENDMILL,HM,H_LOW,side,0,6,60,100,fz_mm_tooth,0.008,0.015,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0471,ENDMILL,HM,H_LOW,slot,0,6,33,55,fz_mm_tooth,0.006,0.011,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0472,CHAMFER_MILL,HM,H_LOW,general,0,6,48,80,fz_mm_tooth,0.006,0.012,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0473,ENDMILL,HM,H_LOW,side,6,10,60,100,fz_mm_tooth,0.015,0.03,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0474,ENDMILL,HM,H_LOW,slot,6,10,33,55,fz_mm_tooth,0.011,0.022,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0475,CHAMFER_MILL,HM,H_LOW,general,6,10,48,80,fz_mm_tooth,0.012,0.024,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0476,ENDMILL,HM,H_LOW,side,10,16,60,100,fz_mm_tooth,0.02,0.04,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0477,ENDMILL,HM,H_LOW,slot,10,16,33,55,fz_mm_tooth,0.015,0.03,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0478,CHAMFER_MILL,HM,H_LOW,general,10,16,48,80,fz_mm_tooth,0.016,0.032,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0479,ENDMILL,HM,H_LOW,side,16,9999,60,100,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0480,ENDMILL,HM,H_LOW,slot,16,9999,33,55,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0481,CHAMFER_MILL,HM,H_LOW,general,16,9999,48,80,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0482,ENDMILL,HM,H_HIGH,side,0,6,40,70,fz_mm_tooth,0.008,0.015,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0483,ENDMILL,HM,H_HIGH,slot,0,6,22,38.5,fz_mm_tooth,0.006,0.011,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0484,CHAMFER_MILL,HM,H_HIGH,general,0,6,32,56,fz_mm_tooth,0.006,0.012,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0485,ENDMILL,HM,H_HIGH,side,6,10,40,70,fz_mm_tooth,0.015,0.03,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0486,ENDMILL,HM,H_HIGH,slot,6,10,22,38.5,fz_mm_tooth,0.011,0.022,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0487,CHAMFER_MILL,HM,H_HIGH,general,6,10,32,56,fz_mm_tooth,0.012,0.024,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0488,ENDMILL,HM,H_HIGH,side,10,16,40,70,fz_mm_tooth,0.02,0.04,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0489,ENDMILL,HM,H_HIGH,slot,10,16,22,38.5,fz_mm_tooth,0.015,0.03,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0490,CHAMFER_MILL,HM,H_HIGH,general,10,16,32,56,fz_mm_tooth,0.016,0.032,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0491,ENDMILL,HM,H_HIGH,side,16,9999,40,70,fz_mm_tooth,0.03,0.05,,,"ae <= 0.3 x D, ap <= 1.5 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0492,ENDMILL,HM,H_HIGH,slot,16,9999,22,38.5,fz_mm_tooth,0.022,0.038,,,"ae = 1 x D, ap <= 0.5-1 x D",cross_checked_range,HAAS-ENDMILL-DATA,
+CD-0493,CHAMFER_MILL,HM,H_HIGH,general,16,9999,32,56,fz_mm_tooth,0.024,0.04,,,,engineering_estimate,C2P-ASSUMPTION,Derived from ENDMILL side
+CD-0494,ENDMILL,HSS-E,P_LOW,side,0,6,25,35,fz_mm_tooth,0.009,0.018,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0495,ENDMILL,HSS-E,P_LOW,slot,0,6,17.5,24.5,fz_mm_tooth,0.007,0.013,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0496,ENDMILL,HSS-E,P_LOW,side,6,10,25,35,fz_mm_tooth,0.018,0.03,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0497,ENDMILL,HSS-E,P_LOW,slot,6,10,17.5,24.5,fz_mm_tooth,0.013,0.023,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0498,ENDMILL,HSS-E,P_LOW,side,10,16,25,35,fz_mm_tooth,0.03,0.048,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0499,ENDMILL,HSS-E,P_LOW,slot,10,16,17.5,24.5,fz_mm_tooth,0.023,0.036,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0500,ENDMILL,HSS-E,P_LOW,side,16,9999,25,35,fz_mm_tooth,0.042,0.066,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0501,ENDMILL,HSS-E,P_LOW,slot,16,9999,17.5,24.5,fz_mm_tooth,0.032,0.05,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0502,ENDMILL,HSS-E,P_MED,side,0,6,18,25,fz_mm_tooth,0.009,0.018,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0503,ENDMILL,HSS-E,P_MED,slot,0,6,12.6,17.5,fz_mm_tooth,0.007,0.013,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0504,ENDMILL,HSS-E,P_MED,side,6,10,18,25,fz_mm_tooth,0.018,0.03,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0505,ENDMILL,HSS-E,P_MED,slot,6,10,12.6,17.5,fz_mm_tooth,0.013,0.023,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0506,ENDMILL,HSS-E,P_MED,side,10,16,18,25,fz_mm_tooth,0.03,0.048,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0507,ENDMILL,HSS-E,P_MED,slot,10,16,12.6,17.5,fz_mm_tooth,0.023,0.036,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0508,ENDMILL,HSS-E,P_MED,side,16,9999,18,25,fz_mm_tooth,0.042,0.066,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0509,ENDMILL,HSS-E,P_MED,slot,16,9999,12.6,17.5,fz_mm_tooth,0.032,0.05,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0510,ENDMILL,HSS-E,P_HIGH,side,0,6,10,15,fz_mm_tooth,0.009,0.018,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0511,ENDMILL,HSS-E,P_HIGH,slot,0,6,7,10.5,fz_mm_tooth,0.007,0.013,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0512,ENDMILL,HSS-E,P_HIGH,side,6,10,10,15,fz_mm_tooth,0.018,0.03,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0513,ENDMILL,HSS-E,P_HIGH,slot,6,10,7,10.5,fz_mm_tooth,0.013,0.023,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0514,ENDMILL,HSS-E,P_HIGH,side,10,16,10,15,fz_mm_tooth,0.03,0.048,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0515,ENDMILL,HSS-E,P_HIGH,slot,10,16,7,10.5,fz_mm_tooth,0.023,0.036,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0516,ENDMILL,HSS-E,P_HIGH,side,16,9999,10,15,fz_mm_tooth,0.042,0.066,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0517,ENDMILL,HSS-E,P_HIGH,slot,16,9999,7,10.5,fz_mm_tooth,0.032,0.05,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0518,ENDMILL,HSS-E,P_SS,side,0,6,12,18,fz_mm_tooth,0.009,0.018,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0519,ENDMILL,HSS-E,P_SS,slot,0,6,8.4,12.6,fz_mm_tooth,0.007,0.013,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0520,ENDMILL,HSS-E,P_SS,side,6,10,12,18,fz_mm_tooth,0.018,0.03,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0521,ENDMILL,HSS-E,P_SS,slot,6,10,8.4,12.6,fz_mm_tooth,0.013,0.023,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0522,ENDMILL,HSS-E,P_SS,side,10,16,12,18,fz_mm_tooth,0.03,0.048,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0523,ENDMILL,HSS-E,P_SS,slot,10,16,8.4,12.6,fz_mm_tooth,0.023,0.036,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0524,ENDMILL,HSS-E,P_SS,side,16,9999,12,18,fz_mm_tooth,0.042,0.066,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0525,ENDMILL,HSS-E,P_SS,slot,16,9999,8.4,12.6,fz_mm_tooth,0.032,0.05,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0526,ENDMILL,HSS-E,M_AUST,side,0,6,10,15,fz_mm_tooth,0.007,0.015,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0527,ENDMILL,HSS-E,M_AUST,slot,0,6,7,10.5,fz_mm_tooth,0.005,0.011,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0528,ENDMILL,HSS-E,M_AUST,side,6,10,10,15,fz_mm_tooth,0.015,0.027,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0529,ENDMILL,HSS-E,M_AUST,slot,6,10,7,10.5,fz_mm_tooth,0.011,0.02,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0530,ENDMILL,HSS-E,M_AUST,side,10,16,10,15,fz_mm_tooth,0.024,0.042,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0531,ENDMILL,HSS-E,M_AUST,slot,10,16,7,10.5,fz_mm_tooth,0.018,0.032,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0532,ENDMILL,HSS-E,M_AUST,side,16,9999,10,15,fz_mm_tooth,0.036,0.06,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0533,ENDMILL,HSS-E,M_AUST,slot,16,9999,7,10.5,fz_mm_tooth,0.027,0.045,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0534,ENDMILL,HSS-E,K_GREY,side,0,6,18,25,fz_mm_tooth,0.009,0.018,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0535,ENDMILL,HSS-E,K_GREY,slot,0,6,12.6,17.5,fz_mm_tooth,0.007,0.013,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0536,ENDMILL,HSS-E,K_GREY,side,6,10,18,25,fz_mm_tooth,0.018,0.03,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0537,ENDMILL,HSS-E,K_GREY,slot,6,10,12.6,17.5,fz_mm_tooth,0.013,0.023,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0538,ENDMILL,HSS-E,K_GREY,side,10,16,18,25,fz_mm_tooth,0.024,0.042,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0539,ENDMILL,HSS-E,K_GREY,slot,10,16,12.6,17.5,fz_mm_tooth,0.018,0.032,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0540,ENDMILL,HSS-E,K_GREY,side,16,9999,18,25,fz_mm_tooth,0.036,0.06,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0541,ENDMILL,HSS-E,K_GREY,slot,16,9999,12.6,17.5,fz_mm_tooth,0.027,0.045,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0542,ENDMILL,HSS-E,K_DUCT,side,0,6,15,22,fz_mm_tooth,0.009,0.018,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0543,ENDMILL,HSS-E,K_DUCT,slot,0,6,10.5,15.4,fz_mm_tooth,0.007,0.013,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0544,ENDMILL,HSS-E,K_DUCT,side,6,10,15,22,fz_mm_tooth,0.018,0.03,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0545,ENDMILL,HSS-E,K_DUCT,slot,6,10,10.5,15.4,fz_mm_tooth,0.013,0.023,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0546,ENDMILL,HSS-E,K_DUCT,side,10,16,15,22,fz_mm_tooth,0.024,0.042,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0547,ENDMILL,HSS-E,K_DUCT,slot,10,16,10.5,15.4,fz_mm_tooth,0.018,0.032,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0548,ENDMILL,HSS-E,K_DUCT,side,16,9999,15,22,fz_mm_tooth,0.036,0.06,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0549,ENDMILL,HSS-E,K_DUCT,slot,16,9999,10.5,15.4,fz_mm_tooth,0.027,0.045,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0550,ENDMILL,HSS-E,N_AL,side,0,6,80,150,fz_mm_tooth,0.012,0.024,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0551,ENDMILL,HSS-E,N_AL,slot,0,6,56,105,fz_mm_tooth,0.009,0.018,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0552,ENDMILL,HSS-E,N_AL,side,6,10,80,150,fz_mm_tooth,0.024,0.042,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0553,ENDMILL,HSS-E,N_AL,slot,6,10,56,105,fz_mm_tooth,0.018,0.032,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0554,ENDMILL,HSS-E,N_AL,side,10,16,80,150,fz_mm_tooth,0.036,0.06,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0555,ENDMILL,HSS-E,N_AL,slot,10,16,56,105,fz_mm_tooth,0.027,0.045,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0556,ENDMILL,HSS-E,N_AL,side,16,9999,80,150,fz_mm_tooth,0.048,0.084,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0557,ENDMILL,HSS-E,N_AL,slot,16,9999,56,105,fz_mm_tooth,0.036,0.063,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0558,ENDMILL,HSS-E,N_CU,side,0,6,40,70,fz_mm_tooth,0.012,0.024,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0559,ENDMILL,HSS-E,N_CU,slot,0,6,28,49,fz_mm_tooth,0.009,0.018,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0560,ENDMILL,HSS-E,N_CU,side,6,10,40,70,fz_mm_tooth,0.024,0.042,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0561,ENDMILL,HSS-E,N_CU,slot,6,10,28,49,fz_mm_tooth,0.018,0.032,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0562,ENDMILL,HSS-E,N_CU,side,10,16,40,70,fz_mm_tooth,0.036,0.06,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0563,ENDMILL,HSS-E,N_CU,slot,10,16,28,49,fz_mm_tooth,0.027,0.045,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0564,ENDMILL,HSS-E,N_CU,side,16,9999,40,70,fz_mm_tooth,0.048,0.084,,,ae <= 0.3 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0565,ENDMILL,HSS-E,N_CU,slot,16,9999,28,49,fz_mm_tooth,0.036,0.063,,,ae = 1 x D,engineering_estimate,C2P-ASSUMPTION,
+CD-0566,MILL_INSERT,HM,P_LOW,rough,0,9999,200,300,fz_mm_tooth,0.1,0.25,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0567,MILL_INSERT,HM,P_LOW,finish,0,9999,220,330,fz_mm_tooth,0.06,0.15,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0568,MILL_INSERT,HM,P_LOW,side,0,9999,180,270,fz_mm_tooth,0.07,0.175,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0569,MILL_INSERT,HM,P_MED,rough,0,9999,180,250,fz_mm_tooth,0.1,0.25,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0570,MILL_INSERT,HM,P_MED,finish,0,9999,198,275,fz_mm_tooth,0.06,0.15,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0571,MILL_INSERT,HM,P_MED,side,0,9999,162,225,fz_mm_tooth,0.07,0.175,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0572,MILL_INSERT,HM,P_HIGH,rough,0,9999,140,200,fz_mm_tooth,0.1,0.25,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0573,MILL_INSERT,HM,P_HIGH,finish,0,9999,154,220,fz_mm_tooth,0.06,0.15,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0574,MILL_INSERT,HM,P_HIGH,side,0,9999,126,180,fz_mm_tooth,0.07,0.175,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0575,MILL_INSERT,HM,P_SS,rough,0,9999,180,230,fz_mm_tooth,0.1,0.25,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0576,MILL_INSERT,HM,P_SS,finish,0,9999,198,253,fz_mm_tooth,0.06,0.15,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0577,MILL_INSERT,HM,P_SS,side,0,9999,162,207,fz_mm_tooth,0.07,0.175,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0578,MILL_INSERT,HM,M_AUST,rough,0,9999,150,220,fz_mm_tooth,0.1,0.2,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0579,MILL_INSERT,HM,M_AUST,finish,0,9999,165,242,fz_mm_tooth,0.06,0.12,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0580,MILL_INSERT,HM,M_AUST,side,0,9999,135,198,fz_mm_tooth,0.07,0.14,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0581,MILL_INSERT,HM,K_GREY,rough,0,9999,180,280,fz_mm_tooth,0.15,0.3,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0582,MILL_INSERT,HM,K_GREY,finish,0,9999,198,308,fz_mm_tooth,0.09,0.18,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0583,MILL_INSERT,HM,K_GREY,side,0,9999,162,252,fz_mm_tooth,0.105,0.21,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0584,MILL_INSERT,HM,K_DUCT,rough,0,9999,150,220,fz_mm_tooth,0.15,0.3,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0585,MILL_INSERT,HM,K_DUCT,finish,0,9999,165,242,fz_mm_tooth,0.09,0.18,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0586,MILL_INSERT,HM,K_DUCT,side,0,9999,135,198,fz_mm_tooth,0.105,0.21,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0587,MILL_INSERT,HM,N_AL,rough,0,9999,400,1000,fz_mm_tooth,0.08,0.2,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0588,MILL_INSERT,HM,N_AL,finish,0,9999,440,1100,fz_mm_tooth,0.048,0.12,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0589,MILL_INSERT,HM,N_AL,side,0,9999,360,900,fz_mm_tooth,0.056,0.14,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0590,MILL_INSERT,HM,N_CU,rough,0,9999,200,350,fz_mm_tooth,0.08,0.2,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0591,MILL_INSERT,HM,N_CU,finish,0,9999,220,385,fz_mm_tooth,0.048,0.12,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0592,MILL_INSERT,HM,N_CU,side,0,9999,180,315,fz_mm_tooth,0.056,0.14,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0593,MILL_INSERT,HM,S_HRSA,rough,0,9999,30,60,fz_mm_tooth,0.08,0.15,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0594,MILL_INSERT,HM,S_HRSA,finish,0,9999,33,66,fz_mm_tooth,0.048,0.09,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0595,MILL_INSERT,HM,S_HRSA,side,0,9999,27,54,fz_mm_tooth,0.056,0.105,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0596,MILL_INSERT,HM,S_TI,rough,0,9999,40,70,fz_mm_tooth,0.08,0.15,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0597,MILL_INSERT,HM,S_TI,finish,0,9999,44,77,fz_mm_tooth,0.048,0.09,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0598,MILL_INSERT,HM,S_TI,side,0,9999,36,63,fz_mm_tooth,0.056,0.105,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0599,MILL_INSERT,HM,H_LOW,rough,0,9999,80,150,fz_mm_tooth,0.05,0.12,2,5,Face milling ae 60-80 % of cutter dia,engineering_estimate,C2P-ASSUMPTION,
+CD-0600,MILL_INSERT,HM,H_LOW,finish,0,9999,88,165,fz_mm_tooth,0.03,0.072,0.3,1,Finish pass; wiper insert for Ra <= 0.8,engineering_estimate,C2P-ASSUMPTION,
+CD-0601,MILL_INSERT,HM,H_LOW,side,0,9999,72,135,fz_mm_tooth,0.035,0.084,1,10,Square-shoulder milling,engineering_estimate,C2P-ASSUMPTION,
+CD-0602,TURN_INSERT,HM,P_LOW,finish,0,9999,287.5,402.5,fn_mm_rev,0.05,0.15,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0603,BORING_BAR,HM,P_LOW,finish,0,9999,244.4,342.1,fn_mm_rev,0.035,0.105,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0604,TURN_INSERT,HM,P_LOW,medium,0,9999,250,350,fn_mm_rev,0.15,0.35,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0605,BORING_BAR,HM,P_LOW,medium,0,9999,212.5,297.5,fn_mm_rev,0.105,0.245,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0606,TURN_INSERT,HM,P_LOW,rough,0,9999,212.5,297.5,fn_mm_rev,0.3,0.6,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0607,BORING_BAR,HM,P_LOW,rough,0,9999,180.6,252.9,fn_mm_rev,0.21,0.42,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0608,TURN_INSERT,HM,P_MED,finish,0,9999,207,299,fn_mm_rev,0.05,0.15,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0609,BORING_BAR,HM,P_MED,finish,0,9999,175.9,254.2,fn_mm_rev,0.035,0.105,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0610,TURN_INSERT,HM,P_MED,medium,0,9999,180,260,fn_mm_rev,0.15,0.35,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0611,BORING_BAR,HM,P_MED,medium,0,9999,153,221,fn_mm_rev,0.105,0.245,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0612,TURN_INSERT,HM,P_MED,rough,0,9999,153,221,fn_mm_rev,0.3,0.6,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0613,BORING_BAR,HM,P_MED,rough,0,9999,130,187.8,fn_mm_rev,0.21,0.42,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0614,TURN_INSERT,HM,P_HIGH,finish,0,9999,149.5,218.5,fn_mm_rev,0.05,0.15,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0615,BORING_BAR,HM,P_HIGH,finish,0,9999,127.1,185.7,fn_mm_rev,0.035,0.105,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0616,TURN_INSERT,HM,P_HIGH,medium,0,9999,130,190,fn_mm_rev,0.15,0.35,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0617,BORING_BAR,HM,P_HIGH,medium,0,9999,110.5,161.5,fn_mm_rev,0.105,0.245,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0618,TURN_INSERT,HM,P_HIGH,rough,0,9999,110.5,161.5,fn_mm_rev,0.3,0.6,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0619,BORING_BAR,HM,P_HIGH,rough,0,9999,93.9,137.3,fn_mm_rev,0.21,0.42,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0620,TURN_INSERT,HM,P_SS,finish,0,9999,207,253,fn_mm_rev,0.05,0.15,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0621,BORING_BAR,HM,P_SS,finish,0,9999,175.9,215,fn_mm_rev,0.035,0.105,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0622,TURN_INSERT,HM,P_SS,medium,0,9999,180,220,fn_mm_rev,0.15,0.35,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0623,BORING_BAR,HM,P_SS,medium,0,9999,153,187,fn_mm_rev,0.105,0.245,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0624,TURN_INSERT,HM,P_SS,rough,0,9999,153,187,fn_mm_rev,0.3,0.6,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0625,BORING_BAR,HM,P_SS,rough,0,9999,130,158.9,fn_mm_rev,0.21,0.42,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0626,TURN_INSERT,HM,M_AUST,finish,0,9999,161,230,fn_mm_rev,0.04,0.12,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0627,BORING_BAR,HM,M_AUST,finish,0,9999,136.8,195.5,fn_mm_rev,0.028,0.084,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0628,TURN_INSERT,HM,M_AUST,medium,0,9999,140,200,fn_mm_rev,0.12,0.28,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0629,BORING_BAR,HM,M_AUST,medium,0,9999,119,170,fn_mm_rev,0.084,0.196,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0630,TURN_INSERT,HM,M_AUST,rough,0,9999,119,170,fn_mm_rev,0.24,0.48,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0631,BORING_BAR,HM,M_AUST,rough,0,9999,101.1,144.5,fn_mm_rev,0.168,0.336,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0632,TURN_INSERT,HM,K_GREY,finish,0,9999,287.5,460,fn_mm_rev,0.055,0.165,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0633,BORING_BAR,HM,K_GREY,finish,0,9999,244.4,391,fn_mm_rev,0.038,0.115,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0634,TURN_INSERT,HM,K_GREY,medium,0,9999,250,400,fn_mm_rev,0.165,0.385,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0635,BORING_BAR,HM,K_GREY,medium,0,9999,212.5,340,fn_mm_rev,0.115,0.269,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0636,TURN_INSERT,HM,K_GREY,rough,0,9999,212.5,340,fn_mm_rev,0.33,0.66,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0637,BORING_BAR,HM,K_GREY,rough,0,9999,180.6,289,fn_mm_rev,0.231,0.462,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0638,TURN_INSERT,HM,K_DUCT,finish,0,9999,207,299,fn_mm_rev,0.055,0.165,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0639,BORING_BAR,HM,K_DUCT,finish,0,9999,175.9,254.2,fn_mm_rev,0.038,0.115,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0640,TURN_INSERT,HM,K_DUCT,medium,0,9999,180,260,fn_mm_rev,0.165,0.385,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0641,BORING_BAR,HM,K_DUCT,medium,0,9999,153,221,fn_mm_rev,0.115,0.269,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0642,TURN_INSERT,HM,K_DUCT,rough,0,9999,153,221,fn_mm_rev,0.33,0.66,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0643,BORING_BAR,HM,K_DUCT,rough,0,9999,130,187.8,fn_mm_rev,0.231,0.462,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0644,TURN_INSERT,HM,N_AL,finish,0,9999,460,920,fn_mm_rev,0.05,0.15,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0645,BORING_BAR,HM,N_AL,finish,0,9999,391,782,fn_mm_rev,0.035,0.105,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0646,TURN_INSERT,HM,N_AL,medium,0,9999,400,800,fn_mm_rev,0.15,0.35,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0647,BORING_BAR,HM,N_AL,medium,0,9999,340,680,fn_mm_rev,0.105,0.245,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0648,TURN_INSERT,HM,N_AL,rough,0,9999,340,680,fn_mm_rev,0.3,0.6,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0649,BORING_BAR,HM,N_AL,rough,0,9999,289,578,fn_mm_rev,0.21,0.42,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0650,TURN_INSERT,HM,N_CU,finish,0,9999,230,345,fn_mm_rev,0.05,0.15,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0651,BORING_BAR,HM,N_CU,finish,0,9999,195.5,293.2,fn_mm_rev,0.035,0.105,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0652,TURN_INSERT,HM,N_CU,medium,0,9999,200,300,fn_mm_rev,0.15,0.35,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0653,BORING_BAR,HM,N_CU,medium,0,9999,170,255,fn_mm_rev,0.105,0.245,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0654,TURN_INSERT,HM,N_CU,rough,0,9999,170,255,fn_mm_rev,0.3,0.6,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0655,BORING_BAR,HM,N_CU,rough,0,9999,144.5,216.8,fn_mm_rev,0.21,0.42,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0656,TURN_INSERT,HM,N_PLASTIC,finish,0,9999,115,287.5,fn_mm_rev,0.05,0.15,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0657,BORING_BAR,HM,N_PLASTIC,finish,0,9999,97.7,244.4,fn_mm_rev,0.035,0.105,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0658,TURN_INSERT,HM,N_PLASTIC,medium,0,9999,100,250,fn_mm_rev,0.15,0.35,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0659,BORING_BAR,HM,N_PLASTIC,medium,0,9999,85,212.5,fn_mm_rev,0.105,0.245,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0660,TURN_INSERT,HM,N_PLASTIC,rough,0,9999,85,212.5,fn_mm_rev,0.3,0.6,3,8,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0661,BORING_BAR,HM,N_PLASTIC,rough,0,9999,72.2,180.6,fn_mm_rev,0.21,0.42,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0662,TURN_INSERT,HM,S_HRSA,finish,0,9999,34.5,69,fn_mm_rev,0.035,0.105,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0663,BORING_BAR,HM,S_HRSA,finish,0,9999,29.3,58.6,fn_mm_rev,0.024,0.073,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0664,TURN_INSERT,HM,S_HRSA,medium,0,9999,30,60,fn_mm_rev,0.105,0.245,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0665,BORING_BAR,HM,S_HRSA,medium,0,9999,25.5,51,fn_mm_rev,0.073,0.171,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0666,TURN_INSERT,HM,S_HRSA,rough,0,9999,25.5,51,fn_mm_rev,0.21,0.42,3,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0667,BORING_BAR,HM,S_HRSA,rough,0,9999,21.7,43.4,fn_mm_rev,0.147,0.294,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0668,TURN_INSERT,HM,S_TI,finish,0,9999,51.7,80.5,fn_mm_rev,0.035,0.105,0.2,1.5,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0669,BORING_BAR,HM,S_TI,finish,0,9999,44,68.4,fn_mm_rev,0.024,0.073,0.2,1.5,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0670,TURN_INSERT,HM,S_TI,medium,0,9999,45,70,fn_mm_rev,0.105,0.245,1,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0671,BORING_BAR,HM,S_TI,medium,0,9999,38.2,59.5,fn_mm_rev,0.073,0.171,1,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0672,TURN_INSERT,HM,S_TI,rough,0,9999,38.2,59.5,fn_mm_rev,0.21,0.42,3,4,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0673,BORING_BAR,HM,S_TI,rough,0,9999,32.5,50.6,fn_mm_rev,0.147,0.294,3,3,,engineering_estimate,C2P-ASSUMPTION,Derived from TURN_INSERT; keep overhang <= 4xD (steel bar)
+CD-0674,TURN_CBN,CBN,H_LOW,finish,0,9999,80,170,fn_mm_rev,0.05,0.2,0.05,0.3,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0675,TURN_CBN,CBN,H_HIGH,finish,0,9999,70,140,fn_mm_rev,0.05,0.2,0.05,0.3,,cross_checked_range,HAAS-TURNING-DATA,
+CD-0676,GROOVE_PART,HM,P_LOW,general,0,9999,100,180,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0677,GROOVE_PART,HM,P_MED,general,0,9999,80,150,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0678,GROOVE_PART,HM,P_HIGH,general,0,9999,60,110,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0679,GROOVE_PART,HM,P_SS,general,0,9999,70,120,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0680,GROOVE_PART,HM,M_AUST,general,0,9999,60,110,fn_mm_rev,0.04,0.1,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0681,GROOVE_PART,HM,K_GREY,general,0,9999,80,150,fn_mm_rev,0.06,0.15,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0682,GROOVE_PART,HM,K_DUCT,general,0,9999,70,130,fn_mm_rev,0.06,0.15,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0683,GROOVE_PART,HM,N_AL,general,0,9999,150,400,fn_mm_rev,0.05,0.2,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0684,GROOVE_PART,HM,N_CU,general,0,9999,100,200,fn_mm_rev,0.05,0.2,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0685,GROOVE_PART,HM,S_HRSA,general,0,9999,20,40,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0686,GROOVE_PART,HM,S_TI,general,0,9999,30,50,fn_mm_rev,0.03,0.08,,,,engineering_estimate,C2P-ASSUMPTION,Reduce feed 50 % for the last 2 mm before part-off
+CD-0687,THREAD_TURN,HM,P_LOW,general,0,9999,100,160,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0688,THREAD_TURN,HM,P_MED,general,0,9999,80,130,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0689,THREAD_TURN,HM,P_HIGH,general,0,9999,60,100,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0690,THREAD_TURN,HM,P_SS,general,0,9999,70,110,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0691,THREAD_TURN,HM,M_AUST,general,0,9999,60,100,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0692,THREAD_TURN,HM,K_GREY,general,0,9999,80,130,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0693,THREAD_TURN,HM,K_DUCT,general,0,9999,70,110,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0694,THREAD_TURN,HM,N_AL,general,0,9999,150,300,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0695,THREAD_TURN,HM,N_CU,general,0,9999,100,200,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0696,THREAD_TURN,HM,S_HRSA,general,0,9999,20,35,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0697,THREAD_TURN,HM,S_TI,general,0,9999,30,50,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0698,THREAD_TURN,HM,H_LOW,general,0,9999,40,70,pitch,,,,,,engineering_estimate,C2P-ASSUMPTION,"Feed = pitch. Passes: ~5-8 for P<=1.5, 8-12 for P 2-2.5, 10-16 for P 3"
+CD-0699,COUNTERSINK_HSS,HSS,P_LOW,general,0,9999,15,25,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0700,COUNTERSINK_HSS,HSS,P_MED,general,0,9999,10,18,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0701,COUNTERSINK_HSS,HSS,P_SS,general,0,9999,8,12,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0702,COUNTERSINK_HSS,HSS,M_AUST,general,0,9999,6,10,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0703,COUNTERSINK_HSS,HSS,K_GREY,general,0,9999,12,20,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0704,COUNTERSINK_HSS,HSS,K_DUCT,general,0,9999,10,18,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0705,COUNTERSINK_HSS,HSS,N_AL,general,0,9999,30,60,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0706,COUNTERSINK_HSS,HSS,N_CU,general,0,9999,20,40,fn_mm_rev,0.05,0.15,,,,engineering_estimate,C2P-ASSUMPTION,
+CD-0707,BORING_HEAD,HM,P_LOW,finish,0,9999,120,200,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0708,BORING_HEAD,HM,P_LOW,rough,0,9999,102,170,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0709,BORING_HEAD,HM,P_MED,finish,0,9999,100,160,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0710,BORING_HEAD,HM,P_MED,rough,0,9999,85,136,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0711,BORING_HEAD,HM,P_HIGH,finish,0,9999,80,120,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0712,BORING_HEAD,HM,P_HIGH,rough,0,9999,68,102,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0713,BORING_HEAD,HM,P_SS,finish,0,9999,80,130,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0714,BORING_HEAD,HM,P_SS,rough,0,9999,68,110.5,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0715,BORING_HEAD,HM,M_AUST,finish,0,9999,70,120,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0716,BORING_HEAD,HM,M_AUST,rough,0,9999,59.5,102,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0717,BORING_HEAD,HM,K_GREY,finish,0,9999,100,180,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0718,BORING_HEAD,HM,K_GREY,rough,0,9999,85,153,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0719,BORING_HEAD,HM,K_DUCT,finish,0,9999,90,150,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0720,BORING_HEAD,HM,K_DUCT,rough,0,9999,76.5,127.5,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0721,BORING_HEAD,HM,N_AL,finish,0,9999,200,500,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0722,BORING_HEAD,HM,N_AL,rough,0,9999,170,425,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0723,BORING_HEAD,HM,N_CU,finish,0,9999,120,250,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0724,BORING_HEAD,HM,N_CU,rough,0,9999,102,212.5,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0725,BORING_HEAD,HM,S_HRSA,finish,0,9999,20,50,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0726,BORING_HEAD,HM,S_HRSA,rough,0,9999,17,42.5,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0727,BORING_HEAD,HM,S_TI,finish,0,9999,30,60,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0728,BORING_HEAD,HM,S_TI,rough,0,9999,25.5,51,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges
+CD-0729,BORING_HEAD,HM,H_LOW,finish,0,9999,60,100,fn_mm_rev,0.05,0.12,0.05,0.3,,engineering_estimate,C2P-ASSUMPTION,"Fine boring, single edge"
+CD-0730,BORING_HEAD,HM,H_LOW,rough,0,9999,51,85,fn_mm_rev,0.15,0.3,1,4,,engineering_estimate,C2P-ASSUMPTION,Twin-cutter: fn split over 2 edges

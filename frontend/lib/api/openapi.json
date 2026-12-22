@@ -1011,10 +1011,2022 @@
           }
         }
       }
+    },
+    "/api/v1/catalog/tool-categories": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Tool categories and types, with generic / vendor counts",
+        "operationId": "tool_categories_api_v1_catalog_tool_categories_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolCategory"
+                  },
+                  "type": "array",
+                  "title": "Response Tool Categories Api V1 Catalog Tool Categories Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/tools": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Search the tool catalogue (Sandvik hidden unless origin=vendor or all)",
+        "operationId": "search_tools_api_v1_catalog_tools_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "tool_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tool Type"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "generic_standard",
+                "vendor",
+                "all"
+              ],
+              "type": "string",
+              "default": "generic_standard",
+              "title": "Origin"
+            }
+          },
+          {
+            "name": "dc_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cutting diameter from (mm)",
+              "title": "Dc Min"
+            },
+            "description": "Cutting diameter from (mm)"
+          },
+          {
+            "name": "dc_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cutting diameter to (mm)",
+              "title": "Dc Max"
+            },
+            "description": "Cutting diameter to (mm)"
+          },
+          {
+            "name": "thread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Thread designation, e.g. M8",
+              "title": "Thread"
+            },
+            "description": "Thread designation, e.g. M8"
+          },
+          {
+            "name": "iso_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "P",
+                    "M",
+                    "K",
+                    "N",
+                    "S",
+                    "H"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only tools rated first or good choice for this ISO 513 group",
+              "title": "Iso Group"
+            },
+            "description": "Only tools rated first or good choice for this ISO 513 group"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text in the tool code, name or vendor ordering code",
+              "title": "Q"
+            },
+            "description": "Text in the tool code, name or vendor ordering code"
+          },
+          {
+            "name": "shop_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Shop for owned_qty (default shop if omitted)",
+              "title": "Shop Code"
+            },
+            "description": "Shop for owned_qty (default shop if omitted)"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/tools/{tool_code}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "One tool: all columns, suitability, operations, compatible partners",
+        "operationId": "tool_detail_api_v1_catalog_tools__tool_code__get",
+        "parameters": [
+          {
+            "name": "tool_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tool Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/machine-types": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Machine types and the operations each can do",
+        "operationId": "machine_types_api_v1_catalog_machine_types_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MachineTypeOut"
+                  },
+                  "type": "array",
+                  "title": "Response Machine Types Api V1 Catalog Machine Types Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/machines": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Machine catalogue",
+        "operationId": "machines_api_v1_catalog_machines_get",
+        "parameters": [
+          {
+            "name": "machine_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Machine Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MachineOut"
+                  },
+                  "title": "Response Machines Api V1 Catalog Machines Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/starter-kits": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Starter kits",
+        "operationId": "starter_kits_api_v1_catalog_starter_kits_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StarterKitSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Starter Kits Api V1 Catalog Starter Kits Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/starter-kits/{kit_code}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "One starter kit with its tools and machines",
+        "operationId": "starter_kit_api_v1_catalog_starter_kits__kit_code__get",
+        "parameters": [
+          {
+            "name": "kit_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kit Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterKitDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/shops": {
+      "get": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "All shops, default first",
+        "operationId": "list_shops_api_v1_shops_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShopOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Shops Api V1 Shops Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/default": {
+      "get": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "The default (shared) shop",
+        "operationId": "default_shop_api_v1_shops_default_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/summary": {
+      "get": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "What the shop owns, what's free, warnings and the last availability update",
+        "operationId": "summary_api_v1_shops__shop_code__summary_get",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/tools": {
+      "get": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Tools the shop owns",
+        "operationId": "owned_tools_api_v1_shops__shop_code__tools_get",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "tool_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tool Type"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text in the tool code or name",
+              "title": "Q"
+            },
+            "description": "Text in the tool code or name"
+          },
+          {
+            "name": "only_available",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only tools with at least one free",
+              "default": false,
+              "title": "Only Available"
+            },
+            "description": "Only tools with at least one free"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedToolPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/tools/{tool_code}": {
+      "put": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Set how many of a tool the shop owns (adds it if new)",
+        "operationId": "put_tool_api_v1_shops__shop_code__tools__tool_code__put",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          },
+          {
+            "name": "tool_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tool Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolPut"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedToolWrite"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Stop owning a tool",
+        "operationId": "delete_tool_api_v1_shops__shop_code__tools__tool_code__delete",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          },
+          {
+            "name": "tool_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tool Code"
+            }
+          },
+          {
+            "name": "updated_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Who made the change (default anonymous)",
+              "title": "Updated By"
+            },
+            "description": "Who made the change (default anonymous)"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/tools/bulk": {
+      "post": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Set many owned counts at once; one invalid item means nothing is saved",
+        "operationId": "bulk_tools_api_v1_shops__shop_code__tools_bulk_post",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/apply-kit": {
+      "post": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Apply a starter kit (owned = max(existing, kit qty); repeat-safe)",
+        "operationId": "apply_kit_api_v1_shops__shop_code__apply_kit_post",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyKitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyKitResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/machines": {
+      "get": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Machines the shop owns",
+        "operationId": "owned_machines_api_v1_shops__shop_code__machines_get",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnedMachine"
+                  },
+                  "title": "Response Owned Machines Api V1 Shops  Shop Code  Machines Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/machines/custom": {
+      "post": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Add a machine that isn't in the catalogue (specs not verified)",
+        "operationId": "add_custom_machine_api_v1_shops__shop_code__machines_custom_post",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomMachineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedMachineWrite"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/machines/{machine_code}": {
+      "put": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Set how many of a machine the shop owns (adds it if new)",
+        "operationId": "put_machine_api_v1_shops__shop_code__machines__machine_code__put",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          },
+          {
+            "name": "machine_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Machine Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MachinePut"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedMachineWrite"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Stop owning a machine",
+        "operationId": "delete_machine_api_v1_shops__shop_code__machines__machine_code__delete",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          },
+          {
+            "name": "machine_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Machine Code"
+            }
+          },
+          {
+            "name": "updated_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Who made the change (default anonymous)",
+              "title": "Updated By"
+            },
+            "description": "Who made the change (default anonymous)"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/availability": {
+      "patch": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Set how many of each owned item are free now; one bad row means nothing is saved",
+        "operationId": "patch_availability_api_v1_shops__shop_code__availability_patch",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/availability/reset": {
+      "post": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Mark everything free (free = owned, no reasons)",
+        "operationId": "reset_availability_api_v1_shops__shop_code__availability_reset_post",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AvailabilityReset"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/warnings": {
+      "get": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Inserts without a holder, holders without inserts, tools without a machine",
+        "operationId": "warnings_api_v1_shops__shop_code__warnings_get",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShopWarning"
+                  },
+                  "title": "Response Warnings Api V1 Shops  Shop Code  Warnings Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop_code}/events": {
+      "get": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Change log, newest first",
+        "operationId": "events_api_v1_shops__shop_code__events_get",
+        "parameters": [
+          {
+            "name": "shop_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shop Code"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryEvent"
+                  },
+                  "title": "Response Events Api V1 Shops  Shop Code  Events Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ApplyKitRequest": {
+        "properties": {
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By",
+            "description": "Who made the change (default anonymous)"
+          },
+          "kit_code": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Kit Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kit_code"
+        ],
+        "title": "ApplyKitRequest"
+      },
+      "ApplyKitResult": {
+        "properties": {
+          "tools_added": {
+            "type": "integer",
+            "title": "Tools Added"
+          },
+          "tools_updated": {
+            "type": "integer",
+            "title": "Tools Updated"
+          },
+          "machines_added": {
+            "type": "integer",
+            "title": "Machines Added"
+          },
+          "machines_updated": {
+            "type": "integer",
+            "title": "Machines Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tools_added",
+          "tools_updated",
+          "machines_added",
+          "machines_updated"
+        ],
+        "title": "ApplyKitResult"
+      },
+      "AvailabilityPatch": {
+        "properties": {
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By",
+            "description": "Who made the change (default anonymous)"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolAvailability"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Tools"
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/MachineAvailability"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Machines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AvailabilityPatch"
+      },
+      "AvailabilityReset": {
+        "properties": {
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By",
+            "description": "Who made the change (default anonymous)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AvailabilityReset"
+      },
+      "AvailabilityResult": {
+        "properties": {
+          "tools_changed": {
+            "type": "integer",
+            "title": "Tools Changed"
+          },
+          "machines_changed": {
+            "type": "integer",
+            "title": "Machines Changed"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "When the changes were saved; null when nothing changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tools_changed",
+          "machines_changed",
+          "updated_at"
+        ],
+        "title": "AvailabilityResult"
+      },
       "Body_upload_drawing_api_v1_drawings_post": {
         "properties": {
           "file": {
@@ -1103,6 +3115,79 @@
         ],
         "title": "BotRequest"
       },
+      "BulkItem": {
+        "properties": {
+          "tool_code": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Tool Code"
+          },
+          "qty_owned": {
+            "type": "integer",
+            "title": "Qty Owned"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tool_code",
+          "qty_owned"
+        ],
+        "title": "BulkItem"
+      },
+      "BulkRequest": {
+        "properties": {
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By",
+            "description": "Who made the change (default anonymous)"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkItem"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "BulkRequest"
+      },
+      "BulkResult": {
+        "properties": {
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated",
+            "description": "Already owned, with a changed count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "added",
+          "updated"
+        ],
+        "title": "BulkResult"
+      },
       "Change": {
         "properties": {
           "path": {
@@ -1139,6 +3224,63 @@
         },
         "type": "object",
         "title": "ConfirmRequest"
+      },
+      "CustomMachineRequest": {
+        "properties": {
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By",
+            "description": "Who made the change (default anonymous)"
+          },
+          "machine_type": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Machine Type"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "specs": {
+            "$ref": "#/components/schemas/MachineSpecs"
+          },
+          "qty_owned": {
+            "type": "integer",
+            "title": "Qty Owned",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "machine_type",
+          "model"
+        ],
+        "title": "CustomMachineRequest"
       },
       "DanglingReference": {
         "properties": {
@@ -1770,6 +3912,906 @@
         ],
         "title": "HealthResponse"
       },
+      "InventoryEvent": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "item_kind": {
+            "type": "string",
+            "enum": [
+              "tool",
+              "machine"
+            ],
+            "title": "Item Kind"
+          },
+          "item_code": {
+            "type": "string",
+            "title": "Item Code"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "added",
+              "removed",
+              "qty_owned_changed",
+              "availability_changed",
+              "kit_applied"
+            ],
+            "title": "Action"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Value"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "changed_by": {
+            "type": "string",
+            "title": "Changed By"
+          },
+          "changed_at": {
+            "type": "string",
+            "title": "Changed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "shop_code",
+          "item_kind",
+          "item_code",
+          "action",
+          "changed_by",
+          "changed_at"
+        ],
+        "title": "InventoryEvent"
+      },
+      "LastUpdate": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "by"
+        ],
+        "title": "LastUpdate"
+      },
+      "MachineAvailability": {
+        "properties": {
+          "machine_code": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Machine Code"
+          },
+          "qty_available": {
+            "type": "integer",
+            "title": "Qty Available",
+            "description": "0..qty_owned (R5)"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "running_job",
+                  "maintenance",
+                  "breakdown",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason",
+            "description": "Why some aren't free; 'other' if left out (R6); ignored when all are free"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "machine_code",
+          "qty_available"
+        ],
+        "title": "MachineAvailability"
+      },
+      "MachineOut": {
+        "properties": {
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "machine_type": {
+            "type": "string",
+            "title": "Machine Type"
+          },
+          "machine_type_name": {
+            "type": "string",
+            "title": "Machine Type Name"
+          },
+          "machine_kind": {
+            "type": "string",
+            "enum": [
+              "milling",
+              "turning",
+              "both"
+            ],
+            "title": "Machine Kind"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "catalogue",
+              "user_entered"
+            ],
+            "title": "Origin"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "is_generic_profile": {
+            "type": "boolean",
+            "title": "Is Generic Profile"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controller"
+          },
+          "axes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Axes"
+          },
+          "spindle_interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spindle Interface"
+          },
+          "max_rpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rpm"
+          },
+          "spindle_power_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spindle Power Kw"
+          },
+          "x_travel_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Travel Mm"
+          },
+          "y_travel_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y Travel Mm"
+          },
+          "z_travel_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z Travel Mm"
+          },
+          "table_l_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table L Mm"
+          },
+          "table_w_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table W Mm"
+          },
+          "max_table_load_kg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Table Load Kg"
+          },
+          "atc_capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atc Capacity"
+          },
+          "max_tool_dia_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tool Dia Mm"
+          },
+          "max_tool_len_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tool Len Mm"
+          },
+          "through_spindle_coolant": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through Spindle Coolant"
+          },
+          "chuck_size_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chuck Size Mm"
+          },
+          "max_turning_dia_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turning Dia Mm"
+          },
+          "max_turning_len_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turning Len Mm"
+          },
+          "bar_capacity_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bar Capacity Mm"
+          },
+          "turret_stations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turret Stations"
+          },
+          "tool_shank_mm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Shank Mm"
+          },
+          "max_boring_bar_mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Boring Bar Mm"
+          },
+          "live_tooling": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Tooling"
+          },
+          "positioning_accuracy_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positioning Accuracy Mm"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_code",
+          "machine_type",
+          "machine_type_name",
+          "machine_kind",
+          "origin",
+          "is_generic_profile",
+          "source_id"
+        ],
+        "title": "MachineOut"
+      },
+      "MachinePut": {
+        "properties": {
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By",
+            "description": "Who made the change (default anonymous)"
+          },
+          "qty_owned": {
+            "type": "integer",
+            "title": "Qty Owned",
+            "description": "1 or more; to stop owning a machine, DELETE it"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Left out: unchanged; null: cleared"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "qty_owned"
+        ],
+        "title": "MachinePut"
+      },
+      "MachineSpecs": {
+        "properties": {
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controller"
+          },
+          "axes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9.0,
+                "minimum": 2.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Axes"
+          },
+          "spindle_interface": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spindle Interface"
+          },
+          "max_rpm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rpm"
+          },
+          "spindle_power_kw": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 9999.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spindle Power Kw"
+          },
+          "x_travel_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Travel Mm"
+          },
+          "y_travel_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y Travel Mm"
+          },
+          "z_travel_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z Travel Mm"
+          },
+          "table_l_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table L Mm"
+          },
+          "table_w_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table W Mm"
+          },
+          "max_table_load_kg": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Table Load Kg"
+          },
+          "atc_capacity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 32767.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atc Capacity"
+          },
+          "max_tool_dia_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tool Dia Mm"
+          },
+          "max_tool_len_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tool Len Mm"
+          },
+          "through_spindle_coolant": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through Spindle Coolant"
+          },
+          "chuck_size_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chuck Size Mm"
+          },
+          "max_turning_dia_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turning Dia Mm"
+          },
+          "max_turning_len_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turning Len Mm"
+          },
+          "bar_capacity_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bar Capacity Mm"
+          },
+          "turret_stations": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 32767.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turret Stations"
+          },
+          "tool_shank_mm": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Shank Mm",
+            "description": "e.g. 25x25"
+          },
+          "max_boring_bar_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Boring Bar Mm"
+          },
+          "live_tooling": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Tooling"
+          },
+          "positioning_accuracy_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positioning Accuracy Mm"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MachineSpecs",
+        "description": "Optional machine data (columns of `machines`); unknown keys are rejected."
+      },
+      "MachineTypeOperation": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operation",
+          "name"
+        ],
+        "title": "MachineTypeOperation"
+      },
+      "MachineTypeOut": {
+        "properties": {
+          "machine_type": {
+            "type": "string",
+            "title": "Machine Type"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "machine_kind": {
+            "type": "string",
+            "enum": [
+              "milling",
+              "turning",
+              "both"
+            ],
+            "title": "Machine Kind"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/MachineTypeOperation"
+            },
+            "type": "array",
+            "title": "Operations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_type",
+          "name",
+          "machine_kind",
+          "description",
+          "operations"
+        ],
+        "title": "MachineTypeOut"
+      },
       "MaterialItem": {
         "properties": {
           "id": {
@@ -2009,6 +5051,616 @@
         ],
         "title": "NoteItem",
         "type": "object"
+      },
+      "OwnedMachine": {
+        "properties": {
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "machine_type": {
+            "type": "string",
+            "title": "Machine Type"
+          },
+          "machine_type_name": {
+            "type": "string",
+            "title": "Machine Type Name"
+          },
+          "machine_kind": {
+            "type": "string",
+            "enum": [
+              "milling",
+              "turning",
+              "both"
+            ],
+            "title": "Machine Kind"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "catalogue",
+              "user_entered"
+            ],
+            "title": "Origin",
+            "description": "user_entered: specs not verified by C2P"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "qty_owned": {
+            "type": "integer",
+            "title": "Qty Owned"
+          },
+          "qty_available": {
+            "type": "integer",
+            "title": "Qty Available"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "running_job",
+                  "maintenance",
+                  "breakdown",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "availability_updated_at": {
+            "type": "string",
+            "title": "Availability Updated At"
+          },
+          "availability_updated_by": {
+            "type": "string",
+            "title": "Availability Updated By"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_code",
+          "machine_code",
+          "machine_type",
+          "machine_type_name",
+          "machine_kind",
+          "origin",
+          "qty_owned",
+          "qty_available",
+          "availability_updated_at",
+          "availability_updated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OwnedMachine"
+      },
+      "OwnedMachineWrite": {
+        "properties": {
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "machine_type": {
+            "type": "string",
+            "title": "Machine Type"
+          },
+          "machine_type_name": {
+            "type": "string",
+            "title": "Machine Type Name"
+          },
+          "machine_kind": {
+            "type": "string",
+            "enum": [
+              "milling",
+              "turning",
+              "both"
+            ],
+            "title": "Machine Kind"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "catalogue",
+              "user_entered"
+            ],
+            "title": "Origin",
+            "description": "user_entered: specs not verified by C2P"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "qty_owned": {
+            "type": "integer",
+            "title": "Qty Owned"
+          },
+          "qty_available": {
+            "type": "integer",
+            "title": "Qty Available"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "running_job",
+                  "maintenance",
+                  "breakdown",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "availability_updated_at": {
+            "type": "string",
+            "title": "Availability Updated At"
+          },
+          "availability_updated_by": {
+            "type": "string",
+            "title": "Availability Updated By"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "clamped": {
+            "type": "boolean",
+            "title": "Clamped",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_code",
+          "machine_code",
+          "machine_type",
+          "machine_type_name",
+          "machine_kind",
+          "origin",
+          "qty_owned",
+          "qty_available",
+          "availability_updated_at",
+          "availability_updated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OwnedMachineWrite"
+      },
+      "OwnedTool": {
+        "properties": {
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "tool_code": {
+            "type": "string",
+            "title": "Tool Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tool_type": {
+            "type": "string",
+            "title": "Tool Type"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "generic_standard",
+              "vendor"
+            ],
+            "title": "Origin"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "dc_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dc Mm"
+          },
+          "thread_designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Designation"
+          },
+          "insert_interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insert Interface"
+          },
+          "qty_owned": {
+            "type": "integer",
+            "title": "Qty Owned"
+          },
+          "qty_available": {
+            "type": "integer",
+            "title": "Qty Available"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in_use",
+                  "worn",
+                  "regrind",
+                  "lost",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "availability_updated_at": {
+            "type": "string",
+            "title": "Availability Updated At"
+          },
+          "availability_updated_by": {
+            "type": "string",
+            "title": "Availability Updated By"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_code",
+          "tool_code",
+          "name",
+          "tool_type",
+          "category",
+          "origin",
+          "qty_owned",
+          "qty_available",
+          "availability_updated_at",
+          "availability_updated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OwnedTool"
+      },
+      "OwnedToolPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OwnedTool"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "OwnedToolPage"
+      },
+      "OwnedToolWrite": {
+        "properties": {
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "tool_code": {
+            "type": "string",
+            "title": "Tool Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tool_type": {
+            "type": "string",
+            "title": "Tool Type"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "generic_standard",
+              "vendor"
+            ],
+            "title": "Origin"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "dc_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dc Mm"
+          },
+          "thread_designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Designation"
+          },
+          "insert_interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insert Interface"
+          },
+          "qty_owned": {
+            "type": "integer",
+            "title": "Qty Owned"
+          },
+          "qty_available": {
+            "type": "integer",
+            "title": "Qty Available"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in_use",
+                  "worn",
+                  "regrind",
+                  "lost",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "availability_updated_at": {
+            "type": "string",
+            "title": "Availability Updated At"
+          },
+          "availability_updated_by": {
+            "type": "string",
+            "title": "Availability Updated By"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "clamped": {
+            "type": "boolean",
+            "title": "Clamped",
+            "description": "R3: the free count was lowered to the new owned count",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_code",
+          "tool_code",
+          "name",
+          "tool_type",
+          "category",
+          "origin",
+          "qty_owned",
+          "qty_available",
+          "availability_updated_at",
+          "availability_updated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OwnedToolWrite"
       },
       "P1Check": {
         "properties": {
@@ -2251,6 +5903,348 @@
           "gemini"
         ],
         "title": "ServiceStatuses"
+      },
+      "ShopOut": {
+        "properties": {
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "is_sample": {
+            "type": "boolean",
+            "title": "Is Sample"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_code",
+          "name",
+          "is_sample",
+          "is_default",
+          "created_at"
+        ],
+        "title": "ShopOut"
+      },
+      "ShopSummary": {
+        "properties": {
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "tool_types_owned": {
+            "type": "integer",
+            "title": "Tool Types Owned"
+          },
+          "tools_owned_qty": {
+            "type": "integer",
+            "title": "Tools Owned Qty"
+          },
+          "tools_available_qty": {
+            "type": "integer",
+            "title": "Tools Available Qty"
+          },
+          "machines_owned": {
+            "type": "integer",
+            "title": "Machines Owned"
+          },
+          "machines_available": {
+            "type": "integer",
+            "title": "Machines Available"
+          },
+          "warnings_count": {
+            "type": "integer",
+            "title": "Warnings Count"
+          },
+          "last_availability_update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest change of a free count; null while the shop owns nothing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_code",
+          "tool_types_owned",
+          "tools_owned_qty",
+          "tools_available_qty",
+          "machines_owned",
+          "machines_available",
+          "warnings_count"
+        ],
+        "title": "ShopSummary"
+      },
+      "ShopWarning": {
+        "properties": {
+          "warning": {
+            "type": "string",
+            "enum": [
+              "insert_without_holder",
+              "holder_without_insert",
+              "no_machine_for_tool"
+            ],
+            "title": "Warning"
+          },
+          "tool_code": {
+            "type": "string",
+            "title": "Tool Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "warning",
+          "tool_code",
+          "name",
+          "message"
+        ],
+        "title": "ShopWarning"
+      },
+      "SourceRef": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "title"
+        ],
+        "title": "SourceRef"
+      },
+      "StarterKitDetail": {
+        "properties": {
+          "kit_code": {
+            "type": "string",
+            "title": "Kit Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "tool_count": {
+            "type": "integer",
+            "title": "Tool Count"
+          },
+          "machine_count": {
+            "type": "integer",
+            "title": "Machine Count"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/StarterKitTool"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/StarterKitMachine"
+            },
+            "type": "array",
+            "title": "Machines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kit_code",
+          "name",
+          "description",
+          "tool_count",
+          "machine_count",
+          "tools",
+          "machines"
+        ],
+        "title": "StarterKitDetail"
+      },
+      "StarterKitMachine": {
+        "properties": {
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "machine_type": {
+            "type": "string",
+            "title": "Machine Type"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_code",
+          "machine_type",
+          "qty"
+        ],
+        "title": "StarterKitMachine"
+      },
+      "StarterKitSummary": {
+        "properties": {
+          "kit_code": {
+            "type": "string",
+            "title": "Kit Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "tool_count": {
+            "type": "integer",
+            "title": "Tool Count"
+          },
+          "machine_count": {
+            "type": "integer",
+            "title": "Machine Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kit_code",
+          "name",
+          "description",
+          "tool_count",
+          "machine_count"
+        ],
+        "title": "StarterKitSummary"
+      },
+      "StarterKitTool": {
+        "properties": {
+          "tool_code": {
+            "type": "string",
+            "title": "Tool Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tool_type": {
+            "type": "string",
+            "title": "Tool Type"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool_code",
+          "name",
+          "tool_type",
+          "category",
+          "qty"
+        ],
+        "title": "StarterKitTool"
       },
       "SurfaceFinishItem": {
         "properties": {
@@ -2586,6 +6580,903 @@
         ],
         "title": "ToleranceItem",
         "type": "object"
+      },
+      "ToolAvailability": {
+        "properties": {
+          "tool_code": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Tool Code"
+          },
+          "qty_available": {
+            "type": "integer",
+            "title": "Qty Available",
+            "description": "0..qty_owned (R5)"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in_use",
+                  "worn",
+                  "regrind",
+                  "lost",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason",
+            "description": "Why some aren't free; 'other' if left out (R6); ignored when all are free"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tool_code",
+          "qty_available"
+        ],
+        "title": "ToolAvailability"
+      },
+      "ToolCategory": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "tool_types": {
+            "items": {
+              "$ref": "#/components/schemas/ToolTypeSummary"
+            },
+            "type": "array",
+            "title": "Tool Types"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "label",
+          "tool_types"
+        ],
+        "title": "ToolCategory"
+      },
+      "ToolDetail": {
+        "properties": {
+          "tool_code": {
+            "type": "string",
+            "title": "Tool Code"
+          },
+          "tool_type": {
+            "type": "string",
+            "title": "Tool Type"
+          },
+          "tool_type_name": {
+            "type": "string",
+            "title": "Tool Type Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "is_insert": {
+            "type": "boolean",
+            "title": "Is Insert"
+          },
+          "is_holder": {
+            "type": "boolean",
+            "title": "Is Holder"
+          },
+          "machine_kind": {
+            "type": "string",
+            "enum": [
+              "milling",
+              "turning",
+              "both"
+            ],
+            "title": "Machine Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "generic_standard",
+              "vendor"
+            ],
+            "title": "Origin"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "vendor_ordering_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Ordering Code"
+          },
+          "product_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Family"
+          },
+          "generic_equivalent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generic Equivalent"
+          },
+          "standard_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standard Ref"
+          },
+          "substrate_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substrate Code"
+          },
+          "coating": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coating"
+          },
+          "grade_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Class"
+          },
+          "dc_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dc Mm"
+          },
+          "dc_max_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dc Max Mm"
+          },
+          "lu_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lu Mm"
+          },
+          "apmx_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apmx Mm"
+          },
+          "oal_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oal Mm"
+          },
+          "dcon_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dcon Mm"
+          },
+          "nof": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nof"
+          },
+          "re_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Re Mm"
+          },
+          "sig_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sig Deg"
+          },
+          "kapr_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kapr Deg"
+          },
+          "depth_ratio_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Ratio Max"
+          },
+          "hole_tol_capability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hole Tol Capability"
+          },
+          "thread_designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Designation"
+          },
+          "tp_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tp Mm"
+          },
+          "thread_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Class"
+          },
+          "min_thread_d_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Thread D Mm"
+          },
+          "hole_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hole Type"
+          },
+          "insert_iso_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insert Iso Code"
+          },
+          "insert_interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insert Interface"
+          },
+          "chipbreaker_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chipbreaker Class"
+          },
+          "cw_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cw Mm"
+          },
+          "hand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hand"
+          },
+          "shank_h_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shank H Mm"
+          },
+          "shank_b_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shank B Mm"
+          },
+          "min_bore_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Bore Mm"
+          },
+          "machine_interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Interface"
+          },
+          "clamp_min_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clamp Min Mm"
+          },
+          "clamp_max_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clamp Max Mm"
+          },
+          "coolant_through": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coolant Through"
+          },
+          "dimension_basis": {
+            "type": "string",
+            "title": "Dimension Basis"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "suitability": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "first_choice",
+                "good_choice",
+                "not_recommended"
+              ]
+            },
+            "type": "object",
+            "title": "Suitability"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/ToolOperation"
+            },
+            "type": "array",
+            "title": "Operations",
+            "description": "Operations this tool type can perform"
+          },
+          "compatible_partners": {
+            "items": {
+              "$ref": "#/components/schemas/ToolPartner"
+            },
+            "type": "array",
+            "title": "Compatible Partners",
+            "description": "Holders for an insert, or inserts for a holder, with the same insert_interface (at most 50, generic first)"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool_code",
+          "tool_type",
+          "tool_type_name",
+          "category",
+          "is_insert",
+          "is_holder",
+          "machine_kind",
+          "name",
+          "origin",
+          "dimension_basis",
+          "is_active",
+          "operations",
+          "compatible_partners",
+          "source"
+        ],
+        "title": "ToolDetail"
+      },
+      "ToolOperation": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "preference": {
+            "type": "integer",
+            "title": "Preference",
+            "description": "1 = the preferred tool type for this operation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operation",
+          "name",
+          "preference"
+        ],
+        "title": "ToolOperation"
+      },
+      "ToolPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ToolSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Matching tools across all pages"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "ToolPage"
+      },
+      "ToolPartner": {
+        "properties": {
+          "tool_code": {
+            "type": "string",
+            "title": "Tool Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tool_type": {
+            "type": "string",
+            "title": "Tool Type"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "generic_standard",
+              "vendor"
+            ],
+            "title": "Origin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool_code",
+          "name",
+          "tool_type",
+          "origin"
+        ],
+        "title": "ToolPartner"
+      },
+      "ToolPut": {
+        "properties": {
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By",
+            "description": "Who made the change (default anonymous)"
+          },
+          "qty_owned": {
+            "type": "integer",
+            "title": "Qty Owned",
+            "description": "1 or more; to stop owning a tool, DELETE it"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location",
+            "description": "Left out: unchanged; null: cleared"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Left out: unchanged; null: cleared"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "qty_owned"
+        ],
+        "title": "ToolPut"
+      },
+      "ToolSummary": {
+        "properties": {
+          "tool_code": {
+            "type": "string",
+            "title": "Tool Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tool_type": {
+            "type": "string",
+            "title": "Tool Type"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "generic_standard",
+              "vendor"
+            ],
+            "title": "Origin"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "dc_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dc Mm"
+          },
+          "thread_designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Designation"
+          },
+          "insert_iso_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insert Iso Code"
+          },
+          "insert_interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insert Interface"
+          },
+          "substrate_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substrate Code"
+          },
+          "suitability": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "first_choice",
+                "good_choice",
+                "not_recommended"
+              ]
+            },
+            "type": "object",
+            "title": "Suitability"
+          },
+          "owned_qty": {
+            "type": "integer",
+            "title": "Owned Qty",
+            "description": "Owned in the requested shop (0 = not owned)",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool_code",
+          "name",
+          "tool_type",
+          "category",
+          "origin"
+        ],
+        "title": "ToolSummary"
+      },
+      "ToolTypeSummary": {
+        "properties": {
+          "tool_type": {
+            "type": "string",
+            "title": "Tool Type"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_insert": {
+            "type": "boolean",
+            "title": "Is Insert"
+          },
+          "is_holder": {
+            "type": "boolean",
+            "title": "Is Holder"
+          },
+          "machine_kind": {
+            "type": "string",
+            "enum": [
+              "milling",
+              "turning",
+              "both"
+            ],
+            "title": "Machine Kind"
+          },
+          "count_generic": {
+            "type": "integer",
+            "title": "Count Generic"
+          },
+          "count_vendor": {
+            "type": "integer",
+            "title": "Count Vendor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool_type",
+          "name",
+          "is_insert",
+          "is_holder",
+          "machine_kind",
+          "count_generic",
+          "count_vendor"
+        ],
+        "title": "ToolTypeSummary"
       },
       "UnclassifiedItem": {
         "properties": {

@@ -1,0 +1,139 @@
+
+## H7 dowel hole Ø10x20 through, EN8 block
+   material EN8_C40 (ISO P, VDI 2.0)  rule HOLE-020: Precision hole up to Ø25 (H7/H8): drill + ream
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-10.00 (optional)
+   2. DRILL                   9.8 mm  available            DRL-HM-5XD-09.00
+   3. REAM                     10 mm  available            REAM-HSSE-H7-10.00
+
+## H7 hole Ø16 in EN8 (reamer not stocked)
+   material EN8_C40 (ISO P, VDI 2.0)  rule HOLE-020: Precision hole up to Ø25 (H7/H8): drill + ream
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-12.00 (optional)
+   2. DRILL                  15.7 mm  available            DRL-HSSE-JOB-15.70
+   3. REAM                     16 mm  purchase_required    REAM-HSSE-H7-16.00
+
+## Clearance hole Ø9 general tolerance, 6061
+   material AL_6061_T6 (ISO N, VDI 22.0)  rule HOLE-060: General hole up to Ø20 (IT11 and looser): drill
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-10.00 (optional)
+   2. DRILL                     9 mm  available            DRL-HM-5XD-09.00
+
+## Deep hole Ø6.8 x 50 (7.4xD) in C45
+   material C45_QT (ISO P, VDI 3.0)  rule HOLE-045: Deep hole 5-12xD: pilot + carbide deep-hole drill
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-06.00 (optional)
+   2. DRILL                   6.8 mm  available            DRL-HM-5XD-06.80
+   3. DRILL_DEEP              6.8 mm  available            DRL-HM-8XD-06.80
+
+## Ø32 H7 bearing bore in SG 500/7
+   material SG_500_7 (ISO K, VDI 18.0)  rule HOLE-025: Precision hole Ø25-40: U-drill, then fine bore
+   1. DRILL_INDEXABLE          30 mm  purchase_required    UDRL-2XD-30 + INS-SPMG07T308-P25 (not stocked)
+   2. BORE_FINISH              32 mm  available            BHEAD-FINE-08-50
+
+## Ø20 bore, IT5 (needs honing)
+   material EN19_QT (ISO P, VDI 7.0)  rule HOLE-010: IT5 or tighter: beyond CNC capability, finish by honing/grinding
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-12.00 (optional)
+   2. DRILL                  19.4 mm  available            DRL-HSSE-JOB-19.00
+   3. BORE_FINISH              20 mm  available            BHEAD-FINE-08-50
+   4. HONE                     20 mm  outsource_operation  
+
+## M8 blind tapped hole in EN8
+   material EN8_C40 (ISO P, VDI 2.0)  rule THR-050: Blind tapped hole: spiral-flute tap
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-10.00 (optional)
+   2. DRILL                   6.8 mm  available            DRL-HM-5XD-06.80
+   3. COUNTERSINK               8 mm  available            CSK-HSS-90-10.40 (optional)
+   4. TAP                       8 mm  available            TAP-SF-M8
+
+## M6 through tapped hole in SS304
+   material SS304 (ISO M, VDI 14.0)  rule THR-040: Through tapped hole: spiral-point tap
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-06.00 (optional)
+   2. DRILL                     5 mm  available            DRL-HM-3XD-05.00
+   3. COUNTERSINK               6 mm  available            CSK-HSS-90-10.40 (optional)
+   4. TAP                       6 mm  available            TAP-SP-M6
+
+## M10 tapped hole in grey cast iron FG260
+   material CI_FG260 (ISO K, VDI 16.0)  rule THR-030: Thread in cast iron: straight-flute tap
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-10.00 (optional)
+   2. DRILL                   8.5 mm  available            DRL-HM-5XD-08.50
+   3. COUNTERSINK              10 mm  available            CSK-HSS-90-10.40 (optional)
+   4. TAP                      10 mm  available            TAP-ST-M10
+
+## M20 through thread in EN8 (tap not stocked)
+   material EN8_C40 (ISO P, VDI 2.0)  rule THR-040: Through tapped hole: spiral-point tap
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-12.00 (optional)
+   2. DRILL                  17.5 mm  available            DRL-HSSE-JOB-17.50
+   3. COUNTERSINK              20 mm  available            CSK-HSS-90-20.50 (optional)
+   4. TAP                      20 mm  purchase_required    TAP-SP-M20
+
+## M8 thread in EN24 hardened to 50 HRC
+   material EN24_QT (ISO H, VDI 38)  rule THR-010: Thread in hardened material: thread milling (taps break)
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-10.00 (optional)
+   2. DRILL                   6.8 mm  available            DRL-HM-5XD-06.80
+   3. COUNTERSINK               8 mm  available            CSK-HSS-90-10.40 (optional)
+   4. THREAD_MILL                  -  purchase_required    TMILL-HM-P1.25
+
+## M6 counterbored SHCS hole in 6082
+   material AL_6082_T6 (ISO N, VDI 22.0)  rule CB-010: Counterbored screw hole: clearance drill + counterbore
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-06.00 (optional)
+   2. DRILL                   6.6 mm  available            DRL-HM-5XD-06.60
+   3. COUNTERBORE              11 mm  available            CBORE-HSS-M6
+
+## Top face Ra 0.8 in EN8
+   material EN8_C40 (ISO P, VDI 2.0)  rule PF-020: Fine face (Ra <= 1.6): rough + finish face mill
+   1. FACE_MILL                    -  available            FCM-063-SE-12 + INS-SEKT1204AFTN-P25
+   2. FACE_MILL                    -  available            FCM-063-SE-12 + INS-SEKT1204AFTN-P25
+
+## Pocket R5 corners in 6061
+   material AL_6061_T6 (ISO N, VDI 22.0)  rule PK-020: General pocket
+   1. POCKET_ROUGH              8 mm  available            EM-HM-2F-08.00
+   2. POCKET_FINISH             8 mm  available            EM-HM-2F-08.00 (optional)
+
+## 10 N9 keyway in EN8 shaft
+   material EN8_C40 (ISO P, VDI 2.0)  rule SL-010: Toleranced slot / keyway (IT9 or better): rough undersize, finish walls
+   1. SLOT_MILL               7.5 mm  available            EM-HSSE-4F-06.00
+   2. SLOT_FINISH             7.5 mm  available            EM-HSSE-4F-06.00
+
+## Shaft OD Ø40 h6 Ra 0.8, EN19
+   material EN19_QT (ISO P, VDI 7.0)  rule OD-020: Toleranced diameter (IT6-8): rough + finish turning
+   1. TURN_OD_ROUGH                -  available            INS-CNMG120412-R-P25 + TH-PCLNR2525M12
+   2. TURN_OD_FINISH           40 mm  available            INS-DCMT11T304-F-P10-CERMET + TH-SDJCR2525M11
+
+## Shaft OD Ø25 IT5 (grind) EN19
+   material EN19_QT (ISO P, VDI 7.0)  rule OD-010: IT5 or tighter diameter: turn, then cylindrical grind
+   1. TURN_OD_ROUGH                -  available            INS-CNMG120412-R-P25 + TH-PCLNR2525M12
+   2. TURN_OD_FINISH           25 mm  available            INS-DCMT11T304-F-P10-CERMET + TH-SDJCR2525M11
+   3. GRIND_CYL                25 mm  outsource_operation  
+
+## Hard-turned OD Ø30 on EN31 at 60 HRC
+   material EN31_ANN (ISO H, VDI 39)  rule OD-018: Hardened part: hard turning with CBN (rough before heat treatment)
+   1. TURN_OD_FINISH           30 mm  purchase_required    INS-CNGA120408-CBN + TH-PCLNR2525M12
+
+## Circlip groove 1.6 wide on Ø25, EN8
+   material EN8_C40 (ISO P, VDI 2.0)  rule GO-010: External groove
+   1. GROOVE_OD                    -  purchase_required    SV-C2I-D2R-0150-1501-CS
+
+## External thread M20x1.5 on EN8 shaft
+   material EN8_C40 (ISO P, VDI 2.0)  rule TO-010: External thread: turn major dia, (undercut), single-point thread
+   1. TURN_OD_FINISH           20 mm  available            INS-DCMT11T304-F-P10-CERMET + TH-SDJCR2525M11
+   2. GROOVE_OD                    -  available            INS-MGMN200-P30 + GH-MGEHR2525-2 (optional)
+   3. THREAD_TURN_OD               -  available            INS-16ER-1.50ISO + THH-SER2525M16
+
+## Bore Ø30 H7 x 40 in EN8 (lathe)
+   material EN8_C40 (ISO P, VDI 2.0)  rule ID-030: Precision bore (IT6-8): drill, rough bore, finish bore
+   1. DRILL_LATHE              28 mm  purchase_required    DRL-HSS-MT-28.00
+   2. TURN_ID_ROUGH                -  available            INS-DCMT11T304-F-P10-CERMET + BB-S20R-SDUCR11 (optional)
+   3. TURN_ID_FINISH           30 mm  available            INS-DCMT11T304-F-P10-CERMET + BB-S20R-SDUCR11
+
+## Part-off Ø40 bar, EN8
+   material EN8_C40 (ISO P, VDI 2.0)  rule PO-010: Part off
+   1. PART_OFF                  3 mm  available            INS-MGMN300-P30 + GH-MGEHR2525-3
+
+## Ti-6Al-4V M6 thread
+   material TI_6AL4V (ISO S, VDI 37.0)  rule THR-015: Thread in titanium / superalloy: thread milling preferred
+   1. SPOT_DRILL                   -  available            SPOT-HM-90-06.00 (optional)
+   2. DRILL                     5 mm  available            DRL-HM-3XD-05.00
+   3. COUNTERSINK               6 mm  available            CSK-HSS-90-10.40 (optional)
+   4. THREAD_MILL                  -  purchase_required    TMILL-HM-P1.00
+
+## Very deep hole Ø5 x 80 (16xD)
+   material EN8_C40 (ISO P, VDI 2.0)  rule HOLE-040: Very deep hole (>12xD): gun drilling, normally outsourced
+   1. GUN_DRILL                 5 mm  outsource_operation  
+
+24/24 scenarios picked the expected rule

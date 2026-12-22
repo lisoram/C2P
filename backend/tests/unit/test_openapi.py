@@ -32,8 +32,11 @@ def test_every_route_has_a_response_model_and_the_error_envelope():
     for path, methods in spec()["paths"].items():
         for method, operation in methods.items():
             responses = operation["responses"]
-            success = next(r for code, r in responses.items() if code.startswith("2"))
-            assert success["content"]["application/json"]["schema"], (method, path)
+            code, success = next((c, r) for c, r in responses.items() if c.startswith("2"))
+            if code == "204":                                 # No Content: no body by definition
+                assert "content" not in success, (method, path)
+            else:
+                assert success["content"]["application/json"]["schema"], (method, path)
             for code, response in responses.items():
                 if not code.startswith("2"):
                     assert response["content"]["application/json"]["schema"] == envelope, (

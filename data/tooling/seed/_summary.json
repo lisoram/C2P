@@ -1,0 +1,100 @@
+{
+  "data_sources": 19,
+  "iso_material_groups": 6,
+  "vdi_material_groups": 41,
+  "materials": 54,
+  "material_aliases": 401,
+  "iso13399_parameters": 214,
+  "metric_threads": 28,
+  "fastener_holes": 10,
+  "ream_allowances": 12,
+  "tool_substrates": 8,
+  "tool_types": 46,
+  "tools": 5413,
+  "tool_material_suitability": 19625,
+  "feature_types": 21,
+  "operation_types": 40,
+  "operation_tool_types": 69,
+  "process_capability": 28,
+  "feature_operation_rules": 63,
+  "rule_operations": 147,
+  "material_cutting_classes": 14,
+  "cutting_data": 730,
+  "machine_types": 7,
+  "machine_type_operations": 164,
+  "machines": 9,
+  "shops": 2,
+  "starter_kits": 1,
+  "starter_kit_tools": 214,
+  "starter_kit_machines": 4,
+  "shop_machines": 4,
+  "shop_tool_inventory": 216,
+  "_vendor_rows_by_type": {
+    "BORING_BAR": 3,
+    "BORING_HEAD": 29,
+    "DRILL_DEEP_HOLE": 943,
+    "DRILL_EXCH_TIP": 217,
+    "DRILL_EXCH_TIP_BODY": 42,
+    "DRILL_INSERT": 9,
+    "DRILL_SOLID_CARBIDE": 1943,
+    "DRILL_STEP_CHAMFER": 117,
+    "END_MILL_CORNER_RADIUS": 93,
+    "END_MILL_PROFILE_SPECIAL": 116,
+    "END_MILL_SQUARE": 79,
+    "FACE_MILL_CUTTER": 2,
+    "GROOVE_PART_INSERT": 79,
+    "HOLDER_ADAPTOR": 154,
+    "HOLDER_TAPPING": 8,
+    "MILL_INSERT": 203,
+    "MILL_PROFILE_CUTTER": 45,
+    "MILL_SHOULDER_CUTTER": 54,
+    "TAP_STRAIGHT_FLUTE": 80,
+    "THREAD_MILL": 135,
+    "TURN_HOLDER_EXT": 26,
+    "TURN_INSERT_NEG": 225,
+    "TURN_INSERT_POS": 170
+  },
+  "_vendor_skipped_families": {
+    "CoroMill® Plura, solid carbide end mill for edging applications": 5,
+    "Insert for bar peeling": 2,
+    "duplicate": 1,
+    "tap non-metric (UNC/UNF)": 20
+  },
+  "_alias_conflicts_skipped": [
+    [
+      "EN19",
+      "EN19_QT",
+      "EN19_ANN"
+    ],
+    [
+      "42CRMO4",
+      "EN19_QT",
+      "EN19_ANN"
+    ],
+    [
+      "17225",
+      "EN19_QT",
+      "EN19_ANN"
+    ],
+    [
+      "AISI4140",
+      "EN19_QT",
+      "EN19_ANN"
+    ],
+    [
+      "SCM440",
+      "EN19_QT",
+      "EN19_ANN"
+    ],
+    [
+      "G41400",
+      "EN19_QT",
+      "EN19_ANN"
+    ],
+    [
+      "40CR4MO3",
+      "EN19_ANN",
+      "EN19_QT"
+    ]
+  ]
+}

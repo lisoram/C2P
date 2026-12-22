@@ -1,0 +1,41 @@
+operation,name,machine_kind,outsourced_by_default,description
+SPOT_DRILL,Spot drilling,both,false,Locate and pre-chamfer a hole.
+CENTRE_DRILL,Centre drilling,both,false,60° centre for tailstock or drill start on lathe.
+DRILL,Drilling (machining centre),milling,false,Twist / carbide drilling up to 5xD.
+DRILL_DEEP,Deep-hole drilling,both,false,">5xD with pilot hole, internal coolant, pecking as needed."
+DRILL_INDEXABLE,Indexable drilling,both,false,"U-drill, Ø16 and up."
+DRILL_LATHE,Axial drilling on lathe,turning,false,"Stationary drill in the turret, workpiece rotating."
+GUN_DRILL,Gun drilling,external,true,">12xD deep holes: special machine, usually outsourced."
+REAM,Reaming,both,false,Finish a pre-drilled hole to H7.
+BORE_ROUGH,Rough boring (milling),milling,false,Twin-cutter boring head or helical interpolation.
+BORE_FINISH,Fine boring (milling),milling,false,"Single-point fine boring head, IT6-7."
+HELICAL_INTERPOLATE,Helical / circular interpolation,milling,false,End mill makes a hole larger than itself.
+TAP,Tapping (cutting tap),both,false,Rigid or floating tapping.
+TAP_FORM,Thread forming,both,false,Forming tap; no chips; ductile material only.
+THREAD_MILL,Thread milling,milling,false,Helical thread milling.
+COUNTERSINK,Countersinking,both,false,Conical seat or hole chamfer.
+CHAMFER_EDGE,Edge chamfering / deburring,milling,false,Chamfer outside edges with a chamfer mill.
+COUNTERBORE,Counterboring,milling,false,Flat-bottom seat for screw heads.
+FACE_MILL,Face milling,milling,false,Large flat faces.
+SHOULDER_MILL,Shoulder milling,milling,false,90° steps and walls.
+SLOT_MILL,Slot milling,milling,false,Full-width slotting.
+SLOT_FINISH,Slot wall finishing,milling,false,Finish slot walls to tolerance with a smaller tool.
+POCKET_ROUGH,Pocket / adaptive roughing,milling,false,Bulk removal inside a pocket.
+POCKET_FINISH,Pocket finishing,milling,false,Finish walls and floor.
+CONTOUR_ROUGH,Contour roughing,milling,false,Rough outside profiles.
+CONTOUR_FINISH,Contour finishing,milling,false,Finish outside / inside profiles.
+SURFACE_3D_FINISH,3D surface finishing,milling,false,Ball-nose finishing of freeform surfaces.
+TURN_FACE,Facing,turning,false,Face the end of the part.
+TURN_OD_ROUGH,OD rough turning,turning,false,Bulk removal on outside diameters.
+TURN_OD_FINISH,OD finish turning,turning,false,Final outside diameter / profile.
+TURN_ID_ROUGH,ID rough boring (turning),turning,false,Bulk removal inside bores.
+TURN_ID_FINISH,ID finish boring (turning),turning,false,Final bore size.
+GROOVE_OD,External grooving,turning,false,"Grooves, undercuts."
+GROOVE_ID,Internal grooving,turning,false,Internal grooves.
+PART_OFF,Parting off,turning,false,Cut part from bar.
+THREAD_TURN_OD,External thread turning,turning,false,Single-point external threading.
+THREAD_TURN_ID,Internal thread turning,turning,false,Single-point internal threading.
+GRIND_CYL,Cylindrical grinding,external,true,IT5-6 / Ra <= 0.4 on diameters: usually outsourced in a CNC job shop.
+GRIND_SURFACE,Surface grinding,external,true,Flatness < 0.01 mm / Ra <= 0.4 on faces.
+HONE,Honing,external,true,IT4-5 bores / Ra <= 0.2.
+MANUAL_REVIEW,Manual process-engineer review,external,false,No rule matched: a person must decide.
