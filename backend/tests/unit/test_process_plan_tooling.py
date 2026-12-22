@@ -12,7 +12,14 @@ from app.schemas.part_model import PartFeatures, PartMaterial
 from app.services.process_plan.inputs import feature_inputs
 from app.services.process_plan.operations import part_operations
 from app.services.process_plan.sizing import size_step
-from app.services.process_plan.tooling import PartnerQuery, ToolQuery, ToolRow, match_tools
+from app.services.process_plan.tooling import (
+    LIGHT_CUTS_NOTE,
+    PartnerQuery,
+    ToolQuery,
+    ToolRow,
+    cut_kind,
+    match_tools,
+)
 from tests.process_plan_seed import feat, seed_book, seed_materials, seed_threads
 
 BOOK = seed_book()
@@ -135,11 +142,14 @@ class T:
     holder: bool = False
     min_bore: float | None = None
     tol: str | None = None
+    cb: str | None = None
+    hand: str | None = None
 
     def row(self) -> ToolRow:
         return ToolRow(
             self.code, self.code, self.type, self.origin, self.dc, self.cw, self.rating,
             self.iface, self.insert, self.holder, self.min_bore, self.owned, self.free,
+            self.cb, self.hand,
         )  # fmt: skip
 
 
@@ -374,3 +384,64 @@ def test_machine_warnings_for_no_owned_machine_and_user_entered_only():
             "whose specs are not verified: F1 step 2"
         ),
     ]
+
+
+# ── tie-breaks: chipbreaker by rough / finish, holder hand (never above status) ─
+OD = feat("OD_CYLINDER", diameter=40, length=60, it_grade=7)  # OD-020: NEG rough, POS finish
+
+
+def _insert(code, type_, cb, owned=1, free=1):
+    return T(code, type_, owned=owned, free=free, iface="C-N-12", insert=True, cb=cb,
+             rating="first_choice")  # fmt: skip
+
+
+def _holder(code, hand, owned=1, free=1):
+    return T(code, "TURN_HOLDER_EXT", owned=owned, free=free, iface="C-N-12", holder=True,
+             hand=hand)  # fmt: skip
+
+
+def test_rough_and_finish_operations_from_the_code():
+    assert [cut_kind(o) for o in ("TURN_OD_ROUGH", "TURN_ID_FINISH", "TURN_FACE")] == [
+        "rough", "finish", None
+    ]  # fmt: skip
+
+
+def test_roughing_prefers_chipbreaker_r_then_m_then_f():
+    inserts = [_insert("INS-A-F", "TURN_INSERT_NEG", "F"), _insert("INS-B-M", "TURN_INSERT_NEG", "M"),
+               _insert("INS-C-R", "TURN_INSERT_NEG", "R")]  # fmt: skip
+    holder = _holder("TH-R", "R")
+    rough = step(plan([OD], [*inserts, holder]), "TURN_OD_ROUGH")
+    assert rough.tool.tool_code == "INS-C-R" and rough.note is None
+    rough = step(plan([OD], [*inserts[:2], holder]), "TURN_OD_ROUGH")
+    assert rough.tool.tool_code == "INS-B-M"
+
+
+def test_finishing_prefers_chipbreaker_f_then_m_then_r():
+    inserts = [_insert("INS-A-R", "TURN_INSERT_POS", "R"), _insert("INS-B-M", "TURN_INSERT_POS", "M"),
+               _insert("INS-C-F", "TURN_INSERT_POS", "F")]  # fmt: skip
+    finish = step(plan([OD], [*inserts, _holder("TH-R", "R")]), "TURN_OD_FINISH")
+    assert finish.tool.tool_code == "INS-C-F"
+    finish = step(plan([OD], [*inserts[:2], _holder("TH-R", "R")]), "TURN_OD_FINISH")
+    assert finish.tool.tool_code == "INS-B-M"
+
+
+def test_chipbreaker_never_beats_status_and_an_f_insert_on_roughing_gets_a_note():
+    owned_f = _insert("INS-A-F", "TURN_INSERT_NEG", "F")
+    unowned_r = _insert("INS-B-R", "TURN_INSERT_NEG", "R", owned=0, free=0)
+    rough = step(plan([OD], [owned_f, unowned_r, _holder("TH-R", "R")]), "TURN_OD_ROUGH")
+    assert (rough.tool.tool_code, rough.status) == ("INS-A-F", "ready")
+    assert rough.note == LIGHT_CUTS_NOTE
+    assert rough.review_reason is None  # advice, not a review
+    assert not plan([OD], [owned_f, unowned_r, _holder("TH-R", "R")]).features[0].needs_review
+
+
+def test_holders_prefer_right_hand_then_neutral_then_left_but_never_beat_status():
+    ins = _insert("INS-R", "TURN_INSERT_NEG", "R")
+    holders = [_holder("TH-A-L", "L"), _holder("TH-B-N", "N"), _holder("TH-C-R", "R")]
+    rough = step(plan([OD], [ins, *holders]), "TURN_OD_ROUGH")
+    assert rough.partner.tool_code == "TH-C-R"
+    rough = step(plan([OD], [ins, *holders[:2]]), "TURN_OD_ROUGH")
+    assert rough.partner.tool_code == "TH-B-N"
+    unowned_r = _holder("TH-C-R", "R", owned=0, free=0)
+    rough = step(plan([OD], [ins, holders[0], unowned_r]), "TURN_OD_ROUGH")
+    assert (rough.partner.tool_code, rough.status) == ("TH-A-L", "ready")

@@ -210,7 +210,7 @@ class ProcessPlanRepository:
 
 _TOOL_COLUMNS = (
     "t.tool_code, t.name, t.tool_type, t.origin, t.dc_mm, t.cw_mm, t.insert_interface, "
-    "t.min_bore_mm, tt.is_insert, tt.is_holder, "
+    "t.min_bore_mm, t.chipbreaker_class, t.hand, tt.is_insert, tt.is_holder, "
     "coalesce(i.qty_owned, 0) AS owned, coalesce(i.qty_available, 0) AS free"
 )
 
@@ -230,6 +230,8 @@ def _row(r, rating: str = "unrated") -> ToolRow:
         min_bore_mm=_float(r.min_bore_mm),
         owned=int(r.owned),
         free=int(r.free),
+        chipbreaker_class=r.chipbreaker_class,
+        hand=r.hand,
     )
 
 

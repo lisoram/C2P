@@ -15,12 +15,6 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   turned (`HOLE`, `THREADED_HOLE`, `CHAMFER_EDGE`, ...) only have milling operations in the
   rules (`CH-010` → `CHAMFER_EDGE` with a chamfer mill, machine kind `milling`). A chamfer on
   a turned part (the bush) would need a milling setup.
-- **Ties between equal tools (Phase B).** Tools with the same status, type preference,
-  origin, suitability and size go to the lower tool code; the reference resolver leaves them
-  to the database's row order. On turning this picks a finishing chipbreaker for roughing
-  (`INS-CNMG120404-F-P25` before `-120412-R-`) and left-hand holders (`TH-PCLNL...` before
-  `TH-PCLNR...`). The catalogue has `chipbreaker_class` (F/M/R) and `hand` (R/L/N), but no
-  rule says which to prefer for which operation. To be decided.
 - **Vendor groove inserts have no `insert_interface`** (e.g. `SV-C2I-D2L-0150-1501-CS`), so no
   holder can be matched; the step keeps the insert and needs review saying so.
 - **No catalogue drill above Ø40** (`UDRL-2XD-40`), so lathe pre-drills for large bores (bush
@@ -201,6 +195,18 @@ counts are translated here. No machine is chosen.
   preferred type at all: the best other type's tool, recorded as a substitute.
 - **Too large for any drill.** Needs review, naming the largest catalogue drill and suggesting
   "drill the largest size, then rough bore, or start from tube stock".
+- **Tie-breaks (agreed 22 Dec 2026).** After status, type preference, origin, suitability and
+  size, and before the tool code (so they never turn an owned tool into outsource):
+  - turning inserts by chipbreaker: roughing operations (code ending `_ROUGH`) R, then M,
+    then F; finishing operations (`_FINISH`) F, then M, then R; other operations (`TURN_FACE`)
+    none. No chipbreaker class: last.
+  - lathe holders (turning, boring, grooving, threading) by hand: R, then N, then L; none: last.
+  - A roughing step left with an F insert gets the note "finishing insert (chipbreaker F) on a
+    roughing step, so take light cuts" in `note` (after the rule's own note). Advice only: the
+    status and the feature's needs review are unchanged.
+  - The catalogue's chipbreaker classes are on turning inserts only, hands on lathe holders
+    only (no N anywhere; only external turning holders have L). Grooving inserts carry their
+    hand in the code only (`SV-C2I-D2L/D2R`), which is not read.
 - **Machine warning.** A plan warning when the shop owns no machine (`qty_owned > 0`) whose
   type can do the operation (`machine_type_operations`), and when the only such machines are
   user-entered (specs not verified). Outsourced-by-default and `MANUAL_REVIEW` steps are not
@@ -242,7 +248,7 @@ groove inserts.
 ### Differences from the reference resolver
 The 24 scenarios on `DEMO-BLR-01`, compared with the saved output
 (`docs/modules/module3/example_resolver_output.txt`; a live run is not stable, because the
-reference leaves ties to the database's row order). 23 step differences, all pinned in
+reference leaves ties to the database's row order). 21 step differences, all pinned in
 `tests/integration/test_process_plan_tools_db.py`:
 - 6 × spot drill one size up (3A): e.g. Ø10 H7 → `SPOT-HM-90-12.00` (reference `-10.00`).
 - 1 × pre-drill (2A): Ø10 H7 → `DRL-HSSE-JOB-09.80` (reference `DRL-HM-5XD-09.00`, 0.8 mm under).
@@ -250,18 +256,21 @@ reference leaves ties to the database's row order). 23 step differences, all pin
   `-P25`).
 - 1 × missing input: M20x1.5 thread relief groove has no width → needs review (reference
   `INS-MGMN200-P30`).
-- 12 × ties broken by tool code: reamers (HM before HSSE, both first_choice), keyway end mill,
-  turning inserts and holders (see the open item), circlip groove insert (D2L before D2R).
+- 10 × ties broken by tool code: reamers (HM before HSSE, both first_choice), keyway end mill,
+  positive turning inserts (`CCMT09T304-F` before `DCMT11T304-F`, both F) with their holder or
+  boring bar, circlip groove insert (D2L before D2R). With the tie-breaks, OD roughing now
+  matches the reference (`INS-CNMG120412-R-P25` + `TH-PCLNR2525M12`).
 - 2 × hardness (the Phase A known gap): different rule.
 
 ### Tests
-- `tests/unit/test_process_plan_tooling.py` (61, no database): the tap drill of every thread in
+- `tests/unit/test_process_plan_tooling.py` (66, no database): the tap drill of every thread in
   the table, inch threads, screw rows (own, same nominal size, none), ream and bore pre-drills,
   spot drill, corner radius, caveats, parting width; status translation, needs review when no
   tool, pre-drill rules, too large for any drill, partner worse-of-two and holder needed,
   insert with no interface, partner by material, substitutes, spot drill ranking, HONE,
-  unknown material, machine warnings.
-- `tests/integration/test_process_plan_tools_db.py` (8): in a test shop, owning a tool → ready,
+  unknown material, machine warnings; tie-breaks (roughing R-M-F, finishing F-M-R, holders
+  R-N-L, never above status, the light-cuts note).
+- `tests/integration/test_process_plan_tools_db.py` (7): in a test shop, owning a tool → ready,
   marking it busy → waiting, removing it → outsource; an owned square end mill replaces the
   preferred roughing end mill; HONE stays outsource; no owned machine → warnings; only a
   user-entered machine → warnings (owned counts, not free); a catalogue machine → none; the 24
@@ -281,3 +290,8 @@ All 214 starter tools free; 2 VMCs and 2 lathes, so no machine warnings.
   review on every step (thread not in `metric_threads`); F4 / F5 / F9 lathe pre-drills
   Ø71.5 / 71.7 / 74.2 need review (too large); F8 groove insert outsource (not owned, no
   holder matchable); turning steps ready. Needs review 8 of 9.
+- With the tie-breaks: OD roughing on bush F1 / F2 / F4 and locknut F6 / F7 changes from
+  `INS-CNMG120404-F-P25` + `TH-PCLNL2525M12` to `INS-CNMG120412-R-P25` + `TH-PCLNR2525M12`.
+  ID roughing (bush F3, locknut F4 / F5) keeps `INS-CCMT09T304-F-P25` (every owned positive
+  insert is F; positive is the preferred type) and gets the light-cuts note. No status or needs
+  review changes.

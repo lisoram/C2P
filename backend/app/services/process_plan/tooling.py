@@ -35,8 +35,12 @@ Not as the reference resolver (listed in the build notes):
 - a partner (an insert for a holder, a holder for an insert) is checked for the material like
   the tool itself: never not_recommended, first_choice before unrated before good_choice (the
   reference picks partners by stock only, e.g. a P25 face-mill insert for grey cast iron);
-- ties (same status, type preference, origin, suitability, size) go to the lower tool code;
-  the reference leaves them to the database's row order.
+- ties (same status, type preference, origin, suitability, size) are broken by preferences,
+  then the lower tool code (the reference leaves them to the database's row order):
+  turning inserts by chipbreaker (roughing operations R, M, F; finishing F, M, R; by the
+  operation code's _ROUGH / _FINISH), lathe holders by hand (R, N, L). They come after status,
+  so they never turn an owned tool into outsource. A roughing step left with an F insert gets
+  the note "take light cuts" (its status is unchanged).
 """
 
 from collections.abc import Awaitable, Callable
@@ -77,6 +81,36 @@ ID_OPS = frozenset({"TURN_ID_ROUGH", "TURN_ID_FINISH", "GROOVE_ID", "THREAD_TURN
 STATUS_ORDER = {"ready": 0, "waiting": 1, "outsource": 2}
 RATING_ORDER = {"first_choice": 0, "unrated": 1, "good_choice": 2}  # as the reference
 TUBE_HINT = "drill the largest size, then rough bore, or start from tube stock"
+# tie-break preferences (agreed 22 Dec 2026), just before the tool code: never above status
+CHIPBREAKER_ORDER = {"rough": {"R": 0, "M": 1, "F": 2}, "finish": {"F": 0, "M": 1, "R": 2}}
+HAND_ORDER = {"R": 0, "N": 1, "L": 2}  # no hand value: last
+LATHE_HOLDERS = frozenset(t for types in HOLDER_FOR_OP.values() for t in types)
+LIGHT_CUTS_NOTE = "finishing insert (chipbreaker F) on a roughing step, so take light cuts"
+
+
+def cut_kind(operation: str) -> str | None:
+    """rough / finish from the operation code (TURN_OD_ROUGH, TURN_ID_FINISH, ...)."""
+    return (
+        "rough"
+        if operation.endswith("_ROUGH")
+        else "finish"
+        if operation.endswith("_FINISH")
+        else None
+    )
+
+
+def tie_prefs(rows: tuple["ToolRow | None", ...], kind: str | None) -> tuple[int, int]:
+    """(chipbreaker, hand) preference of a tool and its partner: the insert's chipbreaker by
+    rough / finish, the lathe holder's hand. Neither applies: 0."""
+    cb = hand = 0
+    for r in rows:
+        if r is None:
+            continue
+        if r.is_insert and kind is not None:
+            cb = CHIPBREAKER_ORDER[kind].get(r.chipbreaker_class or "", 3)
+        if r.tool_type in LATHE_HOLDERS:
+            hand = HAND_ORDER.get(r.hand or "", 3)
+    return cb, hand
 
 
 # ── queries and rows ─────────────────────────────────────────────────────────
@@ -113,6 +147,8 @@ class ToolRow:
     min_bore_mm: float | None
     owned: int
     free: int
+    chipbreaker_class: str | None = None  # turning inserts: F / M / R
+    hand: str | None = None  # holders: R / L / N
 
     @property
     def status(self) -> str:
@@ -225,24 +261,27 @@ def _inf(x: float | None) -> float:
     return x if x is not None else float("inf")
 
 
-def rank_key(row: ToolRow, status: str, ranking: str, type_pref: int) -> tuple:
+def rank_key(
+    row: ToolRow, status: str, ranking: str, type_pref: int, prefs: tuple[int, int] = (0, 0)
+) -> tuple:
     common = (
         type_pref,
         0 if row.origin == "generic_standard" else 1,
         RATING_ORDER.get(row.rating, 2),
     )
+    last = (*prefs, row.tool_code)  # tie-breaks: chipbreaker, hand, then the tool code
     st = STATUS_ORDER[status]
     dc = row.dc_mm
     if ranking == "predrill_ream":
-        return (-_inf(dc), st, *common, row.tool_code)
+        return (-_inf(dc), st, *common, *last)
     if ranking == "predrill_bore":
-        return (0 if status != "outsource" else 1, -_inf(dc), st, *common, row.tool_code)
+        return (0 if status != "outsource" else 1, -_inf(dc), st, *common, *last)
     if ranking == "limit_min":
-        return (st, _inf(dc), *common, row.tool_code)
+        return (st, _inf(dc), *common, *last)
     if ranking == "limit_max":
         value = row.cw_mm if row.cw_mm is not None and dc is None else dc
-        return (st, -(value if value is not None else float("-inf")), *common, row.tool_code)
-    return (st, *common, _inf(dc), row.tool_code)  # exact / any
+        return (st, -(value if value is not None else float("-inf")), *common, *last)
+    return (st, *common, _inf(dc), *last)  # exact / any
 
 
 def worse(a: str, b: str) -> str:
@@ -257,13 +296,14 @@ class Candidate:
     key: tuple
 
 
-def _partner_key(p: ToolRow) -> tuple:
+def _partner_key(p: ToolRow, kind: str | None = None) -> tuple:
     return (
         STATUS_ORDER[p.status],
         RATING_ORDER.get(p.rating, 2),
         0 if p.origin == "generic_standard" else 1,
         0 if p.min_bore_mm is not None else 1,
         -(p.min_bore_mm or 0),
+        *tie_prefs((p,), kind),
         p.tool_code,
     )
 
@@ -311,14 +351,18 @@ async def _candidates(
             )
             ranking = "limit_max"
         partners = await _partners(ctx, rows, step, inputs)
+        kind = cut_kind(step.operation)
         for row in rows:
             needs = row.insert_interface is not None and (row.is_insert or row.is_holder)
             options = partners.get((row.is_insert, row.insert_interface), []) if needs else []
             if row.is_insert and row.insert_interface is not None and not options:
                 continue  # an insert with no holder that fits this job
-            partner = min(options, key=_partner_key) if options else None
+            partner = min(options, key=lambda p: _partner_key(p, kind)) if options else None
             status = worse(row.status, partner.status) if partner else row.status
-            found.append(Candidate(row, partner, status, rank_key(row, status, ranking, pref)))
+            prefs = tie_prefs((row, partner), kind)
+            found.append(
+                Candidate(row, partner, status, rank_key(row, status, ranking, pref, prefs))
+            )
     found.sort(key=lambda c: c.key)
     return found, problems
 
@@ -444,8 +488,12 @@ async def _match_step(
         )
     if ctx.material is None:
         caveats.append("material group not known, so tool suitability is not checked")
+    note = step.note
+    insert = next((r for r in (chosen.row, chosen.partner) if r is not None and r.is_insert), None)
+    if cut_kind(step.operation) == "rough" and insert and insert.chipbreaker_class == "F":
+        note = f"{note}; {LIGHT_CUTS_NOTE}" if note else LIGHT_CUTS_NOTE  # advice, not review
     return step.model_copy(update={
-        **update, "status": chosen.status, "tool": tool, "partner": partner,
+        **update, "status": chosen.status, "tool": tool, "partner": partner, "note": note,
         "review_reason": "; ".join(caveats) or None,
     })  # fmt: skip
 
