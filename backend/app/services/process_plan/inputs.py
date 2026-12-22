@@ -13,9 +13,15 @@ Decided with the team:
   an unknown thread. The class ("-6H") is not read.
 - IT grade: the tightest of `it_grade` and the IT number of the feature's size fit codes
   (H7 -> 7, js6 -> 6). Thread classes (6H, 6g, 2B) are not fit codes and are never read as
-  IT grades. Sources that disagree -> needs review. A +/- or limits tolerance with no
-  it_grade and no fit code keeps IT 12 (the tooling rule for "no tolerance") but needs review,
-  showing the tolerance.
+  IT grades. Sources that disagree -> needs review.
+- IT grade derived from a size tolerance (ISO 286-1, iso286.py). A +/- or limits tolerance
+  on the feature's diameter or width (its linked size `nominal_mm` equals that param), on a
+  feature with no it_grade and no fit code, gives the loosest IT grade whose standard
+  tolerance is not larger than the band (upper - lower). Still needs review, saying the
+  grade was derived. Never on threads; a tolerance not on a size, with a limit missing, or
+  outside the table keeps IT 12 (the tooling rule for "no tolerance") and needs review,
+  showing the tolerance. Inch limits: the stored mm limits are exact conversions of the inch
+  limits (Module 2.5), never the drawing's rounded mm text.
 - Ra: the smallest of `ra`, `floor_ra` and the feature's Ra finish values. Sources that
   disagree -> needs review. A finish that is not Ra (Rz, an N grade left as written) is not
   read and needs review.
@@ -24,8 +30,9 @@ Decided with the team:
 import re
 from dataclasses import dataclass
 
-from app.schemas.part_model import OPTIONAL_PARAMS, REQUIRED_PARAMS, Feature
+from app.schemas.part_model import OPTIONAL_PARAMS, REQUIRED_PARAMS, Feature, FeatureTolerance
 from app.schemas.process_plan import RuleInputs, ThreadInputs
+from app.services.process_plan import iso286
 from app.services.process_plan.rulebook import Facts, MaterialGroup, MetricThread
 
 DEFAULT_IT = 12  # tooling schema: "A feature with no tolerance is evaluated as IT 12"
@@ -97,12 +104,80 @@ def it_grade(feature: Feature) -> tuple[int, list[str]]:
             )
         return grade, reasons
     deviations = [t for t in feature.tolerances if t.tol_type in ("plus_minus", "limits")]
-    if deviations:
+    if not deviations:
+        return DEFAULT_IT, reasons
+    derived: list[int] = []
+    derived_reasons: list[str] = []
+    not_derived: list[tuple[FeatureTolerance, str | None]] = []
+    for t in deviations:
+        grade, why = _derived_grade(feature, t)
+        if grade is None:
+            not_derived.append((t, why))
+        else:
+            derived.append(grade)
+            derived_reasons.append(why)
+    lookup_problems = [
+        f"tolerance {_tolerance_text(t)}{_where(t.source_ref)}: {why}; no IT grade derived"
+        for t, why in not_derived
+        if why
+    ]
+    if not derived:
         shown = ", ".join(f"{_tolerance_text(t)}{_where(t.source_ref)}" for t in deviations)
+        reasons += lookup_problems
         reasons.append(
             f"tolerance {shown} has no IT grade or fit code; IT{DEFAULT_IT} is used, check it"
         )
-    return DEFAULT_IT, reasons
+        return DEFAULT_IT, reasons
+    reasons += derived_reasons + lookup_problems
+    reasons += [
+        f"tolerance {_tolerance_text(t)}{_where(t.source_ref)} is not on the feature's diameter "
+        "or width; not used for the IT grade, check it"
+        for t, why in not_derived
+        if not why
+    ]
+    return min(derived), reasons
+
+
+_SIZE_PARAMS = ("diameter", "width")  # sizes a +/- or limits tolerance gives an IT grade for
+_SAME_SIZE_MM = 0.0005
+
+
+def _derived_grade(feature: Feature, t: FeatureTolerance) -> tuple[int | None, str | None]:
+    """IT grade of a +/- or limits tolerance on the feature's diameter or width (ISO 286-1).
+    (grade, reason) when derived; (None, problem) when the table gives no grade; (None, None)
+    when the tolerance is not one to derive from (a thread, not on a size, a limit missing)."""
+    if has_thread(feature.type) or t.nominal_mm is None:
+        return None, None
+    size = next(
+        (
+            (name, value)
+            for name in _SIZE_PARAMS
+            if (value := getattr(feature.params, name)) is not None
+            and abs(value - t.nominal_mm) <= _SAME_SIZE_MM
+        ),
+        None,
+    )
+    if size is None or t.upper_mm is None or t.lower_mm is None:
+        return None, None
+    name, value = size
+    # +/-: signed deviations; limits: the two sizes. Inch limits were converted to mm at
+    # generation (exact for limits given to 0.001"); the drawing's rounded mm text is not read.
+    band = round(t.upper_mm - t.lower_mm, 6)
+    found = iso286.grade_from_band(value, band)
+    if found.grade is None:
+        return None, found.problem
+    a, b = found.size_range
+    upper = (
+        f" < IT{found.grade + 1} {found.next_width_um / 1000:g} mm"
+        if found.next_width_um is not None
+        else " (IT18 is the loosest grade)"
+    )
+    shown = "Ø" if name == "diameter" else "width "
+    return found.grade, (
+        f"IT{found.grade} derived from tolerance {_tolerance_text(t)}{_where(t.source_ref)} "
+        f"(band {band:g} mm on {shown}{value:g}; ISO 286-1, sizes {a:g}-{b:g} mm: "
+        f"IT{found.grade} {found.width_um / 1000:g} mm <= band{upper}); check it"
+    )
 
 
 def required_ra(feature: Feature) -> tuple[float | None, list[str]]:

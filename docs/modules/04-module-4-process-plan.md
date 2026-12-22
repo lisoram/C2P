@@ -27,6 +27,10 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   draft newer than its confirmed part model, the plan uses the older confirmed version
   (Phase A decision). The screen must say so (e.g. "Planned from part model v2 (confirmed);
   v3 is a draft and is not used").
+- **Inch threads are missing from the thread table.** `metric_threads` has 28 metric sizes
+  only, so an inch thread (the locknut's `3/8-16 UNC-2B`, `2-7/8-12 UN-2B`) has an unknown
+  size: rules that check the thread size (`THR-020`, `TI-010`) need review, and Phase B cannot
+  size its tap drill, clearance hole or threading tool.
 
 ## Phase A — features to operations (built)
 
@@ -41,6 +45,8 @@ setups, editing, endpoint or UI.
   types, metric threads, indexed) and how a rule is chosen.
 - `backend/app/services/process_plan/inputs.py`: the values the conditions read from a feature
   (diameter, depth ratio, IT grade, Ra, thread, ...).
+- `backend/app/services/process_plan/iso286.py`: ISO 286-1 standard tolerance grades and the
+  grade of a tolerance band.
 - `backend/app/services/process_plan/operations.py`: feature → operations; part model → result.
   Pure functions.
 - `backend/app/services/process_plan/repository.py`: reads the rule book, a material's ISO
@@ -67,9 +73,24 @@ Every condition gives the same answer as the Module 3 reference resolver
 - **IT grade (decision 2B).** The tightest of `it_grade` and the IT number of the feature's
   fit codes (`H7` → 7, `js6` → 6). Thread classes (`6H`, `6g`, `2B`) are never read as IT
   grades. Sources that disagree → needs review (the tightest is used). A fit code that cannot
-  be read (`H7/g6`) → needs review. A `plus_minus` or `limits` tolerance with no `it_grade`
-  and no fit code → IT 12 and needs review, showing the tolerance. A `general` tolerance → IT
-  12, no review.
+  be read (`H7/g6`) → needs review. A `general` tolerance → IT 12, no review.
+- **IT grade from a size tolerance (ISO 286-1, agreed 22 Dec 2026).** On a feature with no
+  `it_grade` and no fit code, a `plus_minus` or `limits` tolerance on the feature's diameter or
+  width (its linked size `nominal_mm` equals that param, within 0.0005 mm) gives the loosest
+  IT grade whose standard tolerance is not larger than the band (upper − lower). The feature
+  still needs review, and the reason says the grade was derived, with the band and the table
+  values (e.g. "IT6 derived from tolerance Ø2.893-2.894 [73.49-73.50] [tolerances[3]] (band
+  0.0254 mm on Ø73.4822; ISO 286-1, sizes 50-80 mm: IT6 0.019 mm <= band < IT7 0.03 mm)").
+  - Table: ISO 286-1:2010 Table 1, IT1–IT18, nominal sizes up to 500 mm, kept in code as
+    Module 2.5 keeps the ISO 1302 N-grade table; the team checked it against a published ISO
+    286 table. A size row is "above a, up to and including b".
+  - Inch drawings: the stored `upper_mm` / `lower_mm` are Module 2.5's conversion of the inch
+    limits (exact for limits given to 0.001"); the drawing's rounded mm text is never read
+    (on the locknut 0.0254 mm → IT6, not 0.01 mm → IT5).
+  - Not derived, so IT 12 and needs review showing the tolerance, as before: threads (types
+    with `thread_designation`), a tolerance not on the diameter or width (a depth, a length,
+    no linked size), a limit missing, a size above 500 mm, a band tighter than IT1 (the last
+    two say why). Several derived tolerances: the tightest grade.
 - **Ra (decision 2B).** The smallest of `ra`, `floor_ra` and the feature's Ra finish values.
   Sources that disagree → needs review (the smallest is used). A finish that is not Ra (`Rz`,
   an N grade left as written) is not read → needs review. (This also makes a pocket's
@@ -111,6 +132,17 @@ Small gaps in the HOLE rule ranges fall through to `HOLE-999`: Ø25–25.01, Ø2
   feature with no rule, `HOLE-999`, same output twice, shuffled table rows, the 22 Module 3
   reference scenarios without hardness (same rule as the reference) and the 2 with hardness
   (the known gap), unknown values, threads, IT grade, Ra, every feature type, quantity.
+- `tests/unit/test_process_plan_iso286.py` (28): the ISO 286-1 table (shape, increasing in
+  grade and size, spot values, row edges), the grade of a band, and the derivation on features
+  (the locknut's inch limits → IT6 and `ID-030` / `OD-020`, one-sided ±, widths, keyway
+  `SL-010`, not on a size, threads, missing limit, tighter than IT1, above 500 mm).
 - `tests/integration/test_process_plan_db.py` (6): the rule book read from the database equals
   the seed CSVs; material ISO group; a confirmed part model with a tapped hole gives its
   operations; a newer draft is not used; draft only → 409; none → 404.
+
+### Run on the confirmed drawings (22 Dec 2026)
+Bush (2.jpeg v3), locknut (5.jpeg v2, inch) and mounting block (v1). With the ISO 286
+derivation: locknut F4 bore Ø2.893-2.894" → IT6, `ID-040` → `ID-030` (finish bore no longer
+optional); F6 Ø3.499-3.500" → IT6, `OD-030` → `OD-020` (finish turn no longer optional); F5 →
+IT13, bush F3 / F4 → IT9, mounting block pocket width → IT10, rules unchanged. Needs review
+counts unchanged (2 / 5 / 3).
