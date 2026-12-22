@@ -1,0 +1,191 @@
+"""
+Module 4, Phase A: the values a feature's rule conditions are checked against, read from a
+confirmed part-model feature.
+
+Decided with the team:
+- D: a thread's nominal diameter for features that carry a thread (their type has the
+  `thread_designation` param), otherwise `diameter`, otherwise `width` (as the Module 3
+  reference resolver does).
+- Thread: `thread_designation` is matched to a tooling `metric_threads` row only when its
+  diameter and pitch both match that row ("M6x1.0-6H" -> M6, pitch 1.0). A designation with
+  no pitch matches the row of exactly that name ("M8", the coarse thread). Anything else -
+  inch threads, a pitch the table does not have, text that is not a metric designation - is
+  an unknown thread. The class ("-6H") is not read.
+- IT grade: the tightest of `it_grade` and the IT number of the feature's size fit codes
+  (H7 -> 7, js6 -> 6). Thread classes (6H, 6g, 2B) are not fit codes and are never read as
+  IT grades. Sources that disagree -> needs review. A +/- or limits tolerance with no
+  it_grade and no fit code keeps IT 12 (the tooling rule for "no tolerance") but needs review,
+  showing the tolerance.
+- Ra: the smallest of `ra`, `floor_ra` and the feature's Ra finish values. Sources that
+  disagree -> needs review. A finish that is not Ra (Rz, an N grade left as written) is not
+  read and needs review.
+"""
+
+import re
+from dataclasses import dataclass
+
+from app.schemas.part_model import OPTIONAL_PARAMS, REQUIRED_PARAMS, Feature
+from app.schemas.process_plan import RuleInputs, ThreadInputs
+from app.services.process_plan.rulebook import Facts, MaterialGroup, MetricThread
+
+DEFAULT_IT = 12  # tooling schema: "A feature with no tolerance is evaluated as IT 12"
+
+_METRIC = re.compile(r"^M(?P<d>\d+(?:\.\d+)?)(?:X(?P<p>\d+(?:\.\d+)?))?(?:-?(?:\d[A-Z]){1,2})?$")
+_FIT_CODE = re.compile(r"^(?P<letters>[A-Z]{1,2})(?P<it>\d{1,2})$", re.IGNORECASE)
+_THREAD_CLASS = re.compile(r"^(?:\d[A-Z]){1,2}$", re.IGNORECASE)  # 6H, 6g, 2B, 5H6H
+_EPS = 1e-9
+
+
+def has_thread(feature_type: str) -> bool:
+    params = REQUIRED_PARAMS[feature_type] + OPTIONAL_PARAMS[feature_type]
+    return "thread_designation" in params
+
+
+def match_thread(written: str, threads: tuple[MetricThread, ...]) -> MetricThread | None:
+    text = re.sub(r"\s+", "", written.upper()).replace("×", "X")
+    m = _METRIC.match(text)
+    if not m:
+        return None
+    d = float(m["d"])
+    if m["p"] is None:
+        name = f"M{m['d']}"
+        return next((t for t in threads if t.designation.upper() == name), None)
+    p = float(m["p"])
+    return next(
+        (t for t in threads if abs(t.nominal_d_mm - d) < _EPS and abs(t.pitch_mm - p) < _EPS),
+        None,
+    )
+
+
+def _num(x: float) -> str:
+    return f"{x:g}"
+
+
+def _tolerance_text(t) -> str:
+    if t.text:
+        return t.text
+    return f"{_num(t.upper_mm) if t.upper_mm is not None else '?'} / " + (
+        f"{_num(t.lower_mm) if t.lower_mm is not None else '?'} mm"
+    )
+
+
+def _where(ref: str | None) -> str:
+    return f" [{ref}]" if ref else ""
+
+
+def it_grade(feature: Feature) -> tuple[int, list[str]]:
+    """The tightest IT grade on the feature, and the reasons to review it."""
+    reasons: list[str] = []
+    sources: list[tuple[int, str]] = []
+    if feature.params.it_grade is not None:
+        sources.append((feature.params.it_grade, f"it_grade {feature.params.it_grade}"))
+    for t in feature.tolerances:
+        code = (t.fit_code or "").strip()
+        if not code or _THREAD_CLASS.match(code):
+            continue
+        m = _FIT_CODE.match(code)
+        if m and 1 <= int(m["it"]) <= 18:
+            sources.append((int(m["it"]), f"fit code {code}{_where(t.source_ref)}"))
+        else:
+            reasons.append(f"fit code '{code}'{_where(t.source_ref)} not read as an IT grade")
+    if sources:
+        grade = min(g for g, _ in sources)
+        if len({g for g, _ in sources}) > 1:
+            reasons.append(
+                f"IT grade sources disagree ({', '.join(s for _, s in sources)}); the tightest, "
+                f"IT{grade}, is used"
+            )
+        return grade, reasons
+    deviations = [t for t in feature.tolerances if t.tol_type in ("plus_minus", "limits")]
+    if deviations:
+        shown = ", ".join(f"{_tolerance_text(t)}{_where(t.source_ref)}" for t in deviations)
+        reasons.append(
+            f"tolerance {shown} has no IT grade or fit code; IT{DEFAULT_IT} is used, check it"
+        )
+    return DEFAULT_IT, reasons
+
+
+def required_ra(feature: Feature) -> tuple[float | None, list[str]]:
+    """The smallest required Ra (µm), or None when nothing is required."""
+    reasons: list[str] = []
+    sources: list[tuple[float, str]] = []
+    if feature.params.ra is not None:
+        sources.append((feature.params.ra, f"ra {_num(feature.params.ra)}"))
+    if feature.params.floor_ra is not None:
+        sources.append((feature.params.floor_ra, f"floor_ra {_num(feature.params.floor_ra)}"))
+    for s in feature.surface_finishes:
+        if s.parameter == "Ra" and s.value is not None:
+            sources.append((s.value, f"finish Ra {_num(s.value)}{_where(s.source_ref)}"))
+        elif s.value is not None or s.text:
+            shown = s.text or f"{s.parameter} {_num(s.value)}"
+            reasons.append(
+                f"finish '{shown}'{_where(s.source_ref)} is not an Ra value; the rules read Ra only"
+            )
+    if not sources:
+        return None, reasons
+    ra = min(v for v, _ in sources)
+    if len({round(v, 6) for v, _ in sources}) > 1:
+        reasons.append(
+            f"Ra sources disagree ({', '.join(s for _, s in sources)}); the smallest, "
+            f"Ra {_num(ra)} µm, is used"
+        )
+    return ra, reasons
+
+
+@dataclass(frozen=True)
+class FeatureInputs:
+    facts: Facts
+    shown: RuleInputs
+    reasons: list[str]
+
+
+def feature_inputs(
+    feature: Feature, threads: tuple[MetricThread, ...], material: MaterialGroup | None
+) -> FeatureInputs:
+    p = feature.params
+    reasons: list[str] = []
+    thread_shown: ThreadInputs | None = None
+    thread: MetricThread | None = None
+    if has_thread(feature.type):
+        written = p.thread_designation or ""
+        thread = match_thread(written, threads) if written else None
+        thread_shown = ThreadInputs(
+            written=written,
+            matched=thread.designation if thread else None,
+            nominal_d_mm=thread.nominal_d_mm if thread else None,
+            pitch_mm=thread.pitch_mm if thread else None,
+            series=thread.series if thread else None,
+        )
+        D = thread.nominal_d_mm if thread else None
+        D_name = "thread size"
+    else:
+        D = p.diameter if p.diameter is not None else p.width
+        D_name = "diameter"
+    it, it_reasons = it_grade(feature)
+    ra, ra_reasons = required_ra(feature)
+    reasons += it_reasons + ra_reasons
+    facts = Facts(
+        D=D,
+        D_name=D_name,
+        depth=p.depth,
+        it_grade=it,
+        ra=ra,
+        through=p.through,
+        width=p.width,
+        flatness=p.flatness,
+        pitch=thread.pitch_mm if thread else None,
+        series=thread.series if thread else None,
+        iso_group=material.iso_group if material else None,
+        hardness_hrc=material.hardness_hrc_typ if material else None,
+    )
+    shown = RuleInputs(
+        D=D,
+        depth_ratio=facts.depth_ratio,
+        it_grade=it,
+        ra=ra,
+        through=p.through,
+        width=p.width,
+        flatness=p.flatness,
+        thread=thread_shown,
+    )
+    return FeatureInputs(facts=facts, shown=shown, reasons=reasons)

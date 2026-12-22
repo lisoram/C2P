@@ -1,0 +1,235 @@
+"""
+Module 4, Phase A: the tooling rule book and how a rule is chosen for a feature.
+
+The rules are rows of the tooling database (feature_operation_rules, rule_operations,
+operation_types, metric_threads), loaded by repository.py; nothing about which operations a
+feature needs is written in this code. Rules of a feature type are tried in priority order
+(lowest first) and the FIRST rule whose conditions all hold wins (schema comment in
+app/db/sql/001_tooling_reference.sql).
+
+Each condition gives the same answer as the Module 3 reference resolver
+(tools/tooling_db/resolve_feature.py, `Resolver.holds`), including for a value that is not
+known (an unknown diameter fails `dia_max`; an unknown depth passes `depth_ratio_max`).
+Decided for Module 4 (decision 1B): when a rule's outcome depended on an unknown value -
+every known condition of the rule holds and at least one condition could not be checked -
+the feature is marked "needs review" with the reason. The rule choice itself is unchanged.
+
+Missing-value meaning (decided with the team):
+- Unknown, flagged as above: sizes and facts of the part (diameter or thread size, depth,
+  through / blind, width, thread pitch and series, material group and hardness).
+- Not unknown: a missing Ra or flatness means the drawing asks for no such requirement (as a
+  missing tolerance means IT 12); the rule needing it simply does not apply.
+"""
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Rule:
+    rule_id: str
+    feature_type: str
+    priority: int
+    conditions: dict
+    description: str
+
+
+@dataclass(frozen=True)
+class RuleStep:
+    rule_id: str
+    seq: int
+    operation: str
+    preferred_tool_type: str | None
+    size_rule: str
+    size_param: float | None
+    optional: bool
+    note: str | None
+
+
+@dataclass(frozen=True)
+class OperationType:
+    operation: str
+    name: str
+    machine_kind: str
+    outsourced_by_default: bool
+
+
+@dataclass(frozen=True)
+class MetricThread:
+    designation: str
+    nominal_d_mm: float
+    pitch_mm: float
+    series: str
+
+
+@dataclass(frozen=True)
+class MaterialGroup:
+    """The part material's tooling `materials` row (only what the rules read)."""
+
+    material_code: str
+    iso_group: str
+    hardness_hrc_typ: int | None
+
+
+class RuleBook:
+    """The rules, their steps, the operation types and the metric threads, indexed. Built
+    from rows in any order; the order of rules and steps comes from priority and seq only,
+    so the same rows always give the same plan."""
+
+    def __init__(
+        self,
+        rules: Iterable[Rule],
+        steps: Iterable[RuleStep],
+        operation_types: Iterable[OperationType],
+        threads: Iterable[MetricThread],
+    ) -> None:
+        self.operation_types = {o.operation: o for o in operation_types}
+        self.threads = tuple(sorted(threads, key=lambda t: t.designation))
+        by_type: dict[str, list[Rule]] = {}
+        rule_ids = set()
+        for r in rules:
+            by_type.setdefault(r.feature_type, []).append(r)
+            rule_ids.add(r.rule_id)
+        self._rules = {
+            t: tuple(sorted(rs, key=lambda r: (r.priority, r.rule_id))) for t, rs in by_type.items()
+        }
+        by_rule: dict[str, list[RuleStep]] = {}
+        for s in steps:
+            if s.rule_id not in rule_ids:
+                raise ValueError(f"rule step {s.rule_id}/{s.seq} belongs to no rule")
+            if s.operation not in self.operation_types:
+                raise ValueError(f"rule step {s.rule_id}/{s.seq}: unknown operation {s.operation}")
+            by_rule.setdefault(s.rule_id, []).append(s)
+        self._steps = {r: tuple(sorted(ss, key=lambda s: s.seq)) for r, ss in by_rule.items()}
+
+    def rules_for(self, feature_type: str) -> tuple[Rule, ...]:
+        return self._rules.get(feature_type, ())
+
+    def steps_for(self, rule_id: str) -> tuple[RuleStep, ...]:
+        return self._steps.get(rule_id, ())
+
+    def key(self) -> tuple:
+        """Everything the book holds, in a fixed order (for comparing two books)."""
+        return (
+            tuple(sorted(self.operation_types.items())),
+            self.threads,
+            tuple(sorted(self._rules.items())),
+            tuple(sorted(self._steps.items())),
+        )
+
+
+# ── conditions ───────────────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class Facts:
+    """What the conditions read for one feature (None = not known / no requirement)."""
+
+    D: float | None
+    D_name: str  # how an unknown D is named in a reason: "diameter" or "thread size"
+    depth: float | None
+    it_grade: int
+    ra: float | None
+    through: bool | None
+    width: float | None
+    flatness: float | None
+    pitch: float | None
+    series: str | None
+    iso_group: str | None
+    hardness_hrc: int | None
+
+    @property
+    def depth_ratio(self) -> float | None:
+        return self.depth / self.D if self.depth is not None and self.D else None
+
+
+# A check gives the reference resolver's answer and the names of the inputs it lacked.
+Check = Callable[[object, Facts], tuple[bool, list[str]]]
+
+
+def _missing(**named) -> list[str]:
+    return [name for name, value in named.items() if value is None]
+
+
+def _dia(f: Facts) -> list[str]:
+    return [f.D_name] if f.D is None else []
+
+
+def _ratio(f: Facts) -> list[str]:
+    return (["depth"] if f.depth is None else []) + _dia(f)
+
+
+def _thread(f: Facts, value) -> list[str]:
+    return ["thread size"] if value is None else []
+
+
+CHECKS: dict[str, Check] = {
+    "dia_min": lambda v, f: (f.D is not None and f.D >= v, _dia(f)),
+    "dia_max": lambda v, f: (f.D is not None and f.D <= v, _dia(f)),
+    "depth_ratio_min": lambda v, f: (f.depth_ratio is not None and f.depth_ratio >= v, _ratio(f)),
+    "depth_ratio_max": lambda v, f: (f.depth_ratio is None or f.depth_ratio <= v, _ratio(f)),
+    "it_min": lambda v, f: (f.it_grade >= v, []),
+    "it_max": lambda v, f: (f.it_grade <= v, []),
+    # no Ra / flatness = no requirement: the rule does not apply, nothing is unknown
+    "ra_min": lambda v, f: (f.ra is not None and f.ra >= v, []),
+    "ra_max": lambda v, f: (f.ra is not None and f.ra <= v, []),
+    "flatness_min": lambda v, f: (f.flatness is not None and f.flatness >= v, []),
+    "flatness_max": lambda v, f: (f.flatness is not None and f.flatness <= v, []),
+    "through": lambda v, f: (f.through is v, _missing(**{"through or blind": f.through})),
+    "thread_series": lambda v, f: (f.series == v, _thread(f, f.series)),
+    "pitch_min": lambda v, f: (f.pitch is not None and f.pitch >= v, _thread(f, f.pitch)),
+    "pitch_max": lambda v, f: (f.pitch is not None and f.pitch <= v, _thread(f, f.pitch)),
+    "iso_groups": lambda v, f: (
+        f.iso_group is not None and f.iso_group in v,
+        _missing(**{"material group": f.iso_group}),
+    ),
+    "iso_groups_not": lambda v, f: (
+        f.iso_group is not None and f.iso_group not in v,
+        _missing(**{"material group": f.iso_group}),
+    ),
+    "hardness_hrc_min": lambda v, f: (
+        (f.hardness_hrc or 0) >= v,
+        _missing(**{"material hardness": f.hardness_hrc}),
+    ),
+    "width_min": lambda v, f: (
+        (f.width if f.width is not None else 0) >= v,
+        _missing(width=f.width),
+    ),
+    "width_max": lambda v, f: (
+        (f.width if f.width is not None else 1e9) <= v,
+        _missing(width=f.width),
+    ),
+}
+
+
+@dataclass
+class RuleChoice:
+    rule: Rule | None
+    reasons: list[str] = field(default_factory=list)
+
+
+def choose_rule(rules: tuple[Rule, ...], facts: Facts) -> RuleChoice:
+    """The first rule (in the given priority order) whose conditions all hold, and the
+    reasons a person should check the choice."""
+    choice = RuleChoice(rule=None)
+    for rule in rules:
+        unknown_keys = sorted(k for k in rule.conditions if k not in CHECKS)
+        if unknown_keys:
+            choice.reasons.append(
+                f"{rule.rule_id}: condition {', '.join(unknown_keys)} is not one this service "
+                "knows; the rule was skipped"
+            )
+            continue
+        results = [CHECKS[k](v, facts) for k, v in sorted(rule.conditions.items())]
+        holds = all(ok for ok, _ in results)
+        missing: list[str] = []
+        for _, names in results:
+            missing += [n for n in names if n not in missing]
+        known_hold = all(ok for ok, names in results if not names)
+        if missing and known_hold:
+            choice.reasons.append(
+                f"{rule.rule_id} ({rule.description}): {', '.join(missing)} not known, so the "
+                f"rule was {'applied' if holds else 'not applied'}"
+            )
+        if holds:
+            choice.rule = rule
+            return choice
+    return choice

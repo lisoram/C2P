@@ -1,0 +1,96 @@
+"""
+Module 4 tests: the tooling rule book and materials read straight from the seed CSVs
+(data/tooling/seed), so unit tests use the real rules without Postgres. An integration
+test (tests/integration/test_process_plan_db.py) checks the database gives the same book.
+"""
+
+import csv
+import json
+import re
+from functools import cache
+from pathlib import Path
+
+from app.services.process_plan.rulebook import (
+    MaterialGroup,
+    MetricThread,
+    OperationType,
+    Rule,
+    RuleBook,
+    RuleStep,
+)
+
+REPO = Path(__file__).resolve().parents[2]
+SEED = REPO / "data" / "tooling" / "seed"
+
+
+def _rows(name: str) -> list[dict]:
+    with open(SEED / name, encoding="utf-8", newline="") as f:
+        # COPY ... (FORMAT csv) loads an empty cell as NULL
+        return [{k: (v if v != "" else None) for k, v in row.items()} for row in csv.DictReader(f)]
+
+
+def _bool(value: str) -> bool:
+    return {"true": True, "false": False}[value]
+
+
+def seed_rules() -> list[Rule]:
+    return [
+        Rule(r["rule_id"], r["feature_type"], int(r["priority"]), json.loads(r["conditions"]),
+             r["description"])
+        for r in _rows("18_feature_operation_rules.csv")
+    ]  # fmt: skip
+
+
+def seed_steps() -> list[RuleStep]:
+    return [
+        RuleStep(
+            s["rule_id"],
+            int(s["seq"]),
+            s["operation"],
+            s["preferred_tool_type"],
+            s["size_rule"],
+            float(s["size_param"]) if s["size_param"] is not None else None,
+            _bool(s["optional"]),
+            s["note"],
+        )
+        for s in _rows("19_rule_operations.csv")
+    ]
+
+
+def seed_operation_types() -> list[OperationType]:
+    return [
+        OperationType(o["operation"], o["name"], o["machine_kind"],
+                      _bool(o["outsourced_by_default"]))
+        for o in _rows("15_operation_types.csv")
+    ]  # fmt: skip
+
+
+def seed_threads() -> list[MetricThread]:
+    return [
+        MetricThread(t["designation"], float(t["nominal_d_mm"]), float(t["pitch_mm"]), t["series"])
+        for t in _rows("07_metric_threads.csv")
+    ]
+
+
+@cache
+def seed_book() -> RuleBook:
+    return RuleBook(seed_rules(), seed_steps(), seed_operation_types(), seed_threads())
+
+
+@cache
+def seed_materials() -> dict[str, MaterialGroup]:
+    return {
+        m["material_code"]: MaterialGroup(
+            m["material_code"],
+            m["iso_group"],
+            int(m["hardness_hrc_typ"]) if m["hardness_hrc_typ"] is not None else None,
+        )
+        for m in _rows("04_materials.csv")
+    }
+
+
+def material_for_text(text: str) -> MaterialGroup:
+    """A drawing's material text -> tooling material, as the reference resolver matches it
+    (normalised alias lookup)."""
+    aliases = {a["alias_normalized"]: a["material_code"] for a in _rows("05_material_aliases.csv")}
+    return seed_materials()[aliases[re.sub(r"[\s\-\._/()]", "", text.upper())]]
