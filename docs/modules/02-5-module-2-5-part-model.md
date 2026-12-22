@@ -443,6 +443,13 @@ position) - all high confidence. Lite left out the chamfer (`dimensions[30]`, `n
 unassigned); the slot length (50) is not a slot fact. Material AL_6061_T6, stock a
 100 × 75 × 40 block. Flash: 504 "deadline expired" after 180 s (not retried).
 
+### Third round: projection
+The projection is read from the verified title block (`facts.projection`) and sent to Gemini
+with the view layout (`enrich.projection_text`). The view-edge → face table is per edge as
+drawn; which edge is nearest the front view depends on the projection (`enrich.PLACEMENT`,
+tested for both). Projection unknown: a top / bottom / side / rear view edge is not used to
+check the face (confidence capped at medium, note).
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
 2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.

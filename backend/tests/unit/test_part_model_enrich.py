@@ -588,3 +588,107 @@ def test_lite_v4_answer_end_to_end():
     assert "dimensions[18]" in slot.location.position_refs  # the 34
     assert {"dimensions[24]", "dimensions[25]"} <= set(result.part.features[2].source_refs)
     assert "dimensions[30]" in result.part.unassigned_facts  # lite left the chamfer out
+
+
+# ── projection (third round) ────────────────────────────────────────────────
+def with_projection(text):
+    verified = copy.deepcopy(VERIFIED)
+    for m in verified["metadata"]:
+        if m["key"] == "projection":
+            if text is None:
+                verified["metadata"].remove(m)
+            else:
+                m["raw_text"] = text
+            break
+    return verified
+
+
+@pytest.mark.parametrize(
+    "text, projection",
+    [("THIRD ANGLE", "third"), ("3rd angle projection", "third"), ("Third-Angle", "third"),
+     ("ISO E", "first"), ("FIRST ANGLE PROJECTION", "first"), ("1ST ANGLE", "first"),
+     ("ISO A", "third"), ("first / third angle", None), ("SCALE 2:1", None), (None, None)],
+)  # fmt: skip
+def test_projection_from_the_title_block(text, projection):
+    assert facts.projection(with_projection(text)) == projection
+
+
+@pytest.mark.parametrize("view", ["top", "bottom", "right", "left"])
+def test_the_edge_nearest_the_front_view_flips_with_the_projection(view):
+    """The rule as given: third angle, the top view is above the front view and its edge
+    nearest the front view is the FRONT face; first angle, it is below and that edge is the
+    BACK face; side views flip the same way. The edge read on the sheet is the same picture
+    edge in both; which edge is NEAREST the front view is what changes."""
+    third, first = enrich.nearest_edge(view, "third"), enrich.nearest_edge(view, "first")
+    assert third != first
+    assert enrich.read_face(f"{view} view", third) == "front"
+    assert enrich.read_face(f"{view} view", first) == "back"
+
+
+def test_the_layout_matches_the_standard():
+    assert (
+        enrich.PLACEMENT["third"]["top"] == "above" and enrich.PLACEMENT["first"]["top"] == "below"
+    )
+    assert (
+        enrich.PLACEMENT["third"]["right"] == "right"
+        and enrich.PLACEMENT["first"]["right"] == "left"
+    )
+
+
+def test_gemini_is_told_the_projection():
+    from app.services.part_model.structuring import build_contents
+
+    third = build_contents([], VERIFIED)[0]
+    assert third.startswith("PROJECTION: third angle") and "the TOP VIEW is above it" in third
+    first = build_contents([], with_projection("FIRST ANGLE"))[0]
+    assert first.startswith("PROJECTION: first angle") and "the TOP VIEW is below it" in first
+    assert "the RIGHT VIEW is left it" in first
+    assert build_contents([], with_projection(None))[0].startswith("PROJECTION: not given")
+
+
+# a feature read at the edge of the TOP VIEW nearest the front view, in each projection
+NOTCH = feature(type="SLOT", params={"width": 12}, source_refs=["features[4]", "dimensions[19]"],
+                face_view="TOP VIEW")  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "projection, edge, face",
+    [("THIRD ANGLE", "bottom", "front"), ("FIRST ANGLE", "top", "back")],
+)  # fmt: skip
+def test_an_edge_face_is_checked_in_both_projections(projection, edge, face):
+    verified = with_projection(projection)
+    good = check({"features": [NOTCH | {"face": face, "face_view_edge": edge}]}, verified)
+    assert good.part.features[0].confidence == "high"
+    wrong = "back" if face == "front" else "front"
+    bad = check({"features": [NOTCH | {"face": wrong, "face_view_edge": edge}]}, verified)
+    assert bad.part.features[0].confidence == "low"
+
+
+@pytest.mark.parametrize(
+    "view", ["TOP VIEW", "RIGHT VIEW", "LEFT VIEW", "BOTTOM VIEW", "REAR VIEW"]
+)
+def test_projection_unknown_no_face_from_a_top_or_side_view_edge(view):
+    verified = with_projection(None)
+    result = check({"features": [NOTCH | {"face": "front", "face_view": view,
+                                          "face_view_edge": "bottom"}]}, verified)  # fmt: skip
+    f = result.part.features[0]
+    assert (f.location.face, f.confidence) == ("front", "medium")  # not low, not high: unchecked
+    assert any("projection is not known" in n for n in result.notes)
+
+
+def test_projection_unknown_still_checks_the_front_view():
+    """The front view is the same view in both projections: its edges are still checked."""
+    verified = with_projection(None)
+    ok = check({"features": [SLOT | {"face": "bottom", "face_view": "FRONT VIEW",
+                                     "face_view_edge": "bottom"}]}, verified)  # fmt: skip
+    assert ok.part.features[0].confidence == "high"
+    bad = check({"features": [SLOT | {"face": "front", "face_view": "FRONT VIEW",
+                                      "face_view_edge": "bottom"}]}, verified)  # fmt: skip
+    assert bad.part.features[0].confidence == "low"
+
+
+def test_projection_unknown_a_view_looked_into_is_still_checked():
+    verified = with_projection(None)
+    hole = feature(type="HOLE", params={"diameter": 10}, face="top", face_view="FRONT VIEW",
+                   source_refs=["features[3]", "dimensions[26]"])  # fmt: skip
+    assert check({"features": [hole]}, verified).part.features[0].confidence == "low"

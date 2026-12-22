@@ -15,6 +15,7 @@ import json
 import math
 import re
 from collections.abc import Iterable
+from typing import Literal
 
 from app.schemas.part_model import FACT_SECTIONS
 
@@ -220,3 +221,21 @@ def links(verified: dict) -> dict[str, list[str]]:
             if target and target != ref:
                 out.setdefault(target, []).append(ref)
     return out
+
+
+# within the projection field, the word is enough ("FIRST ANGLE", "1st", "ISO E" = first)
+_FIRST_ANGLE = re.compile(r"\b(FIRST|1ST)\b|\bISO[\s-]*E\b|\bMETHOD[\s-]*E\b", re.IGNORECASE)
+_THIRD_ANGLE = re.compile(r"\b(THIRD|3RD)\b|\bISO[\s-]*A\b|\bMETHOD[\s-]*A\b", re.IGNORECASE)
+
+
+def projection(verified: dict) -> Literal["first", "third"] | None:
+    """The drawing's projection from the verified title-block metadata ("THIRD ANGLE",
+    "1st angle projection", "ISO E"...); None when it is missing or unclear (both named)."""
+    texts = [
+        " ".join(str(m.get(k) or "") for k in ("raw_text", "value"))
+        for m in verified.get("metadata") or []
+        if isinstance(m, dict) and m.get("key") == "projection"
+    ]
+    text = " ".join(texts).replace("_", " ")
+    first, third = bool(_FIRST_ANGLE.search(text)), bool(_THIRD_ANGLE.search(text))
+    return "first" if first and not third else "third" if third and not first else None

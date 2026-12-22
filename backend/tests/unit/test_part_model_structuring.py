@@ -735,7 +735,7 @@ def test_inch_chamfer_angle_is_traceable():
 
 
 def test_prompt_facts_are_in_mm():
-    listing = build_contents([], INCH)[0]
+    listing = build_contents([], INCH)[1]
     line = next(x for x in listing.splitlines() if x.startswith("dimensions[0]: "))
     assert json.loads(line.split(": ", 1)[1])["value"] == 89.5096
 
@@ -763,8 +763,9 @@ async def test_structure_features_sends_file_facts_and_instructions():
     )
     contents, kwargs = calls[0]
     assert contents[0] is file_part
-    assert contents[1].startswith("VERIFIED FACTS:\n") and "dimensions[5]" in contents[1]
-    assert "Group the VERIFIED FACTS" in contents[2]
+    assert contents[1].startswith("PROJECTION: ")
+    assert contents[2].startswith("VERIFIED FACTS:\n") and "dimensions[5]" in contents[2]
+    assert "Group the VERIFIED FACTS" in contents[3]
     assert kwargs["schema"] is GeminiPartModel
     assert kwargs["purpose"] == "part_model"
     assert kwargs["system_prompt"] == load_system_prompt()
@@ -798,7 +799,9 @@ async def test_gemini_failure_propagates():
 
 
 def test_build_contents_without_a_file():
-    assert build_contents([], {"dimensions": []})[0] == "VERIFIED FACTS:\n(no verified facts)"
+    projection, listing, _ = build_contents([], {"dimensions": []})
+    assert projection.startswith("PROJECTION: not given")
+    assert listing == "VERIFIED FACTS:\n(no verified facts)"
 
 
 # ── prompt and Gemini schema ────────────────────────────────────────────────

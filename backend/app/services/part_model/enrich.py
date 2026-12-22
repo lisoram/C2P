@@ -39,8 +39,14 @@ _CALLOUT_FACTS = ("features[", "threads[")  # facts that are a whole callout
 _DRILL_IN_TEXT = re.compile(r"\bDRILL\s*(?:[Ø⌀]|DIA\.?)?\s*(\d+(?:[.,]\d+)?)", re.IGNORECASE)
 _METRIC_NOMINAL = re.compile(r"^\s*M\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
 EDGES = ("top", "bottom", "left", "right")
-# the face at each edge of a view's outline, as the view is drawn (the same in first- and
-# third-angle projection: only where a view is placed differs, not what it shows)
+# The face at each edge of a view's outline, as the view is drawn on the sheet. A view shows
+# the same picture in first- and third-angle projection; the projection decides where the view
+# is PLACED (PLACEMENT below). So the edge nearest the front view flips with the projection:
+# third angle, the top view is above the front view, its nearest (bottom) edge is the front
+# face; first angle, it is below, its nearest (top) edge is the back face. Which view is which
+# (an unlabelled view on the right is the right view in third angle, the left view in first
+# angle) is the projection-dependent part; without the projection a top/side-view edge is not
+# used to check a face.
 _EDGE_FACE = {
     "front": {"top": "top", "bottom": "bottom", "left": "left", "right": "right"},
     "back": {"top": "top", "bottom": "bottom", "left": "right", "right": "left"},
@@ -49,6 +55,36 @@ _EDGE_FACE = {
     "right": {"top": "top", "bottom": "bottom", "left": "front", "right": "back"},
     "left": {"top": "top", "bottom": "bottom", "left": "back", "right": "front"},
 }
+# where each view sits relative to the front view on the sheet
+PLACEMENT = {
+    "third": {"top": "above", "bottom": "below", "right": "right", "left": "left"},
+    "first": {"top": "below", "bottom": "above", "right": "left", "left": "right"},
+}
+_TOWARDS = {"above": "bottom", "below": "top", "right": "left", "left": "right"}
+
+
+def nearest_edge(view: str, projection: str) -> str:
+    """The edge of a view (top/bottom/right/left view) nearest the front view on the sheet."""
+    return _TOWARDS[PLACEMENT[projection][view]]
+
+
+def projection_text(projection: str | None) -> str:
+    """For Gemini: the projection and where the views sit."""
+    if projection is None:
+        return (
+            "PROJECTION: not given in the verified title block. Use the view labels and the "
+            "projection symbol if drawn; if you cannot tell which view is which, give face_view "
+            "only for a labelled view and lower the confidence."
+        )
+    place = PLACEMENT[projection]
+    where = ", ".join(f"the {v.upper()} VIEW is {p} it" for v, p in place.items())
+    return (
+        f"PROJECTION: {projection} angle (verified title block). Relative to the FRONT VIEW: "
+        f"{where}. Name views by what they show (the view from the right is the RIGHT VIEW), "
+        "not by where they sit."
+    )
+
+
 # turned types made inside the part; a milled part can only have these by mistake
 _INTERNAL_TURNED = frozenset({"ID_BORE", "AXIAL_HOLE", "GROOVE_ID", "THREAD_ID"})
 _MILLED_ALTERNATIVE = {"ID_BORE": "HOLE", "AXIAL_HOLE": "HOLE", "THREAD_ID": "THREADED_HOLE"}
@@ -168,10 +204,21 @@ def read_face(view: str | None, edge: str | None) -> str | None:
     return _EDGE_FACE[looked_at].get(edge)
 
 
-def check_face(f: Feature, notes: list[str]) -> Feature:
+def check_face(f: Feature, notes: list[str], projection: str | None = None) -> Feature:
+    """`projection`: "first" / "third" from the title block; None = unknown, then an edge of a
+    top / bottom / side / rear view is not used to check the face (which view is which depends
+    on the projection): confidence at most medium, with a note."""
     face, view, edge = f.location.face, f.location.view, f.location.view_edge
     if f.type in ROTATIONAL_TYPES or face == "unknown":
         return f
+    if edge and projection is None and view_face(view) not in (None, "front"):
+        notes.append(
+            f"{_label(f)}: face {face!r} read at the {edge} edge of the {view}, but the drawing's "
+            "projection is not known (title block), so that edge cannot be checked"
+            + ("; confidence lowered to medium." if f.confidence == "high" else ".")
+            + " Check the face."
+        )
+        return f.model_copy(update={"confidence": "medium"}) if f.confidence == "high" else f
     seen_from = read_face(view, edge)
     where = f"{view}, {edge} edge" if edge else view
     if seen_from is None:

@@ -190,7 +190,8 @@ TASK_INSTRUCTION = (
 def build_contents(file_contents: list, verified: dict) -> list:
     """The facts are shown in mm (facts.in_mm), whatever unit the drawing uses."""
     listing = facts.describe_facts(facts.in_mm(verified))
-    return [*file_contents, f"VERIFIED FACTS:\n{listing}", TASK_INSTRUCTION]
+    projection = enrich.projection_text(facts.projection(verified))
+    return [*file_contents, projection, f"VERIFIED FACTS:\n{listing}", TASK_INSTRUCTION]
 
 
 # ── checking Gemini's answer ─────────────────────────────────────────────────
@@ -446,6 +447,7 @@ def check_output(
     if not isinstance(output, dict) or not isinstance(output.get("features", []), list):
         raise ModelError("Gemini part-model output is not an object with a features list")
     original, verified = verified, facts.in_mm(verified)  # values are checked in mm
+    projection = facts.projection(original)
 
     rejected: list[RejectedFeature] = []
     notes: list[str] = []
@@ -514,7 +516,7 @@ def check_output(
             )
         feature = enrich.fill_depth(feature, verified, notes)
         feature = enrich.quantity(feature, verified, notes)
-        feature = enrich.check_face(feature, notes)
+        feature = enrich.check_face(feature, notes, projection)
         kept.append(feature)
 
     bbox = _bounding_box(output.get("bounding_box"), verified, notes)
