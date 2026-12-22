@@ -304,8 +304,9 @@ class FeatureTolerance(_Strict):
 
 
 class FeatureFinish(_Strict):
-    """A surface-finish requirement. `value` is in µm for Ra/Rz (an N grade has no unit);
-    `text` is the drawing's own text, in `text_unit`."""
+    """A surface-finish requirement. `value` is in µm for Ra/Rz; an N grade (ISO 1302, N8)
+    is stored as its Ra value (N8 -> Ra 3.2 µm) with the drawing's "N8" kept in `text`.
+    `text` is the drawing's own text, its number in `text_unit` (null for an N grade)."""
 
     source_ref: SourceRef | None = None
     parameter: Literal["Ra", "Rz", "N_grade", "other"] | None = None

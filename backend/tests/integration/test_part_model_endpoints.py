@@ -267,6 +267,30 @@ def test_a_failed_generation_leaves_the_previous_version_untouched(client, drawi
     )
 
 
+def test_a_failed_generation_logs_why_and_answers_as_before(client, drawing, fake, monkeypatch):
+    """The log says what failed (kind, type, message, code); the API answer is unchanged."""
+    from google.genai import errors as genai_errors
+
+    from app.services.part_model import service
+    from app.services.part_model.failures import GenerationFailed, classify
+
+    logged = []
+    monkeypatch.setattr(
+        service.logger, "error", lambda msg, extra=None: logged.append((msg, extra))
+    )
+    busy = genai_errors.ServerError(
+        503, {"error": {"status": "UNAVAILABLE", "message": "overloaded"}}
+    )
+    fake.error = GenerationFailed("Gemini API error 503 (m): overloaded", classify(busy, "m"))
+    details = error(client.post(url(drawing)), 503, "AI_UNAVAILABLE")
+    assert details == {}
+    ((msg, extra),) = logged
+    assert msg == "Part-model generation failed"
+    assert extra["failure"] == {"kind": "overload", "error_type": "ServerError",
+                                "message": "overloaded", "http_code": 503,
+                                "status": "UNAVAILABLE", "model": "m"}  # fmt: skip
+
+
 def test_versions_are_never_reused_and_revisions_keep_counting(client, drawing):
     v1 = generate(client, drawing)
     v1 = patch(client, drawing, v1["revision"], *FIX_F2)

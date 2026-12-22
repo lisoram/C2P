@@ -278,29 +278,46 @@ def test_facts_of_a_rejected_feature_become_unassigned():
 @pytest.mark.parametrize(
     "changes, reason",
     [
-        ({"params": {**HOLE["params"], "depth": 30}}, "params.depth: 30 not in its source facts"),
+        ({"params": {**HOLE["params"], "depth": 30}}, "params.depth: 30 not in any verified fact"),
         (
-            {"params": {**HOLE["params"], "it_grade": 6}},
-            "params.it_grade: 6 not in its source facts",
-        ),
-        # 25 is a verified number, but not in a fact this feature references
-        (
-            {"source_refs": [r for r in HOLE["source_refs"] if r != "dimensions[1]"]},
-            "params.depth: 25 not in its source facts",
+            {"params": {**HOLE["params"], "it_grade": 9}},
+            "params.it_grade: 9 not in any verified fact",
         ),
     ],
 )
 def test_invented_values_reject_the_feature(changes, reason):
+    """A number that no verified fact states is invented: the feature is rejected."""
     result = check(with_feature(0, **changes))
     assert [r.feature["type"] for r in result.rejected_features] == ["HOLE"]
     assert reason in result.rejected_features[0].reasons
     assert_every_value_traceable(result.part)
 
 
+def test_a_number_of_a_fact_it_does_not_cite_clears_the_param():
+    """25 is a verified number, but not in a fact this feature cites: Gemini took it from the
+    wrong fact. The feature is kept, that param cleared, confidence low, the note names the
+    fact that has it."""
+    result = check(
+        with_feature(0, source_refs=[r for r in HOLE["source_refs"] if r != "dimensions[1]"])
+    )
+    assert result.rejected_features == []
+    hole = next(f for f in result.part.features if f.type == "HOLE")
+    assert hole.confidence == "low"
+    note = next(n for n in result.notes if n.startswith(f"{hole.id} (HOLE): param depth cleared"))
+    assert "25 is not in the facts it cites but in dimensions[1]" in note
+    assert "(it was: 25). Check it." in note  # depth is optional on a HOLE
+    # dimensions[1] is linked to the hole's Module 1 feature in the verified data: attached,
+    # and the depth is filled again from it - now traced to a fact the feature cites
+    assert "dimensions[1]" in hole.source_refs and hole.params.depth == 25
+    assert any(n.startswith(f"{hole.id} (HOLE): depth 25 filled from dimensions[1]")
+               for n in result.notes)  # fmt: skip
+    assert_every_value_traceable(result.part)
+
+
 def test_invented_thread_size_is_rejected():
     result = check(with_feature(1, params={"thread_designation": "M10x1.5", "depth": 15}))
     assert result.rejected_features[0].reasons == [
-        "params.thread_designation: 1.5, 10 not in its source facts"
+        "params.thread_designation: 1.5, 10 not in any verified fact"
     ]
 
 
@@ -308,14 +325,14 @@ def test_all_problems_of_a_feature_are_listed():
     result = check(
         with_feature(
             0,
-            params={**HOLE["params"], "depth": 30, "it_grade": 6},
+            params={**HOLE["params"], "depth": 30, "it_grade": 9},
             location_note="35 mm from left edge",
         )
     )
     # the note is not a reason to reject (see the location-note tests)
     assert result.rejected_features[0].reasons == [
-        "params.depth: 30 not in its source facts",
-        "params.it_grade: 6 not in its source facts",
+        "params.depth: 30 not in any verified fact",
+        "params.it_grade: 9 not in any verified fact",
     ]
 
 
@@ -618,7 +635,10 @@ def test_inch_drawing_features_must_use_mm_values():
 
     inches = bore | {"params": {"diameter": 3.524}}  # the inch value, from raw_text
     result = check({"bounding_box": None, "features": [inches]}, verified=INCH)
-    assert result.rejected_features[0].reasons == ["params.diameter: 3.524 not in its source facts"]
+    # the inch number is only in the raw text, which is not a number of the facts in mm
+    assert result.rejected_features[0].reasons == [
+        "params.diameter: 3.524 not in any verified fact"
+    ]
 
 
 def test_inch_tolerance_numbers_are_mm_and_the_text_is_labelled_inch():

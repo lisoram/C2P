@@ -1112,8 +1112,9 @@ export interface components {
         };
         /**
          * FeatureFinish
-         * @description A surface-finish requirement. `value` is in µm for Ra/Rz (an N grade has no unit);
-         *     `text` is the drawing's own text, in `text_unit`.
+         * @description A surface-finish requirement. `value` is in µm for Ra/Rz; an N grade (ISO 1302, N8)
+         *     is stored as its Ra value (N8 -> Ra 3.2 µm) with the drawing's "N8" kept in `text`.
+         *     `text` is the drawing's own text, its number in `text_unit` (null for an N grade).
          */
         FeatureFinish: {
             /** Source Ref */

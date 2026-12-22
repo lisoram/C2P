@@ -45,6 +45,33 @@ RA_SERIES_UIN_TO_UM = {
     1000: 25.0,
     2000: 50.0,
 }
+# ISO 1302 roughness grades: N1..N12 -> Ra in µm. A lookup, not a unit: N8 is Ra 3.2 µm, not 8.
+N_GRADE_RA_UM = {
+    1: 0.025,
+    2: 0.05,
+    3: 0.1,
+    4: 0.2,
+    5: 0.4,
+    6: 0.8,
+    7: 1.6,
+    8: 3.2,
+    9: 6.3,
+    10: 12.5,
+    11: 25.0,
+    12: 50.0,
+}
+_N_GRADE_TEXT = re.compile(r"^\s*N\s*(\d{1,2})\s*$", re.IGNORECASE)
+
+
+def n_grade(finish: dict) -> int | None:
+    """The ISO 1302 N grade (1-12) of a surface-finish fact: its text is "N8", or its parameter
+    is N_grade with a whole-number value; None otherwise."""
+    m = _N_GRADE_TEXT.match(str(finish.get("raw_text") or ""))
+    grade = int(m.group(1)) if m else None
+    value = finish.get("value")
+    if grade is None and finish.get("parameter") == "N_grade" and isinstance(value, int | float):
+        grade = int(value) if float(value).is_integer() else None
+    return grade if grade in N_GRADE_RA_UM else None
 
 
 def _to_mm(value, factor: float):
@@ -78,6 +105,8 @@ def in_mm(verified: dict) -> dict:
       drawing's
     - threads (depth) and GD&T (value): the drawing's unit; thread size stays as written
     - surface_finish with unit 'uin': value
+    - surface_finish that is an N grade ("N8", ISO 1302): parameter Ra, value from the
+      N_GRADE_RA_UM table (N8 -> 3.2 µm), converted_from "N_grade"; the text stays "N8"
     """
     out = json.loads(json.dumps(verified))
     inch = is_inch_drawing(verified)
@@ -108,7 +137,14 @@ def in_mm(verified: dict) -> dict:
             if isinstance(g, dict) and g.get("value") is not None:
                 convert(g, ("value",), MM_PER_INCH, "inch", "mm")
     for s in out.get("surface_finish") or []:
-        if isinstance(s, dict) and s.get("unit") == "uin":
+        if not isinstance(s, dict):
+            continue
+        grade = n_grade(s)
+        if grade is not None:
+            s.update(
+                parameter="Ra", value=N_GRADE_RA_UM[grade], unit="um", converted_from="N_grade"
+            )
+        elif s.get("unit") == "uin":
             convert(s, ("value",), UM_PER_UIN, "uin", "um")
     return out
 
@@ -145,7 +181,8 @@ def number_key(value: float) -> float:
 
 def numbers_in(fact: dict) -> set[float]:
     """Every number the fact states, as absolute values (a lower deviation -0.1 -> 0.1).
-    For a fact converted to mm (in_mm) its raw_text is skipped: it holds the inch numbers."""
+    For a fact converted to mm (in_mm) its raw_text is skipped: it holds the inch numbers.
+    Ids and links (feature_ref "f3", dimension_ref "d8") are not numbers of the drawing."""
     found: set[float] = set()
     if isinstance(fact, dict) and "converted_from" in fact:
         fact = {k: v for k, v in fact.items() if k != "raw_text"}
@@ -159,7 +196,8 @@ def numbers_in(fact: dict) -> set[float]:
             found.update(number_key(n) for n in _numbers_of_text(value))
         elif isinstance(value, dict):
             for k, v in value.items():
-                if k not in _HIDDEN:
+                # a link is an item id ("d8"), not a number the drawing states
+                if k not in _HIDDEN and k not in _LINK_FIELDS:
                     walk(v)
         elif isinstance(value, list):
             for v in value:

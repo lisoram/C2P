@@ -24,6 +24,11 @@ Every value you return must come from the verified facts.
    callout as a thread ("2X M6 x 12 DEEP, DRILL Ø5 x 15 DEEP") is that thread's tap drill: NOT
    a HOLE of its own. Put its facts in the THREADED_HOLE's `source_refs`; the depth of the
    THREADED_HOLE is the thread depth (12), not the drill depth.
+   One callout -> one feature. A callout (a Module 1 feature, a thread, a note with its own
+   text) gives the values and the count of ONE feature only. Never copy a value, a thread size
+   or a count ("3X") from another feature's callout: a counterbore next to a tapped hole does
+   not get the tapped hole's thread or its 3X. If a feature's own facts do not give a value,
+   leave it null.
 5. `face`: the face the tool enters from - the open side of the feature - top, bottom, front,
    back, left, right - only when the drawing shows it. If you cannot tell, use `unknown`. Never
    guess. It is NOT simply the view in which you see the feature's outline. Two cases:
@@ -37,8 +42,10 @@ Every value you return must come from the verified facts.
      or right of that view).
    In the other views the feature is only hidden lines or a section. Check the projection
    symbol (first or third angle) for where each view sits, and use the view's label when it
-   has one. `face_view`: the view's name as labelled (e.g. "FRONT VIEW", "TOP VIEW",
-   "RIGHT VIEW"); null if the face is unknown or no view shows it.
+   has one. `face_view` (answer it for EVERY feature): the view's name as labelled (e.g.
+   "FRONT VIEW", "TOP VIEW", "RIGHT VIEW"); null only if the face is unknown or no view shows
+   it. A face without a `face_view` cannot be checked and is never high confidence.
+   `face_view_edge` (answer it for every feature): the edge, or null.
    Turned features (lathe) use `unknown` and give `axial_position` instead: `from_end` = the left
    or right end of the part as drawn, `distance_mm` = distance from that end to where the feature
    starts, taken from a dimension in its `source_refs` (0 if the feature starts at that end). If

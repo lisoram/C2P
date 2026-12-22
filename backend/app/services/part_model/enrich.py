@@ -7,7 +7,8 @@ deterministic, never from Gemini. Each change is recorded as a generation note.
 - fill_depth(): a feature that cites a depth fact (dimension dim_type "depth", or a thread's
                depth for a threaded hole) but has no depth param gets that depth. Several
                different depths cited -> nothing is filled, the user is asked.
-- quantity():  the count of the verified Module 1 feature it cites (4X -> 4).
+- quantity():  the count its facts state: a cited Module 1 feature's count, or "NX" written in
+               a feature, thread or note it cites or is linked to (19X GROOVES -> 19).
 - merge_tap_drills(): a HOLE in the same callout as a thread ("M6 x 12 DEEP, DRILL Ø5 x 15
                DEEP") is the thread's tap drill: not a feature of its own; its facts become
                source refs of the threaded hole (the tooling has no tap-drill param).
@@ -18,6 +19,10 @@ deterministic, never from Gemini. Each change is recorded as a generation note.
 - check_turned_types(): an internal turned type (ID_BORE, ...) on a part with no outside
                turned feature and a box with no round section is probably a milled hole:
                confidence low and a note; the type is not changed.
+- check_geometry(): sizes and axial zones that cannot be: two outside diameters over the same
+               axial zone, a bore not smaller than the outside diameter around it, a feature
+               longer or larger than the part. Confidence low and a note (a warning; nothing
+               is changed or blocked).
 """
 
 import itertools
@@ -31,7 +36,7 @@ from app.schemas.part_model import (
     BoundingBox,
     Feature,
 )
-from app.services.part_model import facts
+from app.services.part_model import facts, stock
 
 _THREAD_DEPTH_TYPES = ("THREADED_HOLE", "THREAD_ID")
 _THREAD_TYPES = ("THREADED_HOLE", "THREAD_ID")
@@ -170,19 +175,71 @@ def fill_depth(f: Feature, mm: dict, notes: list[str]) -> Feature:
 
 
 # ── quantity ─────────────────────────────────────────────────────────────────
+# a count written as "19X", "4 x Ø6.6", "3 X 3/8-16": a whole number, then X, then a word, a
+# symbol or a fraction - never a size pair ("40 x 20"), a chamfer ("0.5 x 45°", "2 x 45°") or
+# a thread pitch ("M6x1.0": the 6 follows a letter)
+_COUNT_IN_TEXT = re.compile(
+    r"(?<![\w.,/])(\d+)\s*[X×]\s*(?![\d.,]*\s*°)(?=[^\d.,\s]|\d+/\d+|$)", re.IGNORECASE
+)
+_COUNT_FACTS = ("features[", "threads[", "notes[")  # callouts and notes that state a count
+
+
+def counts_in_text(text: str | None) -> list[int]:
+    """The "NX" counts written in a text ("19X GROOVES" -> [19])."""
+    return [int(m.group(1)) for m in _COUNT_IN_TEXT.finditer(text or "")]
+
+
+def _linked_up(mm: dict, refs: Iterable[str]) -> list[str]:
+    """The refs and every fact they point at through Module 1's links, transitively (a
+    tolerance -> its dimension -> the feature that dimension belongs to)."""
+    targets: dict[str, list[str]] = {}
+    for target, linking in facts.links(mm).items():
+        for r in linking:
+            targets.setdefault(r, []).append(target)
+    out, queue = list(dict.fromkeys(refs)), list(refs)
+    while queue:
+        for t in targets.get(queue.pop(0), []):
+            if t not in out:
+                out.append(t)
+                queue.append(t)
+    return out
+
+
+def _counts(f: Feature, mm: dict) -> dict[int, list[str]]:
+    """count -> the facts that state it: the `count` of a Module 1 feature, and "NX" written in
+    a feature, thread or note the feature cites or is linked to."""
+    found: dict[int, list[str]] = {}
+    for ref in _linked_up(mm, f.source_refs):
+        fact = facts.fact_at(mm, ref) if ref.startswith(_COUNT_FACTS) else None
+        if not fact:
+            continue
+        count = fact.get("count") if ref.startswith("features[") else None
+        stated = [count] if isinstance(count, int) and not isinstance(count, bool) else []
+        for n in [*stated, *counts_in_text(str(fact.get("raw_text") or ""))]:
+            if n >= 1 and ref not in found.setdefault(n, []):
+                found[n].append(ref)
+    return found
+
+
 def quantity(f: Feature, mm: dict, notes: list[str]) -> Feature:
-    counts = set()
-    for ref in f.source_refs:
-        fact = facts.fact_at(mm, ref) if ref.startswith("features[") else None
-        count = fact.get("count") if fact else None
-        if isinstance(count, int) and not isinstance(count, bool) and count >= 1:
-            counts.add(count)
-    if len(counts) == 1:
-        return f.model_copy(update={"quantity": counts.pop()})
-    if len(counts) > 1:
+    """How many of the feature: the one count above 1 its facts state (a count of 1 is
+    Module 1's default, so a "19X" in a linked callout wins over it). Different counts above 1
+    -> quantity 1 and a note."""
+    found = _counts(f, mm)
+    many = {n: refs for n, refs in found.items() if n > 1}
+    if len(many) == 1:
+        n, refs = next(iter(many.items()))
+        if not any(r.startswith("features[") and r in f.source_refs for r in refs):
+            notes.append(
+                f"{_label(f)}: quantity {n} from {', '.join(refs)} ({n}X), linked to the "
+                "feature's facts."
+            )
+        return f.model_copy(update={"quantity": n})
+    if len(many) > 1:
+        stated = "; ".join(f"{n} in {', '.join(refs)}" for n, refs in sorted(many.items()))
         notes.append(
-            f"{_label(f)}: it cites features with different counts ({', '.join(map(str, sorted(counts)))}); "
-            "quantity left at 1 - check it."
+            f"{_label(f)}: its facts state different counts ({stated}); quantity left at 1 - "
+            "check it."
         )
     return f
 
@@ -329,3 +386,130 @@ def tap_drill_of(mm: dict, holes: dict[int, tuple], threads: dict[int, tuple]) -
         if len(matches) == 1:
             out[h] = matches[0]
     return out
+
+
+# ── impossible geometry ──────────────────────────────────────────────────────
+# the param that gives a turned feature's extent along the axis, from its axial position
+_EXTENT = {
+    "OD_CYLINDER": "length",
+    "ID_BORE": "depth",
+    "AXIAL_HOLE": "depth",
+    "THREAD_OD": "depth",
+    "THREAD_ID": "depth",
+    "GROOVE_OD": "width",
+    "GROOVE_ID": "width",
+}
+_OUTSIDE_DIAMETER = ("OD_CYLINDER",)  # one per axial zone; a groove or thread sits in it
+_INSIDE_DIAMETER = ("ID_BORE", "AXIAL_HOLE", "GROOVE_ID")  # must be smaller than the OD around
+_LENGTHS = ("length", "depth", "width")
+_DIAMETERS = ("diameter", "max_diameter", "hole_diameter", "cbore_diameter", "csk_diameter")
+_EPS = 0.001  # mm
+
+
+def _zone(f: Feature, part_length: float | None) -> tuple[str, float, float] | None:
+    """(end, start, stop) of a turned feature along the axis: from the left end when the part
+    length is known (a 'right' position converted), else from the end it is measured from."""
+    param = _EXTENT.get(f.type)
+    extent = getattr(f.params, param) if param else None
+    axial = f.location.axial_position
+    if extent is None or axial is None:
+        return None
+    start, stop = axial.distance_mm, axial.distance_mm + extent
+    if axial.from_end == "right" and part_length is not None:
+        return ("left", part_length - stop, part_length - start)
+    return (axial.from_end, start, stop)
+
+
+def _overlap(a: tuple[str, float, float], b: tuple[str, float, float]) -> bool:
+    return a[0] == b[0] and min(a[2], b[2]) - max(a[1], b[1]) > _EPS
+
+
+def _zone_text(z: tuple[str, float, float]) -> str:
+    return f"{z[1]:g}-{z[2]:g} mm from the {z[0]} end"
+
+
+def _part_size(features: list[Feature], bbox: BoundingBox) -> tuple[float | None, float | None]:
+    """(diameter, length) of a round part whose turning axis is known; (None, None) else."""
+    if not stock.is_round_part(features) or stock.turning_axis(bbox) is None:
+        return None, None
+    return stock.round_axes(bbox)
+
+
+def _check_size(f: Feature, zone, part: tuple, bbox: BoundingBox | None, flag) -> None:
+    """One feature against the part: its extent along the axis (round part, axis known),
+    else its lengths against the box's longest side; its diameters against the part's
+    diameter (a bore must be smaller), else against the longest side."""
+    diameter, length, largest = part
+    param = _EXTENT.get(f.type)
+    extent = getattr(f.params, param) if param else None
+    if length is not None and extent is not None and extent > length + _EPS:
+        flag([f], f"{param} {extent:g} mm is longer than the part ({length:g} mm)")
+    elif length is not None and zone is not None and (zone[1] < -_EPS or zone[2] > length + _EPS):
+        flag(
+            [f], f"its axial zone ({_zone_text(zone)}) runs past the part's length ({length:g} mm)"
+        )
+    if largest is not None and (length is None or param is None):
+        for p in _LENGTHS:
+            v = getattr(f.params, p)
+            if v is not None and v > largest + _EPS:
+                size = f"{bbox.x:g} x {bbox.y:g} x {bbox.z:g} mm"
+                flag([f], f"{p} {v:g} mm is larger than the part ({size})")
+    limit = diameter if diameter is not None else largest
+    inside = f.type in _INSIDE_DIAMETER and diameter is not None
+    what = "the part's diameter" if diameter is not None else "the part"
+    for p in _DIAMETERS:
+        v = getattr(f.params, p)
+        if limit is None or v is None:
+            continue
+        if inside and v >= limit - _EPS:
+            flag([f], f"{p} {v:g} mm is not smaller than {what} ({limit:g} mm)")
+        elif v > limit + _EPS:
+            flag([f], f"{p} {v:g} mm is larger than {what} ({limit:g} mm)")
+
+
+def check_geometry(
+    features: list[Feature], bbox: BoundingBox | None, notes: list[str]
+) -> list[Feature]:
+    """Geometry that cannot be machined as written - almost always a misread type, size or
+    position. Each problem: a note naming the features; their confidence set to low. Nothing
+    is changed or removed, and the confirm gate does not block on it."""
+    flagged: dict[str, None] = {}
+    diameter, length = _part_size(features, bbox) if bbox else (None, None)
+    largest = max(bbox.x, bbox.y, bbox.z) if bbox else None
+    zones = {f.id: _zone(f, length) for f in features}
+
+    def flag(fs: list[Feature], text: str) -> None:
+        names = " and ".join(_label(f) for f in fs)
+        notes.append(
+            f"{names}: {text} - impossible; confidence set to low. Check the type, size and "
+            "axial position."
+        )
+        flagged.update(dict.fromkeys(f.id for f in fs))
+
+    for a, b in itertools.combinations(features, 2):
+        za, zb = zones[a.id], zones[b.id]
+        da, db = a.params.diameter, b.params.diameter
+        if za is None or zb is None or da is None or db is None or not _overlap(za, zb):
+            continue
+        if a.type in _OUTSIDE_DIAMETER and b.type in _OUTSIDE_DIAMETER and abs(da - db) > _EPS:
+            flag(
+                [a, b],
+                f"two outside diameters (Ø{da:g}, Ø{db:g}) over the same axial zone "
+                f"({_zone_text(za)}; {_zone_text(zb)})",
+            )
+        for od, bore, d_od, d_bore in ((a, b, da, db), (b, a, db, da)):
+            if (
+                od.type in _OUTSIDE_DIAMETER
+                and bore.type in _INSIDE_DIAMETER
+                and d_bore >= d_od - _EPS
+            ):
+                flag(
+                    [bore, od],
+                    f"bore Ø{d_bore:g} is not smaller than the outside diameter Ø{d_od:g} in "
+                    f"the same axial zone ({_zone_text(zones[bore.id])})",
+                )
+
+    for f in features:
+        _check_size(f, zones[f.id], (diameter, length, largest), bbox, flag)
+
+    return [f.model_copy(update={"confidence": "low"}) if f.id in flagged else f for f in features]

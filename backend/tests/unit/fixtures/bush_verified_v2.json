@@ -1,0 +1,233 @@
+{
+ "gdt": [],
+ "notes": [
+  {
+   "id": "n1",
+   "source": "drawing_area",
+   "raw_text": "Kennzeichnung nach WN489",
+   "note_type": "marking"
+  },
+  {
+   "id": "n2",
+   "source": "drawing_area",
+   "raw_text": "Kanten gebrochen 0.5 x 45°",
+   "note_type": "manufacturing"
+  }
+ ],
+ "threads": [],
+ "features": [
+  {
+   "id": "f1",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø64",
+   "feature_type": "external_diameter"
+  },
+  {
+   "id": "f2",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø60 h7",
+   "feature_type": "external_diameter"
+  },
+  {
+   "id": "f3",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø51+0.1",
+   "feature_type": "external_diameter"
+  },
+  {
+   "id": "f4",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø55-0.1",
+   "feature_type": "external_diameter"
+  }
+ ],
+ "material": [
+  {
+   "id": "m-3a2b3291",
+   "grade": "C45E",
+   "family": "steel",
+   "source": "title_block",
+   "raw_text": "STEEL",
+   "condition": "as supplied (test)",
+   "item_kind": "base_material"
+  }
+ ],
+ "metadata": [
+  {
+   "key": "part_name",
+   "source": "title_block",
+   "raw_text": "Buchse"
+  },
+  {
+   "key": "drawing_number",
+   "source": "title_block",
+   "raw_text": "4-104.064.281"
+  },
+  {
+   "key": "scale",
+   "source": "title_block",
+   "raw_text": "1:1"
+  },
+  {
+   "key": "projection",
+   "source": "title_block",
+   "raw_text": "ISO"
+  },
+  {
+   "key": "quantity",
+   "source": "title_block",
+   "raw_text": "1 / 1"
+  },
+  {
+   "key": "units",
+   "source": "title_block",
+   "raw_text": "mm"
+  },
+  {
+   "key": "other",
+   "source": "title_block",
+   "raw_text": "TTMC 100"
+  }
+ ],
+ "p1_check": {
+  "gdt": "not_present",
+  "threads": "not_present",
+  "features": "found",
+  "material": "not_present",
+  "dimensions": "found",
+  "tolerances": "found",
+  "heat_treatment": "not_present",
+  "manufacturing_notes": "found"
+ },
+ "dimensions": [
+  {
+   "id": "d1",
+   "unit": "mm",
+   "value": 64.0,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø64",
+   "feature_ref": "f1"
+  },
+  {
+   "id": "d2",
+   "unit": "mm",
+   "value": 60.0,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø60 h7",
+   "feature_ref": "f2"
+  },
+  {
+   "id": "d3",
+   "unit": "mm",
+   "value": 76.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "76"
+  },
+  {
+   "id": "d4",
+   "unit": "mm",
+   "value": 8.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "8"
+  },
+  {
+   "id": "d5",
+   "unit": "mm",
+   "value": 62.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "62"
+  },
+  {
+   "id": "d6",
+   "unit": "mm",
+   "value": 1.0,
+   "source": "drawing_area",
+   "dim_type": "chamfer",
+   "raw_text": "30°",
+   "secondary_value": 30.0
+  },
+  {
+   "id": "d7",
+   "unit": "mm",
+   "value": 51.0,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø51+0.1",
+   "feature_ref": "f3"
+  },
+  {
+   "id": "d8",
+   "unit": "mm",
+   "value": 55.0,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø55-0.1",
+   "feature_ref": "f4"
+  }
+ ],
+ "tolerances": [
+  {
+   "id": "t1",
+   "source": "drawing_area",
+   "fit_code": "h7",
+   "raw_text": "h7",
+   "tol_type": "fit",
+   "dimension_ref": "d2"
+  },
+  {
+   "id": "t2",
+   "lower": -0.03,
+   "upper": 0.0,
+   "source": "title_block",
+   "raw_text": "0 / -0.030",
+   "tol_type": "limits",
+   "dimension_ref": "d2"
+  },
+  {
+   "id": "t3",
+   "source": "title_block",
+   "raw_text": "DIN ISO 2768 T1 Toleranzklasse mittel",
+   "standard": "DIN ISO 2768 T1",
+   "tol_type": "general"
+  },
+  {
+   "id": "t4",
+   "lower": -0.1,
+   "upper": 0.1,
+   "source": "drawing_area",
+   "raw_text": "+0.1",
+   "tol_type": "plus_minus",
+   "dimension_ref": "d7"
+  },
+  {
+   "id": "t5",
+   "lower": -0.1,
+   "upper": 0.1,
+   "source": "drawing_area",
+   "raw_text": "-0.1",
+   "tol_type": "plus_minus",
+   "dimension_ref": "d8"
+  }
+ ],
+ "unclassified": [],
+ "surface_finish": [
+  {
+   "id": "s1",
+   "unit": "um",
+   "scope": "surface",
+   "value": 8.0,
+   "source": "drawing_area",
+   "raw_text": "N8",
+   "parameter": "N_grade"
+  }
+ ]
+}

@@ -463,6 +463,68 @@ c. a 70 × 70 × 82 block passed for the turned bush: `STOCK_SHAPE_MISMATCH`, ac
 Stored rows after the change: the locknut draft reads and is blocked by `PARAM_NOT_ALLOWED`
 (F2); the bush's confirmed version 1 stays confirmed and now lists `TOLERANCE_TYPE_SUSPECT`.
 
+## End-to-end round (prompt `part-model-structure-v5`)
+The run (22 Dec 2026, on `c2p_db` through the review screen, lite with prompt v4): all three
+drawings were uploaded, verified, generated, reviewed and confirmed. The mounting block was
+confirmed as generated (version 1). The bush (version 3) and the locknut (version 2) needed
+fixes by hand. What it found, and the general rule for each (tests on the stored answers in
+`tests/unit/test_part_model_e2e_run.py`, plus made-up data for every rule):
+
+| # | Found in the run | Rule now |
+|---|---|---|
+| 1 | Locknut: OD, through bore and 19X grooves rejected over 216.916 / 88.8746 (numbers of facts they did not cite) | A param number in no cited fact but in another verified fact: param cleared, feature kept, confidence low, the note names the facts. Only a number in no verified fact rejects |
+| 2 | Locknut: 19X counted only from the feature's own count | Quantity from "NX" in any feature / thread / note cited or linked (Module 1 links followed upward); a count of 1 is the default, a count above 1 wins |
+| 3 | Bush: Ø51 bore typed OD_CYLINDER over Ø55's zone; Ø64 given length 76 | Impossible geometry → confidence low + a note (not a gate block): overlapping outside diameters, a bore not smaller than its OD or the part, a feature longer or larger than the part |
+| 4 | Mounting block: lite named no view for any feature, so no face was checked | `face_view` / `face_view_edge` required (nullable) in Gemini's schema |
+| 5 | Locknut: box 216.916 (the lower limit of 8.54-8.56") | Box sides at the upper limit of their tolerance (217.424 mm; plus-minus: nominal + plus deviation) |
+| 6 | Bush: N8 stored as ra 8 µm | N grades by the ISO 1302 table (N8 → Ra 3.2 µm), the "N8" text kept |
+| p | Locknut: the counterbore took the tapped hole's 3/8-16 and 3X | Prompt v5: one callout → one feature, never copy values or counts from another callout |
+
+Also fixed: Module 1's link ids (`dimension_ref: "d8"`) were read as numbers of the drawing,
+which made the bush's `ra 8` traceable on Ø55. When a Gemini call fails, the error log now
+says why (`failure.kind`: overload, quota, auth, timeout, bad_request...; the error type,
+message, code and status); the API answer is unchanged. The Module 1 issues this run found
+are in `module-1-extraction-findings.md` (not fixed in Module 1).
+
+### The stored answers through the new code
+The answers Gemini gave in the run (prompt v4), checked again with this round's code:
+
+| | Bush (v3 answer) | Locknut (v2 answer) | Mounting block (v1 answer) |
+|---|---|---|---|
+| Features / rejected | 6 / 0 (before: 1 rejected) | 9 / 0 (before: 3 rejected) | 5 / 0 |
+| Quantities | all 1 | grooves 19, tapped holes 3, counterbore 3 (copied, see p) | 4× Ø6.6, 2× M6, the rest 1 |
+| Faces / axial positions | turned: axial positions; Ø60 and the OD_PROFILE cleared (8 not in their facts) | OD, bore Ø76.2, holes, thread from the left; Ø73.48 and Ø88.87 from the right; Ø73.66 and the grooves cleared | top, top, front, front, bottom - none tied to a view |
+| Confidence | Ø64, Ø51, Ø55 low (three overlap notes); Ø60, OD_PROFILE low (cleared); chamfer medium | OD, bore, grooves, Ø73.66 low; holes medium; the rest high | all medium (no view named) |
+| Box | 64 × 64 × 76 | 217.424 × 89.535 × 89.535 (upper limits) | 80 × 50 × 30 |
+| Finishes | N8 → Ra 3.2 µm, text "N8"; lite's `ra 8` cleared on Ø51 and Ø55 | 63 / 250 µin → 1.6 / 6.3 µm | Ra 1.6, Ra 0.8 |
+| Still a hand fix | the Ø51 / Ø55 lengths and types (Ø51 is the bore), Ø60's axial position | OD length, bore depth, the bore's Ø76.2 itself (Module 1 issue 7), the counterbore's copied thread and 3X | every face (no views in that answer) |
+
+### Pending: regeneration with prompt v5
+Not yet tested live. One attempt on the bush (one call, no retry or fallback) failed with
+503 `AI_UNAVAILABLE`; the run was stopped there and nothing was written. To do as a separate
+step: regenerate each drawing once (stop at the first failure) and check that Gemini names a
+view for every feature and keeps to "one callout → one feature"; then update this section.
+
+### Acceptance criteria (final check before merging)
+From the final check on `c2p_db` (API, my backend on port 8002, lite + prompt v4), the run
+through the review screen, and the stored answers checked again with this round's code:
+
+| # | Criterion | Bush (turned, mm) | Locknut (turned, inch) | Mounting block (milled, mm) |
+|---|---|---|---|---|
+| 1 | Every fact used or unassigned | Pass: 28 facts, 19 used, 9 unassigned, 0 missing | Pass: 73 facts, 45 used, 28 unassigned, 0 missing | Pass: 55 facts, 38 used, 17 unassigned, 0 missing |
+| 2 | Every value traceable to a cited fact | Pass: 0 untraceable | Pass: 0 untraceable | Pass: 0 untraceable |
+| 3 | No ambiguous unit | Pass (N8 now Ra µm with its text) | Pass: inch texts labelled `inch`, numbers mm | Pass |
+| 4 | Rejected features shown with reasons; add by hand | Pass (final check: 3 rejected shown, one added by hand) | Pass (3 rejected shown) | Nothing rejected in the run |
+| 5 | Stock suggestion deterministic | Pass | Pass | Not tested on this drawing (confirmed with a block of AL_6061_T6) |
+| 6 | Cannot confirm with anything missing; the answer names it | Pass (409 listing each issue; confirmed after fixing) | Pass (409 with 8 issues; confirmed after fixing) | Pass as far as tested: confirmed once the gate was clear; the 409 itself not seen on this drawing |
+| 7 | Overlapping generate clicks → 409 | Pass (201 then 409, one version) | Not tested (one call) | Not tested |
+| 8 | Modules 1, 2 and 3 unchanged | Pass (their endpoints answer 200; code outside 2.5 changed only for the A2 temperature option) | Pass | Pass (uploaded, extracted and verified with Modules 1-2) |
+| 9 | Module 4 can read the confirmed model alone | Pass (confirmed rows complete; the database refuses an UPDATE; PATCH gives 409) | Pass (version 2 confirmed) | Pass (version 1 confirmed) |
+
+Definition of done: 1. steps 5 and 6 complete, the full suite passing - pass; 2. end to end
+by hand on three drawings (turned, milled, inch) - pass (the run); 3. criteria recorded -
+this table; 4. decisions in the spec - pass; 5. push and PR - not done (as agreed).
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
 2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.

@@ -4563,7 +4563,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "FeatureFinish",
-        "description": "A surface-finish requirement. `value` is in µm for Ra/Rz (an N grade has no unit);\n`text` is the drawing's own text, in `text_unit`."
+        "description": "A surface-finish requirement. `value` is in µm for Ra/Rz; an N grade (ISO 1302, N8)\nis stored as its Ra value (N8 -> Ra 3.2 µm) with the drawing's \"N8\" kept in `text`.\n`text` is the drawing's own text, its number in `text_unit` (null for an N grade)."
       },
       "FeatureItem": {
         "properties": {

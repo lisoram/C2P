@@ -185,7 +185,8 @@ def test_different_counts_leave_quantity_1_with_a_note():
                      source_refs=["features[0]", "features[2]", "dimensions[12]"])  # fmt: skip
     result = check({"features": [merged]})
     assert result.part.features[0].quantity == 1
-    assert any("different counts (2, 4)" in n for n in result.notes)
+    assert any("different counts (2 in features[2]" in n and "4 in features[0]" in n
+               for n in result.notes)  # fmt: skip
 
 
 def test_quantity_is_validated_and_editable():
@@ -257,8 +258,10 @@ def test_a_position_ref_never_makes_a_param_traceable():
     bad = feature(type="HOLE", params={"diameter": 60}, source_refs=["features[0]"],
                   position_refs=["dimensions[1]"])  # fmt: skip
     result = check({"features": [bad]})
-    assert result.part.features == []
-    assert result.rejected_features[0].reasons == ["params.diameter: 60 not in its source facts"]
+    hole = result.part.features[0]
+    assert hole.params.diameter is None and hole.confidence == "low"
+    assert any(n.startswith(f"{hole.id} (HOLE): param diameter cleared") and "dimensions[1]" in n
+               for n in result.notes)  # fmt: skip
 
 
 def test_a_position_ref_traces_the_location_note():

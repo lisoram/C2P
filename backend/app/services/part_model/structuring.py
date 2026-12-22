@@ -8,14 +8,19 @@ verification snapshot into features; this module checks everything it returns.
 Checks on Gemini's output (a failing feature is NOT stored; it is returned in
 `rejected_features` with the reasons, and logged):
 - every source_ref exists in the verified facts (spec);
-- every number in the feature's params and thread size is one of the numbers of the facts
-  it references - so no value is invented;
+- every number in the feature's params and thread size is a number of the verified facts -
+  so no value is invented. A number that is in no fact the feature cites but in another
+  verified fact (Gemini took it from the wrong fact: the overall length as a bore depth) does
+  not reject the feature: that param is cleared, the confidence set to low and the note names
+  the fact that has it (the confirm gate asks for a required param). Only a number in no
+  verified fact at all rejects;
 - the feature is valid against the Feature model (type, face, ranges...).
 A feature's tolerances and surface finishes are not written by Gemini: they are built here
 from the tolerance / finish facts it references, numbers in mm (µm for roughness) and the
 drawing's text kept with its unit (`text_unit`), so no number has an unclear unit.
 The bounding box gets the same checks; if it fails it is left out (a note says why) and
-the confirm gate asks the user for it.
+the confirm gate asks the user for it. Each side is then set to the largest size its
+tolerance allows (8.54-8.56 -> 8.56; Ø51 +0.1 -> 51.1), so the stock holds every accepted part.
 
 `unassigned_facts` is computed, not taken from Gemini: every verified fact that is not used
 by the material, the bounding box or a kept feature. So nothing silently disappears.
@@ -35,12 +40,16 @@ change is a generation note:
   dimension_ref), when only this feature cites them, are attached to its source_refs;
 - a depth that a cited fact gives (a thread depth, or a dimension of dim_type "depth") but
   Gemini left empty is filled - only when the cited facts give exactly one depth;
-- `quantity` = the count of the Module 1 feature it cites (4X -> 4; default 1);
+- `quantity` = the count its facts state: a cited Module 1 feature's count, or "NX" in a
+  feature, thread or note it cites or is linked to (19X GROOVES -> 19; default 1);
 - a HOLE in the same callout as a thread (its tap drill) is merged into the threaded hole:
   its facts become the thread's source refs (the tooling has no tap-drill param);
 - the face is checked against where Gemini read it (`face_view`, and `face_view_edge` for a
   feature cut into an edge of that view's outline): no view caps the confidence at medium, a
-  face that does not match sets it to low. The face is not changed.
+  face that does not match sets it to low. The face is not changed. `face_view` and
+  `face_view_edge` are required (nullable) in the schema, so Gemini answers them every time;
+- impossible geometry (two outside diameters over one axial zone, a bore not smaller than
+  its OD, a feature longer or larger than the part): confidence low + a note, not a block.
 `position_refs` are the dimensions that locate the feature; they may trace its location
 note, never its params. They count as used, so they are not unassigned.
 
@@ -59,7 +68,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from google.genai import errors as genai_errors
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -84,11 +93,13 @@ from app.schemas.part_model import (
 from app.services.extraction import gemini_extractor
 from app.services.extraction.errors import ModelError
 from app.services.part_model import enrich, facts
+from app.services.part_model.failures import GenerationFailed, classify, failed
+from app.services.part_model.gate import DEVIATION_SHARE
 from app.services.part_model.material import MaterialLookup, resolve_material
 
 logger = get_logger(__name__)
 
-PROMPT_VERSION = "part-model-structure-v4"
+PROMPT_VERSION = "part-model-structure-v5"
 PROMPT_PATH = Path(__file__).parent / "prompts" / "structure_features.md"
 GENERATED_BY = "gemini"
 TEMPERATURE = 0.0  # same facts + drawing -> as far as Gemini allows, the same answer
@@ -137,12 +148,25 @@ class GeminiAxialPosition(_Loose):
     distance_mm: float
 
 
+# Required in the schema (no default), so Gemini must answer them for every feature - null
+# when no view shows the face. An answer stored before they were required may lack them:
+# check_output fills a missing key with null (_REQUIRED_NULLABLE) before validating.
+_REQUIRED_NULLABLE = ("face_view", "face_view_edge")
+
+
 class GeminiFeature(_Loose):
     type: FeatureType
     params: GeminiParams
     face: Face
-    face_view: str | None = None
-    face_view_edge: str | None = None
+    face_view: str | None = Field(
+        description="The view the face was read from, as labelled (FRONT VIEW); null only "
+        "when the face is unknown or no view shows it"
+    )
+    face_view_edge: str | None = Field(
+        description="The edge of that view's outline the feature is cut into (top, bottom, left, "
+        "right); null when the "
+        "view looks straight into the feature"
+    )
     axial_position: GeminiAxialPosition | None = None
     location_note: str | None = None
     source_refs: list[str]
@@ -219,29 +243,97 @@ def _untraceable(what: str, values: set[float], allowed: set[float]) -> list[str
     )
 
 
-def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[str]:
-    """Numbers in params must be numbers of the facts in mm.
+def _untraced_params(verified: dict, original: dict, g: GeminiFeature) -> dict[str, set[float]]:
+    """Per param: its numbers that are not numbers of the facts it cites (in mm).
     A thread size is a designation as written (3/8-16 UNC), so the original numbers count.
-    The location note and the axial position are checked separately (_location_problems):
-    they never reject the feature."""
+    The location note and the axial position are checked separately (_location_problems)."""
     allowed = facts.numbers_of(verified, g.source_refs)
     as_written = allowed | facts.numbers_of(original, g.source_refs)
-    problems = []
+    out: dict[str, set[float]] = {}
     for name in _NUMERIC_PARAMS:
         value = getattr(g.params, name)
-        if value is not None:
-            problems += _untraceable(f"params.{name}", {facts.number_key(value)}, allowed)
+        if value is not None and facts.number_key(value) not in allowed:
+            out[name] = {facts.number_key(value)}
     for name in _TEXT_PARAMS:
-        problems += _untraceable(
-            f"params.{name}", facts.numbers_in_text(getattr(g.params, name)), as_written
+        missing = facts.numbers_in_text(getattr(g.params, name)) - as_written
+        if missing:
+            out[name] = missing
+    return out
+
+
+def _value_problems(verified: dict, original: dict, g: GeminiFeature) -> list[str]:
+    """Every param number not in the cited facts, as text ([] = all traceable)."""
+    return [
+        f"params.{name}: {', '.join(f'{v:g}' for v in sorted(missing))} not in its source facts"
+        for name, missing in _untraced_params(verified, original, g).items()
+    ]
+
+
+_HOLDERS_SHOWN = 3
+# the facts a param number most likely came from are named first
+_HOLDER_ORDER = ("dimensions", "threads", "tolerances", "surface_finish", "gdt", "features")
+
+
+def _holders(verified: dict, original: dict, numbers: set[float], text_param: bool) -> list[str]:
+    """Refs of the verified facts that state all these numbers (as written too, for a thread
+    size); sizes (dimensions, threads, tolerances...) first, then callouts, notes, the rest."""
+    out = []
+    for ref in facts.all_refs(verified):
+        have = facts.numbers_of(verified, [ref])
+        if text_param:
+            have |= facts.numbers_of(original, [ref])
+        if numbers <= have:
+            out.append(ref)
+    order = {section: i for i, section in enumerate(_HOLDER_ORDER)}
+    return sorted(out, key=lambda r: order.get(r.split("[")[0], len(order)))
+
+
+def _sort_untraced(
+    verified: dict, original: dict, g: GeminiFeature
+) -> tuple[list[str], list["_Cleared"]]:
+    """A param number in no cited fact: if another verified fact of the drawing states it,
+    Gemini took it from the wrong fact - the param is cleared (the confirm gate asks the user
+    when it is required) and the feature kept at confidence low; the note names that fact. A
+    number in no verified fact at all is invented: the feature is rejected (the reasons)."""
+    reasons, cleared = [], []
+    for name, missing in _untraced_params(verified, original, g).items():
+        numbers = ", ".join(f"{v:g}" for v in sorted(missing))
+        holders = _holders(verified, original, missing, name in _TEXT_PARAMS)
+        if not holders:
+            reasons.append(f"params.{name}: {numbers} not in any verified fact")
+            continue
+        shown = ", ".join(
+            f"{r} ({str((facts.fact_at(original, r) or {}).get('raw_text') or '')[:40]!r})"
+            for r in holders[:_HOLDERS_SHOWN]
+        ) + (f" and {len(holders) - _HOLDERS_SHOWN} more" if len(holders) > _HOLDERS_SHOWN else "")
+        cleared.append(
+            _Cleared(
+                f"params.{name}",
+                f"param {name}",
+                f"{numbers} is not in the facts it cites but in {shown}, which it does not cite",
+                f"{v:g}" if isinstance(v := getattr(g.params, name), float) else str(v),
+                f"Enter the {name}." if name in REQUIRED_PARAMS[g.type] else "Check it.",
+            )
         )
-    return problems
+    return reasons, cleared
+
+
+def _clear(g: GeminiFeature, cleared: list["_Cleared"]) -> GeminiFeature:
+    """The cleared fields set to None (params.<name> in the params), confidence low."""
+    params = {
+        c.field.removeprefix("params."): None for c in cleared if c.field.startswith("params.")
+    }
+    fields = {c.field: None for c in cleared if not c.field.startswith("params.")}
+    update = fields | {"confidence": "low"}
+    if params:
+        update["params"] = g.params.model_copy(update=params)
+    return g.model_copy(update=update)
 
 
 @dataclass
 class _Cleared:
-    field: str  # GeminiFeature field that is cleared
-    what: str  # for the note: "location note", "axial position"
+    field: str  # GeminiFeature field that is cleared ("params.length": that param)
+    what: str  # for the note: "location note", "axial position", "param length"
     problem: str
     was: str  # the cleared value, as text
     ask: str  # what the user should do
@@ -367,7 +459,8 @@ def _finishes(refs: list[str], mm: dict, original: dict) -> list[FeatureFinish]:
                 value=value,
                 unit="um" if value is not None and parameter in ("Ra", "Rz") else None,
                 text=(raw.get("raw_text") or None) and raw["raw_text"][:200],
-                text_unit=raw.get("unit"),
+                # an N grade's text ("N8") is a grade number, not a value in a unit
+                text_unit=None if fact.get("converted_from") == "N_grade" else raw.get("unit"),
             )
         )
     return out
@@ -482,23 +575,28 @@ def check_output(
     accepted: list[tuple[Any, GeminiFeature, list[_Cleared], list[str]]] = []
     for raw in output.get("features") or []:
         try:
-            g = GeminiFeature.model_validate(raw)
+            g = GeminiFeature.model_validate(
+                dict.fromkeys(_REQUIRED_NULLABLE) | raw if isinstance(raw, dict) else raw
+            )
         except ValidationError as exc:
             rejected.append(
                 RejectedFeature(feature=_as_dict(raw), reasons=_validation_reasons(exc))
             )
             continue
         reasons = _ref_problems(verified, g.source_refs)
+        cleared: list[_Cleared] = []
         if not reasons:
-            reasons = _value_problems(verified, original, g)
+            reasons, cleared = _sort_untraced(verified, original, g)
         if reasons:
             rejected.append(RejectedFeature(feature=_as_dict(raw), reasons=reasons))
             continue
-        g, dropped = _clean_position_refs(verified, original, g)
-        cleared = _location_problems(verified, g)
         if cleared:
-            g = g.model_copy(update={c.field: None for c in cleared} | {"confidence": "low"})
-        accepted.append((raw, g, cleared, dropped))
+            g = _clear(g, cleared)
+        g, dropped = _clean_position_refs(verified, original, g)
+        location = _location_problems(verified, g)
+        if location:
+            g = _clear(g, location)
+        accepted.append((raw, g, cleared + location, dropped))
 
     # pass 2: tap drills into their thread, facts linked in the verified data, build, enrich
     accepted, merged = _merge_tap_drills(verified, accepted)
@@ -555,6 +653,7 @@ def check_output(
 
     bbox = _bounding_box(output.get("bounding_box"), verified, notes)
     kept = enrich.check_turned_types(kept, bbox, notes)
+    kept = enrich.check_geometry(kept, bbox, notes)
     material = resolve_material(original, aliases, notes)
     if material.material_code is None and not material.candidates:
         notes.append(
@@ -603,12 +702,76 @@ def _bounding_box(raw: Any, verified: dict, notes: list[str]) -> BoundingBox | N
                 "bounding_box", {facts.number_key(v) for v in (g.x, g.y, g.z)}, allowed
             )
         if not problems:
-            return BoundingBox(x=g.x, y=g.y, z=g.z, source_refs=g.source_refs)
+            return _upper_limits(
+                BoundingBox(x=g.x, y=g.y, z=g.z, source_refs=g.source_refs), verified, notes
+            )
     except ValidationError as exc:
         problems = _validation_reasons(exc)
     logger.warning("Part-model bounding box rejected", extra={"reasons": problems})
     notes.append(f"Bounding box left out ({'; '.join(problems)}); enter it before confirming.")
     return None
+
+
+def _upper_size(mm: dict, tol_ref: str, nominal: float | None) -> float | None:
+    """The largest size a tolerance allows (mm): 'limits' -> the upper size, unless the
+    numbers are deviations (under DEVIATION_SHARE of the nominal, as the confirm gate reads
+    them); 'plus_minus' -> nominal + the plus deviation. A fit code or a general tolerance
+    gives none."""
+    t = facts.fact_at(mm, tol_ref) or {}
+    values = [v for v in (t.get("upper"), t.get("lower")) if isinstance(v, int | float)]
+    if not values:
+        return None
+    deviations = t.get("tol_type") == "plus_minus" or (
+        t.get("tol_type") == "limits"
+        and nominal is not None
+        and (min(values) <= 0 or max(values) < DEVIATION_SHARE * nominal)
+    )
+    if deviations:
+        return nominal + max(0.0, *values) if nominal is not None else None
+    return max(values) if t.get("tol_type") == "limits" else None
+
+
+def _upper_limits(bbox: BoundingBox, mm: dict, notes: list[str]) -> BoundingBox:
+    """Each side of the box at the largest size its tolerance allows: the stock must hold the
+    largest part the drawing accepts (8.54-8.56 -> 8.56). A side's tolerance is one linked
+    (dimension_ref) to a cited dimension of that value, or a cited 'limits' tolerance with
+    that value as a limit. The tolerance's ref is added to the box's source_refs."""
+    linked = facts.links(mm)
+    update: dict = {}
+    refs = list(bbox.source_refs)
+    for axis in ("x", "y", "z"):
+        value = getattr(bbox, axis)
+        key = facts.number_key(value)
+        found: list[tuple[float, str, str]] = []  # (upper, dimension or tolerance, tolerance)
+        for ref in bbox.source_refs:
+            fact = facts.fact_at(mm, ref) or {}
+            if ref.startswith("dimensions[") and facts.number_key(fact.get("value") or 0) == key:
+                for t in linked.get(ref, []):
+                    if t.startswith("tolerances["):
+                        up = _upper_size(mm, t, value)
+                        if up is not None:
+                            found.append((up, ref, t))
+            elif ref.startswith("tolerances[") and fact.get("tol_type") == "limits":
+                limits = [v for v in (fact.get("upper"), fact.get("lower")) if v is not None]
+                if key in {facts.number_key(v) for v in limits}:
+                    up = _upper_size(mm, ref, value)
+                    if up is not None:
+                        found.append((up, ref, ref))
+        if not found:
+            continue
+        # the largest; named by its dimension when one is cited
+        upper, ref, tol = max(found, key=lambda u: (u[0], u[1].startswith("dimensions[")))
+        if upper > value + 1e-9:
+            update[axis] = round(upper, 4)
+            refs += [tol] if tol not in refs else []
+            text = str((facts.fact_at(mm, ref) or {}).get("raw_text") or "")[:60]
+            notes.append(
+                f"Bounding box {axis}: {value:g} -> {update[axis]:g} mm, the upper limit of "
+                f"{ref} ({text!r}"
+                + (f", {tol}" if tol != ref else "")
+                + "): the stock must hold the largest part the tolerance allows."
+            )
+    return bbox.model_copy(update=update | {"source_refs": refs}) if update else bbox
 
 
 # ── the Gemini call ──────────────────────────────────────────────────────────
@@ -649,16 +812,25 @@ async def generate_with_model(
             response = await gemini_extractor._generate_with_retries(
                 model, contents, deadline, system_prompt, schema, temperature=TEMPERATURE
             )
+    # every failure carries what kind it was (failures.py), for the error log
     except genai_errors.APIError as exc:
-        raise ModelError(f"Gemini API error {exc.code} ({model}): {exc.message}") from exc
-    except ModelError:
-        raise
+        raise GenerationFailed(
+            f"Gemini API error {exc.code} ({model}): {exc.message}", classify(exc, model)
+        ) from exc
+    except ModelError as exc:  # Module 1's helper: the time budget used up
+        raise GenerationFailed(str(exc), classify(exc, model)) from exc
     except Exception as exc:  # network errors, client timeouts
-        raise ModelError(f"Gemini request failed ({model}): {type(exc).__name__}: {exc}") from exc
+        raise GenerationFailed(
+            f"Gemini request failed ({model}): {type(exc).__name__}: {exc}", classify(exc, model)
+        ) from exc
     gemini_extractor._log_usage(model, response, purpose)
     if not response.text:
         reason = response.candidates[0].finish_reason if response.candidates else None
-        raise ModelError(f"Gemini returned an empty response ({model}, finish_reason={reason})")
+        raise failed(
+            f"Gemini returned an empty response ({model}, finish_reason={reason})",
+            "empty_response",
+            model,
+        )
     return response, model
 
 
@@ -682,8 +854,15 @@ async def structure_features(
     try:
         output = json.loads(response.text)
     except (TypeError, ValueError) as exc:
-        raise ModelError(f"Gemini part-model output ({model}) is not JSON: {exc}") from exc
-    result = check_output(output, verified, aliases)
+        raise failed(
+            f"Gemini part-model output ({model}) is not JSON: {exc}", "bad_output", model
+        ) from exc
+    try:
+        result = check_output(output, verified, aliases)
+    except GenerationFailed:
+        raise
+    except ModelError as exc:  # JSON, but not in the expected shape
+        raise failed(str(exc), "bad_output", model) from exc
     result.model = model
     result.raw_output = response.text
     result.temperature = TEMPERATURE

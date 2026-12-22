@@ -43,6 +43,7 @@ from app.schemas.part_model import (
     StockSuggestionRequest,
 )
 from app.services.extraction.errors import ModelError
+from app.services.part_model.failures import classify
 from app.services.part_model.gate import gate_issues
 from app.services.part_model.material import MaterialLookup
 from app.services.part_model.patching import apply_part_patch
@@ -203,9 +204,15 @@ class PartModelService:
             try:
                 result = await structurer(drawing, snapshot.verified_json, aliases)
             except ModelError as exc:
+                # the API answer is the same for every failure; the log says which it was
+                failure = classify(exc)
                 logger.error(
                     "Part-model generation failed",
-                    extra={"drawing_id": str(drawing_id), "error": str(exc)[:500]},
+                    extra={
+                        "drawing_id": str(drawing_id),
+                        "error": str(exc)[:500],
+                        "failure": failure.as_dict(),
+                    },
                 )
                 raise AppError(
                     503,
