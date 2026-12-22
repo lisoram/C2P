@@ -1302,6 +1302,11 @@ export interface components {
              */
             text?: string | null;
             /**
+             * Nominal Mm
+             * @description The size this tolerance belongs to (its linked dimension), mm; null if not linked
+             */
+            nominal_mm?: number | null;
+            /**
              * Text Unit
              * @description Unit of the numbers in `text`; null when the tolerance has no limits (a fit code such as H7, a general tolerance standard)
              */
@@ -1332,7 +1337,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "MATERIAL_MISSING" | "BOUNDING_BOX_MISSING" | "NO_FEATURES" | "PARAM_MISSING" | "FACE_UNKNOWN" | "AXIAL_POSITION_MISSING" | "TURNING_AXIS_UNCLEAR" | "STOCK_MISSING" | "STOCK_MATERIAL_MISMATCH" | "STOCK_TOO_SMALL";
+            code: "MATERIAL_MISSING" | "BOUNDING_BOX_MISSING" | "NO_FEATURES" | "PARAM_MISSING" | "FACE_UNKNOWN" | "AXIAL_POSITION_MISSING" | "TURNING_AXIS_UNCLEAR" | "STOCK_MISSING" | "STOCK_MATERIAL_MISMATCH" | "STOCK_TOO_SMALL" | "PARAM_NOT_ALLOWED" | "TOLERANCE_TYPE_SUSPECT" | "STOCK_SHAPE_MISMATCH";
             /**
              * Feature Id
              * @description Set for per-feature issues
@@ -2498,6 +2503,12 @@ export interface components {
              * @description The stock_catalog row it was suggested from
              */
             catalog_id?: string | null;
+            /**
+             * Shape Acknowledged
+             * @description The user accepts a stock shape that does not match the part (block / plate on a round part, round bar on a non-round part); the confirm gate then lets it pass
+             * @default false
+             */
+            shape_acknowledged: boolean;
         };
         /** StockCatalogItemOut */
         StockCatalogItemOut: {

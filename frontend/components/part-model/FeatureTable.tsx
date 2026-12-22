@@ -136,6 +136,7 @@ function FeatureRows({
       : "";
   const params = f.params as Record<string, unknown>;
   const missing = new Set(issues.filter((x) => x.code === "PARAM_MISSING").map((x) => x.param));
+  const allowed = new Set([...(info?.required_params ?? []), ...(info?.optional_params ?? [])]);
   const shownParams = [
     ...(info?.required_params ?? []),
     ...Object.keys(params).filter((p) => params[p] != null && !(info?.required_params ?? []).includes(p)),
@@ -161,9 +162,10 @@ function FeatureRows({
               const v = params[p];
               const absent = v == null;
               return (
-                <li key={p} className={absent && missing.has(p) ? "font-medium text-red-700" : ""}>
+                <li key={p} className={(absent && missing.has(p)) || (!absent && !allowed.has(p)) ? "font-medium text-red-700" : ""}>
                   <span className="text-slate-500">{p}</span>{" "}
                   {absent ? (missing.has(p) ? "missing" : "–") : `${typeof v === "number" ? num(v) : String(v)} ${unitOf(p)}`}
+                  {!absent && !allowed.has(p) && <span className="text-xs"> (not a {f.type} param)</span>}
                 </li>
               );
             })}
@@ -355,6 +357,7 @@ function FeatureEditor({
     ...Object.keys(values).filter((p) => !info?.required_params.includes(p) && !info?.optional_params.includes(p)),
   ];
   const path = `/features/${index}`;
+  const allowedNow = new Set([...(info?.required_params ?? []), ...(info?.optional_params ?? [])]);
 
   function save() {
     const ops: PatchOperation[] = [];
@@ -364,6 +367,11 @@ function FeatureEditor({
     for (const p of new Set([...names, ...Object.keys(params)])) {
       const before = params[p];
       const text = values[p] ?? "";
+      if (!allowedNow.has(p)) {
+        // a param the (new) type does not have is refused by the server: it is removed
+        if (before != null) ops.push({ op: "remove", path: `${path}/params/${p}` });
+        continue;
+      }
       if (text === "" && before != null) ops.push({ op: "remove", path: `${path}/params/${p}` });
       else if (text !== "" && String(before) !== text)
         ops.push({ op: "add", path: `${path}/params/${p}`, value: paramValue(p, text) });
@@ -423,6 +431,7 @@ function FeatureEditor({
             <span className="w-40 text-slate-600">
               {p}
               {info?.required_params.includes(p) && <span className="text-red-600"> *</span>}
+              {!allowedNow.has(p) && <span className="block text-xs text-red-700">not a {type} param: removed on save</span>}
               {unitOf(p) && <span className="text-xs text-slate-400"> ({unitOf(p)})</span>}
             </span>
             {BOOL_PARAMS.has(p) ? (
@@ -436,7 +445,8 @@ function FeatureEditor({
                 value={values[p] ?? ""}
                 onChange={(e) => setValues({ ...values, [p]: e.target.value })}
                 inputMode={TEXT_PARAMS.has(p) ? "text" : "decimal"}
-                className={`${inputCls} w-28`}
+                disabled={!allowedNow.has(p)}
+                className={`${inputCls} w-28 ${allowedNow.has(p) ? "" : "line-through opacity-60"}`}
               />
             )}
           </label>

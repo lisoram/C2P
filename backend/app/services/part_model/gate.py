@@ -8,11 +8,18 @@ them, in a fixed order, per feature where relevant). Empty list = can be confirm
 3. at least one feature                           NO_FEATURES
 4. per feature, in order:
    - every required param (tooling required_attributes) present      PARAM_MISSING (one each)
+   - no param outside the type's params (a row stored before         PARAM_NOT_ALLOWED
+     generation / PATCH refused them)
+   - no tolerance typed "limits" whose values look like deviations   TOLERANCE_TYPE_SUSPECT
+     (zero / negative, or under 10 % of the nominal size): the type
+     is fixed in verification, never converted here
    - turned (rotational) type: axial position present                AXIAL_POSITION_MISSING
    - any other type: face known, or 'unknown' acknowledged           FACE_UNKNOWN
      (on a round part an axial position also places it)
 5. stock present                                  STOCK_MISSING
 6. stock material = part material                 STOCK_MATERIAL_MISMATCH
+   stock shape fits the part: round bar for a round part, block /   STOCK_SHAPE_MISMATCH
+   plate otherwise - unless the user acknowledged the shape
 7. stock holds the part (stock.stock_fits)        STOCK_TOO_SMALL
 
 A round part is one with a turned-only feature (stock.is_round_part, as in Step 3). User-added
@@ -25,6 +32,7 @@ from app.schemas.part_model import (
     BarDimensions,
     BoundingBox,
     Feature,
+    FeatureTolerance,
     GateIssue,
     PartFeatures,
     Stock,
@@ -52,6 +60,57 @@ def _box_text(bbox: BoundingBox) -> str:
     return f"{_g(bbox.x)} x {_g(bbox.y)} x {_g(bbox.z)} mm"
 
 
+DEVIATION_SHARE = 0.1  # "limits" under 10 % of the nominal size are deviations, not sizes
+_SIZE_PARAMS = (
+    "diameter",
+    "length",
+    "width",
+    "depth",
+    "max_diameter",
+    "hole_diameter",
+    "cbore_diameter",
+    "csk_diameter",
+    "size",
+)
+
+
+def _limits_problem(t: FeatureTolerance, f: Feature) -> str | None:
+    """Why a tolerance typed 'limits' (upper / lower SIZE) looks like deviations; None if not.
+    Nominal = the tolerance's linked dimension, else the feature's smallest size param."""
+    values = [v for v in (t.upper_mm, t.lower_mm) if v is not None]
+    if t.tol_type != "limits" or not values:
+        return None
+    if any(v <= 0 for v in values):
+        return "a size cannot be zero or negative"
+    sizes = [v for p in _SIZE_PARAMS if (v := getattr(f.params, p)) is not None and v > 0]
+    nominal = t.nominal_mm or min(sizes, default=None)
+    if nominal is None or max(values) >= DEVIATION_SHARE * nominal:
+        return None
+    return f"far smaller than the nominal size {_g(nominal)} mm"
+
+
+def _tolerance_issues(f: Feature, label: str) -> list[GateIssue]:
+    issues = []
+    for t in f.tolerances:
+        why = _limits_problem(t, f)
+        if why is None:
+            continue
+        values = " / ".join(_g(v) if v is not None else "-" for v in (t.upper_mm, t.lower_mm))
+        what = f"{t.text!r}" if t.text else "a tolerance"
+        ref = f" ({t.source_ref})" if t.source_ref else ""
+        issues.append(
+            GateIssue(
+                code="TOLERANCE_TYPE_SUSPECT",
+                feature_id=f.id,
+                feature_type=f.type,
+                message=f"{label}: tolerance {what}{ref} is typed 'limits' (upper / lower size) "
+                f"but {values} mm look like deviations - {why}. Fix the tolerance type in "
+                "verification (limits -> plus/minus) and generate the part model again.",
+            )
+        )
+    return issues
+
+
 def _feature_issues(f: Feature, round_part: bool) -> list[GateIssue]:
     label = f"{f.id} ({f.type})"
     issues = [
@@ -64,6 +123,18 @@ def _feature_issues(f: Feature, round_part: bool) -> list[GateIssue]:
         )
         for p in f.missing_params()
     ]
+    extra = f.params_not_allowed()
+    if extra:
+        issues.append(
+            GateIssue(
+                code="PARAM_NOT_ALLOWED",
+                feature_id=f.id,
+                feature_type=f.type,
+                param=extra[0],
+                message=f"{label}: {', '.join(extra)} not a param of {f.type} - remove it",
+            )
+        )
+    issues += _tolerance_issues(f, label)
     if f.type in ROTATIONAL_TYPES:
         if f.location.axial_position is None:
             issues.append(
@@ -131,6 +202,17 @@ def gate_issues(part: PartFeatures, stock: Stock | None) -> list[GateIssue]:
             GateIssue(
                 code="STOCK_MATERIAL_MISMATCH",
                 message=f"Stock material {stock.material_code} is not the part material {material}",
+            )
+        )
+    wrong_shape = stock.shape == "round_bar" if not round_part else stock.shape != "round_bar"
+    if wrong_shape and not stock.shape_acknowledged:
+        want = "round bar" if round_part else "block or plate"
+        issues.append(
+            GateIssue(
+                code="STOCK_SHAPE_MISMATCH",
+                message=f"Stock is a {stock.shape.replace('_', ' ')} but the part is "
+                f"{'round (turned)' if round_part else 'not round'}: use {want} stock, or "
+                "acknowledge the shape",
             )
         )
     bbox = part.bounding_box

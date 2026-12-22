@@ -191,6 +191,11 @@ def _id_to_ref(verified: dict) -> dict[str, str]:
     return mapping
 
 
+def ref_of_id(verified: dict, item_id: object) -> str | None:
+    """The ref (dimensions[3]) of a Module 1 item id (d4), or None."""
+    return _id_to_ref(verified).get(str(item_id)) if item_id is not None else None
+
+
 def describe_facts(verified: dict) -> str:
     ids = _id_to_ref(verified)
     lines = []

@@ -52,7 +52,7 @@ const FIELD_CODES = {
   material: ["MATERIAL_MISSING"],
   box: ["BOUNDING_BOX_MISSING", "TURNING_AXIS_UNCLEAR"],
   features: ["NO_FEATURES"],
-  stock: ["STOCK_MISSING", "STOCK_MATERIAL_MISMATCH", "STOCK_TOO_SMALL"],
+  stock: ["STOCK_MISSING", "STOCK_MATERIAL_MISMATCH", "STOCK_SHAPE_MISMATCH", "STOCK_TOO_SMALL"],
 } as const;
 
 type Notice = { tone: Tone; text: React.ReactNode } | null;

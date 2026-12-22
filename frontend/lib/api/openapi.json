@@ -5098,6 +5098,19 @@
             "title": "Text",
             "description": "As on the drawing"
           },
+          "nominal_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominal Mm",
+            "description": "The size this tolerance belongs to (its linked dimension), mm; null if not linked"
+          },
           "text_unit": {
             "anyOf": [
               {
@@ -5197,7 +5210,10 @@
               "TURNING_AXIS_UNCLEAR",
               "STOCK_MISSING",
               "STOCK_MATERIAL_MISMATCH",
-              "STOCK_TOO_SMALL"
+              "STOCK_TOO_SMALL",
+              "PARAM_NOT_ALLOWED",
+              "TOLERANCE_TYPE_SUSPECT",
+              "STOCK_SHAPE_MISMATCH"
             ],
             "title": "Code"
           },
@@ -8575,6 +8591,12 @@
             ],
             "title": "Catalog Id",
             "description": "The stock_catalog row it was suggested from"
+          },
+          "shape_acknowledged": {
+            "type": "boolean",
+            "title": "Shape Acknowledged",
+            "description": "The user accepts a stock shape that does not match the part (block / plate on a round part, round bar on a non-round part); the confirm gate then lets it pass",
+            "default": false
           }
         },
         "additionalProperties": false,

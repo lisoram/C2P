@@ -225,6 +225,9 @@ confirmed):
 | `STOCK_MISSING` | stock present |
 | `STOCK_MATERIAL_MISMATCH` | stock `material_code` = part `material_code` |
 | `STOCK_TOO_SMALL` | `stock.stock_fits()` (Step 3, not rewritten) |
+| `PARAM_NOT_ALLOWED` | no param outside the type's params (rows stored before the rule) |
+| `TOLERANCE_TYPE_SUSPECT` | no `limits` tolerance with zero / negative values or values under 10 % of its nominal |
+| `STOCK_SHAPE_MISMATCH` | round bar for a round part, block / plate otherwise, unless `stock.shape_acknowledged` |
 
 Missing params **block** confirm; a feature with missing params is still stored. Types valid
 for both domains (e.g. `CHAMFER_EDGE`, `HOLE`) are not rotational; on a round part (one with a
@@ -449,6 +452,16 @@ with the view layout (`enrich.projection_text`). The view-edge → face table is
 drawn; which edge is nearest the front view depends on the projection (`enrich.PLACEMENT`,
 tested for both). Projection unknown: a top / bottom / side / rear view edge is not used to
 check the face (confidence capped at medium, note).
+
+### Final-check round: three findings fixed
+Found by the final check on `c2p_db` (22 Dec 2026):
+a. the locknut's ID_BORE got `flatness`: params outside a type's list are now refused on new
+   data (PATCH 422; Gemini's dropped with a note) and blocked by the gate on stored rows;
+b. the bush's "0 / -0.030" is typed `limits` in the verified data: `TOLERANCE_TYPE_SUSPECT`;
+   tolerances carry `nominal_mm` from their linked dimension;
+c. a 70 × 70 × 82 block passed for the turned bush: `STOCK_SHAPE_MISMATCH`, acknowledgeable.
+Stored rows after the change: the locknut draft reads and is blocked by `PARAM_NOT_ALLOWED`
+(F2); the bush's confirmed version 1 stays confirmed and now lists `TOLERANCE_TYPE_SUSPECT`.
 
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.

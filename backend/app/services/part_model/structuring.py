@@ -64,6 +64,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.schemas.part_model import (
+    CHECK_PARAMS_OF_TYPE,
     FEATURE_TYPE_NAMES,
     FEATURE_TYPES,
     OPTIONAL_PARAMS,
@@ -317,6 +318,13 @@ def _location_problems(verified: dict, g: GeminiFeature) -> list[_Cleared]:
     return out
 
 
+def _nominal(mm: dict, tolerance: dict) -> float | None:
+    """The size a tolerance belongs to: its linked dimension's value (mm)."""
+    ref = facts.ref_of_id(mm, tolerance.get("dimension_ref"))
+    value = (facts.fact_at(mm, ref) or {}).get("value") if ref else None
+    return float(value) if isinstance(value, int | float) and value > 0 else None
+
+
 def _tolerances(refs: list[str], mm: dict, original: dict) -> list[FeatureTolerance]:
     """From the referenced tolerance facts: numbers in mm, the text as written + its unit."""
     out = []
@@ -332,6 +340,7 @@ def _tolerances(refs: list[str], mm: dict, original: dict) -> list[FeatureTolera
                 upper_mm=fact.get("upper"),
                 lower_mm=fact.get("lower"),
                 text=(raw.get("raw_text") or None) and raw["raw_text"][:200],
+                nominal_mm=_nominal(mm, fact),
                 # a fit code (H7) or a general standard has no limits, so its text has no unit
                 text_unit=None
                 if fact.get("upper") is None and fact.get("lower") is None
@@ -365,13 +374,31 @@ def _finishes(refs: list[str], mm: dict, original: dict) -> list[FeatureFinish]:
 
 
 def _to_feature(g: GeminiFeature, feature_id: str, mm: dict, original: dict) -> Feature:
-    return Feature(
-        id=feature_id,
-        type=g.type,
-        params=g.params.model_dump(exclude_none=True),
-        tolerances=_tolerances(g.source_refs, mm, original),
-        surface_finishes=_finishes(g.source_refs, mm, original),
-        location={
+    return Feature.model_validate(
+        _feature_data(g, feature_id, mm, original), context=CHECK_PARAMS_OF_TYPE
+    )
+
+
+def _drop_params_not_of_type(g: GeminiFeature) -> tuple[GeminiFeature, list[str]]:
+    """Gemini's params that the feature type does not have are dropped, as Gemini's unknown
+    keys are (the feature is kept); returned as 'name=value' for a generation note."""
+    allowed = set(REQUIRED_PARAMS[g.type] + OPTIONAL_PARAMS[g.type])
+    given = g.params.model_dump(exclude_none=True)
+    off = {p: v for p, v in given.items() if p not in allowed}
+    if not off:
+        return g, []
+    params = g.params.model_copy(update=dict.fromkeys(off))
+    return g.model_copy(update={"params": params}), [f"{p}={v}" for p, v in off.items()]
+
+
+def _feature_data(g: GeminiFeature, feature_id: str, mm: dict, original: dict) -> dict:
+    return {
+        "id": feature_id,
+        "type": g.type,
+        "params": g.params.model_dump(exclude_none=True),
+        "tolerances": _tolerances(g.source_refs, mm, original),
+        "surface_finishes": _finishes(g.source_refs, mm, original),
+        "location": {
             "face": g.face,
             "note": (g.location_note or "")[:200],
             "axial_position": g.axial_position.model_dump() if g.axial_position else None,
@@ -379,9 +406,9 @@ def _to_feature(g: GeminiFeature, feature_id: str, mm: dict, original: dict) -> 
             "view_edge": _edge(g.face_view_edge) if g.face_view else None,
             "position_refs": g.position_refs,
         },
-        source_refs=g.source_refs,
-        confidence=g.confidence,
-    )
+        "source_refs": g.source_refs,
+        "confidence": g.confidence,
+    }
 
 
 def _validation_reasons(exc: ValidationError) -> list[str]:
@@ -486,6 +513,7 @@ def check_output(
         ]
         if linked:
             g = g.model_copy(update={"source_refs": [*g.source_refs, *linked]})
+        g, off_type = _drop_params_not_of_type(g)
         try:
             feature = _to_feature(g, f"F{len(kept) + 1}", verified, original)
         except ValidationError as exc:
@@ -507,6 +535,12 @@ def check_output(
             notes.append(
                 f"{label}: attached {', '.join(linked)} - linked to this feature's facts in the "
                 "verified data."
+            )
+        if off_type:
+            allowed = ", ".join(REQUIRED_PARAMS[feature.type] + OPTIONAL_PARAMS[feature.type])
+            notes.append(
+                f"{label}: {', '.join(off_type)} dropped - not a param of {feature.type} (its "
+                f"params: {allowed}). The value stays in the feature's source facts."
             )
         for drill in merged.get(id(raw), []):
             notes.append(

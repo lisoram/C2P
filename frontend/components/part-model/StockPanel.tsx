@@ -3,7 +3,8 @@
 /**
  * Stock (raw material) of the part model: the current stock, the last suggestion's status and
  * reason, the fit result from the confirm gate, and three ways to change it: ask for a
- * suggestion, pick a catalogue size, or enter it by hand (user stock).
+ * suggestion, pick a catalogue size, or enter it by hand (user stock). A shape that does not
+ * fit the part (block on a round part, round bar on a non-round one) can be acknowledged.
  */
 
 import { useEffect, useState } from "react";
@@ -62,16 +63,23 @@ export default function StockPanel({
   useEffect(() => setCatalogue(null), [materialCode]);
 
   const stockIssues = issues.filter((i) => i.code.startsWith("STOCK_"));
+  const shapeIssue = stockIssues.some((i) => i.code === "STOCK_SHAPE_MISMATCH");
   const fit = !stock
     ? null
     : axisUnclear
       ? { tone: "text-amber-700", text: "Fit not checked: pick the turning axis first." }
-      : stockIssues.some((i) => i.code === "STOCK_TOO_SMALL" || i.code === "STOCK_MATERIAL_MISMATCH")
+      : stockIssues.some((i) => ["STOCK_TOO_SMALL", "STOCK_MATERIAL_MISMATCH", "STOCK_SHAPE_MISMATCH"].includes(i.code))
         ? { tone: "text-red-700", text: "Does not pass (see above)." }
         : { tone: "text-green-700", text: "Fits the part (bounding box, strictly larger on every axis)." };
 
   function pickItem(item: StockCatalogItem) {
-    const value: Stock = { shape: item.shape, dimensions: item.dimensions, material_code: item.material_code, source: "user" };
+    const value: Stock = {
+      shape: item.shape,
+      dimensions: item.dimensions,
+      material_code: item.material_code,
+      source: "user",
+      shape_acknowledged: false, // a new stock starts unacknowledged
+    };
     onPatch([{ op: "add", path: "/stock", value }], "Stock set from the catalogue.").then((ok) => ok && setMode("none"));
   }
 
@@ -84,6 +92,7 @@ export default function StockPanel({
         : { x: Number(hand.x), y: Number(hand.y), z: Number(hand.z), unit: "mm" },
       material_code: hand.material || materialCode || "",
       source: "user",
+      shape_acknowledged: false,
     };
     onPatch([{ op: "add", path: "/stock", value }], "Stock entered by hand.").then((ok) => ok && setMode("none"));
   }
@@ -101,6 +110,22 @@ export default function StockPanel({
             {stock.allowance_per_side_mm != null && <Pill>allowance {num(stock.allowance_per_side_mm)} mm/side</Pill>}
           </div>
           {fit && <div className={`text-xs ${fit.tone}`}>{fit.text}</div>}
+          {(shapeIssue || stock.shape_acknowledged) && (
+            <label className="flex items-center gap-1.5 text-xs">
+              <input
+                type="checkbox"
+                disabled={readOnly}
+                checked={!!stock.shape_acknowledged}
+                onChange={(e) =>
+                  onPatch(
+                    [{ op: "add", path: "/stock/shape_acknowledged", value: e.target.checked }],
+                    e.target.checked ? "Stock shape acknowledged." : "Stock shape acknowledgement removed.",
+                  )
+                }
+              />
+              <span>use this stock shape anyway (acknowledge)</span>
+            </label>
+          )}
         </div>
       ) : (
         <p className="text-red-700">No stock yet.</p>

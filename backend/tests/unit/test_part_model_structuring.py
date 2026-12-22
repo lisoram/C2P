@@ -211,6 +211,7 @@ def test_good_output_becomes_the_part_model():
             "upper_mm": None,
             "lower_mm": None,
             "text": "H7",
+            "nominal_mm": 10.0,  # the dimension the fit is linked to
             "text_unit": None,  # a fit code has no unit
         }
     ]
@@ -640,6 +641,7 @@ def test_inch_tolerance_numbers_are_mm_and_the_text_is_labelled_inch():
             "upper_mm": 0.0254,
             "lower_mm": 0,
             "text": "+.001/-0",
+            "nominal_mm": 89.5096,  # 3.524" in mm
             "text_unit": "inch",
         }
     ]

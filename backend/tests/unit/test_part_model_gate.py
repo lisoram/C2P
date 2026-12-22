@@ -287,6 +287,7 @@ def test_every_failed_condition_is_listed():
         ("FACE_UNKNOWN", "F1", None),
         ("PARAM_MISSING", "F2", "depth"),
         ("AXIAL_POSITION_MISSING", "F3", None),
+        ("STOCK_SHAPE_MISMATCH", None, None),  # a block for a round part
         ("STOCK_TOO_SMALL", None, None),
     ]
 

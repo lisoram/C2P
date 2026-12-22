@@ -28,7 +28,7 @@ import jsonpointer
 from pydantic import BaseModel, ValidationError
 
 from app.core.errors import AppError
-from app.schemas.part_model import PartFeatures, Stock
+from app.schemas.part_model import CHECK_PARAMS_OF_TYPE, PartFeatures, Stock
 from app.schemas.verification import PatchOperation
 from app.services.part_model import facts
 
@@ -125,7 +125,10 @@ def _validation_failed(exc: ValidationError, root: str) -> AppError:
 
 def _strict(model: type[BaseModel], data: Any, root: str):
     try:
-        return model.model_validate_json(json.dumps(data), strict=True)
+        # new data: a feature may only use its type's params (like an unknown key)
+        return model.model_validate_json(
+            json.dumps(data), strict=True, context=CHECK_PARAMS_OF_TYPE
+        )
     except ValidationError as exc:
         raise _validation_failed(exc, root) from exc
 

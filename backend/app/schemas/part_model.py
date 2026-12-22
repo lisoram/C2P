@@ -27,6 +27,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    ValidationInfo,
     model_validator,
 )
 from pydantic_core import PydanticCustomError
@@ -232,6 +233,10 @@ class FeatureParams(_Strict):
 
 PARAM_NAMES: tuple[str, ...] = tuple(FeatureParams.model_fields)
 
+_PARAMS_OF_TYPE = "params_of_type"
+# validation context for new data (generation, PATCH): a feature may only use its type's params
+CHECK_PARAMS_OF_TYPE = {_PARAMS_OF_TYPE: True}
+
 
 class AxialPosition(_Strict):
     """Where a turned feature is along the part: distance from a named end (as drawn)
@@ -285,6 +290,12 @@ class FeatureTolerance(_Strict):
         None, description="plus_minus: signed deviation; limits: lower size (mm)"
     )
     text: ShortText | None = Field(None, description="As on the drawing")
+    nominal_mm: float | None = Field(
+        None,
+        gt=0,
+        description="The size this tolerance belongs to (its linked dimension), mm; null if "
+        "not linked",
+    )
     text_unit: Literal["mm", "inch"] | None = Field(
         None,
         description="Unit of the numbers in `text`; null when the tolerance has no limits "
@@ -334,6 +345,27 @@ class Feature(_Strict):
         description="A generated feature the user changed in review: its values are the "
         "user's, no longer only what the facts say",
     )
+
+    def params_not_allowed(self) -> list[str]:
+        """Params set that are not this type's required / optional params (tooling DB)."""
+        allowed = REQUIRED_PARAMS[self.type] + OPTIONAL_PARAMS[self.type]
+        return [p for p in PARAM_NAMES if getattr(self.params, p) is not None and p not in allowed]
+
+    @model_validator(mode="after")
+    def _params_of_type(self, info: ValidationInfo):
+        """New data (generation, PATCH: validated with CHECK_PARAMS_OF_TYPE) may only use the
+        type's params - refused like an unknown key. Stored rows are read without it, so an
+        older row stays readable; the confirm gate then reports PARAM_NOT_ALLOWED."""
+        extra = self.params_not_allowed() if (info.context or {}).get(_PARAMS_OF_TYPE) else []
+        if extra:
+            allowed = REQUIRED_PARAMS[self.type] + OPTIONAL_PARAMS[self.type]
+            raise PydanticCustomError(
+                "param_not_allowed",
+                "{id}: {params} not a param of {type} (its params: {allowed})",
+                {"id": self.id, "params": ", ".join(extra), "type": self.type,
+                 "allowed": ", ".join(allowed) or "none"},
+            )  # fmt: skip
+        return self
 
     @model_validator(mode="after")
     def _traceable(self):
@@ -440,6 +472,12 @@ class Stock(_Strict):
     catalog_id: uuid.UUID | None = Field(
         None, description="The stock_catalog row it was suggested from"
     )
+    shape_acknowledged: bool = Field(
+        False,
+        description="The user accepts a stock shape that does not match the part (block / "
+        "plate on a round part, round bar on a non-round part); the confirm gate then lets "
+        "it pass",
+    )
 
     @model_validator(mode="after")
     def _shape_and_source(self):
@@ -523,6 +561,9 @@ GateCode = Literal[
     "STOCK_MISSING",
     "STOCK_MATERIAL_MISMATCH",
     "STOCK_TOO_SMALL",
+    "PARAM_NOT_ALLOWED",
+    "TOLERANCE_TYPE_SUSPECT",
+    "STOCK_SHAPE_MISMATCH",
 ]
 
 

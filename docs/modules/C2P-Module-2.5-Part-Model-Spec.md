@@ -90,6 +90,7 @@ Rules:
 - `type`: one of the 21 tooling DB feature codes (e.g. `OD_CYLINDER`, `GROOVE_OD`, ...).
 - `params`: only the 23 tooling DB attribute names (`diameter`, `depth`, `thread_designation`, `it_grade`, `ra`, ...), each typed and range-checked. Unknown keys are refused.
 - Required params per feature type come from the tooling DB. A missing required param is reported by `missing_params()`, and the feature is still stored so the user can complete it. The confirm gate blocks it.
+- **Decided (final-check round): params per type.** A feature may only have its type's required + optional params (tooling DB). New data is checked like an unknown key: a PATCH that leaves a param the type does not have is refused (422 `SCHEMA_VALIDATION_FAILED`, the path and "flatness not a param of ID_BORE (its params: ...)"); changing a feature's type means removing the params the new type does not have (the review editor does it on save and shows them first). Gemini's params the type does not have are dropped, as its unknown keys are, and a generation note names them (the feature is kept; the value stays in its source facts). Rows stored before this rule stay readable (reads, responses, Module 4); the confirm gate blocks them with `PARAM_NOT_ALLOWED` until the param is removed.
 - Material is one object: `material.material_code` (resolved from the tooling DB, `null` until resolved or picked), `material.raw_text` (as on the drawing), `material.source_refs` and `material.candidates` (the tooling materials that match when more than one does; the user picks one).
 - `quantity`: how many of the feature (a pattern of identical holes is one feature, `4X` → 4). Default 1; set from the `count` of the verified Module 1 feature it cites; editable in review (1–10 000).
 - Tolerances and surface finishes are lists (`tolerances[]`, `surface_finishes[]`), one entry per cited tolerance / finish fact, never free strings (see Units).
@@ -225,9 +226,12 @@ Cannot confirm unless:
 - Round part: the turning axis is known (see the turning axis rule; `TURNING_AXIS_UNCLEAR` otherwise).
 - There is at least 1 feature.
 - No feature is missing a required param.
+- No feature has a param its type does not have (`PARAM_NOT_ALLOWED`; only rows stored before the rule can).
+- **Decided (final-check round): limits that look like deviations.** No tolerance typed `limits` (upper / lower size) whose values look like deviations: zero or negative, or under 10 % of the nominal size (`TOLERANCE_TYPE_SUSPECT`, naming the feature and the tolerance; the bush's Ø60 "0 / -0.030"). The nominal is the tolerance's linked dimension (`nominal_mm`, set at generation from `dimension_ref`), else the feature's smallest size param. Nothing is converted: the message says to fix the tolerance type in verification and generate again.
 - Non-rotational features: `location.face` is not `unknown`, unless the user acknowledged that feature. On a round part, an axial position also places a non-rotational feature.
 - Rotational features: axial position is present.
 - Stock is present, and stock `material_code` equals part `material_code`.
+- **Decided (final-check round): stock shape.** Round bar for a round part, block or plate for any other (`STOCK_SHAPE_MISMATCH`), unless the user acknowledged the shape (`stock.shape_acknowledged`; a new stock starts unacknowledged).
 - `stock_fits()` passes (same function as Step 3, not rewritten).
 
 ## Error / Edge Cases
