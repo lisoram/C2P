@@ -14,7 +14,7 @@ from sqlalchemy.pool import NullPool
 
 from app.core.errors import AppError
 from app.services.process_plan.repository import ProcessPlanRepository
-from app.services.process_plan.service import operations_for_drawing
+from app.services.process_plan.service import operations_for_drawing, plan_for_drawing
 from tests.process_plan_seed import seed_book
 
 PART = {
@@ -133,3 +133,28 @@ def test_no_part_model_is_404(tooling_db, drawing):
     with pytest.raises(AppError) as err:
         _call(tooling_db, lambda repo: operations_for_drawing(repo, drawing[0]))
     assert (err.value.status_code, err.value.code) == (404, "PART_MODEL_NOT_FOUND")
+
+
+def test_plan_for_a_drawing_has_setups_and_step_numbers(tooling_db, db, drawing):
+    """Phases A-C through the service, in the default shop (DEV-SHARED: empty in the test
+    database, so every step is outsource and every operation has a machine warning)."""
+    _insert(db, drawing, 1, confirmed=True)
+    plan = _call(tooling_db, lambda repo: plan_for_drawing(repo, drawing[0]))
+    assert plan.shop_code == "DEV-SHARED"
+    assert [(s.number, s.kind, s.label, s.feature_ids) for s in plan.setups] == [
+        (1, "milling", "top face", ["F1"])
+    ]
+    steps = plan.features[0].operations
+    assert [(o.step_no, o.setup_no, o.operation) for o in steps] == [
+        (10, 1, "SPOT_DRILL"), (20, 1, "DRILL"), (30, 1, "COUNTERSINK"), (40, 1, "TAP"),
+    ]  # fmt: skip
+    assert {o.status for o in steps} == {"outsource"}
+    assert plan.warnings[-1].startswith("Stock preparation is not in the part model")
+    assert sum(w.startswith("no owned machine in DEV-SHARED") for w in plan.warnings) == 4
+
+
+def test_plan_in_an_unknown_shop_is_404(tooling_db, db, drawing):
+    _insert(db, drawing, 1, confirmed=True)
+    with pytest.raises(AppError) as err:
+        _call(tooling_db, lambda repo: plan_for_drawing(repo, drawing[0], "NO-SUCH-SHOP"))
+    assert (err.value.status_code, err.value.code) == (404, "SHOP_NOT_FOUND")

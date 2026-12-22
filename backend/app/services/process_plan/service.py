@@ -1,6 +1,7 @@
 """
-Module 4: the operations for a drawing's confirmed part model (Phase A), and the same with
-every step sized, matched to a tool and given its status in a shop (Phase B).
+Module 4: the operations for a drawing's confirmed part model (Phase A); the same with every
+step sized, matched to a tool and given its status in a shop (Phase B), then placed in setups
+and numbered (Phase C).
 
 No endpoint yet (later phases add the API); errors are AppErrors so the endpoint can pass
 them on in the standard envelope.
@@ -9,10 +10,11 @@ them on in the standard envelope.
 import uuid
 
 from app.core.errors import AppError
-from app.schemas.part_model import PartFeatures
+from app.schemas.part_model import PartFeatures, Stock
 from app.schemas.process_plan import OperationsResult
 from app.services.process_plan.operations import part_operations
 from app.services.process_plan.repository import ProcessPlanRepository
+from app.services.process_plan.sequencing import sequence_plan
 from app.services.process_plan.tooling import match_tools
 
 
@@ -49,7 +51,7 @@ async def operations_for_drawing(
 async def plan_for_drawing(
     repo: ProcessPlanRepository, drawing_id: uuid.UUID, shop_code: str | None = None
 ) -> OperationsResult:
-    """Phase A + B in one shop (default: the shop marked is_default)."""
+    """Phases A, B and C in one shop (default: the shop marked is_default)."""
     row, part = await _confirmed_part(repo, drawing_id)
     if shop_code is None:
         shop_code = await repo.default_shop()
@@ -62,7 +64,7 @@ async def plan_for_drawing(
     result = part_operations(
         part, book, material, part_model_id=row.id, part_model_version=row.version
     )
-    return await match_tools(
+    matched = await match_tools(
         result,
         part,
         book,
@@ -70,3 +72,5 @@ async def plan_for_drawing(
         repo.shop_tools(shop_code),
         availability_as_of=await repo.availability_as_of(shop_code),
     )
+    stock = Stock.model_validate(row.stock_json) if row.stock_json else None
+    return sequence_plan(matched, part, stock)

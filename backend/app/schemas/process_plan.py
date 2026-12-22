@@ -7,7 +7,9 @@ own step order (rule_operations.seq).
 
 Phase B: each operation sized and matched to a catalogue tool, with its status in the shop
 (ready / waiting / outsource / needs_review). The Phase B fields stay empty in a Phase A-only
-result. Nothing is put into setups or a sequence yet (Phase C).
+result.
+
+Phase C: every step placed in a setup and numbered 10, 20, 30... across the whole plan.
 """
 
 import uuid
@@ -19,6 +21,7 @@ from app.core.timeutils import ISTDatetime
 
 MachineKind = Literal["milling", "turning", "both", "external"]
 StepStatus = Literal["ready", "waiting", "outsource", "needs_review"]
+SetupKind = Literal["turning", "milling", "external"]
 ToolStatus = Literal["ready", "waiting", "outsource"]
 
 
@@ -105,6 +108,23 @@ class PlannedOperation(BaseModel):
     tool: ToolChoice | None = None
     partner: PartnerChoice | None = None
     review_reason: str | None = Field(None, description="Why a person should check this step")
+    # Phase C
+    step_no: int | None = Field(None, description="10, 20, 30... in plan order")
+    setup_no: int | None = Field(
+        None, description="The setup it is done in; null: no setup (MANUAL_REVIEW)"
+    )
+
+
+class Setup(BaseModel):
+    """One clamping of the part (spec: turning it over or moving it to another machine starts
+    a new setup); `external` holds the steps outsourced by default."""
+
+    number: int
+    kind: SetupKind
+    label: str = Field(description="e.g. 'left end (as drawn)', 'top face', 'face not known'")
+    feature_ids: list[str] = Field(description="Features with steps in this setup, plan order")
+    needs_review: bool
+    review_reasons: list[str]
 
 
 class FeatureOperations(BaseModel):
@@ -128,6 +148,7 @@ class OperationsResult(BaseModel):
     warnings: list[str] = Field(
         default_factory=list, description="Plan warnings, e.g. no owned machine for an operation"
     )
+    setups: list[Setup] = Field(default_factory=list, description="Phase C: in plan order")
     part_model_version: int | None = None
     material_code: str | None = None
     iso_group: str | None = Field(None, description="ISO 513 group of the material; null: unknown")

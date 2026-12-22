@@ -11,10 +11,21 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   only fire when the material itself is ISO H. Two of the 24 Module 3 reference scenarios
   (EN24 at 50 HRC, EN31 at 60 HRC) therefore pick `THR-050` / `OD-020`; a test records it.
   Fixing it needs a hardness field in Module 2.5.
-- **Lathe chamfers would create a milling setup (Phase C).** Features that can be milled or
-  turned (`HOLE`, `THREADED_HOLE`, `CHAMFER_EDGE`, ...) only have milling operations in the
-  rules (`CH-010` → `CHAMFER_EDGE` with a chamfer mill, machine kind `milling`). A chamfer on
-  a turned part (the bush) would need a milling setup.
+- **Pending before Phase E: chamfers on turned parts (C1).** `CH-010` gives `CHAMFER_EDGE`
+  with a chamfer mill (machine kind `milling`), so a chamfer on a turned part (the bush) makes
+  a milling setup. Phase C keeps that (option C4) and adds the step note "normally done on the
+  lathe; to be fixed by the CHAMFER_EDGE data change". The agreed fix (C1), a Module 3 seed
+  data change that needs approval when it is made:
+  - `15_operation_types.csv`: `CHAMFER_EDGE` machine kind `milling` → `both`;
+  - `16_operation_tool_types.csv`: add `CHAMFER_EDGE` → `TURN_INSERT_POS`, `TURN_INSERT_NEG`;
+  - `23_machine_type_operations.csv`: add `CNC_LATHE_2AX`, `TURN_MILL` → `CHAMFER_EDGE`;
+  - an Alembic data migration for existing databases, and the Module 3 row-count tests;
+  - Module 4: a "both" chamfer with an axial position on a turned part goes to the turning
+    setup; tool types filtered by `tool_types.machine_kind` for the setup, the turning insert
+    recorded as a substitute for the chamfer mill. The reference output does not change (the
+    chamfer mill stays preferred).
+  Rejected: C2 (a TURN_CHAMFER operation and rule: needs a new condition key, which the
+  reference resolver's `holds()` cannot read), C3 (Module 4 overriding the database).
 - **Vendor groove inserts have no `insert_interface`** (e.g. `SV-C2I-D2L-0150-1501-CS`), so no
   holder can be matched; the step keeps the insert and needs review saying so.
 - **No catalogue drill above Ø40** (`UDRL-2XD-40`), so lathe pre-drills for large bores (bush
@@ -295,3 +306,77 @@ All 214 starter tools free; 2 VMCs and 2 lathes, so no machine warnings.
   ID roughing (bush F3, locknut F4 / F5) keeps `INS-CCMT09T304-F-P25` (every owned positive
   insert is F; positive is the preferred type) and gets the light-cuts note. No status or needs
   review changes.
+
+## Phase C — setups and step order (built, not committed)
+
+Every step is placed in a setup and numbered 10, 20, 30... across the plan. Pure functions in
+`backend/app/services/process_plan/sequencing.py`, run by `plan_for_drawing` after Phase B.
+Schema: `PlannedOperation` gains `step_no`, `setup_no`; `OperationsResult` gains `setups`
+(number, kind `turning` / `milling` / `external`, label, feature_ids, needs review, reasons).
+
+### Decisions (agreed 22 Dec 2026)
+Order (source in brackets):
+- **O1** within a feature, the rule's step order (`rule_operations.seq`) [database]. Always
+  wins: the order inside a setup is a topological sort with O4 / O5 as tie-breaks. (No seed
+  rule conflicts with the stage table; a test builds one that does.)
+- **O2** turning setups first, then milling, with the warning "The part needs turning and
+  milling: ... Please review." [spec 3].
+- **O3** steps outsourced by default (HONE, GRIND_*, GUN_DRILL) in one `external` setup,
+  last [proposal; the spec names turning and milling only]. A step whose tool is not owned
+  (status outsource) stays in its setup. `MANUAL_REVIEW` steps come last, in no setup.
+- **O4** stages in a setup [proposal]: 10 facing; 20 roughing (pocket, slot, contour, bore
+  rough, shoulder, OD rough); 30 spot / centre drill; 40 drilling (incl. lathe drill, helical
+  interpolation); 45 ID rough; 50 finishing; 60 hole finishing, grooves, threads (ream,
+  counterbore, countersink, tap, thread mill, groove, single-point thread); 70 chamfer; 80
+  part-off. An operation not in the table: 55.
+- **O5** in a stage: the same tool and holder together, then the part model's feature order,
+  then the rule order [proposal].
+
+Setups (D1, D2), from what the part model has:
+- **Turning:** a feature's span along the axis comes from its axial position, its extent
+  (`length` for OD, `depth` for bores and threads, `width` for grooves, as Module 2.5) and the
+  part length (Module 2.5's `turning_axis` / `round_axes`). It goes to the end its centre is
+  nearer. Through or full length (within 0.5 mm of both ends), exactly central, or no axial
+  position → the first turning setup, needs review. No part length → the end it is measured
+  from, needs review. The left end as drawn is first; with two turning setups a warning says
+  the data does not say which end is clamped first.
+- **Milling:** one setup per face (3-axis: one face per clamping), order top, bottom, front,
+  back, left, right, then "face not known" (setup and features need review; on a turned part
+  also "radial or end face, and angular position, not in the part model"). Two or more
+  milling setups → warning that setup order and datum faces are not in the data.
+- **"Both" steps** (spot drill, ream, tap, ...) go with their feature: turning for a
+  rotational feature, else as its other steps.
+
+Warnings and notes (agreed 22 Dec 2026; they never remove or reorder steps):
+- Two or more lathe pre-drills (`DRILL_LATHE`) on a turned part (all on the turning axis):
+  "N lathe pre-drills on the turning axis (step 20 (F9), ...): one drill followed by boring
+  may be enough."
+- A chamfer on a turned part planned as milling: step note "normally done on the lathe; to be
+  fixed by the CHAMFER_EDGE data change" (pending C1).
+- Stock preparation not in the part model, so not planned: squaring a block or plate; facing
+  to length / parting off a bar unless the part model has `TURNED_FACE` / `PART_OFF`.
+
+Not decidable from the data (so needs review or a warning): which end is clamped first;
+either-end and full-length turned features; turned features without an axial position;
+milling faces that are unknown; radial or end-face holes and angular spacing on round parts;
+datum faces and the milling setup order; workholding; stock preparation.
+
+### Tests
+- `tests/unit/test_process_plan_sequencing.py` (18): no step before one it depends on (all
+  24 reference scenarios in one part, and 60 seeded random parts mixing turned and milled
+  features, faces, ends and outsourced steps); the same input gives the same plan (twice, and
+  with shuffled rule-book rows); the rule order beats the stage order; turning ends (centre,
+  far half, full length, no position, no part length, one end); rough before finish and tool
+  grouping; the lathe-chamfer note; the pre-drill warning; milling faces and their order;
+  stages on one face; same-tool grouping; the external setup; MANUAL_REVIEW last; stock
+  warnings.
+- `tests/integration/test_process_plan_db.py` (+2): the plan through the service (setups,
+  step numbers, statuses, warnings) and an unknown shop → 404 `SHOP_NOT_FOUND`.
+
+### Run on the confirmed drawings, DEV-SHARED (22 Dec 2026)
+- Mounting block: 3 milling setups (top, bottom, front), steps 10–120.
+- Bush: setup 1 turning left end (F1, F2, F3), setup 2 turning right end (F4), setup 3
+  milling, face not known (chamfers F5, F6 with the lathe note); steps 10–110.
+- Locknut: setup 1 turning left end (F7, F9, F8), setup 2 turning right end (F6, F3, F4, F5),
+  setup 3 milling, face not known (F1, F2); steps 10–230; the pre-drill warning names 4
+  pre-drills.

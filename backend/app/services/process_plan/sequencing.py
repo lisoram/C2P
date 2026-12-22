@@ -1,0 +1,352 @@
+"""
+Module 4, Phase C: the plan's setups and step order, numbered 10, 20, 30... Pure functions.
+
+Order (agreed 22 Dec 2026; source in brackets):
+- O1 within a feature, the rule's step order (rule_operations.seq) is kept [database];
+- O2 turning setups first, then milling [spec 3], with a "please review" warning;
+- O3 steps outsourced by default (HONE, GRIND_*, GUN_DRILL) last, in one `external` setup
+  [proposal]; a step whose tool is not owned (status outsource) stays in its setup;
+- O4 within a setup by stage (STAGE below) [proposal];
+- O5 within a stage: the same tool (and holder) together, then the part model's feature
+  order, then the rule order [proposal].
+O1 always wins: the order inside a setup is a topological sort with O4 / O5 as tie-breaks.
+
+Setups, from what the part model has (D1, D2):
+- turning: a turned feature goes to the end its span's centre is nearer (span from the axial
+  position, its extent and the part length); a through or full-length feature, or one with no
+  axial position, goes to the first turning setup and needs review; the left end as drawn is
+  first, with a warning that the data does not say which end is clamped first;
+- milling: one setup per face (3-axis: one face per clamping), in the order top, bottom,
+  front, back, left, right, then "face not known" (needs review);
+- a "both" step (spot drill, ream, tap...) goes with its feature: turning for a rotational
+  feature, else as the feature's other steps (milling when all are "both").
+"""
+
+from collections.abc import Iterable
+
+from app.schemas.part_model import ROTATIONAL_TYPES, BoundingBox, Feature, PartFeatures, Stock
+from app.schemas.process_plan import (
+    FeatureOperations,
+    OperationsResult,
+    PlannedOperation,
+    Setup,
+)
+from app.services.part_model.stock import round_axes, turning_axis
+from app.services.process_plan.operations import MANUAL_REVIEW
+
+STEP_GAP = 10
+STAGE: dict[str, int] = {
+    **dict.fromkeys(("FACE_MILL", "TURN_FACE"), 10),
+    **dict.fromkeys(
+        ("POCKET_ROUGH", "SLOT_MILL", "CONTOUR_ROUGH", "BORE_ROUGH", "SHOULDER_MILL",
+         "TURN_OD_ROUGH"),
+        20,
+    ),
+    **dict.fromkeys(("SPOT_DRILL", "CENTRE_DRILL"), 30),
+    **dict.fromkeys(
+        ("DRILL", "DRILL_DEEP", "DRILL_INDEXABLE", "DRILL_LATHE", "HELICAL_INTERPOLATE"), 40
+    ),
+    "TURN_ID_ROUGH": 45,
+    **dict.fromkeys(
+        ("POCKET_FINISH", "SLOT_FINISH", "CONTOUR_FINISH", "SURFACE_3D_FINISH", "BORE_FINISH",
+         "TURN_OD_FINISH", "TURN_ID_FINISH"),
+        50,
+    ),
+    **dict.fromkeys(
+        ("REAM", "COUNTERBORE", "COUNTERSINK", "TAP", "TAP_FORM", "THREAD_MILL", "GROOVE_OD",
+         "GROOVE_ID", "THREAD_TURN_OD", "THREAD_TURN_ID"),
+        60,
+    ),
+    "CHAMFER_EDGE": 70,
+    "PART_OFF": 80,
+}  # fmt: skip
+UNKNOWN_STAGE = 55  # an operation not in the table: between finishing and hole finishing
+FACE_ORDER = ("top", "bottom", "front", "back", "left", "right", "unknown")
+# the param that gives a turned feature's extent along the axis (as Module 2.5's enrich._EXTENT)
+EXTENT = {
+    "OD_CYLINDER": "length",
+    "OD_PROFILE": "length",
+    "ID_BORE": "depth",
+    "AXIAL_HOLE": "depth",
+    "THREAD_OD": "depth",
+    "THREAD_ID": "depth",
+    "GROOVE_OD": "width",
+    "GROOVE_ID": "width",
+}
+FULL_LENGTH_MM = 0.5  # a span within 0.5 mm of both ends counts as full length
+LATHE_PREDRILLS = frozenset({"DRILL_LATHE"})
+
+EITHER_END = (
+    "turned from either end (through or full length), so placed in the first turning setup; "
+    "a full-length diameter cannot be turned in one clamping"
+)
+NO_POSITION = "no axial position, so the end it is turned from is not known; placed in the first turning setup"
+NO_LENGTH = "part length not known, so the end is the one it is dimensioned from"
+NO_FACE = "face not known, so the setup is not known"
+ROUND_PART_FACE = (
+    "on a round part: whether it is on the diameter (radial) or in an end face, and its "
+    "angular position, are not in the part model"
+)
+LATHE_CHAMFER_NOTE = "normally done on the lathe; to be fixed by the CHAMFER_EDGE data change"
+TURN_AND_MILL = (
+    "The part needs turning and milling: turning setups are planned first, then milling. "
+    "Please review."
+)
+WHICH_END = "Which end of the part is clamped first is not in the data: the left end as drawn is planned first."
+MILL_ORDER = (
+    "Milling setup order and datum faces are not in the data: check the order of the setups."
+)
+
+
+def _with_note(note: str | None, extra: str) -> str:
+    return f"{note}; {extra}" if note else extra
+
+
+def part_length(bbox: BoundingBox | None) -> float | None:
+    if bbox is None or turning_axis(bbox) is None:
+        return None
+    return round_axes(bbox)[1]
+
+
+def turned_end(feature: Feature, length: float | None) -> tuple[str | None, str | None]:
+    """(end, review reason): 'left' / 'right', or None for the first turning setup."""
+    axial = feature.location.axial_position
+    if axial is None:
+        return None, NO_POSITION
+    param = EXTENT.get(feature.type)
+    extent = (getattr(feature.params, param) if param else None) or 0.0
+    if feature.params.through:
+        return None, EITHER_END
+    if length is None:
+        return axial.from_end, NO_LENGTH
+    start = axial.distance_mm if axial.from_end == "left" else length - axial.distance_mm - extent
+    stop = start + extent
+    if start <= FULL_LENGTH_MM and stop >= length - FULL_LENGTH_MM:
+        return None, EITHER_END
+    centre = (start + stop) / 2
+    if centre == length / 2:
+        return None, EITHER_END
+    return ("left" if centre < length / 2 else "right"), None
+
+
+def step_kind(step: PlannedOperation, feature: Feature, steps: list[PlannedOperation]) -> str:
+    """turning / milling / external / manual for one step (D4: outsourced -> external)."""
+    if step.operation == MANUAL_REVIEW:
+        return "manual"
+    if step.outsourced_by_default or step.machine_kind == "external":
+        return "external"
+    if step.machine_kind in ("turning", "milling"):
+        return step.machine_kind
+    if feature.type in ROTATIONAL_TYPES:
+        return "turning"
+    others = {s.machine_kind for s in steps if s.machine_kind in ("turning", "milling")}
+    return "turning" if others == {"turning"} else "milling"
+
+
+def _tool_key(step: PlannedOperation) -> tuple[str, str]:
+    return (
+        step.tool.tool_code if step.tool else "",
+        step.partner.tool_code if step.partner else "",
+    )
+
+
+def order_setup(items: list[tuple[int, PlannedOperation]]) -> list[tuple[int, PlannedOperation]]:
+    """Topological order of one setup's steps: a feature's steps in rule order (O1), the
+    rest by stage, tool, feature order, rule order (O4, O5). items: (feature index, step)."""
+
+    def key(item):
+        fi, s = item
+        return (STAGE.get(s.operation, UNKNOWN_STAGE), _tool_key(s), fi, s.order_in_feature)
+
+    pending = sorted(items, key=key)
+    done: list[tuple[int, PlannedOperation]] = []
+    while pending:
+        # the best step whose earlier steps (same feature, this setup) are all placed
+        for i, (fi, s) in enumerate(pending):
+            if not any(
+                pf == fi and p.order_in_feature < s.order_in_feature
+                for pf, p in pending[:i] + pending[i + 1 :]
+            ):
+                done.append(pending.pop(i))
+                break
+    return done
+
+
+def _unique(values: Iterable[str]) -> list[str]:
+    return list(dict.fromkeys(values))
+
+
+def sequence_plan(
+    result: OperationsResult, part: PartFeatures, stock: Stock | None = None
+) -> OperationsResult:
+    """Phase C on a Phase B result: setups, step order and step numbers."""
+    features = {f.id: f for f in part.features}
+    length = part_length(part.bounding_box)
+    extra_reasons: dict[str, list[str]] = {fo.feature_id: [] for fo in result.features}
+    notes: dict[tuple[str, int], str] = {}
+
+    # 1. every step to a setup group
+    groups: dict[tuple, list[tuple[int, PlannedOperation]]] = {}
+    labels: dict[tuple, str] = {}
+    setup_reasons: dict[tuple, list[str]] = {}
+    kinds_of: dict[str, set[str]] = {}
+    for fi, fo in enumerate(result.features):
+        feature = features[fo.feature_id]
+        kinds = [step_kind(s, feature, fo.operations) for s in fo.operations]
+        kinds_of[fo.feature_id] = set(kinds)
+        end = reason = None
+        if "turning" in kinds:
+            end, reason = turned_end(feature, length)
+            if reason:
+                extra_reasons[fo.feature_id].append(reason)
+        for s, kind in zip(fo.operations, kinds, strict=True):
+            if kind == "turning":
+                key = ("turning", end)  # None: the first turning setup, decided below
+            elif kind == "milling":
+                key = ("milling", feature.location.face)
+            else:
+                key = (kind, None)
+            groups.setdefault(key, []).append((fi, s))
+
+    turned = any(k[0] == "turning" for k in groups)
+    for fo in result.features:
+        feature = features[fo.feature_id]
+        if "milling" in kinds_of[fo.feature_id] and feature.location.face == "unknown":
+            extra_reasons[fo.feature_id].append(NO_FACE)
+            if turned:
+                extra_reasons[fo.feature_id].append(ROUND_PART_FACE)
+        if turned and feature.type == "CHAMFER_EDGE":
+            for s in fo.operations:
+                if s.operation == "CHAMFER_EDGE" and s.machine_kind == "milling":
+                    notes[(fo.feature_id, s.order_in_feature)] = LATHE_CHAMFER_NOTE
+
+    # 2. turning: the either-end / unknown features join the first end that has features
+    ends = [e for e in ("left", "right") if ("turning", e) in groups]
+    floating = groups.pop(("turning", None), [])
+    if floating:
+        first = ends[0] if ends else "left"
+        groups.setdefault(("turning", first), []).extend(floating)
+        ends = [e for e in ("left", "right") if ("turning", e) in groups]
+    for e in ends:
+        labels[("turning", e)] = f"{e} end (as drawn)"
+    faces = [f for f in FACE_ORDER if ("milling", f) in groups]
+    for f in faces:
+        labels[("milling", f)] = "face not known" if f == "unknown" else f"{f} face"
+        if f == "unknown":
+            setup_reasons[("milling", f)] = [
+                "face not known: check where these features are and how the part is clamped"
+            ]
+    order = [("turning", e) for e in ends] + [("milling", f) for f in faces]
+    if ("external", None) in groups:
+        order.append(("external", None))
+        labels[("external", None)] = "outsourced"
+
+    # 3. number the setups and steps
+    numbered: dict[tuple[str, int], tuple[int, int | None]] = {}
+    setups: list[Setup] = []
+    step_no = 0
+    for n, key in enumerate(order, start=1):
+        items = order_setup(groups[key])
+        for fi, s in items:
+            step_no += STEP_GAP
+            numbered[(result.features[fi].feature_id, s.order_in_feature)] = (step_no, n)
+        fids = _unique(result.features[fi].feature_id for fi, _ in items)
+        reasons = list(setup_reasons.get(key, []))
+        setups.append(
+            Setup(
+                number=n,
+                kind=key[0],
+                label=labels[key],
+                feature_ids=fids,
+                needs_review=bool(reasons),
+                review_reasons=reasons,
+            )
+        )
+    for fi, s in groups.get(("manual", None), []):  # MANUAL_REVIEW: last, in no setup
+        step_no += STEP_GAP
+        numbered[(result.features[fi].feature_id, s.order_in_feature)] = (step_no, None)
+
+    # 4. write back; check that no step comes before an earlier step of its feature
+    out_features: list[FeatureOperations] = []
+    for fo in result.features:
+        steps = []
+        for s in fo.operations:
+            no, setup = numbered[(fo.feature_id, s.order_in_feature)]
+            update = {"step_no": no, "setup_no": setup}
+            if (fo.feature_id, s.order_in_feature) in notes:
+                update["note"] = _with_note(s.note, notes[(fo.feature_id, s.order_in_feature)])
+            steps.append(s.model_copy(update=update))
+        by_rule = sorted(steps, key=lambda s: s.order_in_feature)
+        if [s.step_no for s in by_rule] != sorted(s.step_no for s in by_rule):
+            extra_reasons[fo.feature_id].append("its steps are not in rule order across setups")
+        reasons = _unique([*fo.review_reasons, *extra_reasons[fo.feature_id]])
+        out_features.append(
+            fo.model_copy(
+                update={
+                    "operations": steps,
+                    "review_reasons": reasons,
+                    "needs_review": bool(reasons),
+                }
+            )
+        )
+
+    return result.model_copy(
+        update={
+            "features": out_features,
+            "setups": setups,
+            "warnings": [*result.warnings, *_plan_warnings(out_features, setups, part, stock)],
+        }
+    )
+
+
+def _plan_warnings(
+    features: list[FeatureOperations], setups: list[Setup], part: PartFeatures, stock: Stock | None
+) -> list[str]:
+    kinds = [s.kind for s in setups]
+    out: list[str] = []
+    if "turning" in kinds and "milling" in kinds:
+        out.append(TURN_AND_MILL)
+    if kinds.count("turning") > 1:
+        out.append(WHICH_END)
+    if kinds.count("milling") > 1:
+        out.append(MILL_ORDER)
+    predrills = sorted(
+        (s.step_no, f"step {s.step_no} ({fo.feature_id})")
+        for fo in features
+        for s in fo.operations
+        if s.operation in LATHE_PREDRILLS and s.setup_no is not None
+    )
+    if len(predrills) > 1:
+        out.append(
+            f"{len(predrills)} lathe pre-drills on the turning axis ("
+            + ", ".join(w for _, w in predrills)
+            + "): one drill followed by boring may be enough."
+        )
+    out.extend(_stock_warnings(part, stock))
+    return out
+
+
+def _stock_warnings(part: PartFeatures, stock: Stock | None) -> list[str]:
+    if stock is None:
+        return []
+    types = {f.type for f in part.features}
+    if stock.shape == "round_bar":
+        missing = [
+            what
+            for what, ftype in (("facing to length", "TURNED_FACE"), ("parting off", "PART_OFF"))
+            if ftype not in types
+        ]
+        if missing:
+            return [
+                (
+                    f"Stock preparation is not in the part model, so it is not planned: "
+                    f"{' and '.join(missing)}."
+                )
+            ]
+        return []
+    return [
+        (
+            "Stock preparation is not in the part model, so it is not planned: squaring the "
+            "stock to the part's size."
+        )
+    ]
