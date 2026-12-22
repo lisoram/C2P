@@ -60,6 +60,37 @@ class MetricThread:
     nominal_d_mm: float
     pitch_mm: float
     series: str
+    tap_drill_cut_mm: float | None = None
+    tap_drill_form_mm: float | None = None
+
+
+@dataclass(frozen=True)
+class OperationToolType:
+    """A tool type that can do an operation (operation_tool_types); 1 = preferred."""
+
+    operation: str
+    tool_type: str
+    preference: int
+
+
+@dataclass(frozen=True)
+class FastenerHole:
+    """ISO 273 clearance holes and ISO 4762 counterbores for one screw size (fastener_holes)."""
+
+    thread: str
+    clearance_medium_mm: float | None
+    cbore_dia_mm: float | None
+
+
+@dataclass(frozen=True)
+class ReamAllowance:
+    """Stock to leave for reaming above dia_over_mm up to dia_upto_mm (ream_allowances)."""
+
+    dia_over_mm: float
+    dia_upto_mm: float
+    material_scope: str
+    allowance_min_mm: float
+    allowance_max_mm: float
 
 
 @dataclass(frozen=True)
@@ -72,9 +103,10 @@ class MaterialGroup:
 
 
 class RuleBook:
-    """The rules, their steps, the operation types and the metric threads, indexed. Built
-    from rows in any order; the order of rules and steps comes from priority and seq only,
-    so the same rows always give the same plan."""
+    """The rules, their steps, the operation types and the sizing tables (metric threads,
+    fastener holes, ream allowances), indexed. Built from rows in any order; the order of
+    rules and steps comes from priority and seq only, so the same rows always give the same
+    plan."""
 
     def __init__(
         self,
@@ -82,9 +114,23 @@ class RuleBook:
         steps: Iterable[RuleStep],
         operation_types: Iterable[OperationType],
         threads: Iterable[MetricThread],
+        fastener_holes: Iterable[FastenerHole] = (),
+        ream_allowances: Iterable[ReamAllowance] = (),
+        operation_tool_types: Iterable[OperationToolType] = (),
     ) -> None:
         self.operation_types = {o.operation: o for o in operation_types}
         self.threads = tuple(sorted(threads, key=lambda t: t.designation))
+        self.fastener_holes = {h.thread: h for h in fastener_holes}
+        self.ream_allowances = tuple(
+            sorted(ream_allowances, key=lambda r: (r.material_scope, r.dia_over_mm))
+        )
+        by_op: dict[str, list[OperationToolType]] = {}
+        for o in operation_tool_types:
+            by_op.setdefault(o.operation, []).append(o)
+        self._tool_types = {
+            op: tuple(o.tool_type for o in sorted(os_, key=lambda o: (o.preference, o.tool_type)))
+            for op, os_ in by_op.items()
+        }
         by_type: dict[str, list[Rule]] = {}
         rule_ids = set()
         for r in rules:
@@ -108,11 +154,18 @@ class RuleBook:
     def steps_for(self, rule_id: str) -> tuple[RuleStep, ...]:
         return self._steps.get(rule_id, ())
 
+    def tool_types_for(self, operation: str) -> tuple[str, ...]:
+        """The tool types the database allows for an operation, preferred first."""
+        return self._tool_types.get(operation, ())
+
     def key(self) -> tuple:
         """Everything the book holds, in a fixed order (for comparing two books)."""
         return (
             tuple(sorted(self.operation_types.items())),
             self.threads,
+            tuple(sorted(self.fastener_holes.items())),
+            self.ream_allowances,
+            tuple(sorted(self._tool_types.items())),
             tuple(sorted(self._rules.items())),
             tuple(sorted(self._steps.items())),
         )

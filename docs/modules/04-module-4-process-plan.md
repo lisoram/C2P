@@ -15,12 +15,17 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   turned (`HOLE`, `THREADED_HOLE`, `CHAMFER_EDGE`, ...) only have milling operations in the
   rules (`CH-010` → `CHAMFER_EDGE` with a chamfer mill, machine kind `milling`). A chamfer on
   a turned part (the bush) would need a milling setup.
-- **Status words differ from Module 3 (before Phase B).** The spec has `ready / waiting /
-  outsource`; Module 3's reference resolver has `available / purchase_required / catalog_gap /
-  outsource_operation / manual_review`, and its `purchase_required` covers both "not owned"
-  and "owned but busy".
-- **Whether to warn when no owned machine can do an operation (before Phase B)**, spec §7. The
-  Module 3 reference resolver turns such a step into `outsource_operation`.
+- **Ties between equal tools (Phase B).** Tools with the same status, type preference,
+  origin, suitability and size go to the lower tool code; the reference resolver leaves them
+  to the database's row order. On turning this picks a finishing chipbreaker for roughing
+  (`INS-CNMG120404-F-P25` before `-120412-R-`) and left-hand holders (`TH-PCLNL...` before
+  `TH-PCLNR...`). The catalogue has `chipbreaker_class` (F/M/R) and `hand` (R/L/N), but no
+  rule says which to prefer for which operation. To be decided.
+- **Vendor groove inserts have no `insert_interface`** (e.g. `SV-C2I-D2L-0150-1501-CS`), so no
+  holder can be matched; the step keeps the insert and needs review saying so.
+- **No catalogue drill above Ø40** (`UDRL-2XD-40`), so lathe pre-drills for large bores (bush
+  Ø49, locknut Ø71.5–74.2) need review with the suggestion "drill the largest size, then rough
+  bore, or start from tube stock".
 
 ## Later items
 - **Say which part-model version the plan uses (screen, Phase E).** When a drawing has a
@@ -146,3 +151,133 @@ derivation: locknut F4 bore Ø2.893-2.894" → IT6, `ID-040` → `ID-030` (finis
 optional); F6 Ø3.499-3.500" → IT6, `OD-030` → `OD-020` (finish turn no longer optional); F5 →
 IT13, bush F3 / F4 → IT9, mounting block pocket width → IT10, rules unchanged. Needs review
 counts unchanged (2 / 5 / 3).
+
+## Phase B — tool matching (built, not committed)
+
+Every step of the Phase A result is sized, matched to a catalogue tool in a shop and given a
+status. Module 3 is not changed: its candidate search is ported filter by filter and its
+counts are translated here. No machine is chosen.
+
+### Files
+- `backend/app/services/process_plan/sizing.py`: the tool size of a step (`size_rule`). Pure.
+- `backend/app/services/process_plan/tooling.py`: tool search per tool type, ranking, holder /
+  insert partner, status, substitutes, machine warnings; `match_tools(result, part, book,
+  material, source)`.
+- `backend/app/services/process_plan/repository.py`: also the sizing tables
+  (`metric_threads` tap drills, `fastener_holes`, `ream_allowances`, `operation_tool_types`),
+  the default shop, the shop's availability time, and `ShopTools` (tool search, partners,
+  largest drill, owned machines).
+- `backend/app/services/process_plan/service.py`: `plan_for_drawing(repo, drawing_id,
+  shop_code=None)` (default: the shop marked `is_default`, `DEV-SHARED`).
+- `backend/app/schemas/process_plan.py`: `PlannedOperation` gains `size_mm`, `size_basis`,
+  `status`, `tool` (code, name, type, origin, suitability, `substitute_for`), `partner` (code,
+  name, type, status), `review_reason`; `OperationsResult` gains `shop_code`,
+  `availability_as_of`, `warnings`.
+
+### Decisions (agreed 22 Dec 2026)
+- **Status (1A).** `ready` (the tool and its partner owned and at least one free), `waiting`
+  (owned, none free), `outsource` (not owned, or the operation is outsourced by default),
+  `needs_review` (no usable tool, no size, or `MANUAL_REVIEW`; with the reason). A partner
+  makes the step the worse of the two. A step's reason is added to the feature's reasons as
+  "step N OP: ...". Phase A's flags are kept.
+- **Which tool (2A).**
+  - Exact sizes (drill `D`, tap drill, reamer, tap, thread pitch, parting width): ready, then
+    waiting, then outsource; then type preference, generic before vendor, suitability
+    (first_choice, unrated, good_choice; never not_recommended).
+  - Pre-drills (`REAM_PREDRILL`, `BORE_PREDRILL`): the largest drill at or below the computed
+    size, within 1 mm, before status. None within 1 mm → needs review. `BORE_PREDRILL` only: an
+    owned drill in that 1 mm wins over an unowned one.
+  - Limits only (spot drill, countersink, end mill <=, groove width <=): status first, then the
+    size closest to the limit.
+- **Spot drill and corner radius (3A)** follow the tooling schema comment: spot drill >= D +
+  2 x 0.2, else the largest <= 12; end mill <= 2 x corner radius x 0.8, else <= the feature
+  size.
+- **Screw rows (4B).** A thread with no `fastener_holes` row of its own uses the row of the
+  same nominal size (M8x1 → M8), named in the size basis. No row for that size → needs review.
+  A counterbore tool is searched by that screw size too.
+- **Substitutes.** If the preferred tool type's best tool is not owned, the operation's other
+  tool types (`operation_tool_types`) are tried; an owned one is used and recorded in
+  `tool.substitute_for`. None owned: the preferred tool stays (outsource). No tool of the
+  preferred type at all: the best other type's tool, recorded as a substitute.
+- **Too large for any drill.** Needs review, naming the largest catalogue drill and suggesting
+  "drill the largest size, then rough bore, or start from tube stock".
+- **Machine warning.** A plan warning when the shop owns no machine (`qty_owned > 0`) whose
+  type can do the operation (`machine_type_operations`), and when the only such machines are
+  user-entered (specs not verified). Outsourced-by-default and `MANUAL_REVIEW` steps are not
+  checked. The step keeps its status (the reference turns it into `outsource_operation`).
+
+Not discussed with the team, chosen to stay safe (say if you disagree):
+- A partner is checked for the material like the tool (never not_recommended, rated first).
+  The reference picks partners by stock only.
+- A missing size input (a groove with no width, a thread not in the table) → needs review; the
+  reference searches without the size filter.
+- A size limit the data cannot check (no smallest concave radius; insert nose radius against
+  a concave radius) keeps the tool but adds a review reason.
+- Material group unknown → no suitability filter, and every step says so.
+- An insert with no `insert_interface` is kept (as the reference) with a review reason.
+
+### How each tool is sized
+| size rule | size |
+|---|---|
+| `D` | the feature diameter (else width); a thread's nominal diameter |
+| `D_MINUS_P` / `D_MINUS_HALF_P` | `metric_threads.tap_drill_cut_mm` / `tap_drill_form_mm` (M6 → 5.0 / 5.5, M8 → 6.8 / 7.4, M10 → 8.5 / 9.25, M12 → 10.2 / 11.1, M8x1 → 7.0 / 7.5) |
+| `REAM_PREDRILL` | D − mean `ream_allowances` (general), rounded down to 0.1 (Ø10 → 9.8, Ø16 → 15.7) |
+| `BORE_PREDRILL` | D − 2 × `size_param` stock, rounded to 0.1 (Ø20 IT5 → 19.4; bush Ø51 → 49) |
+| `CLEARANCE_MEDIUM` / `CBORE_DIA` | `fastener_holes` (M6 → 6.6 / 11); a drawn counterbore diameter wins |
+| `CSK_DIA` | the drawn countersink diameter |
+| `SPOT_FOR_D` | >= D + 0.4, else the largest <= 12 |
+| `CORNER_RADIUS_LIMIT` | <= 2 × r × 0.8, else <= D |
+| `CONCAVE_RADIUS_LIMIT` | <= 2 × smallest concave radius; none given → not checked (review) |
+| `NOSE_RADIUS_LIMIT` | any finishing insert; with a concave radius → not checked (review) |
+| `WIDTH_FRACTION` / `WIDTH_LE` | `size_param` × width / insert width <= width |
+| `PITCH` | the thread's pitch |
+| `PARTOFF_WIDTH` | 2 / 3 / 4 / 5 mm for bar up to 25 / 50 / 80 / above |
+| `ANY` | no size |
+
+What the database cannot answer: inch threads (not in `metric_threads`; no inch taps or
+fastener rows either); screw rows for M14, M18, M22, M27, M30, M36 and fine threads without a
+coarse row of the same size; ream allowances above Ø60; drills above Ø40; holders for vendor
+groove inserts.
+
+### Differences from the reference resolver
+The 24 scenarios on `DEMO-BLR-01`, compared with the saved output
+(`docs/modules/module3/example_resolver_output.txt`; a live run is not stable, because the
+reference leaves ties to the database's row order). 23 step differences, all pinned in
+`tests/integration/test_process_plan_tools_db.py`:
+- 6 × spot drill one size up (3A): e.g. Ø10 H7 → `SPOT-HM-90-12.00` (reference `-10.00`).
+- 1 × pre-drill (2A): Ø10 H7 → `DRL-HSSE-JOB-09.80` (reference `DRL-HM-5XD-09.00`, 0.8 mm under).
+- 1 × partner by material: Ø32 in SG 500/7 (ISO K) → insert `INS-SPMG07T308-K20` (reference
+  `-P25`).
+- 1 × missing input: M20x1.5 thread relief groove has no width → needs review (reference
+  `INS-MGMN200-P30`).
+- 12 × ties broken by tool code: reamers (HM before HSSE, both first_choice), keyway end mill,
+  turning inserts and holders (see the open item), circlip groove insert (D2L before D2R).
+- 2 × hardness (the Phase A known gap): different rule.
+
+### Tests
+- `tests/unit/test_process_plan_tooling.py` (61, no database): the tap drill of every thread in
+  the table, inch threads, screw rows (own, same nominal size, none), ream and bore pre-drills,
+  spot drill, corner radius, caveats, parting width; status translation, needs review when no
+  tool, pre-drill rules, too large for any drill, partner worse-of-two and holder needed,
+  insert with no interface, partner by material, substitutes, spot drill ranking, HONE,
+  unknown material, machine warnings.
+- `tests/integration/test_process_plan_tools_db.py` (8): in a test shop, owning a tool → ready,
+  marking it busy → waiting, removing it → outsource; an owned square end mill replaces the
+  preferred roughing end mill; HONE stays outsource; no owned machine → warnings; only a
+  user-entered machine → warnings (owned counts, not free); a catalogue machine → none; the 24
+  reference scenarios differ only as listed.
+- Full suite: 1279 passed, 2 skipped.
+
+### Run on the confirmed drawings, DEV-SHARED (22 Dec 2026)
+All 214 starter tools free; 2 VMCs and 2 lathes, so no machine warnings.
+- Mounting block (v1, 6061): every step ready. Spot drills `SPOT-HM-90-10.00` / `-12.00`,
+  drills `DRL-HM-5XD-06.60`, `DRL-HM-3XD-05.00` (M6 tap drill 5.0), `DRL-HSSE-JOB-09.80`
+  (ream pre-drill), `CSK-HSS-90-10.40`, `TAP-SF-M6`, `REAM-HSSE-H7-10.00`, `EM-HM-3F-AL-12.00`;
+  pocket roughing `EM-HM-2F-08.00` substitutes for the unowned roughing end mill. Needs review
+  3 of 5 (Phase A reasons only).
+- Bush (v3): turning steps ready; F3 pre-drill Ø49 needs review (no drill above Ø40, tube stock
+  suggested). Needs review 2 of 6.
+- Locknut (v2, inch): both inch-threaded hole features and the inch internal thread need
+  review on every step (thread not in `metric_threads`); F4 / F5 / F9 lathe pre-drills
+  Ø71.5 / 71.7 / 74.2 need review (too large); F8 groove insert outsource (not owned, no
+  holder matchable); turning steps ready. Needs review 8 of 9.

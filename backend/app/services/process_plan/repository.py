@@ -1,5 +1,5 @@
 """
-Module 4: database reads for the process plan. Read-only in Phase A.
+Module 4: database reads for the process plan. Read-only (Phases A and B).
 
 The tooling tables are read with plain SQL (as Module 2.5 reads `materials`): they are
 defined by app/db/sql/001_tooling_reference.sql, not by SQLAlchemy models, and Module 3's
@@ -9,6 +9,7 @@ model; only confirmed rows are used (a confirmed row never changes).
 
 import json
 import uuid
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import func, select, text
@@ -17,13 +18,17 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.db import AsyncSessionLocal
 from app.models.part_model import PartModel
 from app.services.process_plan.rulebook import (
+    FastenerHole,
     MaterialGroup,
     MetricThread,
+    OperationToolType,
     OperationType,
+    ReamAllowance,
     Rule,
     RuleBook,
     RuleStep,
 )
+from app.services.process_plan.tooling import PartnerQuery, ToolQuery, ToolRow
 
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -66,7 +71,22 @@ class ProcessPlanRepository:
                 )
             )
             threads = await session.execute(
-                text("SELECT designation, nominal_d_mm, pitch_mm, series FROM metric_threads")
+                text(
+                    "SELECT designation, nominal_d_mm, pitch_mm, series, tap_drill_cut_mm, "
+                    "tap_drill_form_mm FROM metric_threads"
+                )
+            )
+            holes = await session.execute(
+                text("SELECT thread, clearance_medium_mm, cbore_dia_mm FROM fastener_holes")
+            )
+            op_tools = await session.execute(
+                text("SELECT operation, tool_type, preference FROM operation_tool_types")
+            )
+            reams = await session.execute(
+                text(
+                    "SELECT dia_over_mm, dia_upto_mm, material_scope, allowance_min_mm, "
+                    "allowance_max_mm FROM ream_allowances"
+                )
             )
             return RuleBook(
                 rules=[
@@ -91,8 +111,32 @@ class ProcessPlanRepository:
                     for o in ops
                 ],
                 threads=[
-                    MetricThread(t.designation, float(t.nominal_d_mm), float(t.pitch_mm), t.series)
+                    MetricThread(
+                        t.designation,
+                        float(t.nominal_d_mm),
+                        float(t.pitch_mm),
+                        t.series,
+                        _float(t.tap_drill_cut_mm),
+                        _float(t.tap_drill_form_mm),
+                    )
                     for t in threads
+                ],
+                fastener_holes=[
+                    FastenerHole(h.thread, _float(h.clearance_medium_mm), _float(h.cbore_dia_mm))
+                    for h in holes
+                ],
+                ream_allowances=[
+                    ReamAllowance(
+                        float(r.dia_over_mm),
+                        float(r.dia_upto_mm),
+                        r.material_scope,
+                        float(r.allowance_min_mm),
+                        float(r.allowance_max_mm),
+                    )
+                    for r in reams
+                ],
+                operation_tool_types=[
+                    OperationToolType(o.operation, o.tool_type, o.preference) for o in op_tools
                 ],
             )
 
@@ -133,3 +177,176 @@ class ProcessPlanRepository:
                 .where(PartModel.drawing_id == drawing_id)
             )
         return bool(count)
+
+    async def default_shop(self) -> str | None:
+        async with self.sessions() as session:
+            return await session.scalar(text("SELECT shop_code FROM shops WHERE is_default"))
+
+    async def shop_exists(self, shop_code: str) -> bool:
+        async with self.sessions() as session:
+            found = await session.scalar(
+                text("SELECT 1 FROM shops WHERE shop_code = :s"), {"s": shop_code}
+            )
+        return found is not None
+
+    async def availability_as_of(self, shop_code: str) -> datetime | None:
+        """The shop's latest availability change (tools or machines): the plan is as of then."""
+        async with self.sessions() as session:
+            return await session.scalar(
+                text(
+                    "SELECT max(t) FROM ("
+                    " SELECT availability_updated_at AS t FROM shop_tool_inventory"
+                    " WHERE shop_code = :s"
+                    " UNION ALL"
+                    " SELECT availability_updated_at FROM shop_machines WHERE shop_code = :s"
+                    ") x"
+                ),
+                {"s": shop_code},
+            )
+
+    def shop_tools(self, shop_code: str) -> "ShopTools":
+        return ShopTools(self.sessions, shop_code)
+
+
+_TOOL_COLUMNS = (
+    "t.tool_code, t.name, t.tool_type, t.origin, t.dc_mm, t.cw_mm, t.insert_interface, "
+    "t.min_bore_mm, tt.is_insert, tt.is_holder, "
+    "coalesce(i.qty_owned, 0) AS owned, coalesce(i.qty_available, 0) AS free"
+)
+
+
+def _row(r, rating: str = "unrated") -> ToolRow:
+    return ToolRow(
+        tool_code=r.tool_code,
+        name=r.name,
+        tool_type=r.tool_type,
+        origin=r.origin,
+        dc_mm=_float(r.dc_mm),
+        cw_mm=_float(r.cw_mm),
+        rating=rating,
+        insert_interface=r.insert_interface,
+        is_insert=r.is_insert,
+        is_holder=r.is_holder,
+        min_bore_mm=_float(r.min_bore_mm),
+        owned=int(r.owned),
+        free=int(r.free),
+    )
+
+
+class ShopTools:
+    """Phase B's tool search in one shop (the reference resolver's filters, tooling.py)."""
+
+    EPS = 0.0005  # sizes are NUMERIC(7,3); equal within half a micron
+
+    def __init__(self, sessions: Sessions, shop_code: str) -> None:
+        self.sessions = sessions
+        self.shop_code = shop_code
+
+    async def find_tools(self, query: ToolQuery, iso_group: str | None) -> list[ToolRow]:
+        where = ["t.tool_type = :tool_type", "t.is_active"]
+        args: dict = {"shop": self.shop_code, "iso": iso_group, "tool_type": query.tool_type}
+        q, e = query, self.EPS
+        if q.thread_designation is not None:
+            where.append("t.thread_designation = :thread")
+            args["thread"] = q.thread_designation
+        if q.pitch is not None:
+            where.append("t.tp_mm BETWEEN :pitch_lo AND :pitch_hi")
+            args |= {"pitch_lo": q.pitch - e, "pitch_hi": q.pitch + e}
+        if q.min_thread_d_upto is not None:
+            where.append("t.min_thread_d_mm <= :mtd")
+            args["mtd"] = q.min_thread_d_upto
+        if q.boring_size is not None:
+            where.append("t.dc_mm <= :bs_hi AND t.dc_max_mm >= :bs_lo")
+            args |= {"bs_hi": q.boring_size + e, "bs_lo": q.boring_size - e}
+        if q.hole_tol_in is not None:
+            where.append("t.hole_tol_capability = ANY(:tols)")
+            args["tols"] = list(q.hole_tol_in)
+        if q.dc_eq is not None:
+            where.append("t.dc_mm BETWEEN :dc_eq_lo AND :dc_eq_hi")
+            args |= {"dc_eq_lo": q.dc_eq - e, "dc_eq_hi": q.dc_eq + e}
+        if q.dc_min is not None:
+            where.append("t.dc_mm >= :dc_min")
+            args["dc_min"] = q.dc_min - e
+        if q.dc_max is not None:
+            where.append("t.dc_mm <= :dc_max")
+            args["dc_max"] = q.dc_max + e
+        if q.cw_max is not None:
+            where.append("t.cw_mm <= :cw_max")
+            args["cw_max"] = q.cw_max + e
+        if q.cw_eq is not None:
+            where.append("t.cw_mm BETWEEN :cw_eq_lo AND :cw_eq_hi")
+            args |= {"cw_eq_lo": q.cw_eq - e, "cw_eq_hi": q.cw_eq + e}
+        if q.reach_min is not None:
+            where.append("(t.lu_mm IS NULL OR t.lu_mm >= :reach)")
+            args["reach"] = q.reach_min - e
+        sql = (
+            f"SELECT {_TOOL_COLUMNS}, coalesce(s.rating, 'unrated') AS rating "
+            "FROM tools t JOIN tool_types tt ON tt.tool_type = t.tool_type "
+            "LEFT JOIN shop_tool_inventory i ON i.tool_code = t.tool_code AND i.shop_code = :shop "
+            "LEFT JOIN tool_material_suitability s ON s.tool_code = t.tool_code "
+            "AND s.iso_group = :iso "
+            "WHERE "
+            + " AND ".join(where)
+            + " AND coalesce(s.rating, 'unrated') <> 'not_recommended'"
+        )
+        async with self.sessions() as session:
+            rows = (await session.execute(text(sql), args)).all()
+        return [_row(r, r.rating) for r in rows]
+
+    async def partner_rows(self, query: PartnerQuery) -> list[ToolRow]:
+        want = "tt.is_holder" if query.want_holder else "tt.is_insert"
+        where = [want, "t.insert_interface = ANY(:ifaces)"]
+        args: dict = {"shop": self.shop_code, "ifaces": list(query.interfaces)}
+        if query.holder_types is not None:
+            where.append("t.tool_type = ANY(:htypes)")
+            args["htypes"] = list(query.holder_types)
+        if query.bore_upto is not None:
+            where.append("(t.min_bore_mm IS NULL OR t.min_bore_mm <= :bore)")
+            args["bore"] = query.bore_upto
+        if query.thread_d_upto is not None:
+            where.append("(t.min_thread_d_mm IS NULL OR t.min_thread_d_mm <= :tdu)")
+            args["tdu"] = query.thread_d_upto
+        args["iso"] = query.iso_group
+        sql = (
+            f"SELECT {_TOOL_COLUMNS}, coalesce(s.rating, 'unrated') AS rating "
+            "FROM tools t JOIN tool_types tt ON tt.tool_type = t.tool_type "
+            "LEFT JOIN shop_tool_inventory i ON i.tool_code = t.tool_code AND i.shop_code = :shop "
+            "LEFT JOIN tool_material_suitability s ON s.tool_code = t.tool_code "
+            "AND s.iso_group = :iso "
+            "WHERE "
+            + " AND ".join(where)
+            + " AND coalesce(s.rating, 'unrated') <> 'not_recommended'"
+        )
+        async with self.sessions() as session:
+            rows = (await session.execute(text(sql), args)).all()
+        return [_row(r, r.rating) for r in rows]
+
+    async def largest_drill(self, tool_types: tuple[str, ...]) -> tuple[float, str] | None:
+        async with self.sessions() as session:
+            row = (
+                await session.execute(
+                    text(
+                        "SELECT dc_mm, tool_code FROM tools WHERE tool_type = ANY(:types) "
+                        "AND is_active AND dc_mm IS NOT NULL ORDER BY dc_mm DESC, tool_code LIMIT 1"
+                    ),
+                    {"types": list(tool_types)},
+                )
+            ).first()
+        return (float(row.dc_mm), row.tool_code) if row else None
+
+    async def owned_machines(self, operation: str) -> list[tuple[str, str]]:
+        """(machine_code, origin) of the shop's owned machines whose type can do the operation."""
+        async with self.sessions() as session:
+            rows = (
+                await session.execute(
+                    text(
+                        "SELECT sm.machine_code, m.origin FROM shop_machines sm "
+                        "JOIN machines m ON m.machine_code = sm.machine_code "
+                        "JOIN machine_type_operations mto ON mto.machine_type = m.machine_type "
+                        "WHERE sm.shop_code = :s AND sm.qty_owned > 0 AND mto.operation = :op "
+                        "ORDER BY 1"
+                    ),
+                    {"s": self.shop_code, "op": operation},
+                )
+            ).all()
+        return [(r.machine_code, r.origin) for r in rows]

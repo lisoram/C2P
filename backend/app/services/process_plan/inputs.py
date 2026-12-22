@@ -212,6 +212,7 @@ class FeatureInputs:
     facts: Facts
     shown: RuleInputs
     reasons: list[str]
+    thread: MetricThread | None = None  # the matched metric_threads row
 
 
 def feature_inputs(
@@ -263,4 +264,4 @@ def feature_inputs(
         flatness=p.flatness,
         thread=thread_shown,
     )
-    return FeatureInputs(facts=facts, shown=shown, reasons=reasons)
+    return FeatureInputs(facts=facts, shown=shown, reasons=reasons, thread=thread)

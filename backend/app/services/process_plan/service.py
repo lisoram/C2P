@@ -1,5 +1,6 @@
 """
-Module 4, Phase A: the operations for a drawing's confirmed part model.
+Module 4: the operations for a drawing's confirmed part model (Phase A), and the same with
+every step sized, matched to a tool and given its status in a shop (Phase B).
 
 No endpoint yet (later phases add the API); errors are AppErrors so the endpoint can pass
 them on in the standard envelope.
@@ -12,11 +13,10 @@ from app.schemas.part_model import PartFeatures
 from app.schemas.process_plan import OperationsResult
 from app.services.process_plan.operations import part_operations
 from app.services.process_plan.repository import ProcessPlanRepository
+from app.services.process_plan.tooling import match_tools
 
 
-async def operations_for_drawing(
-    repo: ProcessPlanRepository, drawing_id: uuid.UUID
-) -> OperationsResult:
+async def _confirmed_part(repo: ProcessPlanRepository, drawing_id: uuid.UUID):
     row = await repo.latest_confirmed_part_model(drawing_id)
     if row is None:
         if await repo.has_part_model(drawing_id):
@@ -32,9 +32,41 @@ async def operations_for_drawing(
             "The drawing has no part model yet.",
             {"drawing_id": str(drawing_id)},
         )
-    part = PartFeatures.model_validate(row.features_json)
+    return row, PartFeatures.model_validate(row.features_json)
+
+
+async def operations_for_drawing(
+    repo: ProcessPlanRepository, drawing_id: uuid.UUID
+) -> OperationsResult:
+    row, part = await _confirmed_part(repo, drawing_id)
     book = await repo.rulebook()
     material = await repo.material(part.material.material_code)
     return part_operations(
         part, book, material, part_model_id=row.id, part_model_version=row.version
+    )
+
+
+async def plan_for_drawing(
+    repo: ProcessPlanRepository, drawing_id: uuid.UUID, shop_code: str | None = None
+) -> OperationsResult:
+    """Phase A + B in one shop (default: the shop marked is_default)."""
+    row, part = await _confirmed_part(repo, drawing_id)
+    if shop_code is None:
+        shop_code = await repo.default_shop()
+        if shop_code is None:
+            raise AppError(409, "NO_DEFAULT_SHOP", "No shop is marked as the default.", {})
+    elif not await repo.shop_exists(shop_code):
+        raise AppError(404, "SHOP_NOT_FOUND", "No such shop.", {"shop_code": shop_code})
+    book = await repo.rulebook()
+    material = await repo.material(part.material.material_code)
+    result = part_operations(
+        part, book, material, part_model_id=row.id, part_model_version=row.version
+    )
+    return await match_tools(
+        result,
+        part,
+        book,
+        material,
+        repo.shop_tools(shop_code),
+        availability_as_of=await repo.availability_as_of(shop_code),
     )

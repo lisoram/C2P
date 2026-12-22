@@ -1,9 +1,13 @@
 """
-Module 4: process plan. Phase A: the operations each feature of a confirmed part model
-needs, taken from the tooling database rules (feature_operation_rules + rule_operations).
+Module 4: process plan.
 
-Nothing here is sized or matched to a tool yet (Phase B), and nothing is put into setups
-or a sequence (Phase C). `order_in_feature` is the rule's own step order (rule_operations.seq).
+Phase A: the operations each feature of a confirmed part model needs, taken from the tooling
+database rules (feature_operation_rules + rule_operations). `order_in_feature` is the rule's
+own step order (rule_operations.seq).
+
+Phase B: each operation sized and matched to a catalogue tool, with its status in the shop
+(ready / waiting / outsource / needs_review). The Phase B fields stay empty in a Phase A-only
+result. Nothing is put into setups or a sequence yet (Phase C).
 """
 
 import uuid
@@ -11,7 +15,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.core.timeutils import ISTDatetime
+
 MachineKind = Literal["milling", "turning", "both", "external"]
+StepStatus = Literal["ready", "waiting", "outsource", "needs_review"]
+ToolStatus = Literal["ready", "waiting", "outsource"]
 
 
 class ThreadInputs(BaseModel):
@@ -48,6 +56,30 @@ class RuleInputs(BaseModel):
     thread: ThreadInputs | None = Field(None, description="Set for features with a thread")
 
 
+class ToolChoice(BaseModel):
+    tool_code: str
+    name: str
+    tool_type: str
+    origin: str = Field(description="generic_standard | vendor")
+    suitability: str = Field(
+        description="first_choice | good_choice | unrated for the material's ISO group"
+    )
+    substitute_for: str | None = Field(
+        None,
+        description="The rule's preferred tool type this tool replaces (the shop owns none of "
+        "the preferred type)",
+    )
+
+
+class PartnerChoice(BaseModel):
+    """The holder an insert needs, or the insert a holder needs."""
+
+    tool_code: str
+    name: str
+    tool_type: str
+    status: ToolStatus
+
+
 class PlannedOperation(BaseModel):
     feature_ids: list[str] = Field(description="The part-model features this operation is for")
     order_in_feature: int = Field(description="Step order within the feature (rule seq)")
@@ -60,6 +92,19 @@ class PlannedOperation(BaseModel):
     size_rule: str = Field(description="How Phase B sizes the tool (rule_operations.size_rule)")
     size_param: float | None = None
     note: str | None = None
+    # Phase B
+    size_mm: float | None = Field(None, description="Tool size from the size rule (mm)")
+    size_basis: str | None = Field(
+        None, description="How the size was found, naming the table row used"
+    )
+    status: StepStatus | None = Field(
+        None,
+        description="ready: owned and free; waiting: owned, none free; outsource: not owned, "
+        "or the operation is outsourced by default; needs_review: no usable tool",
+    )
+    tool: ToolChoice | None = None
+    partner: PartnerChoice | None = None
+    review_reason: str | None = Field(None, description="Why a person should check this step")
 
 
 class FeatureOperations(BaseModel):
@@ -76,6 +121,13 @@ class FeatureOperations(BaseModel):
 
 class OperationsResult(BaseModel):
     part_model_id: uuid.UUID | None = None
+    shop_code: str | None = Field(None, description="Phase B: the shop the tools were matched in")
+    availability_as_of: ISTDatetime | None = Field(
+        None, description="Phase B: the shop's last availability change (planned as of)"
+    )
+    warnings: list[str] = Field(
+        default_factory=list, description="Plan warnings, e.g. no owned machine for an operation"
+    )
     part_model_version: int | None = None
     material_code: str | None = None
     iso_group: str | None = Field(None, description="ISO 513 group of the material; null: unknown")

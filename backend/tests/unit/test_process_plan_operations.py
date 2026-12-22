@@ -2,7 +2,6 @@
 Module 4, Phase A: features -> operations, from the tooling rules (seed CSVs, no database).
 """
 
-import ast
 import random
 
 import pytest
@@ -12,8 +11,6 @@ from app.schemas.part_model import (
     REQUIRED_PARAMS,
     Feature,
     FeatureFinish,
-    FeatureLocation,
-    FeatureParams,
     FeatureTolerance,
     PartFeatures,
     PartMaterial,
@@ -22,11 +19,16 @@ from app.services.process_plan.inputs import match_thread
 from app.services.process_plan.operations import feature_operations, part_operations
 from app.services.process_plan.rulebook import Rule, RuleBook
 from tests.process_plan_seed import (
-    REPO,
+    feat,
     material_for_text,
+    reference_scenarios,
+    scenario_feature,
     seed_book,
+    seed_fastener_holes,
     seed_materials,
+    seed_operation_tool_types,
     seed_operation_types,
+    seed_ream_allowances,
     seed_rules,
     seed_steps,
     seed_threads,
@@ -34,20 +36,6 @@ from tests.process_plan_seed import (
 
 BOOK = seed_book()
 EN8 = seed_materials()["EN8_C40"]
-
-
-def feat(type_, fid="F1", *, quantity=1, tolerances=(), finishes=(), **params) -> Feature:
-    return Feature(
-        id=fid,
-        type=type_,
-        params=FeatureParams(**params),
-        tolerances=list(tolerances),
-        surface_finishes=list(finishes),
-        location=FeatureLocation(face="top"),
-        quantity=quantity,
-        confidence="high",
-        origin="user",
-    )
 
 
 def run(feature: Feature, material=EN8, book=BOOK):
@@ -137,7 +125,15 @@ def test_same_input_gives_the_same_output_twice():
 def test_row_order_of_the_rule_tables_does_not_matter():
     part, al = _mounting_block(), seed_materials()["AL_6061_T6"]
     rng = random.Random(4)
-    lists = [seed_rules(), seed_steps(), seed_operation_types(), seed_threads()]
+    lists = [
+        seed_rules(),
+        seed_steps(),
+        seed_operation_types(),
+        seed_threads(),
+        seed_fastener_holes(),
+        seed_ream_allowances(),
+        seed_operation_tool_types(),
+    ]
     for rows in lists:
         rng.shuffle(rows)
     shuffled = RuleBook(*lists)
@@ -149,24 +145,7 @@ def test_row_order_of_the_rule_tables_does_not_matter():
 
 
 # ── the Module 3 reference scenarios ─────────────────────────────────────────
-def _reference_scenarios() -> list[tuple]:
-    """SCENARIOS from tools/tooling_db/demo_scenarios.py (read, not imported: the script
-    parses its command line on import)."""
-    tree = ast.parse((REPO / "tools" / "tooling_db" / "demo_scenarios.py").read_text("utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and node.targets[0].id == "SCENARIOS":
-            return ast.literal_eval(node.value)
-    raise AssertionError("SCENARIOS not found")
-
-
-SCENARIOS = _reference_scenarios()
-
-
-def _scenario_feature(spec: dict) -> Feature:
-    params = {k: v for k, v in spec.items() if k != "type"}
-    if "thread" in params:
-        params["thread_designation"] = params.pop("thread")
-    return feat(spec["type"], **params)
+SCENARIOS = reference_scenarios()
 
 
 def test_there_are_24_reference_scenarios_2_with_hardness():
@@ -183,7 +162,7 @@ def test_there_are_24_reference_scenarios_2_with_hardness():
     ids=[s[0] for s in SCENARIOS if s[2] is None],
 )
 def test_reference_scenario_picks_the_same_rule(title, material, feature, expected):
-    r = run(_scenario_feature(feature), material_for_text(material))
+    r = run(scenario_feature(feature), material_for_text(material))
     assert r.rule_id == expected
     assert ops(r) == [s.operation for s in BOOK.steps_for(expected)]
 
@@ -202,7 +181,7 @@ def test_known_gap_hardness_is_not_in_the_part_model(
 ):
     """Open item: drawing hardness (50 / 60 HRC) is not in the part model, so these parts
     are planned as the material's supply condition (soft), not as ISO H."""
-    r = run(_scenario_feature(feature), material_for_text(material))
+    r = run(scenario_feature(feature), material_for_text(material))
     assert r.rule_id == planned_rule != reference_rule
 
 
