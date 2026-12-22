@@ -72,11 +72,14 @@ def load_system_prompt() -> str:
 
 
 def _config(timeout_s: float, system_prompt: str | None = None,
-            schema: type | None = None) -> types.GenerateContentConfig:
+            schema: type | None = None,
+            temperature: float | None = None) -> types.GenerateContentConfig:
+    # temperature None = not sent (Gemini's default), as before it was a parameter.
     return types.GenerateContentConfig(
         system_instruction=system_prompt or load_system_prompt(),
         response_mime_type="application/json",
         response_schema=schema or ExtractionResult,
+        temperature=temperature,
         # The SDK also sends this to Google as the server-side deadline.
         http_options=types.HttpOptions(timeout=int(timeout_s * 1000)),
     )
@@ -107,7 +110,8 @@ def retry_after_seconds(exc: genai_errors.APIError) -> float | None:
 
 
 async def _generate_with_retries(model: str, contents: list, deadline: float,
-                                 system_prompt: str | None = None, schema: type | None = None):
+                                 system_prompt: str | None = None, schema: type | None = None,
+                                 *, temperature: float | None = None):
     for attempt in range(1, MAX_ATTEMPTS + 1):
         remaining = deadline - time.monotonic()
         if remaining < MIN_CALL_TIME_S:
@@ -116,7 +120,7 @@ async def _generate_with_retries(model: str, contents: list, deadline: float,
         try:
             return await get_gemini_client().aio.models.generate_content(
                 model=model, contents=contents,
-                config=_config(remaining, system_prompt, schema),
+                config=_config(remaining, system_prompt, schema, temperature),
             )
         except genai_errors.APIError as exc:
             if exc.code not in RETRYABLE_CODES or attempt == MAX_ATTEMPTS:

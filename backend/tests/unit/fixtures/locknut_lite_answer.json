@@ -1,0 +1,211 @@
+{
+ "bounding_box": {
+  "x": 216.916,
+  "y": 89.5096,
+  "z": 89.5096,
+  "source_refs": [
+   "dimensions[0]",
+   "dimensions[7]",
+   "tolerances[0]",
+   "tolerances[2]"
+  ]
+ },
+ "features": [
+  {
+   "type": "OD_CYLINDER",
+   "params": {
+    "diameter": 89.5096,
+    "length": 216.916,
+    "ra": 1.6
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 0.0
+   },
+   "source_refs": [
+    "features[0]",
+    "dimensions[0]",
+    "tolerances[0]",
+    "surface_finish[0]",
+    "gdt[0]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "ID_BORE",
+   "params": {
+    "diameter": 76.2,
+    "depth": 216.916,
+    "ra": 1.6,
+    "position_tol": null
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 0.0
+   },
+   "source_refs": [
+    "features[1]",
+    "dimensions[2]",
+    "tolerances[1]",
+    "surface_finish[2]",
+    "gdt[1]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "THREADED_HOLE",
+   "params": {
+    "thread_designation": "3/8-16 UNC-2B",
+    "thread_class": "2B",
+    "ra": 6.3,
+    "position_tol": null
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 41.148
+   },
+   "source_refs": [
+    "features[2]",
+    "dimensions[5]",
+    "threads[0]",
+    "surface_finish[3]"
+   ],
+   "position_refs": [
+    "dimensions[5]"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "type": "COUNTERBORED_HOLE",
+   "params": {
+    "thread_designation": "3/8-16 UNC-2B",
+    "thread_class": "2B",
+    "ra": 6.3,
+    "position_tol": null
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 77.724
+   },
+   "source_refs": [
+    "features[2]",
+    "dimensions[23]",
+    "dimensions[24]",
+    "dimensions[25]",
+    "dimensions[26]",
+    "threads[0]",
+    "surface_finish[3]"
+   ],
+   "position_refs": [
+    "dimensions[23]"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "type": "THREAD_ID",
+   "params": {
+    "thread_designation": "2-7/8-12 UN-2B",
+    "thread_class": "2B",
+    "ra": 1.6
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 131.826
+   },
+   "source_refs": [
+    "features[3]",
+    "dimensions[6]",
+    "dimensions[18]",
+    "dimensions[19]",
+    "dimensions[20]",
+    "dimensions[21]",
+    "threads[1]",
+    "surface_finish[4]",
+    "gdt[2]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "ID_BORE",
+   "params": {
+    "diameter": 73.4822,
+    "depth": 16.002
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "right",
+    "distance_mm": 0.0
+   },
+   "source_refs": [
+    "features[4]",
+    "dimensions[9]",
+    "dimensions[10]",
+    "tolerances[3]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "ID_BORE",
+   "params": {
+    "diameter": 73.66,
+    "depth": 69.85
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "right",
+    "distance_mm": 16.002
+   },
+   "source_refs": [
+    "features[5]",
+    "dimensions[8]",
+    "dimensions[11]",
+    "tolerances[4]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "OD_CYLINDER",
+   "params": {
+    "diameter": 88.8746,
+    "length": 69.85
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "right",
+    "distance_mm": 0.0
+   },
+   "source_refs": [
+    "features[6]",
+    "dimensions[8]",
+    "dimensions[12]",
+    "tolerances[5]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "GROOVE_OD",
+   "params": {
+    "width": 1.524,
+    "max_diameter": 88.8746,
+    "ra": 1.6
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "right",
+    "distance_mm": 16.002
+   },
+   "source_refs": [
+    "features[7]",
+    "dimensions[13]",
+    "dimensions[14]",
+    "surface_finish[1]"
+   ],
+   "confidence": "medium"
+  }
+ ]
+}
