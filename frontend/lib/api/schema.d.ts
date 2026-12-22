@@ -1181,6 +1181,11 @@ export interface components {
              */
             view?: string | null;
             /**
+             * View Edge
+             * @description The edge of that view's outline where the feature opens (a slot or notch cut into the bottom edge of the front view opens onto the bottom face); null when the view looks straight into the feature
+             */
+            view_edge?: ("top" | "bottom" | "left" | "right") | null;
+            /**
              * Position Refs
              * @description Verified facts that locate the feature (e.g. distances from an edge to a hole centre). They place it; they are not its size
              */

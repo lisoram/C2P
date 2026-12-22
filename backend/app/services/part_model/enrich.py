@@ -8,8 +8,13 @@ deterministic, never from Gemini. Each change is recorded as a generation note.
                depth for a threaded hole) but has no depth param gets that depth. Several
                different depths cited -> nothing is filled, the user is asked.
 - quantity():  the count of the verified Module 1 feature it cites (4X -> 4).
-- check_face(): the face must be backed by the drawing view it was read from: no named view
-               -> confidence at most medium; a view that shows another face -> confidence low.
+- merge_tap_drills(): a HOLE in the same callout as a thread ("M6 x 12 DEEP, DRILL Ø5 x 15
+               DEEP") is the thread's tap drill: not a feature of its own; its facts become
+               source refs of the threaded hole (the tooling has no tap-drill param).
+- check_face(): the face is where the tool enters (the feature's open side), read from a view:
+               looking straight into the feature (the face that view shows), or at an edge of
+               the view's outline (a slot cut into the bottom edge of the front view -> bottom).
+               No named view -> confidence at most medium; a face that does not match -> low.
 - check_turned_types(): an internal turned type (ID_BORE, ...) on a part with no outside
                turned feature and a box with no round section is probably a milled hole:
                confidence low and a note; the type is not changed.
@@ -29,6 +34,21 @@ from app.schemas.part_model import (
 from app.services.part_model import facts
 
 _THREAD_DEPTH_TYPES = ("THREADED_HOLE", "THREAD_ID")
+_THREAD_TYPES = ("THREADED_HOLE", "THREAD_ID")
+_CALLOUT_FACTS = ("features[", "threads[")  # facts that are a whole callout
+_DRILL_IN_TEXT = re.compile(r"\bDRILL\s*(?:[Ø⌀]|DIA\.?)?\s*(\d+(?:[.,]\d+)?)", re.IGNORECASE)
+_METRIC_NOMINAL = re.compile(r"^\s*M\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
+EDGES = ("top", "bottom", "left", "right")
+# the face at each edge of a view's outline, as the view is drawn (the same in first- and
+# third-angle projection: only where a view is placed differs, not what it shows)
+_EDGE_FACE = {
+    "front": {"top": "top", "bottom": "bottom", "left": "left", "right": "right"},
+    "back": {"top": "top", "bottom": "bottom", "left": "right", "right": "left"},
+    "top": {"top": "back", "bottom": "front", "left": "left", "right": "right"},
+    "bottom": {"top": "front", "bottom": "back", "left": "left", "right": "right"},
+    "right": {"top": "top", "bottom": "bottom", "left": "front", "right": "back"},
+    "left": {"top": "top", "bottom": "bottom", "left": "back", "right": "front"},
+}
 # turned types made inside the part; a milled part can only have these by mistake
 _INTERNAL_TURNED = frozenset({"ID_BORE", "AXIAL_HOLE", "GROOVE_ID", "THREAD_ID"})
 _MILLED_ALTERNATIVE = {"ID_BORE": "HOLE", "AXIAL_HOLE": "HOLE", "THREAD_ID": "THREADED_HOLE"}
@@ -139,11 +159,21 @@ def view_face(view: str | None) -> str | None:
     return hits.pop() if len(hits) == 1 else None
 
 
+def read_face(view: str | None, edge: str | None) -> str | None:
+    """The face a feature opens onto, from the view it was read in and, for a feature cut
+    into the view's outline, the edge it is on (FRONT VIEW + bottom edge -> bottom)."""
+    looked_at = view_face(view)
+    if looked_at is None or edge is None:
+        return looked_at
+    return _EDGE_FACE[looked_at].get(edge)
+
+
 def check_face(f: Feature, notes: list[str]) -> Feature:
-    face, view = f.location.face, f.location.view
+    face, view, edge = f.location.face, f.location.view, f.location.view_edge
     if f.type in ROTATIONAL_TYPES or face == "unknown":
         return f
-    seen_from = view_face(view)
+    seen_from = read_face(view, edge)
+    where = f"{view}, {edge} edge" if edge else view
     if seen_from is None:
         if f.confidence == "high":
             notes.append(
@@ -154,7 +184,7 @@ def check_face(f: Feature, notes: list[str]) -> Feature:
         return f
     if seen_from != face:
         notes.append(
-            f"{_label(f)}: face {face!r} does not match the view it was read from ({view} -> "
+            f"{_label(f)}: face {face!r} does not match the view it was read from ({where} -> "
             f"{seen_from}); confidence set to low. Check the face."
         )
         return f.model_copy(update={"confidence": "low"})
@@ -191,4 +221,64 @@ def check_turned_types(
             )
             f = f.model_copy(update={"confidence": "low"})
         out.append(f)
+    return out
+
+
+# ── tap drills ───────────────────────────────────────────────────────────────
+def _callouts(mm: dict, refs: Iterable[str], targets: dict[str, list[str]]) -> set[str]:
+    """The whole-callout facts (Module 1 features, threads) these refs are or are linked to."""
+    out: set[str] = set()
+    for ref in refs:
+        for r in (ref, *targets.get(ref, [])):
+            if r.startswith(_CALLOUT_FACTS):
+                out.add(r)
+    return out
+
+
+def _nominal(mm: dict, refs: Iterable[str], designation: str | None) -> float | None:
+    for ref in refs:
+        fact = facts.fact_at(mm, ref) if ref.startswith("threads[") else None
+        if fact and isinstance(fact.get("nominal_diameter"), int | float):
+            return float(fact["nominal_diameter"])
+    m = _METRIC_NOMINAL.match(designation or "")
+    return float(m.group(1)) if m else None
+
+
+def _drill_in_text(mm: dict, refs: Iterable[str], diameter: float) -> bool:
+    """A cited fact's text has the drill callout of this diameter ("DRILL Ø5 x 15 DEEP")."""
+    for ref in refs:
+        text = str((facts.fact_at(mm, ref) or {}).get("raw_text") or "")
+        for m in _DRILL_IN_TEXT.finditer(text):
+            if facts.number_key(float(m.group(1).replace(",", "."))) == facts.number_key(diameter):
+                return True
+    return False
+
+
+def tap_drill_of(mm: dict, holes: dict[int, tuple], threads: dict[int, tuple]) -> dict[int, int]:
+    """{hole index: thread index} for each HOLE that is the tap drill of a thread: it is in the
+    same callout - both cite, or are linked to, the same Module 1 feature / thread fact; or,
+    for a hole with no callout fact of its own, the thread's callout text has "DRILL Ø<its
+    diameter>" - and it is smaller than the thread's nominal size.
+    holes: index -> (diameter, source_refs); threads: index -> (designation, source_refs).
+    A hole that matches more than one thread is left alone."""
+    targets: dict[str, list[str]] = {}
+    for target, refs in facts.links(mm).items():
+        for r in refs:
+            targets.setdefault(r, []).append(target)
+    out: dict[int, int] = {}
+    for h, (diameter, h_refs) in holes.items():
+        if diameter is None:
+            continue
+        matches = []
+        for t, (designation, t_refs) in threads.items():
+            h_call, t_call = _callouts(mm, h_refs, targets), _callouts(mm, t_refs, targets)
+            nominal = _nominal(mm, [*t_refs, *t_call], designation)
+            in_text = _drill_in_text(mm, {*t_refs, *t_call}, diameter)
+            # a hole with a callout of its own is in the thread's callout only if they share it;
+            # the drill text of the thread's callout decides only for a hole without one
+            same = bool(h_call & t_call) if h_call else in_text
+            if same and (diameter < nominal if nominal is not None else in_text):
+                matches.append(t)
+        if len(matches) == 1:
+            out[h] = matches[0]
     return out

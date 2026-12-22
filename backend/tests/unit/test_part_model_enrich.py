@@ -297,14 +297,15 @@ def test_links_are_followed_through_a_dimension():
 
 
 def test_a_link_shared_by_two_features_is_not_split():
-    """Thread and drill both cite features[2]: its linked facts go to neither automatically."""
-    tapped = feature(type="THREADED_HOLE", params={"thread_designation": "M6x1.0-6H"},
-                     face="front", face_view="FRONT VIEW", source_refs=["features[2]"])  # fmt: skip
-    drill = feature(type="HOLE", params={"diameter": 5}, face="front", face_view="FRONT VIEW",
-                    source_refs=["features[2]", "dimensions[24]"])  # fmt: skip
-    result = check({"features": [tapped, drill]})
-    assert result.part.features[0].source_refs == ["features[2]"]
-    assert "threads[0]" in result.part.unassigned_facts
+    """Two features cite features[0]: its linked GD&T frame goes to neither automatically."""
+    a = feature(
+        type="HOLE", params={"diameter": 6.6}, source_refs=["features[0]", "dimensions[12]"]
+    )
+    b = feature(type="HOLE", params={"diameter": 6.6}, face="bottom", face_view="BOTTOM VIEW",
+                source_refs=["features[0]", "dimensions[12]"])  # fmt: skip
+    result = check({"features": [a, b]})
+    assert all("gdt[0]" not in f.source_refs for f in result.part.features)
+    assert "gdt[0]" in result.part.unassigned_facts
 
 
 # ── 4 material ──────────────────────────────────────────────────────────────
@@ -427,13 +428,163 @@ def test_lite_v3_answer_end_to_end():
     assert got == {
         ("HOLE", 6.6): (4, "top", None, "high"),
         ("POCKET", 20): (1, "top", 8, "high"),
-        ("THREADED_HOLE", "M6x1.0-6H"): (2, "front", 12, "high"),
-        ("HOLE", 5): (2, "front", 15, "high"),
+        ("THREADED_HOLE", "M6x1.0-6H"): (2, "front", 12, "high"),  # the Ø5 drill merged in
         ("ID_BORE", 10): (1, "front", 20, "low"),  # turned type on a block: flagged
         ("SLOT", 12): (1, "front", None, "high"),  # its 6 is a "length" fact: not a depth
         ("CHAMFER_EDGE", 1): (1, "unknown", None, "medium"),
     }
+    tapped = by_type(result, "THREADED_HOLE")[0]
+    assert {"dimensions[24]", "dimensions[25]"} <= set(tapped.source_refs)
     holes = result.part.features[0]
     assert holes.location.position_refs == [f"dimensions[{i}]" for i in (0, 1, 2, 4, 5, 6)]
     assert result.part.material.material_code == "AL_6061_T6"
     assert len(result.part.unassigned_facts) == 19 and not result.rejected_features
+    assert len(result.part.features) == 6
+
+
+# ── the face a feature opens onto (slot regression on the v3 rerun) ─────────
+SLOT = feature(type="SLOT", params={"width": 12}, source_refs=["features[4]", "dimensions[19]"])
+
+
+@pytest.mark.parametrize(
+    "view, edge, face",
+    [("FRONT VIEW", None, "front"), ("FRONT VIEW", "bottom", "bottom"),
+     ("FRONT VIEW", "left", "left"), ("TOP VIEW", "bottom", "front"), ("TOP VIEW", "top", "back"),
+     ("RIGHT VIEW", "left", "front"), ("RIGHT VIEW", "right", "back"),
+     ("LEFT VIEW", "right", "front"), ("BOTTOM VIEW", "top", "front"),
+     ("REAR VIEW", "left", "right"), ("SECTION A-A", "bottom", None)],
+)  # fmt: skip
+def test_a_face_is_read_from_a_view_or_its_edge(view, edge, face):
+    assert enrich.read_face(view, edge) == face
+
+
+def test_the_slot_cut_into_the_bottom_edge_of_the_front_view_is_on_the_bottom():
+    """This drawing's slot: seen as a notch in the bottom edge of the FRONT VIEW."""
+    ok = check({"features": [SLOT | {"face": "bottom", "face_view": "FRONT VIEW",
+                                     "face_view_edge": "bottom"}]})  # fmt: skip
+    f = ok.part.features[0]
+    assert (f.location.face, f.location.view, f.location.view_edge, f.confidence) == (
+        "bottom", "FRONT VIEW", "bottom", "high")  # fmt: skip
+
+
+def test_the_slot_called_front_while_it_opens_at_the_bottom_edge_is_low():
+    """The v3 mistake, if Gemini says where it sees the slot: front != bottom edge."""
+    bad = check({"features": [SLOT | {"face": "front", "face_view": "FRONT VIEW",
+                                      "face_view_edge": "BOTTOM"}]})  # fmt: skip
+    assert bad.part.features[0].confidence == "low"
+    assert any("(FRONT VIEW, bottom edge -> bottom)" in n for n in bad.notes)
+
+
+def test_an_unknown_edge_word_is_no_edge():
+    f = check({"features": [SLOT | {"face": "front", "face_view": "FRONT VIEW",
+                                    "face_view_edge": "underneath"}]}).part.features[0]  # fmt: skip
+    assert f.location.view_edge is None and f.confidence == "high"
+
+
+def test_the_prompt_says_the_face_is_where_the_tool_enters():
+    from app.services.part_model.structuring import load_system_prompt
+
+    prompt = load_system_prompt()
+    assert "the face the tool enters from" in prompt and "`face_view_edge`" in prompt
+
+
+# ── tap drill in the thread's callout ──────────────────────────────────────
+TAPPED = feature(type="THREADED_HOLE", params={"thread_designation": "M6x1.0-6H"}, face="front",
+                 face_view="FRONT VIEW", source_refs=["features[2]", "threads[0]"])  # fmt: skip
+DRILL = feature(type="HOLE", params={"diameter": 5, "depth": 15}, face="front",
+                face_view="FRONT VIEW", source_refs=["features[2]", "dimensions[24]", "dimensions[25]"])  # fmt: skip
+
+
+def test_the_drill_of_a_thread_is_merged_into_it():
+    result = check({"features": [TAPPED, DRILL]})
+    assert [f.type for f in result.part.features] == ["THREADED_HOLE"]
+    f = result.part.features[0]
+    assert {"dimensions[24]", "dimensions[25]"} <= set(f.source_refs)
+    assert f.params.depth == 12 and f.quantity == 2  # thread depth, not the drill's 15
+    assert any(n.startswith("F1 (THREADED_HOLE): the HOLE Ø5 depth 15 (features[2], dimensions[24], "
+                            "dimensions[25]) in the same callout is its tap drill") for n in result.notes)  # fmt: skip
+    assert "dimensions[24]" not in result.part.unassigned_facts
+
+
+def test_the_drill_is_merged_in_any_order_and_through_links():
+    """Drill and thread cite only their own facts (no DRILL text among them); both are linked
+    to the same Module 1 callout (features[2])."""
+    drill = DRILL | {"source_refs": ["dimensions[24]", "dimensions[25]"]}
+    result = check({"features": [drill, TAPPED | {"source_refs": ["threads[0]"]}]})
+    assert [f.type for f in result.part.features] == ["THREADED_HOLE"]
+    assert result.part.features[0].id == "F1"
+
+
+def test_a_drill_named_in_the_thread_text_is_merged():
+    """No Module 1 links: the thread fact's own text says DRILL Ø5."""
+    verified = copy.deepcopy(VERIFIED)
+    for d in verified["dimensions"]:
+        d.pop("feature_ref", None)
+    verified["threads"][0].pop("feature_ref", None)
+    verified["threads"][0]["raw_text"] = "M6x1.0-6H x 12 DEEP, DRILL Ø5 x 15 DEEP"
+    tapped = TAPPED | {"source_refs": ["threads[0]"]}
+    drill = DRILL | {"source_refs": ["dimensions[24]", "dimensions[25]"]}
+    result = check({"features": [tapped, drill]}, verified)
+    assert [f.type for f in result.part.features] == ["THREADED_HOLE"]
+    # nothing links them here: the drill's facts are kept only by the merge
+    assert result.part.features[0].source_refs == ["threads[0]", "dimensions[24]", "dimensions[25]"]
+
+
+@pytest.mark.parametrize(
+    "hole",
+    [
+        # bigger than the thread: not its tap drill (the Ø6.6 holes)
+        feature(type="HOLE", params={"diameter": 6.6}, source_refs=["features[0]", "dimensions[12]"]),
+        # another callout, smaller: still a hole of its own
+        feature(type="HOLE", params={"diameter": 5}, source_refs=["dimensions[24]"]) | {
+            "source_refs": ["features[3]", "dimensions[24]"], "params": {"diameter": 5}},
+    ],
+)  # fmt: skip
+def test_a_hole_of_another_callout_is_not_merged(hole):
+    verified = copy.deepcopy(VERIFIED)
+    verified["dimensions"][24].pop("feature_ref")  # Ø5 no longer linked to the thread
+    result = check({"features": [TAPPED, hole]}, verified)
+    assert sorted(f.type for f in result.part.features) == ["HOLE", "THREADED_HOLE"]
+
+
+def test_a_hole_in_the_callout_but_not_smaller_than_the_thread_is_kept():
+    big = feature(type="HOLE", params={"diameter": 6}, source_refs=["features[2]", "threads[0]"])
+    result = check({"features": [TAPPED, big]})
+    assert sorted(f.type for f in result.part.features) == ["HOLE", "THREADED_HOLE"]
+
+
+def test_a_drill_matching_two_threads_is_left_alone():
+    second = TAPPED | {"face": "back", "face_view": "REAR VIEW"}
+    result = check({"features": [TAPPED, second, DRILL]})
+    assert sorted(f.type for f in result.part.features) == [
+        "HOLE",
+        "THREADED_HOLE",
+        "THREADED_HOLE",
+    ]
+
+
+# ── the real answer to prompt v4 (lite, temperature 0, 22 Dec 2026), with the slot's 6
+#    relabelled as a depth, as the user did in verification ─────────────────
+def test_lite_v4_answer_end_to_end():
+    verified = copy.deepcopy(VERIFIED)
+    verified["dimensions"][28]["dim_type"] = "depth"
+    answer = json.loads(
+        (FIXTURES / "mounting_block_lite_v4_answer.json").read_text(encoding="utf-8")
+    )
+    result = check(answer, verified)
+    got = [
+        (f.type, f.quantity, f.location.face, f.params.depth, f.confidence)
+        for f in result.part.features
+    ]
+    assert got == [
+        ("HOLE", 4, "top", None, "high"),
+        ("POCKET", 1, "top", 8, "high"),
+        ("THREADED_HOLE", 2, "front", 12, "high"),  # tap drill Ø5 x 15 inside it
+        ("HOLE", 1, "front", 20, "high"),  # Ø10 H7: a HOLE now, not ID_BORE
+        ("SLOT", 1, "bottom", 6, "high"),  # FRONT VIEW, bottom edge
+    ]
+    slot = result.part.features[4]
+    assert (slot.location.view, slot.location.view_edge) == ("FRONT VIEW", "bottom")
+    assert "dimensions[18]" in slot.location.position_refs  # the 34
+    assert {"dimensions[24]", "dimensions[25]"} <= set(result.part.features[2].source_refs)
+    assert "dimensions[30]" in result.part.unassigned_facts  # lite left the chamfer out

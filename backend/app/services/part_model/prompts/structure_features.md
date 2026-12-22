@@ -20,16 +20,25 @@ Every value you return must come from the verified facts.
    or plate is a HOLE (a precision or reamed hole: HOLE with `it_grade` and `ra`), a tapped hole a
    THREADED_HOLE, even when the drawing calls it a bore.
 4. One feature per distinct machined geometry. A pattern of identical holes is ONE feature
-   (the count stays in its facts; it becomes the feature's quantity).
-5. `face`: the side the feature is machined from - top, bottom, front, back, left, right - only
-   when the drawing shows it. If you cannot tell, use `unknown`. Never guess.
-   Read the face from the views: a hole, thread or pocket is on the face that the view looking
-   straight AT it shows. A hole drawn as a circle in the FRONT VIEW is on the front face; drawn
-   as a circle in the TOP VIEW it is on the top face. In the other views the same hole is only
-   hidden lines or a section - those views do not give its face. Check the projection symbol
-   (first or third angle) for where each view sits, and use the view's label when it has one.
-   `face_view`: the name of the view you read the face from, as labelled on the drawing (e.g.
-   "FRONT VIEW", "TOP VIEW", "RIGHT VIEW"); null if the face is unknown or no view shows it.
+   (the count stays in its facts; it becomes the feature's quantity). A drill in the same
+   callout as a thread ("2X M6 x 12 DEEP, DRILL Ø5 x 15 DEEP") is that thread's tap drill: NOT
+   a HOLE of its own. Put its facts in the THREADED_HOLE's `source_refs`; the depth of the
+   THREADED_HOLE is the thread depth (12), not the drill depth.
+5. `face`: the face the tool enters from - the open side of the feature - top, bottom, front,
+   back, left, right - only when the drawing shows it. If you cannot tell, use `unknown`. Never
+   guess. It is NOT simply the view in which you see the feature's outline. Two cases:
+   - You look straight INTO the feature in a view: a hole drawn as a circle, a pocket drawn as
+     its closed outline. The face is the one that view shows (circle in the FRONT VIEW -> front;
+     in the TOP VIEW -> top). Give that view in `face_view` and `face_view_edge` null.
+   - The feature is cut into an EDGE of a view's outline: a slot, notch, step or chamfer seen as
+     a gap or cut in the outline. It opens onto the face at that edge, not the face the view
+     shows: a slot seen as a notch in the bottom edge of the FRONT VIEW is on the bottom face.
+     Give that view in `face_view` and the edge as drawn in `face_view_edge` (top, bottom, left
+     or right of that view).
+   In the other views the feature is only hidden lines or a section. Check the projection
+   symbol (first or third angle) for where each view sits, and use the view's label when it
+   has one. `face_view`: the view's name as labelled (e.g. "FRONT VIEW", "TOP VIEW",
+   "RIGHT VIEW"); null if the face is unknown or no view shows it.
    Turned features (lathe) use `unknown` and give `axial_position` instead: `from_end` = the left
    or right end of the part as drawn, `distance_mm` = distance from that end to where the feature
    starts, taken from a dimension in its `source_refs` (0 if the feature starts at that end). If
@@ -58,7 +67,10 @@ Every value you return must come from the verified facts.
 10. `position_refs`: the dimensions that LOCATE the feature (from an edge, a datum or another
    feature to its centre, e.g. 10 and 60 to the holes of a 4X pattern, or the hole spacing).
    They are not its size: never take a param from them. Use refs from the VERIFIED FACTS only,
-   and do not repeat a ref that is already in `source_refs`.
+   and do not repeat a ref that is already in `source_refs`. Before answering, go through the
+   dimensions you have not used: each one that is not an overall size is either a size or a
+   position of some feature - find which (look where it is drawn: which feature its extension
+   lines go to) and add it to that feature.
 11. Do not create features for title-block data, general notes about marking, or the material.
 
 ## Feature types and their params (required params first)

@@ -256,6 +256,12 @@ class FeatureLocation(_Strict):
         None,
         description="The drawing view the face was read from (as labelled, e.g. 'FRONT VIEW')",
     )
+    view_edge: Literal["top", "bottom", "left", "right"] | None = Field(
+        None,
+        description="The edge of that view's outline where the feature opens (a slot or notch "
+        "cut into the bottom edge of the front view opens onto the bottom face); null when the "
+        "view looks straight into the feature",
+    )
     position_refs: list[SourceRef] = Field(
         default_factory=list,
         description="Verified facts that locate the feature (e.g. distances from an edge to a "

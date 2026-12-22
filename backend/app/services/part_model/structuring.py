@@ -36,8 +36,11 @@ change is a generation note:
 - a depth that a cited fact gives (a thread depth, or a dimension of dim_type "depth") but
   Gemini left empty is filled - only when the cited facts give exactly one depth;
 - `quantity` = the count of the Module 1 feature it cites (4X -> 4; default 1);
-- the face is checked against the view Gemini read it from (`face_view`): no view caps the
-  confidence at medium, a view showing another face sets it to low. The face is not changed.
+- a HOLE in the same callout as a thread (its tap drill) is merged into the threaded hole:
+  its facts become the thread's source refs (the tooling has no tap-drill param);
+- the face is checked against where Gemini read it (`face_view`, and `face_view_edge` for a
+  feature cut into an edge of that view's outline): no view caps the confidence at medium, a
+  face that does not match sets it to low. The face is not changed.
 `position_refs` are the dimensions that locate the feature; they may trace its location
 note, never its params. They count as used, so they are not unassigned.
 
@@ -84,7 +87,7 @@ from app.services.part_model.material import MaterialLookup, resolve_material
 
 logger = get_logger(__name__)
 
-PROMPT_VERSION = "part-model-structure-v3"
+PROMPT_VERSION = "part-model-structure-v4"
 PROMPT_PATH = Path(__file__).parent / "prompts" / "structure_features.md"
 GENERATED_BY = "gemini"
 TEMPERATURE = 0.0  # same facts + drawing -> as far as Gemini allows, the same answer
@@ -138,6 +141,7 @@ class GeminiFeature(_Loose):
     params: GeminiParams
     face: Face
     face_view: str | None = None
+    face_view_edge: str | None = None
     axial_position: GeminiAxialPosition | None = None
     location_note: str | None = None
     source_refs: list[str]
@@ -239,6 +243,12 @@ class _Cleared:
     problem: str
     was: str  # the cleared value, as text
     ask: str  # what the user should do
+
+
+def _edge(text: str | None) -> str | None:
+    """Gemini's view edge as one of top/bottom/left/right; anything else is no edge."""
+    word = (text or "").strip().lower()
+    return word if word in enrich.EDGES else None
 
 
 _POSITION_DIM_TYPES = ("location", "length")  # a dimension that can place a feature
@@ -365,6 +375,7 @@ def _to_feature(g: GeminiFeature, feature_id: str, mm: dict, original: dict) -> 
             "note": (g.location_note or "")[:200],
             "axial_position": g.axial_position.model_dump() if g.axial_position else None,
             "view": (g.face_view or "").strip()[:200] or None,
+            "view_edge": _edge(g.face_view_edge) if g.face_view else None,
             "position_refs": g.position_refs,
         },
         source_refs=g.source_refs,
@@ -386,6 +397,45 @@ class StructuringResult:
     generated_by: str = GENERATED_BY
     raw_output: str | None = None  # Gemini's response text exactly as returned
     temperature: float | None = None
+
+
+def _merge_tap_drills(verified: dict, accepted: list) -> tuple[list, dict[int, list[str]]]:
+    """A HOLE that is the tap drill of a threaded feature (enrich.tap_drill_of) is dropped and
+    its refs added to the thread's. Returns the entries left and, per thread entry (id of its
+    raw answer), a text for each drill merged into it."""
+    holes = {
+        i: (g.params.diameter, g.source_refs)
+        for i, (_, g, _, _) in enumerate(accepted)
+        if g.type == "HOLE"
+    }
+    threads = {
+        i: (g.params.thread_designation, g.source_refs)
+        for i, (_, g, _, _) in enumerate(accepted)
+        if g.type in ("THREADED_HOLE", "THREAD_ID")
+    }
+    drill_of = enrich.tap_drill_of(verified, holes, threads)
+    if not drill_of:
+        return accepted, {}
+    entries = list(accepted)
+    merged: dict[int, list[str]] = {}
+    for h, t in drill_of.items():
+        raw_t, g_t, cleared_t, dropped_t = entries[t]
+        g_h = accepted[h][1]
+        source = list(dict.fromkeys([*g_t.source_refs, *g_h.source_refs]))
+        position = [
+            r for r in dict.fromkeys([*g_t.position_refs, *g_h.position_refs]) if r not in source
+        ]
+        entries[t] = (
+            raw_t,
+            g_t.model_copy(update={"source_refs": source, "position_refs": position}),
+            cleared_t,
+            dropped_t,
+        )
+        size = f"Ø{g_h.params.diameter:g}" + (
+            f" depth {g_h.params.depth:g}" if g_h.params.depth is not None else ""
+        )
+        merged.setdefault(id(raw_t), []).append(f"{size} ({', '.join(g_h.source_refs)})")
+    return [e for i, e in enumerate(entries) if i not in drill_of], merged
 
 
 def check_output(
@@ -421,7 +471,8 @@ def check_output(
             g = g.model_copy(update={c.field: None for c in cleared} | {"confidence": "low"})
         accepted.append((raw, g, cleared, dropped))
 
-    # pass 2: facts linked in the verified data, then build and enrich
+    # pass 2: tap drills into their thread, facts linked in the verified data, build, enrich
+    accepted, merged = _merge_tap_drills(verified, accepted)
     cite_count: dict[str, int] = {}
     for _, g, _, _ in accepted:
         for ref in set(g.source_refs):
@@ -454,6 +505,12 @@ def check_output(
             notes.append(
                 f"{label}: attached {', '.join(linked)} - linked to this feature's facts in the "
                 "verified data."
+            )
+        for drill in merged.get(id(raw), []):
+            notes.append(
+                f"{label}: the HOLE {drill} in the same callout is its tap drill - not a feature "
+                "of its own; its facts are kept as this feature's source refs (the tooling has "
+                "no tap-drill param)."
             )
         feature = enrich.fill_depth(feature, verified, notes)
         feature = enrich.quantity(feature, verified, notes)

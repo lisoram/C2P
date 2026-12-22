@@ -4672,6 +4672,24 @@
             "title": "View",
             "description": "The drawing view the face was read from (as labelled, e.g. 'FRONT VIEW')"
           },
+          "view_edge": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom",
+                  "left",
+                  "right"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Edge",
+            "description": "The edge of that view's outline where the feature opens (a slot or notch cut into the bottom edge of the front view opens onto the bottom face); null when the view looks straight into the feature"
+          },
           "position_refs": {
             "items": {
               "type": "string",

@@ -282,7 +282,12 @@ function LocationText({
           </div>
           {loc.face !== "unknown" && (
             <div className="text-xs text-slate-500">
-              {loc.view ? <>read from: {loc.view}</> : <span className="text-amber-700">no view given for this face</span>}
+              {loc.view ? (
+                <>
+                  read from: {loc.view}
+                  {loc.view_edge && <> ({loc.view_edge} edge)</>}
+                </>
+              ) : <span className="text-amber-700">no view given for this face</span>}
             </div>
           )}
           {axial && <div className={roundPart ? "" : "text-slate-400"}>{axial}</div>}
@@ -370,6 +375,7 @@ function FeatureEditor({
       axial_position: axialEnd ? { from_end: axialEnd, distance_mm: Number(axialDist || 0) } : null,
       // the view the face was read from no longer applies once the user changes the face
       view: face === f.location.face ? (f.location.view ?? null) : null,
+      view_edge: face === f.location.face ? (f.location.view_edge ?? null) : null,
       position_refs: f.location.position_refs ?? [],
     };
     const current = {
@@ -378,6 +384,7 @@ function FeatureEditor({
       face_acknowledged: !!f.location.face_acknowledged,
       axial_position: f.location.axial_position ?? null,
       view: f.location.view ?? null,
+      view_edge: f.location.view_edge ?? null,
       position_refs: f.location.position_refs ?? [],
     };
     if (JSON.stringify(location) !== JSON.stringify(current))

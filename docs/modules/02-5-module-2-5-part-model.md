@@ -423,6 +423,26 @@ answer through the final checks flags F5, and after changing it to HOLE the stoc
 a 100 × 75 × 40 AL_6061_T6 block (needed 86 × 56 × 36). Test fixtures: the verified facts,
 the v2 and the v3 answers.
 
+### Second round (prompt `part-model-structure-v4`)
+Two problems the v3 rerun showed:
+1. **Slot face "front"** (it is cut into the bottom face; lite v2 had it right). Cause: rule v3
+   tied the face to the view the feature is seen in. Fix: the face is where the tool enters
+   (the open side); Gemini also gives `face_view_edge` for a feature cut into an edge of the
+   view's outline, and the face check maps view + edge to a face (`enrich.read_face`).
+2. **Tap drill as its own HOLE** ("DRILL Ø5 x 15 DEEP" of the 2X M6). The tooling has no
+   tap-drill param, so a HOLE in the thread's callout is merged into the THREADED_HOLE (facts
+   kept as its source refs, generation note); the prompt says the same.
+Also: the prompt asks Gemini to place every unused non-overall dimension (the slot's 34).
+
+Live (22 Dec 2026, `c2p_ui_demo` verified version 2 with the slot's 6 relabelled as depth in
+memory: the user's relabel was not saved in any database; one attempt, temperature 0): lite
+5 features / 0 rejected / 17 unassigned in 4 s - 4× Ø6.6 thru top; pocket 40 × 20 depth 8 R5
+top; 2× M6 depth 12 front with the Ø5 × 15 drill in its source refs (Gemini merged it itself);
+Ø10 H7 depth 20 front as HOLE; slot 12 depth 6 bottom (FRONT VIEW, bottom edge; 34 as its
+position) - all high confidence. Lite left out the chamfer (`dimensions[30]`, `notes[2]`
+unassigned); the slot length (50) is not a slot fact. Material AL_6061_T6, stock a
+100 × 75 × 40 block. Flash: 504 "deadline expired" after 180 s (not retried).
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
 2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.
