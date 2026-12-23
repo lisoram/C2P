@@ -310,20 +310,36 @@ def _plan_warnings(
         out.append(WHICH_END)
     if kinds.count("milling") > 1:
         out.append(MILL_ORDER)
-    predrills = sorted(
-        (s.step_no, f"step {s.step_no} ({fo.feature_id})")
+    predrills = predrill_warning(
+        (s.step_no, fo.feature_id, s.operation, s.setup_no)
         for fo in features
         for s in fo.operations
-        if s.operation in LATHE_PREDRILLS and s.setup_no is not None
     )
-    if len(predrills) > 1:
-        out.append(
-            f"{len(predrills)} lathe pre-drills on the turning axis ("
-            + ", ".join(w for _, w in predrills)
-            + "): one drill followed by boring may be enough."
-        )
+    if predrills:
+        out.append(predrills)
     out.extend(_stock_warnings(part, stock))
     return out
+
+
+PREDRILL_MARK = " lathe pre-drills on the turning axis ("
+
+
+def predrill_warning(steps: Iterable[tuple[int, str, str, int | None]]) -> str | None:
+    """The two-or-more lathe pre-drills warning from (step no, feature id, operation, setup)
+    of the plan's steps; Phase D rebuilds it after every edit, so its step numbers are the
+    current ones."""
+    predrills = sorted(
+        (no, f"step {no} ({fid})")
+        for no, fid, operation, setup in steps
+        if operation in LATHE_PREDRILLS and setup is not None
+    )
+    if len(predrills) < 2:
+        return None
+    return (
+        f"{len(predrills)}{PREDRILL_MARK}"
+        + ", ".join(w for _, w in predrills)
+        + "): one drill followed by boring may be enough."
+    )
 
 
 def _stock_warnings(part: PartFeatures, stock: Stock | None) -> list[str]:

@@ -38,9 +38,6 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   it, so the whole delete fails. Module 2.5's part-model trigger refuses UPDATE only, so
   there a drawing delete silently removes its confirmed part models. No endpoint deletes
   drawings or part models today. Test fixtures switch the trigger off for their cleanup.
-- **Plan warnings that name step numbers keep the numbers from planning** (e.g. the lathe
-  pre-drill warning): after a move or delete renumbers the steps, the numbers in those
-  warnings are the generated ones. Edit warnings are always current.
 
 ## Later items
 - **Say which part-model version the plan uses (screen, Phase E).** When a drawing has a
@@ -445,6 +442,16 @@ model.
   whose `insert_interface` or kind does not match, or that does not fit the step; owned but
   none free; not owned. The light-cuts note is recomputed. The step's old Phase B review
   reason is removed from its feature (the tool's warnings replace it).
+- The size check runs for every hand-picked tool, also one of a type the operation does not
+  allow (fix of 23 Dec 2026), with the Phase B size rule and the search for the tool's own
+  type. A size that is not known ("the step's size is not known (...), so X's size is not
+  checked"), a size limit that could not be checked (the size caveat), a search that cannot
+  be made ("X's size cannot be checked: ...") or a tool type with no size search ("the
+  step's size (6.8 mm) cannot be checked against a SPOT_DRILL") always leaves a warning.
+- Plan warnings that name step numbers show the current numbers (fix of 23 Dec 2026): the
+  lathe pre-drill warning is rebuilt from the steps after every edit (the same function as
+  Phase C), so it goes when fewer than two pre-drills are left. The machine warnings name
+  the rule step ("F1 step 2"), which edits do not change.
 - `move` (`before` or `after` a step; `setup_no`, default the setup of that step).
   `delete`. A step moved next to itself or to an unknown setup → 422 `INVALID_EDIT`; an
   unknown or deleted step → 404 `STEP_NOT_FOUND`.

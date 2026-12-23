@@ -41,10 +41,11 @@ from app.schemas.process_plan import (
 from app.services.process_plan.inputs import FeatureInputs
 from app.services.process_plan.operations import MANUAL_REVIEW
 from app.services.process_plan.rulebook import MaterialGroup, RuleBook
-from app.services.process_plan.sequencing import STEP_GAP
+from app.services.process_plan.sequencing import PREDRILL_MARK, STEP_GAP, predrill_warning
 from app.services.process_plan.sizing import size_step
 from app.services.process_plan.tooling import (
     LIGHT_CUTS_NOTE,
+    ToolQuery,
     ToolRow,
     _Context,
     _partner_key,
@@ -179,12 +180,31 @@ def _setups_from_steps(doc: PlanDocument, steps: list[PlanStep]) -> list[Setup]:
     return out
 
 
+def _current_warnings(warnings: list[str], steps: list[PlanStep]) -> list[str]:
+    """Plan warnings that name step numbers, rebuilt from the steps as they are now (the
+    lathe pre-drill warning; it goes when fewer than two pre-drills are left)."""
+    now = predrill_warning((s.step_no, s.feature_ids[0], s.operation, s.setup_no) for s in steps)
+    at = next((i for i, w in enumerate(warnings) if PREDRILL_MARK in w), None)
+    if at is None:
+        return [*warnings, now] if now else list(warnings)
+    rest = [w for i, w in enumerate(warnings) if i != at]
+    if now:
+        rest.insert(at, now)
+    return rest
+
+
 def settle(doc: PlanDocument) -> PlanDocument:
-    """After any change: renumber 10, 20, 30..., recompute the setups' features and the
-    tolerance placement."""
+    """After any change: renumber 10, 20, 30..., recompute the setups' features, the
+    tolerance placement and the plan warnings that name step numbers."""
     steps = [s.model_copy(update={"step_no": (i + 1) * STEP_GAP}) for i, s in enumerate(doc.steps)]
     steps = _place_tolerances(doc, steps)
-    return doc.model_copy(update={"steps": steps, "setups": _setups_from_steps(doc, steps)})
+    return doc.model_copy(
+        update={
+            "steps": steps,
+            "setups": _setups_from_steps(doc, steps),
+            "warnings": _current_warnings(doc.warnings, steps),
+        }
+    )
 
 
 # ── edits ────────────────────────────────────────────────────────────────────
@@ -426,6 +446,49 @@ def _without_light_cuts(note: str | None) -> str | None:
     return "; ".join(parts) or None
 
 
+async def _size_warnings(
+    source,
+    book: RuleBook,
+    iso: str | None,
+    feature: Feature,
+    inputs: FeatureInputs,
+    step: PlanStep,
+    op: PlannedOperation,
+    row: ToolRow,
+    has_deep_step: bool,
+) -> list[str]:
+    """The hand-picked tool against the step's size, with the Phase B size rules and search
+    for the tool's own type. A size that is not known or cannot be checked always says so
+    (also for a tool type the operation does not allow)."""
+    code = row.tool_code
+    size = size_step(step.size_rule, step.size_param, feature, inputs.facts, inputs.thread, book)
+    if size.problem:
+        return [f"the step's size is not known ({size.problem}), so {code}'s size is not checked"]
+    out = [f"{size.caveat} ({code})"] if size.caveat else []
+    search = build_search(row.tool_type, op, size, feature, inputs, has_deep_step)
+    if isinstance(search, str):
+        return [*out, f"{code}'s size cannot be checked: {search}"]
+    if (
+        search.query == ToolQuery(tool_type=row.tool_type)
+        and search.fallback is None
+        and size.size_mm is not None
+    ):
+        return [
+            *out,
+            (
+                f"the step's size ({size.size_mm:g} mm) cannot be checked against a "
+                f"{row.tool_type}, so {code}'s size is not checked"
+            ),
+        ]
+    rows = await source.find_tools(search.query, iso, any_rating=True)
+    if not rows and search.fallback is not None:
+        rows = await source.find_tools(search.fallback, iso, any_rating=True)
+    if code not in {r.tool_code for r in rows}:
+        sized = f"{size.size_mm:g} mm, " if size.size_mm is not None else ""
+        out.append(f"{code} does not fit this step ({sized}{size.basis})")
+    return out
+
+
 async def check_tool(
     source,
     book: RuleBook,
@@ -453,23 +516,10 @@ async def check_tool(
             f"{row.tool_code} is a {row.tool_type}; {step.operation} uses "
             + (", ".join(allowed) if allowed else "no tool type in operation_tool_types")
         )
-    else:
-        size = size_step(
-            step.size_rule, step.size_param, feature, inputs.facts, inputs.thread, book
+    if step.operation != MANUAL_REVIEW:
+        warnings += await _size_warnings(
+            source, book, iso, feature, inputs, step, op, row, has_deep_step
         )
-        if size.problem:
-            warnings.append(f"the step's size is not known ({size.problem}), so it is not checked")
-        else:
-            search = build_search(row.tool_type, op, size, feature, inputs, has_deep_step)
-            if isinstance(search, str):
-                warnings.append(search)
-            else:
-                rows = await source.find_tools(search.query, iso, any_rating=True)
-                if not rows and search.fallback is not None:
-                    rows = await source.find_tools(search.fallback, iso, any_rating=True)
-                if row.tool_code not in {r.tool_code for r in rows}:
-                    sized = f"{size.size_mm:g} mm, " if size.size_mm is not None else ""
-                    warnings.append(f"{row.tool_code} does not fit this step ({sized}{size.basis})")
     if material is None:
         warnings.append("material group not known, so tool suitability is not checked")
     elif row.rating == "not_recommended":

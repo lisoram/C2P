@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.errors import AppError
-from app.schemas.part_model import FeatureFinish, FeatureTolerance
+from app.schemas.part_model import Feature, FeatureFinish, FeatureTolerance
 from app.schemas.process_plan import (
     ChangeToolEdit,
     DeleteEdit,
@@ -509,3 +509,140 @@ def test_a_finishing_insert_on_a_roughing_step_gets_the_light_cuts_note_once():
 def test_unknown_material_says_suitability_is_not_checked():
     c = check(DRILLS, "DRL-68", material=None)
     assert c.warnings == ["material group not known, so tool suitability is not checked"]
+
+
+# ── a size that is not known or cannot be checked (fix of 23 Dec 2026) ──────────
+# The locknut's inch threads as in its confirmed part model (5.jpeg, v2): metric_threads has
+# no inch sizes, so these steps have no size.
+LOCKNUT_F1 = Feature.model_validate({
+    "id": "F1", "type": "THREADED_HOLE", "origin": "user", "quantity": 3, "confidence": "medium",
+    "params": {"thread_class": "2B", "thread_designation": "3/8-16 UNC-2B"},
+    "location": {"face": "unknown",
+                 "axial_position": {"from_end": "left", "distance_mm": 41.148}},
+})  # fmt: skip
+LOCKNUT_F3 = Feature.model_validate({
+    "id": "F3", "type": "THREAD_ID", "origin": "user", "quantity": 1, "confidence": "high",
+    "params": {"depth": 54.0, "thread_class": "2B", "thread_designation": "2-7/8-12 UN-2B"},
+    "location": {"face": "unknown",
+                 "axial_position": {"from_end": "left", "distance_mm": 131.826}},
+})  # fmt: skip
+INCH_TOOLS = [
+    *DRILLS,
+    T("TAP-M8", "TAP_SPIRAL_FLUTE", 8, owned=1, free=1, thread="M8x1.25"),
+    T("SPOT-12", "SPOT_DRILL", 12, owned=1, free=1),
+    T("THR-INS", "THREAD_INSERT", owned=1, free=1, tp=2.0, iface="16IR", insert=True),
+    T("THR-BAR", "THREAD_TURN_BAR_INT", owned=1, free=1, iface="16IR", holder=True),
+]
+UNC = "thread 3/8-16 UNC-2B is not in metric_threads, so no size"
+
+
+def test_a_locknut_inch_thread_keeps_a_size_not_known_warning():
+    drill = _drill_step(LOCKNUT_F1, "DRILL")
+    assert check(INCH_TOOLS, "DRL-68", step=drill, feature=LOCKNUT_F1).warnings == [
+        f"the step's size is not known ({UNC}), so DRL-68's size is not checked"
+    ]
+    tap = _drill_step(LOCKNUT_F1, "TAP")
+    assert check(INCH_TOOLS, "TAP-M8", step=tap, feature=LOCKNUT_F1).warnings == [
+        f"the step's size is not known ({UNC}), so TAP-M8's size is not checked"
+    ]
+    # a tool type the operation does not allow: the size warning is still there (it was lost)
+    assert check(INCH_TOOLS, "SPOT-12", step=tap, feature=LOCKNUT_F1).warnings == [
+        "SPOT-12 is a SPOT_DRILL; TAP uses TAP_SPIRAL_FLUTE, TAP_SPIRAL_POINT, TAP_STRAIGHT_FLUTE",
+        f"the step's size is not known ({UNC}), so SPOT-12's size is not checked",
+    ]
+    thread = _drill_step(LOCKNUT_F3, "THREAD_TURN_ID")
+    c = check(INCH_TOOLS, "THR-INS", step=thread, feature=LOCKNUT_F3)
+    assert c.warnings == [
+        (
+            "the step's size is not known (thread 2-7/8-12 UN-2B is not in metric_threads, so no "
+            "size), so THR-INS's size is not checked"
+        )
+    ]
+    assert c.partner.tool_code == "THR-BAR"
+
+
+def test_the_warning_survives_on_the_plan_after_the_tool_change():
+    """In the saved plan: Phase B's step reason goes, the tool's size warning stays and is a
+    review item."""
+    tap = _drill_step(LOCKNUT_F1, "TAP").model_copy(
+        update={"step_key": "F1.4", "status": "needs_review", "review_reason": UNC}
+    )
+    features = [
+        fo("F1", "THREADED_HOLE", [PlannedOperation(**{
+            **tap.model_dump(include=set(PlannedOperation.model_fields)),
+            "step_no": 10, "setup_no": 2})], reasons=[f"step 4 TAP: {UNC}"]),
+    ]  # fmt: skip
+    d = build_document(result(features), {})
+    edit = ChangeToolEdit(op="change_tool", step="F1.4", tool_code="TAP-M8")
+    c = check(INCH_TOOLS, "TAP-M8", step=d.steps[0], feature=LOCKNUT_F1)
+    d = apply_tool(d, edit, c)
+    assert d.features[0].review_reasons == []
+    assert [(i.where, i.text) for i in review_items(d, 1) if i.where.startswith("step")] == [
+        ("step:F1.4", f"the step's size is not known ({UNC}), so TAP-M8's size is not checked")
+    ]
+
+
+def test_a_size_that_cannot_be_checked_against_the_tool_says_so():
+    """Size known (Ø6.8 tap drill), but a spot drill has no size search on a drill step."""
+    c = check(INCH_TOOLS, "SPOT-12")
+    assert c.warnings == [
+        (
+            "SPOT-12 is a SPOT_DRILL; DRILL uses DRILL_SOLID_CARBIDE, DRILL_HSS, DRILL_EXCH_TIP, "
+            "DRILL_STEP_CHAMFER"
+        ),
+        (
+            "the step's size (6.8 mm) cannot be checked against a SPOT_DRILL, so SPOT-12's size is "
+            "not checked"
+        ),
+    ]
+    surface = feat("SURFACE_3D")
+    step = _drill_step(surface, "SURFACE_3D_FINISH")
+    ball = [T("BALL-6", "END_MILL_BALL", 6, owned=1, free=1)]
+    assert check(ball, "BALL-6", step=step, feature=surface).warnings == [
+        "smallest concave radius not given, so the tool size is not checked (BALL-6)"
+    ]
+
+
+# ── plan warnings show the current step numbers (fix of 23 Dec 2026) ──────────
+def _lathe_plan():
+    from app.services.process_plan.sequencing import predrill_warning
+
+    features = _lathe_plan_features()
+    r = result(features)
+    warning = predrill_warning([(10, "F1", "DRILL_LATHE", 1), (30, "F2", "DRILL_LATHE", 1)])
+    return build_document(r.model_copy(update={"warnings": ["first", warning, "last"]}))
+
+
+def test_the_pre_drill_warning_shows_the_current_step_numbers():
+    d = _lathe_plan()
+    assert d.warnings == [  # unedited: exactly as generated
+        "first",
+        (
+            "2 lathe pre-drills on the turning axis (step 10 (F1), step 30 (F2)): one drill "
+            "followed by boring may be enough."
+        ),
+        "last",
+    ]
+    d = apply_move(d, MoveEdit(op="move", step="F3.1", before="F1.1"))
+    assert d.warnings == [
+        "first",
+        (
+            "2 lathe pre-drills on the turning axis (step 20 (F1), step 40 (F2)): one drill "
+            "followed by boring may be enough."
+        ),
+        "last",
+    ]
+    review = [i.text for i in review_items(d, 1) if i.where == "plan"]
+    assert review[1].startswith("2 lathe pre-drills on the turning axis (step 20 (F1)")
+    d = apply_delete(d, DeleteEdit(op="delete", step="F1.1"), NOW, None)
+    assert d.warnings == ["first", "last"]  # one pre-drill left: nothing to merge
+
+
+def _lathe_plan_features():
+    return [
+        fo("F1", "ID_BORE", [op("F1", 1, "DRILL_LATHE", "turning", 1, 10),
+                             op("F1", 2, "TURN_ID_FINISH", "turning", 1, 20)]),
+        fo("F2", "ID_BORE", [op("F2", 1, "DRILL_LATHE", "turning", 1, 30),
+                             op("F2", 2, "TURN_ID_FINISH", "turning", 1, 40)]),
+        fo("F3", "THREADED_HOLE", [op("F3", 1, "DRILL", "milling", 2, 50)]),
+    ]  # fmt: skip
