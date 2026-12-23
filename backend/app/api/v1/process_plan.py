@@ -1,0 +1,139 @@
+"""
+/api/v1/drawings/{id}/process-plan: the drawing's process plan (Module 4, Phase D).
+
+POST  .../process-plan                 plan a new draft from the latest confirmed part model
+                                       (Phases A-C; 409 while a draft exists)
+GET   .../process-plan                 the latest version that is not discarded, with its
+                                       review items and the part-model / availability flags
+GET   .../process-plan/versions        every version (draft, approved, discarded)
+GET   .../process-plan/versions/{n}    one version
+PATCH .../process-plan                 edit (change a tool, move or delete a step); on the
+                                       latest approved version this creates the next draft
+POST  .../process-plan/approve         approve a draft (every review item acknowledged)
+POST  .../process-plan/discard         discard the draft (the row and its number stay)
+"""
+
+import uuid
+
+from fastapi import APIRouter, Depends, status
+
+from app.api.v1.errors import error_responses
+from app.schemas.process_plan import (
+    PlanApproveRequest,
+    PlanCreateRequest,
+    PlanDiscardRequest,
+    PlanEditRequest,
+    PlanVersionSummary,
+    ProcessPlanOut,
+)
+from app.services.process_plan.plans import ProcessPlanService
+from app.services.process_plan.repository import (
+    ProcessPlanRepository,
+    Sessions,
+    get_process_plan_sessions,
+)
+
+router = APIRouter(prefix="/drawings/{drawing_id}/process-plan", tags=["process-plan"])
+
+
+def get_process_plan_service(
+    sessions: Sessions = Depends(get_process_plan_sessions),
+) -> ProcessPlanService:
+    return ProcessPlanService(ProcessPlanRepository(sessions))
+
+
+@router.post(
+    "",
+    response_model=ProcessPlanOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(404, 409),
+    summary="Plan a new draft from the latest confirmed part model",
+)
+async def create_process_plan(
+    drawing_id: uuid.UUID,
+    request: PlanCreateRequest | None = None,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> ProcessPlanOut:
+    return await service.create(drawing_id, request or PlanCreateRequest())
+
+
+@router.get(
+    "",
+    response_model=ProcessPlanOut,
+    responses=error_responses(404),
+    summary="The latest plan version that is not discarded",
+)
+async def get_process_plan(
+    drawing_id: uuid.UUID,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> ProcessPlanOut:
+    return await service.get(drawing_id)
+
+
+@router.get(
+    "/versions",
+    response_model=list[PlanVersionSummary],
+    responses=error_responses(404),
+    summary="Every plan version of the drawing",
+)
+async def list_process_plan_versions(
+    drawing_id: uuid.UUID,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> list[PlanVersionSummary]:
+    return await service.versions(drawing_id)
+
+
+@router.get(
+    "/versions/{version}",
+    response_model=ProcessPlanOut,
+    responses=error_responses(404),
+    summary="One plan version",
+)
+async def get_process_plan_version(
+    drawing_id: uuid.UUID,
+    version: int,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> ProcessPlanOut:
+    return await service.get_version(drawing_id, version)
+
+
+@router.patch(
+    "",
+    response_model=ProcessPlanOut,
+    responses=error_responses(404, 409),
+    summary="Edit the plan (an approved version: creates the next draft)",
+)
+async def edit_process_plan(
+    drawing_id: uuid.UUID,
+    request: PlanEditRequest,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> ProcessPlanOut:
+    return await service.edit(drawing_id, request)
+
+
+@router.post(
+    "/approve",
+    response_model=ProcessPlanOut,
+    responses=error_responses(404, 409),
+    summary="Approve the draft; every review item must be acknowledged",
+)
+async def approve_process_plan(
+    drawing_id: uuid.UUID,
+    request: PlanApproveRequest,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> ProcessPlanOut:
+    return await service.approve(drawing_id, request)
+
+
+@router.post(
+    "/discard",
+    response_model=ProcessPlanOut,
+    responses=error_responses(404, 409),
+    summary="Discard the draft (kept as discarded; its number is not reused)",
+)
+async def discard_process_plan(
+    drawing_id: uuid.UUID,
+    request: PlanDiscardRequest,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> ProcessPlanOut:
+    return await service.discard(drawing_id, request)

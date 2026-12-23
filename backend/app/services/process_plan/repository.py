@@ -1,5 +1,5 @@
 """
-Module 4: database reads for the process plan. Read-only (Phases A and B).
+Module 4: database reads for the process plan (Phases A to C), and the saved plans (Phase D).
 
 The tooling tables are read with plain SQL (as Module 2.5 reads `materials`): they are
 defined by app/db/sql/001_tooling_reference.sql, not by SQLAlchemy models, and Module 3's
@@ -169,6 +169,10 @@ class ProcessPlanRepository:
                 )
             ).scalar_one_or_none()
 
+    async def part_model(self, part_model_id: uuid.UUID) -> PartModel | None:
+        async with self.sessions() as session:
+            return await session.get(PartModel, part_model_id)
+
     async def has_part_model(self, drawing_id: uuid.UUID) -> bool:
         async with self.sessions() as session:
             count = await session.scalar(
@@ -190,7 +194,10 @@ class ProcessPlanRepository:
         return found is not None
 
     async def availability_as_of(self, shop_code: str) -> datetime | None:
-        """The shop's latest availability change (tools or machines): the plan is as of then."""
+        """The shop's latest availability change (tools or machines): the plan is as of then.
+
+        Removals leave no inventory row behind, so the shop's inventory events count too.
+        """
         async with self.sessions() as session:
             return await session.scalar(
                 text(
@@ -199,6 +206,8 @@ class ProcessPlanRepository:
                     " WHERE shop_code = :s"
                     " UNION ALL"
                     " SELECT availability_updated_at FROM shop_machines WHERE shop_code = :s"
+                    " UNION ALL"
+                    " SELECT changed_at FROM inventory_events WHERE shop_code = :s"
                     ") x"
                 ),
                 {"s": shop_code},
@@ -244,7 +253,10 @@ class ShopTools:
         self.sessions = sessions
         self.shop_code = shop_code
 
-    async def find_tools(self, query: ToolQuery, iso_group: str | None) -> list[ToolRow]:
+    async def find_tools(
+        self, query: ToolQuery, iso_group: str | None, any_rating: bool = False
+    ) -> list[ToolRow]:
+        """any_rating: keep not_recommended tools too (Phase D's check of a hand-picked tool)."""
         where = ["t.tool_type = :tool_type", "t.is_active"]
         args: dict = {"shop": self.shop_code, "iso": iso_group, "tool_type": query.tool_type}
         q, e = query, self.EPS
@@ -289,11 +301,49 @@ class ShopTools:
             "AND s.iso_group = :iso "
             "WHERE "
             + " AND ".join(where)
-            + " AND coalesce(s.rating, 'unrated') <> 'not_recommended'"
+            + ("" if any_rating else " AND coalesce(s.rating, 'unrated') <> 'not_recommended'")
         )
         async with self.sessions() as session:
             rows = (await session.execute(text(sql), args)).all()
         return [_row(r, r.rating) for r in rows]
+
+    async def tool(self, tool_code: str, iso_group: str | None) -> tuple[ToolRow, bool] | None:
+        """One catalogue tool with its counts in the shop and its rating, and is_active."""
+        sql = (
+            f"SELECT {_TOOL_COLUMNS}, coalesce(s.rating, 'unrated') AS rating, t.is_active "
+            "FROM tools t JOIN tool_types tt ON tt.tool_type = t.tool_type "
+            "LEFT JOIN shop_tool_inventory i ON i.tool_code = t.tool_code AND i.shop_code = :shop "
+            "LEFT JOIN tool_material_suitability s ON s.tool_code = t.tool_code "
+            "AND s.iso_group = :iso WHERE t.tool_code = :code"
+        )
+        async with self.sessions() as session:
+            r = (
+                await session.execute(
+                    text(sql), {"shop": self.shop_code, "iso": iso_group, "code": tool_code}
+                )
+            ).first()
+        return (_row(r, r.rating), bool(r.is_active)) if r else None
+
+    async def statuses(self, tool_codes: list[str]) -> dict[str, str]:
+        """ready / waiting / outsource of each tool in the shop now."""
+        if not tool_codes:
+            return {}
+        async with self.sessions() as session:
+            rows = (
+                await session.execute(
+                    text(
+                        "SELECT t.tool_code, coalesce(i.qty_owned, 0) AS owned, "
+                        "coalesce(i.qty_available, 0) AS free FROM tools t "
+                        "LEFT JOIN shop_tool_inventory i ON i.tool_code = t.tool_code "
+                        "AND i.shop_code = :shop WHERE t.tool_code = ANY(:codes)"
+                    ),
+                    {"shop": self.shop_code, "codes": list(tool_codes)},
+                )
+            ).all()
+        return {
+            r.tool_code: "ready" if r.free > 0 else "waiting" if r.owned > 0 else "outsource"
+            for r in rows
+        }
 
     async def partner_rows(self, query: PartnerQuery) -> list[ToolRow]:
         want = "tt.is_holder" if query.want_holder else "tt.is_insert"

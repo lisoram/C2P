@@ -32,6 +32,16 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   Ø49, locknut Ø71.5–74.2) need review with the suggestion "drill the largest size, then rough
   bore, or start from tube stock".
 
+- **Deleting a drawing or part model that has an approved or discarded plan is refused**
+  (Phase D; decided 23 Dec 2026: option A, kept as built). The `process_plans` trigger refuses UPDATE and
+  DELETE of a final row, and the ON DELETE CASCADE from `drawings` / `part_models` reaches
+  it, so the whole delete fails. Module 2.5's part-model trigger refuses UPDATE only, so
+  there a drawing delete silently removes its confirmed part models. No endpoint deletes
+  drawings or part models today. Test fixtures switch the trigger off for their cleanup.
+- **Plan warnings that name step numbers keep the numbers from planning** (e.g. the lathe
+  pre-drill warning): after a move or delete renumbers the steps, the numbers in those
+  warnings are the generated ones. Edit warnings are always current.
+
 ## Later items
 - **Say which part-model version the plan uses (screen, Phase E).** When a drawing has a
   draft newer than its confirmed part model, the plan uses the older confirmed version
@@ -157,7 +167,7 @@ optional); F6 Ø3.499-3.500" → IT6, `OD-030` → `OD-020` (finish turn no long
 IT13, bush F3 / F4 → IT9, mounting block pocket width → IT10, rules unchanged. Needs review
 counts unchanged (2 / 5 / 3).
 
-## Phase B — tool matching (built, not committed)
+## Phase B — tool matching (built)
 
 Every step of the Phase A result is sized, matched to a catalogue tool in a shop and given a
 status. Module 3 is not changed: its candidate search is ported filter by filter and its
@@ -307,7 +317,7 @@ All 214 starter tools free; 2 VMCs and 2 lathes, so no machine warnings.
   insert is F; positive is the preferred type) and gets the light-cuts note. No status or needs
   review changes.
 
-## Phase C — setups and step order (built, not committed)
+## Phase C — setups and step order (built)
 
 Every step is placed in a setup and numbered 10, 20, 30... across the plan. Pure functions in
 `backend/app/services/process_plan/sequencing.py`, run by `plan_for_drawing` after Phase B.
@@ -380,3 +390,115 @@ datum faces and the milling setup order; workholding; stock preparation.
 - Locknut: setup 1 turning left end (F7, F9, F8), setup 2 turning right end (F6, F3, F4, F5),
   setup 3 milling, face not known (F1, F2); steps 10–230; the pre-drill warning names 4
   pre-drills.
+
+
+## Phase D — saved plans, edits, approval, versions (built, not committed)
+
+No screen. Decisions E1–E7, A1, B1, agreed 22 Dec 2026 with four changes: discard keeps the
+row (status `discarded`); a feature with no in-house step shows its tolerance on its last
+step; the deletion question (open item above); a plan from an older part model is a review
+item (A1). Deletion (item 3): option A, a final plan blocks deleting its drawing or part
+model.
+
+### Files
+- `alembic/versions/0008_m4_process_plans.py`, `app/models/process_plan.py`: the
+  `process_plans` table (one row per version). `alembic/env.py` imports the model (one line).
+- `app/services/process_plan/editing.py`: the saved document, edits, risky-edit warnings,
+  tolerance placement, review items, the check of a hand-picked tool (pure except that check).
+- `app/services/process_plan/plans.py`: versions, edit, approve, discard, reads.
+- `app/api/v1/process_plan.py`, registered in `app/api/v1/router.py` (one line);
+  `frontend/lib/api/openapi.json` regenerated (additive: 5 paths, 22 schemas).
+- `repository.py`: `availability_as_of` also reads `inventory_events.changed_at` (E7);
+  `tool()`, `statuses()`, `part_model()`; `find_tools(any_rating=True)` for the hand-picked
+  tool check. `service.plan_with_part` returns the part model with the plan.
+
+### Table `process_plans`
+- `version` 1, 2, 3... per drawing, never reused; `status` draft / approved / discarded;
+  `based_on_version` (the approved version a draft was copied from).
+- What it was planned from: `part_model_id`, `part_model_version`, `shop_code` (no foreign
+  key, as Module 2.5's `material_code`), `availability_as_of`, `planned_at`.
+- `generated_json`: the Phase A–C result, never edited. `plan_json`: the editable document.
+  `edit_log`: who, when, what, and the warnings each edit raised. `revision` for
+  `expected_revision`. `approved_at`, `approved_by`, `approval_json`; `discarded_at`,
+  `discarded_by`; `created_by` (a name until auth exists, as `confirmed_by`).
+- Checks: approved ⇔ `approved_at` and `approval_json`; discarded ⇔ `discarded_at`;
+  `based_on_version < version`. At most one draft per drawing (partial unique index).
+- Trigger `process_plans_final_is_final`: an approved or discarded row refuses UPDATE and
+  DELETE.
+
+### The saved document (`plan_json`)
+- One list of steps in plan order, numbered 10, 20, 30... after every edit. `step_key`
+  ("F3.2": feature F3, rule step 2) names a step across edits and versions.
+- Each step: setup, operation, size, tool, partner, status, note, review reason, `tolerance`,
+  `edited`, `status_checked_at` (a tool chosen by hand), `tool_warnings`.
+- Tolerance to check: the feature's tolerance texts (else fit code or limits), thread class,
+  IT grade when it has no tolerance, finish (else Ra / floor Ra), flatness, position. On the
+  feature's last in-house step (a turning or milling setup); no in-house step: its last step;
+  every step deleted: it stays on the feature, with an edit warning.
+- Deleted steps stay in the document with who deleted them and when.
+
+### Edits (`PATCH`; all edits of a request applied together or not at all)
+- `change_tool`: unknown or inactive tool → 422 `UNKNOWN_TOOL`. The status is read from the
+  shop now. Warnings (never refusals): tool type not allowed for the operation; does not fit
+  the step (the Phase B search for that tool type, not-recommended tools included); not
+  recommended for the material; material not known; no holder / insert fits, or a partner
+  whose `insert_interface` or kind does not match, or that does not fit the step; owned but
+  none free; not owned. The light-cuts note is recomputed. The step's old Phase B review
+  reason is removed from its feature (the tool's warnings replace it).
+- `move` (`before` or `after` a step; `setup_no`, default the setup of that step).
+  `delete`. A step moved next to itself or to an unknown setup → 422 `INVALID_EDIT`; an
+  unknown or deleted step → 404 `STEP_NOT_FOUND`.
+- Edit warnings are the risks in the plan now that the generated plan did not have, so
+  renumbering never raises one: a step before an earlier step of its feature's rule; a
+  milling setup before a turning setup; an outsourced step in an in-house setup, or the
+  reverse; a turning step in a milling setup or the reverse; a deleted step its rule does not
+  mark optional; a deleted required step that later steps of the feature come after; a
+  tolerance on no step.
+
+### Approval and review items
+- Review items: every review reason of a feature or setup, every plan warning, every edit
+  warning, every hand-picked tool warning, and a plan from an older part model than the
+  latest confirmed one (A1, change 4). Id: where + 8 hex of the text's SHA-1.
+- `POST /approve` needs every item's id in `acknowledged`, else 409
+  `REVIEW_NOT_ACKNOWLEDGED` listing the missing ones. `approval_json` saves each item with
+  `acknowledged_at` and who approved. Ids that are not items are ignored. Waiting and
+  outsource statuses do not block approval.
+
+### Versions
+- `POST` plans a new draft from the latest confirmed part model (409 `PLAN_DRAFT_EXISTS`).
+- `PATCH` on the latest approved version with no draft creates the next version as a draft
+  copy (`based_on_version`) and edits that; the approved row is unchanged. A draft exists →
+  409 `PLAN_DRAFT_EXISTS`; not the latest approved → 409 `NOT_LATEST_VERSION`; discarded →
+  409 `PLAN_NOT_DRAFT`.
+- `POST /discard` sets the draft to discarded (409 `NOTHING_TO_DISCARD` without a draft).
+- `GET` gives the latest version that is not discarded; `/versions`, `/versions/{n}`.
+- Every write locks the drawing row (`SELECT ... FOR UPDATE`).
+- On read (A1, B1, nothing saved): `part_model_outdated` and `latest_part_model_version`;
+  `availability_changed_at` when the shop changed after `availability_as_of`, with
+  `live_statuses` (each tool step's status now).
+
+### Endpoints and errors (`/api/v1/drawings/{id}/process-plan`)
+| Endpoint | Errors |
+|---|---|
+| `POST ""` → 201 | 404 `DRAWING_NOT_FOUND`, `PART_MODEL_NOT_FOUND`, `SHOP_NOT_FOUND`; 409 `PART_MODEL_NOT_CONFIRMED`, `NO_DEFAULT_SHOP`, `PLAN_DRAFT_EXISTS` |
+| `GET ""`, `/versions`, `/versions/{n}` | 404 `DRAWING_NOT_FOUND`, `PROCESS_PLAN_NOT_FOUND`, `PLAN_VERSION_NOT_FOUND` |
+| `PATCH ""` | 404 as above, `STEP_NOT_FOUND`; 409 `STALE_REVISION`, `PLAN_DRAFT_EXISTS`, `NOT_LATEST_VERSION`, `PLAN_NOT_DRAFT`; 422 `UNKNOWN_TOOL`, `INVALID_EDIT`, validation |
+| `POST /approve` | 404 as above; 409 `PLAN_NOT_DRAFT`, `STALE_REVISION`, `REVIEW_NOT_ACKNOWLEDGED` |
+| `POST /discard` | 404 as above; 409 `NOTHING_TO_DISCARD`, `PLAN_NOT_DRAFT`, `STALE_REVISION` |
+
+### Tests
+- `tests/unit/test_process_plan_editing.py` (28): the document and step keys; tolerance on the
+  last in-house step, else the last step, and never lost after deletes (change 2); tolerance
+  text; each move warning (rule order, setup kind, milling before turning, outsourced /
+  in-house); renumbering and generated risks raise nothing; delete warnings (required,
+  needed, optional raises nothing); bad edits; review items and stable ids; the older part
+  model item (change 4); a hand-picked tool (fits, misfit, wrong type, not recommended,
+  waiting, unknown / inactive 422, holder and wrong holder, light-cuts note, unknown material).
+- `tests/integration/test_process_plan_versions_db.py` (29), through the API: editing an
+  approved plan creates v2 and leaves v1's row byte-identical, and the trigger refuses UPDATE
+  and DELETE on v1; discard keeps the row, numbers are never reused, a discarded draft is not
+  a draft (change 1); the older part model must be acknowledged (change 4); approval rules;
+  one draft; stale revisions; atomic batches; change_tool on real tools; every endpoint's
+  errors; availability changes with live statuses; removal-aware `availability_as_of`; table
+  checks; a drawing delete refused with an approved plan; the ORM matches the migration;
+  0008 downgrade and upgrade on a fresh database.

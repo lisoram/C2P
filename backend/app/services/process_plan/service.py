@@ -1,10 +1,9 @@
 """
 Module 4: the operations for a drawing's confirmed part model (Phase A); the same with every
 step sized, matched to a tool and given its status in a shop (Phase B), then placed in setups
-and numbered (Phase C).
+and numbered (Phase C). Saving, editing and approving the plan: plans.py (Phase D).
 
-No endpoint yet (later phases add the API); errors are AppErrors so the endpoint can pass
-them on in the standard envelope.
+Errors are AppErrors, so the endpoints pass them on in the standard envelope.
 """
 
 import uuid
@@ -52,6 +51,13 @@ async def plan_for_drawing(
     repo: ProcessPlanRepository, drawing_id: uuid.UUID, shop_code: str | None = None
 ) -> OperationsResult:
     """Phases A, B and C in one shop (default: the shop marked is_default)."""
+    return (await plan_with_part(repo, drawing_id, shop_code))[1]
+
+
+async def plan_with_part(
+    repo: ProcessPlanRepository, drawing_id: uuid.UUID, shop_code: str | None = None
+) -> tuple[PartFeatures, OperationsResult]:
+    """plan_for_drawing, with the part model it planned from."""
     row, part = await _confirmed_part(repo, drawing_id)
     if shop_code is None:
         shop_code = await repo.default_shop()
@@ -73,4 +79,4 @@ async def plan_for_drawing(
         availability_as_of=await repo.availability_as_of(shop_code),
     )
     stock = Stock.model_validate(row.stock_json) if row.stock_json else None
-    return sequence_plan(matched, part, stock)
+    return part, sequence_plan(matched, part, stock)

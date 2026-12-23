@@ -170,7 +170,9 @@ class ToolSource(Protocol):
 
     shop_code: str
 
-    async def find_tools(self, query: ToolQuery, iso_group: str | None) -> list[ToolRow]: ...
+    async def find_tools(
+        self, query: ToolQuery, iso_group: str | None, any_rating: bool = False
+    ) -> list[ToolRow]: ...
 
     async def partner_rows(self, query: PartnerQuery) -> list[ToolRow]: ...
 

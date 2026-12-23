@@ -10,12 +10,14 @@ Phase B: each operation sized and matched to a catalogue tool, with its status i
 result.
 
 Phase C: every step placed in a setup and numbered 10, 20, 30... across the whole plan.
+
+Phase D: the plan saved as versions (draft / approved / discarded), edited, approved.
 """
 
 import uuid
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.timeutils import ISTDatetime
 
@@ -155,3 +157,220 @@ class OperationsResult(BaseModel):
     features: list[FeatureOperations] = Field(
         description="One entry per part-model feature, in the part model's order; none dropped"
     )
+
+
+# ── Phase D: the saved plan ──────────────────────────────────────────────────
+class _Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class PlanStep(BaseModel):
+    """One step of a saved plan (plan order). `step_key` is stable: feature id + rule step."""
+
+    step_key: str = Field(description="e.g. 'F3.2': feature F3, rule step 2")
+    step_no: int
+    setup_no: int | None
+    feature_ids: list[str]
+    order_in_feature: int
+    operation: str
+    operation_name: str
+    machine_kind: MachineKind
+    outsourced_by_default: bool
+    optional: bool
+    preferred_tool_type: str | None = None
+    size_rule: str
+    size_param: float | None = None
+    note: str | None = None
+    size_mm: float | None = None
+    size_basis: str | None = None
+    status: StepStatus | None = None
+    tool: ToolChoice | None = None
+    partner: PartnerChoice | None = None
+    review_reason: str | None = None
+    tolerance: str | None = Field(
+        None,
+        description="The feature's tolerances to check, on its last in-house step (no in-house "
+        "step: its last step)",
+    )
+    edited: bool = False
+    status_checked_at: ISTDatetime | None = Field(
+        None, description="Edited tool: when its status was read from the shop"
+    )
+    tool_warnings: list[str] = Field(
+        default_factory=list, description="Warnings about the tool chosen by hand"
+    )
+
+
+class DeletedStep(BaseModel):
+    step: PlanStep
+    deleted_at: ISTDatetime
+    deleted_by: str | None = None
+
+
+class PlanFeature(BaseModel):
+    feature_id: str
+    feature_type: str
+    quantity: int
+    rule_id: str | None = None
+    rule_description: str | None = None
+    needs_review: bool
+    review_reasons: list[str]
+    inputs: RuleInputs
+    tolerance: str | None = Field(None, description="Tolerances to check (kept even if steps go)")
+
+
+class PlanDocument(BaseModel):
+    """process_plans.plan_json"""
+
+    part_model_id: uuid.UUID
+    part_model_version: int
+    shop_code: str
+    availability_as_of: ISTDatetime | None = None
+    material_code: str | None = None
+    iso_group: str | None = None
+    warnings: list[str] = Field(description="Plan warnings from planning (Phases B and C)")
+    setups: list[Setup]
+    features: list[PlanFeature]
+    steps: list[PlanStep] = Field(description="In plan order, numbered 10, 20, 30...")
+    deleted_steps: list[DeletedStep] = Field(default_factory=list)
+    edit_warnings: list[str] = Field(
+        default_factory=list, description="Risky edits in the plan as it is now (never block)"
+    )
+
+
+class ReviewItem(BaseModel):
+    id: str = Field(description="Stable: where + a hash of the text")
+    where: str
+    text: str
+
+
+class AcknowledgedItem(ReviewItem):
+    acknowledged_at: ISTDatetime
+
+
+class Approval(BaseModel):
+    approved_by: str
+    approved_at: ISTDatetime
+    acknowledged: list[AcknowledgedItem]
+
+
+class EditLogEntry(BaseModel):
+    at: ISTDatetime
+    by: str | None = None
+    op: str
+    step: str
+    details: dict = Field(default_factory=dict)
+    warnings_raised: list[str] = Field(default_factory=list)
+
+
+class ProcessPlanOut(BaseModel):
+    id: uuid.UUID
+    drawing_id: uuid.UUID
+    version: int
+    status: Literal["draft", "approved", "discarded"]
+    based_on_version: int | None = None
+    revision: int
+    part_model_id: uuid.UUID
+    part_model_version: int
+    shop_code: str
+    availability_as_of: ISTDatetime | None = None
+    planned_at: ISTDatetime
+    created_at: ISTDatetime
+    updated_at: ISTDatetime
+    created_by: str | None = None
+    plan: PlanDocument
+    review_items: list[ReviewItem] = Field(
+        description="Everything that needs review; all must be acknowledged to approve"
+    )
+    approval: Approval | None = None
+    discarded_at: ISTDatetime | None = None
+    discarded_by: str | None = None
+    edit_log: list[EditLogEntry]
+    latest_part_model_version: int | None = Field(
+        None, description="The drawing's latest confirmed part model version"
+    )
+    part_model_outdated: bool = Field(
+        description="Planned from an older part model than the latest confirmed one"
+    )
+    availability_changed_at: ISTDatetime | None = Field(
+        None, description="The shop's last change, when it is after availability_as_of"
+    )
+    live_statuses: dict[str, ToolStatus] = Field(
+        default_factory=dict,
+        description="When availability changed: each tool step's status now (not saved)",
+    )
+
+
+class PlanVersionSummary(BaseModel):
+    version: int
+    status: Literal["draft", "approved", "discarded"]
+    based_on_version: int | None = None
+    part_model_version: int
+    shop_code: str
+    created_at: ISTDatetime
+    approved_at: ISTDatetime | None = None
+    approved_by: str | None = None
+    discarded_at: ISTDatetime | None = None
+
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+StepKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+ToolCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class PlanCreateRequest(_Request):
+    shop_code: ToolCode | None = Field(None, description="Default: the shop marked is_default")
+    created_by: Name | None = None
+
+
+class ChangeToolEdit(_Request):
+    op: Literal["change_tool"]
+    step: StepKey
+    tool_code: ToolCode
+    partner_code: ToolCode | None = Field(
+        None, description="Holder for an insert / insert for a holder; default: the best fit"
+    )
+
+
+class MoveEdit(_Request):
+    op: Literal["move"]
+    step: StepKey
+    before: StepKey | None = None
+    after: StepKey | None = None
+    setup_no: int | None = Field(None, description="Default: the setup of the step it moves to")
+
+    @model_validator(mode="after")
+    def _one_anchor(self):
+        if (self.before is None) == (self.after is None):
+            raise ValueError("give exactly one of before / after")
+        return self
+
+
+class DeleteEdit(_Request):
+    op: Literal["delete"]
+    step: StepKey
+
+
+PlanEdit = Annotated[ChangeToolEdit | MoveEdit | DeleteEdit, Field(discriminator="op")]
+
+
+class PlanEditRequest(_Request):
+    version: int = Field(description="The version edited; an approved one makes the next draft")
+    expected_revision: int
+    edited_by: Name | None = None
+    edits: list[PlanEdit] = Field(min_length=1, max_length=100)
+
+
+class PlanApproveRequest(_Request):
+    version: int
+    expected_revision: int
+    approved_by: Name
+    acknowledged: list[str] = Field(
+        default_factory=list, description="Ids of the review items the user acknowledges"
+    )
+
+
+class PlanDiscardRequest(_Request):
+    version: int
+    expected_revision: int
+    discarded_by: Name | None = None

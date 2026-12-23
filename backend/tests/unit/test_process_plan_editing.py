@@ -1,0 +1,511 @@
+"""
+Module 4, Phase D: the saved plan document, edits, risky-edit warnings, tolerance placement,
+review items (editing.py) and the check of a hand-picked tool, on hand-made plans and a small
+in-memory shop (no database).
+"""
+
+import asyncio
+from datetime import UTC, datetime
+
+import pytest
+
+from app.core.errors import AppError
+from app.schemas.part_model import FeatureFinish, FeatureTolerance
+from app.schemas.process_plan import (
+    ChangeToolEdit,
+    DeleteEdit,
+    FeatureOperations,
+    MoveEdit,
+    OperationsResult,
+    PlannedOperation,
+    PlanStep,
+    RuleInputs,
+    Setup,
+    ToolChoice,
+)
+from app.services.process_plan.editing import (
+    apply_delete,
+    apply_move,
+    apply_tool,
+    build_document,
+    check_tool,
+    edit_risks,
+    item,
+    review_items,
+    settle,
+    tolerance_text,
+)
+from app.services.process_plan.inputs import feature_inputs
+from app.services.process_plan.operations import part_operations
+from app.services.process_plan.tooling import LIGHT_CUTS_NOTE, ToolQuery
+from tests.process_plan_seed import feat, seed_book, seed_materials
+from tests.unit.test_process_plan_tooling import FakeShop, T, _matches
+
+NOW = datetime(2026, 12, 22, 10, 0, tzinfo=UTC)
+PM_ID = "00000000-0000-0000-0000-000000000001"
+
+
+# ── a hand-made plan: turning, milling and outsourced setups ─────────────────
+def op(fid, seq, operation, kind, setup, no, *, optional=False, outsourced=False, review=None):
+    return PlannedOperation(
+        feature_ids=[fid],
+        order_in_feature=seq,
+        operation=operation,
+        operation_name=operation.replace("_", " ").lower(),
+        machine_kind=kind,
+        outsourced_by_default=outsourced,
+        optional=optional,
+        size_rule="D",
+        status="outsource" if outsourced else "ready",
+        review_reason=review,
+        step_no=no,
+        setup_no=setup,
+    )
+
+
+def fo(fid, ftype, ops, reasons=()):
+    return FeatureOperations(
+        feature_id=fid,
+        feature_type=ftype,
+        quantity=1,
+        rule_id="R",
+        needs_review=bool(reasons),
+        review_reasons=list(reasons),
+        inputs=RuleInputs(it_grade=12),
+        operations=ops,
+    )
+
+
+SETUPS = [
+    Setup(number=1, kind="turning", label="left end (as drawn)", feature_ids=["F1"],
+          needs_review=False, review_reasons=[]),
+    Setup(number=2, kind="milling", label="top face", feature_ids=["F2"],
+          needs_review=False, review_reasons=[]),
+    Setup(number=3, kind="external", label="outsourced", feature_ids=["F3", "F1"],
+          needs_review=False, review_reasons=[]),
+]  # fmt: skip
+
+
+def result(features=None):
+    return OperationsResult(
+        part_model_id=PM_ID,
+        part_model_version=1,
+        shop_code="TEST",
+        warnings=["Please review the setups."],
+        setups=SETUPS,
+        material_code="EN8_C40",
+        iso_group="P",
+        features=features
+        or [
+            fo("F1", "OD_CYLINDER", [
+                op("F1", 1, "TURN_OD_ROUGH", "turning", 1, 10),
+                op("F1", 2, "TURN_OD_FINISH", "turning", 1, 20),
+                op("F1", 3, "GRIND_OD", "external", 3, 70, outsourced=True),
+            ]),
+            fo("F2", "THREADED_HOLE", [
+                op("F2", 1, "SPOT_DRILL", "both", 2, 30, optional=True),
+                op("F2", 2, "DRILL", "milling", 2, 40),
+                op("F2", 3, "TAP", "both", 2, 50),
+            ]),
+            fo("F3", "ID_BORE", [op("F3", 1, "HONE", "external", 3, 60, outsourced=True)]),
+        ],
+    )  # fmt: skip
+
+
+TOL = {"F1": "Ø20 h6; Ra 0.4 µm", "F2": "6H", "F3": "H7"}
+
+
+def doc():
+    return build_document(result(), TOL)
+
+
+def keys(d):
+    return [(s.step_no, s.step_key) for s in d.steps]
+
+
+def tolerances(d):
+    return {s.step_key: s.tolerance for s in d.steps if s.tolerance}
+
+
+def warnings(d, generated=None):
+    return list(edit_risks(d, generated or doc()).values())
+
+
+# ── the document ─────────────────────────────────────────────────────────────
+def test_the_document_is_one_list_in_plan_order_with_stable_keys():
+    d = doc()
+    assert keys(d) == [
+        (10, "F1.1"), (20, "F1.2"), (30, "F2.1"), (40, "F2.2"), (50, "F2.3"), (60, "F3.1"),
+        (70, "F1.3"),
+    ]  # fmt: skip
+    assert (d.part_model_version, d.shop_code, d.iso_group) == (1, "TEST", "P")
+    assert d.deleted_steps == [] and d.edit_warnings == []
+    assert [s.feature_ids for s in d.setups] == [["F1"], ["F2"], ["F3", "F1"]]
+
+
+def test_tolerance_is_on_the_last_in_house_step_else_the_last_step():
+    """Change 2: F3 has only an outsourced step, so its tolerance is on that step."""
+    assert tolerances(doc()) == {"F1.2": "Ø20 h6; Ra 0.4 µm", "F2.3": "6H", "F3.1": "H7"}
+
+
+def test_tolerance_follows_the_steps_after_edits_and_is_never_lost():
+    d = apply_delete(doc(), DeleteEdit(op="delete", step="F1.2"), NOW, "asha")
+    assert tolerances(d)["F1.1"] == "Ø20 h6; Ra 0.4 µm"
+    d = apply_delete(d, DeleteEdit(op="delete", step="F1.1"), NOW, "asha")
+    assert tolerances(d)["F1.3"] == "Ø20 h6; Ra 0.4 µm"  # only the outsourced step left
+    d = apply_move(d, MoveEdit(op="move", step="F2.3", before="F2.2"))
+    assert tolerances(d)["F2.2"] == "6H"  # DRILL is now F2's last in-house step
+    d = apply_delete(d, DeleteEdit(op="delete", step="F3.1"), NOW, "asha")
+    assert "F3.1" not in tolerances(d)
+    assert next(f for f in d.features if f.feature_id == "F3").tolerance == "H7"
+    assert "every step of F3 is deleted: its tolerance to check (H7) is on no step" in warnings(d)
+    assert all(x.step.tolerance is None for x in d.deleted_steps)
+
+
+def test_tolerance_text_from_the_drawing():
+    f = feat(
+        "HOLE", diameter=10, it_grade=7, flatness=0.02, position_tol=0.1,
+        tolerances=[FeatureTolerance(text="Ø10 H7"), FeatureTolerance(fit_code="H7"),
+                    FeatureTolerance(tol_type="plus_minus", upper_mm=0.1, lower_mm=-0.05)],
+        finishes=[FeatureFinish(parameter="Ra", value=1.6, unit="um")],
+    )  # fmt: skip
+    assert tolerance_text(f) == (
+        "Ø10 H7; H7; +0.1/-0.05 mm; Ra 1.6 µm; flatness 0.02 mm; position 0.1 mm"
+    )
+    assert tolerance_text(feat("HOLE", diameter=10, it_grade=8, ra=3.2, floor_ra=1.6)) == (
+        "IT8; Ra 3.2 µm; floor Ra 1.6 µm"
+    )
+    assert tolerance_text(feat("THREADED_HOLE", thread_designation="M8", thread_class="6H")) == (
+        "thread class 6H"
+    )
+    assert tolerance_text(feat("HOLE", diameter=10)) is None
+
+
+# ── moves ────────────────────────────────────────────────────────────────────
+def test_tapping_before_drilling_warns_and_is_kept():
+    d = apply_move(doc(), MoveEdit(op="move", step="F2.3", before="F2.2"))
+    assert keys(d)[2:5] == [(30, "F2.1"), (40, "F2.3"), (50, "F2.2")]
+    assert next(s for s in d.steps if s.step_key == "F2.3").edited
+    assert warnings(d) == [
+        (
+            "step 40 (F2.3 TAP) now comes before step 50 (F2.2 DRILL): its rule does DRILL "
+            "(step 2) before TAP (step 3)"
+        )
+    ]
+
+
+def test_a_moved_step_takes_the_setup_of_the_step_it_moves_to():
+    d = apply_move(doc(), MoveEdit(op="move", step="F1.1", after="F2.3"))
+    moved = next(s for s in d.steps if s.step_key == "F1.1")
+    assert (moved.step_no, moved.setup_no) == (50, 2)
+    assert set(warnings(d)) == {
+        (
+            "step 50 (F1.1 TURN_OD_ROUGH) is a turning operation but is now in milling setup 2 "
+            "(top face)"
+        ),
+        (
+            "step 10 (F1.2 TURN_OD_FINISH) now comes before step 50 (F1.1 TURN_OD_ROUGH): its rule "
+            "does TURN_OD_ROUGH (step 1) before TURN_OD_FINISH (step 2)"
+        ),
+    }
+    assert [s.feature_ids for s in d.setups] == [["F1"], ["F2", "F1"], ["F3", "F1"]]
+
+
+def test_a_milling_setup_before_a_turning_setup_warns():
+    d = apply_move(doc(), MoveEdit(op="move", step="F2.2", before="F1.1", setup_no=2))
+    assert (
+        "milling setup 2 (top face) now comes before turning setup 1 (left end (as drawn)) at "
+        "step 10 (F2.2 DRILL): turning is planned first"
+    ) in warnings(d)
+
+
+def test_outsourced_and_in_house_steps_in_the_wrong_setup_warn():
+    d = apply_move(doc(), MoveEdit(op="move", step="F3.1", before="F1.1"))
+    assert warnings(d) == [
+        (
+            "step 10 (F3.1 HONE) is outsourced by default but is now in in-house setup 1 "
+            "(left end (as drawn))"
+        )
+    ]
+    d = apply_move(doc(), MoveEdit(op="move", step="F2.3", after="F1.3"))
+    assert warnings(d)[-1] == (
+        "step 70 (F2.3 TAP) is done in-house but is now in the outsourced setup 3"
+    )
+
+
+def test_renumbering_alone_and_risks_already_generated_raise_nothing():
+    d = apply_move(doc(), MoveEdit(op="move", step="F3.1", after="F1.3"))
+    assert keys(d)[-2:] == [(60, "F1.3"), (70, "F3.1")] and warnings(d) == []
+    # a generated plan that already has a step out of rule order: not an edit warning
+    swapped = result()
+    f2 = swapped.features[1]
+    f2.operations[1].step_no, f2.operations[2].step_no = 50, 40
+    generated = build_document(swapped, TOL)
+    d = apply_move(generated, MoveEdit(op="move", step="F1.1", after="F1.2"))
+    assert warnings(d, generated) == [
+        (
+            "step 10 (F1.2 TURN_OD_FINISH) now comes before step 20 (F1.1 TURN_OD_ROUGH): its rule "
+            "does TURN_OD_ROUGH (step 1) before TURN_OD_FINISH (step 2)"
+        )
+    ]
+
+
+# ── deletes ──────────────────────────────────────────────────────────────────
+def test_deleting_a_required_step_that_later_steps_need_warns():
+    d = apply_delete(doc(), DeleteEdit(op="delete", step="F2.2"), NOW, "asha")
+    assert keys(d)[2:4] == [(30, "F2.1"), (40, "F2.3")]
+    assert d.deleted_steps[0].step.step_key == "F2.2"
+    assert (d.deleted_steps[0].deleted_by, d.deleted_steps[0].deleted_at) == ("asha", NOW)
+    assert warnings(d) == [
+        "F2.2 DRILL was deleted, but its rule does not mark it optional",
+        (
+            "F2.2 DRILL was deleted, but later steps of F2 come after it in its rule: "
+            "step 40 (F2.3 TAP)"
+        ),
+    ]
+
+
+def test_deleting_an_optional_step_raises_nothing():
+    d = apply_delete(doc(), DeleteEdit(op="delete", step="F2.1"), NOW, None)
+    assert warnings(d) == [] and len(d.steps) == 6
+
+
+@pytest.mark.parametrize(
+    "edit, status, code",
+    [
+        (MoveEdit(op="move", step="F9.1", before="F1.1"), 404, "STEP_NOT_FOUND"),
+        (MoveEdit(op="move", step="F1.1", before="F9.1"), 404, "STEP_NOT_FOUND"),
+        (MoveEdit(op="move", step="F1.1", before="F1.1"), 422, "INVALID_EDIT"),
+        (MoveEdit(op="move", step="F1.1", before="F1.2", setup_no=9), 422, "INVALID_EDIT"),
+        (DeleteEdit(op="delete", step="F9.1"), 404, "STEP_NOT_FOUND"),
+    ],
+)
+def test_bad_edits_are_refused(edit, status, code):
+    with pytest.raises(AppError) as err:
+        (apply_move if edit.op == "move" else lambda d, e: apply_delete(d, e, NOW, None))(
+            doc(), edit
+        )
+    assert (err.value.status_code, err.value.code) == (status, code)
+
+
+def test_a_deleted_step_cannot_be_edited_again():
+    d = apply_delete(doc(), DeleteEdit(op="delete", step="F2.1"), NOW, None)
+    with pytest.raises(AppError) as err:
+        apply_delete(d, DeleteEdit(op="delete", step="F2.1"), NOW, None)
+    assert err.value.code == "STEP_NOT_FOUND" and err.value.details["deleted"] is True
+
+
+def test_move_needs_exactly_one_anchor():
+    with pytest.raises(ValueError, match="exactly one of before / after"):
+        MoveEdit(op="move", step="F1.1")
+    with pytest.raises(ValueError, match="exactly one of before / after"):
+        MoveEdit(op="move", step="F1.1", before="F1.2", after="F1.2")
+
+
+# ── review items ─────────────────────────────────────────────────────────────
+def test_review_items_cover_every_reason_and_have_stable_ids():
+    features = result().features
+    features[2] = features[2].model_copy(
+        update={"review_reasons": ["face not known"], "needs_review": True}
+    )
+    d = build_document(result(features), TOL)
+    d = apply_delete(d, DeleteEdit(op="delete", step="F2.2"), NOW, None)
+    d = d.model_copy(update={"edit_warnings": warnings(d)})
+    items = review_items(d, latest_part_model_version=1)
+    assert [(i.where, i.text) for i in items] == [
+        ("plan", "Please review the setups."),
+        ("feature:F3", "face not known"),
+        ("edit", "F2.2 DRILL was deleted, but its rule does not mark it optional"),
+        ("edit", ("F2.2 DRILL was deleted, but later steps of F2 come after it in its rule: "
+                 "step 40 (F2.3 TAP)")),
+    ]  # fmt: skip
+    assert items[0].id == item("plan", "Please review the setups.").id
+    assert items[0].id.startswith("plan#") and len(items[0].id) == len("plan#") + 8
+    assert [i.id for i in review_items(d, 1)] == [i.id for i in items]  # same every time
+
+
+def test_a_plan_from_an_older_part_model_is_a_review_item():
+    """Change 4 (A1): planned from v1 while v2 is confirmed."""
+    d = doc()
+    assert all(i.where != "part_model" for i in review_items(d, 1))
+    assert review_items(d, None)[0].where == "plan"  # no confirmed part model: nothing to say
+    first = review_items(d, 2)[0]
+    assert (first.where, first.text) == (
+        "part_model",
+        "planned from part model v1; v2 is confirmed: the plan may not match the part",
+    )
+
+
+def test_a_tool_chosen_by_hand_replaces_the_steps_old_review_reason():
+    features = result().features
+    ops = list(features[1].operations)
+    ops[1] = ops[1].model_copy(update={"status": "needs_review", "review_reason": "no tool"})
+    features[1] = features[1].model_copy(
+        update={"operations": ops, "review_reasons": ["step 2 DRILL: no tool"],
+                "needs_review": True}
+    )  # fmt: skip
+    d = build_document(result(features), TOL)
+    check = _Check()
+    d = apply_tool(d, ChangeToolEdit(op="change_tool", step="F2.2", tool_code="X"), check)
+    step = next(s for s in d.steps if s.step_key == "F2.2")
+    assert (step.tool.tool_code, step.status, step.review_reason) == ("X", "waiting", None)
+    assert (step.edited, step.status_checked_at, step.tool_warnings) == (True, NOW, ["w"])
+    f2 = next(f for f in d.features if f.feature_id == "F2")
+    assert (f2.review_reasons, f2.needs_review) == ([], False)
+    assert [(i.where, i.text) for i in review_items(d, 1)][-1] == ("step:F2.2", "w")
+
+
+class _Check:
+    tool = ToolChoice(
+        tool_code="X", name="X", tool_type="DRILL_HSS", origin="generic_standard",
+        suitability="unrated",
+    )  # fmt: skip
+    partner = None
+    status = "waiting"
+    note = None
+    warnings = ["w"]  # noqa: RUF012
+    checked_at = NOW
+
+
+def test_settle_renumbers_in_steps_of_ten():
+    d = doc()
+    shuffled = d.model_copy(update={"steps": list(reversed(d.steps))})
+    assert [s.step_no for s in settle(shuffled).steps] == [10, 20, 30, 40, 50, 60, 70]
+
+
+# ── a tool chosen by hand, checked in a small in-memory shop ─────────────────
+BOOK = seed_book()
+EN8 = seed_materials()["EN8_C40"]
+
+
+class CheckShop(FakeShop):
+    async def find_tools(self, query: ToolQuery, iso_group, any_rating=False):
+        return [t.row() for t in self.tools if _matches(t if not any_rating else _rated(t), query)]
+
+    async def tool(self, code, iso):
+        t = next((t for t in self.tools if t.code == code), None)
+        if t is None:
+            return None
+        return t.row(), not code.startswith("OLD-")
+
+
+def _rated(t: T) -> T:
+    from dataclasses import replace
+
+    return replace(t, rating="unrated")
+
+
+TAPPED = feat("THREADED_HOLE", thread_designation="M8x1.25-6H", depth=16, through=False)
+
+
+def _drill_step(feature=TAPPED, operation="DRILL"):
+    from app.schemas.part_model import PartFeatures, PartMaterial
+
+    part = PartFeatures(material=PartMaterial(material_code="EN8_C40"), features=[feature])
+    o = next(
+        o for o in part_operations(part, BOOK, EN8).features[0].operations
+        if o.operation == operation
+    )  # fmt: skip
+    return PlanStep(
+        step_key=f"F1.{o.order_in_feature}", step_no=10, setup_no=1,
+        **o.model_dump(exclude={"step_no", "setup_no"}),
+    )  # fmt: skip
+
+
+def check(tools, code, partner=None, step=None, material=EN8, feature=TAPPED):
+    step = step or _drill_step()
+    edit = ChangeToolEdit(op="change_tool", step=step.step_key, tool_code=code,
+                          partner_code=partner)  # fmt: skip
+    inputs = feature_inputs(feature, BOOK.threads, material)
+    return asyncio.run(
+        check_tool(CheckShop(tools), BOOK, material, feature, inputs, step, edit, False, NOW)
+    )
+
+
+DRILLS = [
+    T("DRL-68", "DRILL_SOLID_CARBIDE", 6.8, owned=1, free=1, lu=20),
+    T("DRL-68-BUSY", "DRILL_SOLID_CARBIDE", 6.8, owned=1, free=0, lu=20),
+    T("DRL-10", "DRILL_SOLID_CARBIDE", 10, owned=1, free=1, lu=30),
+    T("DRL-68-HSS", "DRILL_HSS", 6.8, owned=1, free=1, lu=60),
+    T("DRL-68-BAD", "DRILL_SOLID_CARBIDE", 6.8, owned=1, free=1, lu=20,
+      rating="not_recommended"),
+    T("REAM-10", "REAMER", 10, owned=1, free=1),
+    T("OLD-68", "DRILL_SOLID_CARBIDE", 6.8, owned=1, free=1, lu=20),
+]  # fmt: skip
+
+
+def test_a_tool_that_fits_is_ready_with_no_warning():
+    c = check(DRILLS, "DRL-68")
+    assert (c.tool.tool_code, c.status, c.warnings, c.checked_at) == ("DRL-68", "ready", [], NOW)
+    assert c.tool.substitute_for is None
+
+
+def test_hand_picked_tool_warnings_never_refuse():
+    assert check(DRILLS, "DRL-10").warnings == [
+        (
+            "DRL-10 does not fit this step (6.8 mm, tap drill for M8, cutting tap (metric_threads): "
+            "6.8)"
+        )
+    ]
+    c = check(DRILLS, "REAM-10")
+    assert c.warnings[0] == (
+        "REAM-10 is a REAMER; DRILL uses DRILL_SOLID_CARBIDE, DRILL_HSS, DRILL_EXCH_TIP, "
+        "DRILL_STEP_CHAMFER"
+    )
+    assert check(DRILLS, "DRL-68-BAD").warnings == ["DRL-68-BAD is not recommended for ISO group P"]
+    busy = check(DRILLS, "DRL-68-BUSY")
+    assert (busy.status, busy.warnings) == (
+        "waiting",
+        ["DRL-68-BUSY is owned in TEST but none is free (waiting)"],
+    )
+    hss = check(DRILLS, "DRL-68-HSS")
+    assert (hss.status, hss.warnings, hss.tool.substitute_for) == ("ready", [], None)
+
+
+def test_an_unknown_or_inactive_tool_is_refused():
+    for code, message in (("NOPE", "No catalogue tool NOPE"),
+                          ("OLD-68", "Tool OLD-68 is not active in the catalogue")):  # fmt: skip
+        with pytest.raises(AppError) as err:
+            check(DRILLS, code)
+        assert (err.value.status_code, err.value.code, err.value.message) == (
+            422,
+            "UNKNOWN_TOOL",
+            message,
+        )
+
+
+TURN = feat("OD_CYLINDER", diameter=20, length=30)
+INSERTS = [
+    T("INS-R", "TURN_INSERT_NEG", iface="C-12", insert=True, owned=1, free=1, cb="R"),
+    T("INS-F", "TURN_INSERT_NEG", iface="C-12", insert=True, owned=1, free=1, cb="F"),
+    T("HLD-12", "TURN_HOLDER_EXT", iface="C-12", holder=True, owned=1, free=0, hand="R"),
+    T("HLD-09", "TURN_HOLDER_EXT", iface="C-09", holder=True, owned=1, free=1, hand="R"),
+    T("INS-LONE", "TURN_INSERT_NEG", iface="C-77", insert=True, owned=1, free=1, cb="M"),
+]
+
+
+def test_an_insert_gets_a_holder_and_a_wrong_holder_warns():
+    step = _drill_step(TURN, "TURN_OD_ROUGH")
+    c = check(INSERTS, "INS-R", step=step, feature=TURN)
+    assert (c.partner.tool_code, c.status) == ("HLD-12", "waiting")  # the holder is busy
+    assert c.warnings == ["HLD-12 is owned in TEST but none is free (waiting)"]
+    c = check(INSERTS, "INS-R", partner="HLD-09", step=step, feature=TURN)
+    assert c.partner.tool_code == "HLD-09"
+    assert c.warnings[0] == "HLD-09 is not a holder for INS-R: insert_interface C-09 / C-12"
+    c = check(INSERTS, "INS-LONE", step=step, feature=TURN)
+    assert c.partner is None
+    assert c.warnings == ["no holder in the catalogue fits INS-LONE for this step"]
+
+
+def test_a_finishing_insert_on_a_roughing_step_gets_the_light_cuts_note_once():
+    step = _drill_step(TURN, "TURN_OD_ROUGH")
+    c = check(INSERTS, "INS-F", step=step, feature=TURN)
+    assert c.note.count(LIGHT_CUTS_NOTE) == 1
+    again = step.model_copy(update={"note": c.note})
+    c = check(INSERTS, "INS-R", step=again, feature=TURN)
+    assert LIGHT_CUTS_NOTE not in (c.note or "")
+
+
+def test_unknown_material_says_suitability_is_not_checked():
+    c = check(DRILLS, "DRL-68", material=None)
+    assert c.warnings == ["material group not known, so tool suitability is not checked"]
