@@ -11,21 +11,6 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   only fire when the material itself is ISO H. Two of the 24 Module 3 reference scenarios
   (EN24 at 50 HRC, EN31 at 60 HRC) therefore pick `THR-050` / `OD-020`; a test records it.
   Fixing it needs a hardness field in Module 2.5.
-- **Pending before Phase E: chamfers on turned parts (C1).** `CH-010` gives `CHAMFER_EDGE`
-  with a chamfer mill (machine kind `milling`), so a chamfer on a turned part (the bush) makes
-  a milling setup. Phase C keeps that (option C4) and adds the step note "normally done on the
-  lathe; to be fixed by the CHAMFER_EDGE data change". The agreed fix (C1), a Module 3 seed
-  data change that needs approval when it is made:
-  - `15_operation_types.csv`: `CHAMFER_EDGE` machine kind `milling` → `both`;
-  - `16_operation_tool_types.csv`: add `CHAMFER_EDGE` → `TURN_INSERT_POS`, `TURN_INSERT_NEG`;
-  - `23_machine_type_operations.csv`: add `CNC_LATHE_2AX`, `TURN_MILL` → `CHAMFER_EDGE`;
-  - an Alembic data migration for existing databases, and the Module 3 row-count tests;
-  - Module 4: a "both" chamfer with an axial position on a turned part goes to the turning
-    setup; tool types filtered by `tool_types.machine_kind` for the setup, the turning insert
-    recorded as a substitute for the chamfer mill. The reference output does not change (the
-    chamfer mill stays preferred).
-  Rejected: C2 (a TURN_CHAMFER operation and rule: needs a new condition key, which the
-  reference resolver's `holds()` cannot read), C3 (Module 4 overriding the database).
 - **Vendor groove inserts have no `insert_interface`** (e.g. `SV-C2I-D2L-0150-1501-CS`), so no
   holder can be matched; the step keeps the insert and needs review saying so.
 - **No catalogue drill above Ø40** (`UDRL-2XD-40`), so lathe pre-drills for large bores (bush
@@ -39,7 +24,19 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   there a drawing delete silently removes its confirmed part models. No endpoint deletes
   drawings or part models today. Test fixtures switch the trigger off for their cleanup.
 
+- **The shared dev database (`c2p_db`) is at migration 0007**: 0008 (Phase D) and 0009 (C1)
+  are not applied there. `alembic upgrade head` would apply both; not run (asks first).
+
 ## Later items
+- **Module 2.5: whether an edge chamfer is on an outside or inside edge.** The part model
+  does not say, so a chamfer placed in a turning setup (C1) is assumed to be on an outside
+  edge, gets an external turning holder, and needs review: "assumed to be on an outside edge;
+  if it is inside a bore, the external holder will not reach it". With the edge in the part
+  model, an inside chamfer could take a boring bar.
+- **Insert shape is not checked against the chamfer angle (C1).** A chamfer turned on a lathe
+  takes the first owned insert of the fitting type (`TURN_INSERT_POS`, then
+  `TURN_INSERT_NEG`); whether the insert's shape and lead angle can cut the chamfer's angle is
+  not checked, because the tooling data does not link them.
 - **Say which part-model version the plan uses (screen, Phase E).** When a drawing has a
   draft newer than its confirmed part model, the plan uses the older confirmed version
   (Phase A decision). The screen must say so (e.g. "Planned from part model v2 (confirmed);
@@ -358,8 +355,8 @@ Warnings and notes (agreed 22 Dec 2026; they never remove or reorder steps):
 - Two or more lathe pre-drills (`DRILL_LATHE`) on a turned part (all on the turning axis):
   "N lathe pre-drills on the turning axis (step 20 (F9), ...): one drill followed by boring
   may be enough."
-- A chamfer on a turned part planned as milling: step note "normally done on the lathe; to be
-  fixed by the CHAMFER_EDGE data change" (pending C1).
+- (Until C1, a chamfer on a turned part was milled with the step note "normally done on the
+  lathe; to be fixed by the CHAMFER_EDGE data change". C1 turns it; see below.)
 - Stock preparation not in the part model, so not planned: squaring a block or plate; facing
   to length / parting off a bar unless the part model has `TURNED_FACE` / `PART_OFF`.
 
@@ -383,7 +380,8 @@ datum faces and the milling setup order; workholding; stock preparation.
 ### Run on the confirmed drawings, DEV-SHARED (22 Dec 2026)
 - Mounting block: 3 milling setups (top, bottom, front), steps 10–120.
 - Bush: setup 1 turning left end (F1, F2, F3), setup 2 turning right end (F4), setup 3
-  milling, face not known (chamfers F5, F6 with the lathe note); steps 10–110.
+  milling, face not known (chamfers F5, F6 with the lathe note); steps 10–110. After C1:
+  see "Change C1" below.
 - Locknut: setup 1 turning left end (F7, F9, F8), setup 2 turning right end (F6, F3, F4, F5),
   setup 3 milling, face not known (F1, F2); steps 10–230; the pre-drill warning names 4
   pre-drills.
@@ -509,3 +507,76 @@ model.
   errors; availability changes with live statuses; removal-aware `availability_as_of`; table
   checks; a drawing delete refused with an approved plan; the ORM matches the migration;
   0008 downgrade and upgrade on a fresh database.
+
+
+## Change C1 — chamfers on turned parts (built, not committed)
+
+Agreed 23 Dec 2026: K1b, K2a, K3a, K4a, and the outside-edge review. Rejected earlier: C2 (a
+TURN_CHAMFER operation and rule: needs a new condition key, which the reference resolver's
+`holds()` cannot read), C3 (Module 4 overriding the database).
+
+### Module 3 data (`generate_seed.py`, seed regenerated; Module 3 build notes have a line)
+- `operation_types`: `CHAMFER_EDGE` machine kind `milling` → `both`; description "Chamfer
+  outside edges with a chamfer mill." → "Chamfer outside edges with a chamfer mill, or on a
+  lathe with a turning insert."
+- `operation_tool_types` for `CHAMFER_EDGE` (K1b): `CHAMFER_MILL` 1, `TURN_INSERT_POS` 2,
+  `TURN_INSERT_NEG` 3 (new, note "on a lathe"), `COUNTERSINK` 2 → 4. In milling the order is
+  as before (chamfer mill, then countersink).
+- `machine_type_operations`: `CNC_LATHE_2AX` → `CHAMFER_EDGE`, which the generator derives
+  from the kind (`TURN_MILL` already had it).
+- Counts: `operation_tool_types` 69 → 71, `machine_type_operations` 164 → 165. Regenerating
+  reproduces every other seed file byte for byte.
+- Migration `0009_m3_chamfer_on_lathe.py` (K2a): brings a database loaded before C1 to the
+  new rows and description; nothing on a database without the seed, nothing when run again;
+  downgrade puts the old rows back.
+
+### Module 4
+- `RuleBook.tool_type_kinds` (`tool_types.machine_kind`) and `fits_setup()`.
+- Placement (K3a, `sequencing.step_kinds`, shared by Phases B and C): an edge chamfer on a
+  turned part whose face is not known goes to turning, to the end of its axial position, or
+  with none to the first turning setup ("no axial position" review). A chamfer with a known
+  face, or on a part with no turning, is milled as before.
+- Every chamfer placed in a turning setup needs review: "assumed to be on an outside edge; if
+  it is inside a bore, the external holder will not reach it" (later item for Module 2.5).
+- Tool types (K4a, every operation): only those whose machine kind fits the setup. A
+  preferred type that does not fit is replaced by the first type that does, which then
+  counts as the preferred one (the other types only when it is not owned); the tool records
+  the rule's preferred type in `substitute_for`. `CHAMFER_EDGE` inserts take an external
+  turning holder (`TURN_HOLDER_EXT`; feature_types: "chamfer on an outside edge"); not in the
+  reference resolver's `HOLDER_FOR_OP`.
+- Phase D: a hand-picked tool whose type does not fit the step's setup gets a warning.
+- The lathe-chamfer step note is removed.
+- The reference resolver's output does not change (CH-010 prefers the chamfer mill; none of
+  the 24 scenarios has a chamfer); the 21 pinned differences are the same.
+
+### Bush (2.jpeg, part model v3), DEV-SHARED, before → after
+Planned on a scratch copy of the shared dev database (DEV-SHARED owns `LMW-JV40`,
+`VMC-850-TYPICAL` (VMC_3AX), `LMW-LL25T-L7`, `LMW-SMARTXPRS` (CNC_LATHE_2AX)), at 0008 with
+the code before C1, and at 0009 with C1.
+- Before: setup 1 turning left end (F1, F2, F3), setup 2 turning right end (F4), setup 3
+  milling, face not known (F5, F6 with chamfer mill `CHM-HM-90-10.00` and the lathe note);
+  warning "turning and milling".
+- After: setup 1 turning left end (F1, F2, F3, F5, F6), setup 2 turning right end (F4); steps
+  80 and 90 are F5 and F6 with `INS-CCMT09T304-F-P25` (substitute for the chamfer mill) in
+  `TH-SCLCR2525M09`, status ready; F5 "no axial position", both "assumed to be on an outside
+  edge"; no milling setup and no "turning and milling" warning; no machine warnings.
+- The C1 code on a database without 0009 plans as before (chamfers milled), since
+  `CHAMFER_EDGE` is still `milling` there; only the lathe note is gone.
+- On a database freshly migrated and loaded from the seed, DEV-SHARED owns no machines (the
+  seed gives it none; the dev database's were entered by hand), so every step there gets the
+  "no owned machine in DEV-SHARED" warning, before and after C1.
+
+### Tests
+- `tests/integration/test_chamfer_on_lathe_migration.py` (2): the seed has the new rows;
+  0009 on a database of its own (nothing before the seed; head → 0008 gives the old rows →
+  head gives the seed's rows; again changes nothing).
+- `test_process_plan_sequencing.py`: the bush's chamfers turned (with and without an axial
+  position, the outside-edge review), a known face or a milled part stays milled, a chamfer
+  at the right end.
+- `test_process_plan_tooling.py` (+3): a turned chamfer gets a turning insert in an external
+  holder (never the chamfer mill or the boring bar), the first fitting type counts as the
+  preferred one, a milled chamfer keeps the chamfer mill and never a turning insert, the
+  filter for every "both" operation.
+- `test_process_plan_editing.py` (+1): a milling tool hand-picked for a turning setup warns.
+- Existing checks unchanged: Module 3 `validate_db` and the 24 demo scenarios, the rule book
+  from the database equals the seed, the reference comparison.

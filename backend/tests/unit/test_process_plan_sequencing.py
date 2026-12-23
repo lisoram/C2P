@@ -21,11 +21,11 @@ from app.services.process_plan.operations import part_operations
 from app.services.process_plan.rulebook import RuleBook
 from app.services.process_plan.sequencing import (
     EITHER_END,
-    LATHE_CHAMFER_NOTE,
     MILL_ORDER,
     NO_FACE,
     NO_LENGTH,
     NO_POSITION,
+    OUTSIDE_EDGE,
     ROUND_PART_FACE,
     TURN_AND_MILL,
     WHICH_END,
@@ -45,6 +45,7 @@ from tests.process_plan_seed import (
     seed_rules,
     seed_steps,
     seed_threads,
+    seed_tool_type_kinds,
 )
 
 BOOK = seed_book()
@@ -167,7 +168,8 @@ def test_the_same_input_gives_the_same_plan():
     ]  # fmt: skip
     for rows in lists:
         rng.shuffle(rows)
-    assert plan(features, BUSH_BOX, BAR, book=RuleBook(*lists)).model_dump_json() == first
+    book = RuleBook(*lists, seed_tool_type_kinds())
+    assert plan(features, BUSH_BOX, BAR, book=book).model_dump_json() == first
 
 
 def test_order_setup_keeps_the_rule_order_against_the_stage_order():
@@ -200,12 +202,11 @@ def test_turned_features_go_to_the_end_their_centre_is_nearer():
     assert [(s.number, s.kind, s.label) for s in r.setups] == [
         (1, "turning", "left end (as drawn)"),
         (2, "turning", "right end (as drawn)"),
-        (3, "milling", "face not known"),
-    ]
-    assert r.setups[0].feature_ids == ["F1", "F2", "F3"]
+    ]  # C1: the chamfers are turned, so no milling setup
+    assert r.setups[0].feature_ids == ["F1", "F2", "F3", "F5", "F6"]
     assert r.setups[1].feature_ids == ["F4"]
     assert EITHER_END in feature(r, "F3").review_reasons  # through: either end
-    assert r.warnings[:2] == [TURN_AND_MILL, WHICH_END]
+    assert r.warnings[0] == WHICH_END and TURN_AND_MILL not in r.warnings
     assert r.warnings[-1].endswith("facing to length and parting off.")
 
 
@@ -219,19 +220,42 @@ def test_rough_before_finish_and_tool_grouping_in_a_turning_setup():
         ("F1", "TURN_OD_FINISH", 1),
         ("F2", "TURN_OD_FINISH", 1),
         ("F3", "TURN_ID_FINISH", 1),
+        ("F5", "CHAMFER_EDGE", 1),  # C1: chamfers last (stage 70)
+        ("F6", "CHAMFER_EDGE", 1),
     ]
 
 
-def test_a_milled_chamfer_on_a_turned_part_gets_the_lathe_note():
+def test_an_edge_chamfer_on_a_turned_part_is_turned_and_needs_review():
+    """C1 (K3a): F6 by its axial position (left end); F5 has none, so the first turning
+    setup with the usual review. Both: assumed outside edge (needs review)."""
     r = plan(BUSH, BUSH_BOX)
     for fid in ("F5", "F6"):
         step = feature(r, fid).operations[0]
-        assert (step.operation, step.setup_no, step.note) == ("CHAMFER_EDGE", 3, LATHE_CHAMFER_NOTE)
-        assert NO_FACE in feature(r, fid).review_reasons
-        assert ROUND_PART_FACE in feature(r, fid).review_reasons
-    # on a milled part there is no such note
+        assert (step.operation, step.machine_kind, step.setup_no) == ("CHAMFER_EDGE", "both", 1)
+        reasons = feature(r, fid).review_reasons
+        assert OUTSIDE_EDGE in reasons and feature(r, fid).needs_review
+        assert NO_FACE not in reasons and ROUND_PART_FACE not in reasons
+    assert NO_POSITION in feature(r, "F5").review_reasons
+    assert NO_POSITION not in feature(r, "F6").review_reasons
+    assert OUTSIDE_EDGE == (
+        "assumed to be on an outside edge; if it is inside a bore, the external holder will "
+        "not reach it"
+    )
+
+
+def test_a_chamfer_with_a_known_face_or_on_a_milled_part_is_milled():
+    flat = milled("CHAMFER_EDGE", "F7", "top", size=1, angle=45)
+    r = plan([*BUSH, flat], BUSH_BOX)
+    assert [(s.kind, s.label) for s in r.setups][-1] == ("milling", "top face")
+    assert feature(r, "F7").operations[0].setup_no == 3
+    assert OUTSIDE_EDGE not in feature(r, "F7").review_reasons
     block = plan([milled("CHAMFER_EDGE", "F1", "top", size=1, angle=45)])
-    assert block.features[0].operations[0].note is None
+    assert [(s.kind, s.label) for s in block.setups] == [("milling", "top face")]
+    assert block.features[0].review_reasons == [] and block.features[0].operations[0].note is None
+    # a turned part's chamfer whose face is not known: turned even at the right end
+    right = turned("CHAMFER_EDGE", "F8", "right", 0, size=1, angle=45)
+    r = plan([*BUSH[:4], right], BUSH_BOX)
+    assert (feature(r, "F8").operations[0].setup_no, r.setups[1].feature_ids) == (2, ["F4", "F8"])
 
 
 def test_a_feature_in_the_far_half_goes_to_that_end_whatever_it_is_measured_from():

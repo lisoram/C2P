@@ -19,7 +19,12 @@ Setups, from what the part model has (D1, D2):
 - milling: one setup per face (3-axis: one face per clamping), in the order top, bottom,
   front, back, left, right, then "face not known" (needs review);
 - a "both" step (spot drill, ream, tap...) goes with its feature: turning for a rotational
-  feature, else as the feature's other steps (milling when all are "both").
+  feature, else as the feature's other steps (milling when all are "both");
+- C1 (agreed 23 Dec 2026, K3a): an edge chamfer (CHAMFER_EDGE, now "both") on a turned part
+  whose face is not known goes to turning: the end of its axial position, or with none the
+  first turning setup ("no axial position" review). A chamfer with a known face is milled.
+  A chamfer placed in a turning setup needs review: the data does not say whether the edge
+  is outside or inside a bore (OUTSIDE_EDGE).
 """
 
 from collections.abc import Iterable
@@ -87,7 +92,10 @@ ROUND_PART_FACE = (
     "on a round part: whether it is on the diameter (radial) or in an end face, and its "
     "angular position, are not in the part model"
 )
-LATHE_CHAMFER_NOTE = "normally done on the lathe; to be fixed by the CHAMFER_EDGE data change"
+OUTSIDE_EDGE = (
+    "assumed to be on an outside edge; if it is inside a bore, the external holder will not "
+    "reach it"
+)
 TURN_AND_MILL = (
     "The part needs turning and milling: turning setups are planned first, then milling. "
     "Please review."
@@ -96,10 +104,6 @@ WHICH_END = "Which end of the part is clamped first is not in the data: the left
 MILL_ORDER = (
     "Milling setup order and datum faces are not in the data: check the order of the setups."
 )
-
-
-def _with_note(note: str | None, extra: str) -> str:
-    return f"{note}; {extra}" if note else extra
 
 
 def part_length(bbox: BoundingBox | None) -> float | None:
@@ -129,8 +133,14 @@ def turned_end(feature: Feature, length: float | None) -> tuple[str | None, str 
     return ("left" if centre < length / 2 else "right"), None
 
 
-def step_kind(step: PlannedOperation, feature: Feature, steps: list[PlannedOperation]) -> str:
-    """turning / milling / external / manual for one step (D4: outsourced -> external)."""
+def step_kind(
+    step: PlannedOperation,
+    feature: Feature,
+    steps: list[PlannedOperation],
+    turned_part: bool = False,
+) -> str:
+    """turning / milling / external / manual for one step (D4: outsourced -> external).
+    turned_part: the part has turning steps (C1: its edge chamfers can be turned)."""
     if step.operation == MANUAL_REVIEW:
         return "manual"
     if step.outsourced_by_default or step.machine_kind == "external":
@@ -139,8 +149,28 @@ def step_kind(step: PlannedOperation, feature: Feature, steps: list[PlannedOpera
         return step.machine_kind
     if feature.type in ROTATIONAL_TYPES:
         return "turning"
+    if turned_part and feature.type == "CHAMFER_EDGE" and feature.location.face == "unknown":
+        return "turning"
     others = {s.machine_kind for s in steps if s.machine_kind in ("turning", "milling")}
     return "turning" if others == {"turning"} else "milling"
+
+
+def step_kinds(result: OperationsResult, part: PartFeatures) -> dict[tuple[str, int], str]:
+    """Every step's kind, (feature id, rule step) -> kind. Phase B uses it to keep only the
+    tool types that fit the setup (C1, K4a), Phase C to place the steps."""
+    features = {f.id: f for f in part.features}
+
+    def kinds(turned: bool) -> dict[tuple[str, int], str]:
+        return {
+            (fo.feature_id, s.order_in_feature): step_kind(
+                s, features[fo.feature_id], fo.operations, turned
+            )
+            for fo in result.features
+            for s in fo.operations
+        }
+
+    first = kinds(False)
+    return kinds(True) if "turning" in first.values() else first
 
 
 def _tool_key(step: PlannedOperation) -> tuple[str, str]:
@@ -183,22 +213,24 @@ def sequence_plan(
     features = {f.id: f for f in part.features}
     length = part_length(part.bounding_box)
     extra_reasons: dict[str, list[str]] = {fo.feature_id: [] for fo in result.features}
-    notes: dict[tuple[str, int], str] = {}
 
     # 1. every step to a setup group
     groups: dict[tuple, list[tuple[int, PlannedOperation]]] = {}
     labels: dict[tuple, str] = {}
     setup_reasons: dict[tuple, list[str]] = {}
     kinds_of: dict[str, set[str]] = {}
+    all_kinds = step_kinds(result, part)
     for fi, fo in enumerate(result.features):
         feature = features[fo.feature_id]
-        kinds = [step_kind(s, feature, fo.operations) for s in fo.operations]
+        kinds = [all_kinds[(fo.feature_id, s.order_in_feature)] for s in fo.operations]
         kinds_of[fo.feature_id] = set(kinds)
         end = reason = None
         if "turning" in kinds:
             end, reason = turned_end(feature, length)
             if reason:
                 extra_reasons[fo.feature_id].append(reason)
+            if feature.type == "CHAMFER_EDGE":
+                extra_reasons[fo.feature_id].append(OUTSIDE_EDGE)
         for s, kind in zip(fo.operations, kinds, strict=True):
             if kind == "turning":
                 key = ("turning", end)  # None: the first turning setup, decided below
@@ -215,10 +247,6 @@ def sequence_plan(
             extra_reasons[fo.feature_id].append(NO_FACE)
             if turned:
                 extra_reasons[fo.feature_id].append(ROUND_PART_FACE)
-        if turned and feature.type == "CHAMFER_EDGE":
-            for s in fo.operations:
-                if s.operation == "CHAMFER_EDGE" and s.machine_kind == "milling":
-                    notes[(fo.feature_id, s.order_in_feature)] = LATHE_CHAMFER_NOTE
 
     # 2. turning: the either-end / unknown features join the first end that has features
     ends = [e for e in ("left", "right") if ("turning", e) in groups]
@@ -272,10 +300,7 @@ def sequence_plan(
         steps = []
         for s in fo.operations:
             no, setup = numbered[(fo.feature_id, s.order_in_feature)]
-            update = {"step_no": no, "setup_no": setup}
-            if (fo.feature_id, s.order_in_feature) in notes:
-                update["note"] = _with_note(s.note, notes[(fo.feature_id, s.order_in_feature)])
-            steps.append(s.model_copy(update=update))
+            steps.append(s.model_copy(update={"step_no": no, "setup_no": setup}))
         by_rule = sorted(steps, key=lambda s: s.order_in_feature)
         if [s.step_no for s in by_rule] != sorted(s.step_no for s in by_rule):
             extra_reasons[fo.feature_id].append("its steps are not in rule order across setups")

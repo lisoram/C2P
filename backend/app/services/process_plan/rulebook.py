@@ -117,8 +117,11 @@ class RuleBook:
         fastener_holes: Iterable[FastenerHole] = (),
         ream_allowances: Iterable[ReamAllowance] = (),
         operation_tool_types: Iterable[OperationToolType] = (),
+        tool_type_kinds: dict[str, str] | None = None,
     ) -> None:
         self.operation_types = {o.operation: o for o in operation_types}
+        # tool_types.machine_kind (milling / turning / both): which setups a tool type fits
+        self.tool_type_kinds = dict(tool_type_kinds or {})
         self.threads = tuple(sorted(threads, key=lambda t: t.designation))
         self.fastener_holes = {h.thread: h for h in fastener_holes}
         self.ream_allowances = tuple(
@@ -158,6 +161,13 @@ class RuleBook:
         """The tool types the database allows for an operation, preferred first."""
         return self._tool_types.get(operation, ())
 
+    def fits_setup(self, tool_type: str, setup_kind: str | None) -> bool:
+        """A tool type can be used in a turning / milling setup when its machine kind is that
+        kind or both (C1, K4a). Any other setup, or a type with no kind: no limit."""
+        if setup_kind not in ("turning", "milling"):
+            return True
+        return self.tool_type_kinds.get(tool_type, "both") in (setup_kind, "both")
+
     def key(self) -> tuple:
         """Everything the book holds, in a fixed order (for comparing two books)."""
         return (
@@ -168,6 +178,7 @@ class RuleBook:
             tuple(sorted(self._tool_types.items())),
             tuple(sorted(self._rules.items())),
             tuple(sorted(self._steps.items())),
+            tuple(sorted(self.tool_type_kinds.items())),
         )
 
 

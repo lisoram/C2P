@@ -646,3 +646,22 @@ def _lathe_plan_features():
                              op("F2", 2, "TURN_ID_FINISH", "turning", 1, 40)]),
         fo("F3", "THREADED_HOLE", [op("F3", 1, "DRILL", "milling", 2, 50)]),
     ]  # fmt: skip
+
+
+# ── C1: a hand-picked tool must fit the step's setup (warning only) ───────────────
+def test_a_milling_tool_hand_picked_for_a_turning_setup_warns():
+    chamfer = feat("CHAMFER_EDGE", "F6", size=4.5, angle=30)
+    step = _drill_step(chamfer, "CHAMFER_EDGE")
+    tools = [T("CHM-6", "CHAMFER_MILL", 6, owned=1, free=1)]
+    edit = ChangeToolEdit(op="change_tool", step=step.step_key, tool_code="CHM-6")
+    inputs = feature_inputs(chamfer, BOOK.threads, EN8)
+
+    def run(kind):
+        return asyncio.run(
+            check_tool(CheckShop(tools), BOOK, EN8, chamfer, inputs, step, edit, False, NOW, kind)
+        ).warnings
+
+    assert run("turning") == [
+        "CHM-6 is a milling tool (CHAMFER_MILL) but the step is in a turning setup"
+    ]
+    assert run("milling") == [] and run(None) == []

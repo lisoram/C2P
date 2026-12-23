@@ -31,6 +31,12 @@ Decided with the team (Phase B):
   (machine_type_operations); also when the only such machines are user-entered (specs not
   verified). Outsourced-by-default and MANUAL_REVIEW steps are not checked. No machine is chosen.
 
+C1 (agreed 23 Dec 2026, K4a): a step's tool types are only those that fit its setup's machine
+kind (tool_types.machine_kind milling / turning / both): a turning setup never gets a chamfer
+mill. A preferred type that does not fit is replaced by the first type that does (which is then
+treated as the preferred one), and the tool records the rule's preferred type in
+`substitute_for`. CHAMFER_EDGE inserts take an external turning holder.
+
 Not as the reference resolver (listed in the build notes):
 - a partner (an insert for a holder, a holder for an insert) is checked for the material like
   the tool itself: never not_recommended, first_choice before unrated before good_choice (the
@@ -58,6 +64,7 @@ from app.schemas.process_plan import (
 from app.services.process_plan.inputs import FeatureInputs, feature_inputs
 from app.services.process_plan.operations import MANUAL_REVIEW
 from app.services.process_plan.rulebook import MaterialGroup, MetricThread, RuleBook
+from app.services.process_plan.sequencing import step_kinds
 from app.services.process_plan.sizing import PRE_DRILL_RULES, StepSize, size_step
 
 PRE_DRILL_WINDOW_MM = 1.0
@@ -76,6 +83,8 @@ HOLDER_FOR_OP: dict[str, tuple[str, ...]] = {
     "TURN_FACE": ("TURN_HOLDER_EXT",),
     "TURN_OD_ROUGH": ("TURN_HOLDER_EXT",),
     "TURN_OD_FINISH": ("TURN_HOLDER_EXT",),
+    # not in the reference (C1): feature_types says CHAMFER_EDGE is "on an outside edge"
+    "CHAMFER_EDGE": ("TURN_HOLDER_EXT",),
 }
 ID_OPS = frozenset({"TURN_ID_ROUGH", "TURN_ID_FINISH", "GROOVE_ID", "THREAD_TURN_ID"})
 STATUS_ORDER = {"ready": 0, "waiting": 1, "outsource": 2}
@@ -424,6 +433,7 @@ async def _match_step(
     feature: Feature,
     inputs: FeatureInputs,
     has_deep_step: bool,
+    setup_kind: str | None = None,
 ) -> PlannedOperation:
     if step.operation == MANUAL_REVIEW:
         return step.model_copy(
@@ -440,14 +450,23 @@ async def _match_step(
             update={**update, "status": "needs_review", "review_reason": size.problem}
         )
 
+    # C1 (K4a): only tool types that fit the setup (a chamfer mill needs a milling spindle);
+    # a preferred type that does not fit is replaced, and recorded as the one replaced
+    fits = [t for t in ctx.book.tool_types_for(step.operation)
+            if ctx.book.fits_setup(t, setup_kind)]  # fmt: skip
+    allowed = tuple(fits)
     preferred = step.preferred_tool_type
-    allowed = ctx.book.tool_types_for(step.operation)
+    replaced = None
+    if preferred and not ctx.book.fits_setup(preferred, setup_kind):
+        preferred, replaced = (allowed[0] if allowed else None), preferred
     primary = (preferred,) if preferred else allowed
     others = tuple(t for t in allowed if t != preferred) if preferred else ()
     if not primary:
+        filtered = bool(ctx.book.tool_types_for(step.operation)) or replaced is not None
+        where = f" for a {setup_kind} setup" if filtered else ""
         return step.model_copy(update={
             **update, "status": "needs_review",
-            "review_reason": f"no tool type for {step.operation} in operation_tool_types",
+            "review_reason": f"no tool type for {step.operation}{where} in operation_tool_types",
         })  # fmt: skip
 
     found, problems = await _candidates(ctx, primary, step, size, feature, inputs, has_deep_step)
@@ -482,7 +501,7 @@ async def _match_step(
                 )
         return step.model_copy(update={**update, "status": "needs_review", "review_reason": reason})
 
-    tool, partner = _choice(chosen, substitute_for)
+    tool, partner = _choice(chosen, replaced or substitute_for)
     caveats = [size.caveat] if size.caveat else []
     if chosen.row.is_insert and chosen.row.insert_interface is None:
         caveats.append(
@@ -521,6 +540,7 @@ async def match_tools(
     """Phase B on a Phase A result: every step sized, matched and given a status."""
     ctx = _Context(source=source, book=book, material=material, cache={}, machines={})
     features_by_id = {f.id: f for f in part.features}
+    kinds = step_kinds(result, part)
     machine_gaps: dict[str, list[str]] = {}
     unverified: dict[str, list[str]] = {}
     out_features: list[FeatureOperations] = []
@@ -530,7 +550,10 @@ async def match_tools(
         has_deep = any(o.operation == "DRILL_DEEP" for o in fo.operations)
         steps, reasons = [], list(fo.review_reasons)
         for step in fo.operations:
-            matched = await _match_step(ctx, step, feature, inputs, has_deep)
+            matched = await _match_step(
+                ctx, step, feature, inputs, has_deep,
+                kinds.get((fo.feature_id, step.order_in_feature)),
+            )  # fmt: skip
             steps.append(matched)
             where = f"{fo.feature_id} step {step.order_in_feature}"
             if matched.review_reason:

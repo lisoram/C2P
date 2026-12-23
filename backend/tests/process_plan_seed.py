@@ -104,6 +104,10 @@ def seed_operation_tool_types() -> list[OperationToolType]:
     ]
 
 
+def seed_tool_type_kinds() -> dict[str, str]:
+    return {t["tool_type"]: t["machine_kind"] for t in _rows("11_tool_types.csv")}
+
+
 @cache
 def seed_book() -> RuleBook:
     return RuleBook(
@@ -114,6 +118,7 @@ def seed_book() -> RuleBook:
         seed_fastener_holes(),
         seed_ream_allowances(),
         seed_operation_tool_types(),
+        seed_tool_type_kinds(),
     )
 
 

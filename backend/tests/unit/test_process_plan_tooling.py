@@ -445,3 +445,97 @@ def test_holders_prefer_right_hand_then_neutral_then_left_but_never_beat_status(
     unowned_r = _holder("TH-C-R", "R", owned=0, free=0)
     rough = step(plan([OD], [ins, holders[0], unowned_r]), "TURN_OD_ROUGH")
     assert (rough.partner.tool_code, rough.status) == ("TH-A-L", "ready")
+
+
+# ── C1: tool types that fit the setup (K4a), chamfers on a lathe (23 Dec 2026) ─────
+def _turned(type_, fid, end=None, distance=0.0, **params):
+    from app.schemas.part_model import AxialPosition, FeatureLocation
+
+    f = feat(type_, fid, **params)
+    axial = AxialPosition(from_end=end, distance_mm=distance) if end else None
+    return f.model_copy(update={"location": FeatureLocation(face="unknown", axial_position=axial)})
+
+
+def plan_part(features, tools, bbox):
+    from app.schemas.part_model import BoundingBox
+
+    part = PartFeatures(
+        material=PartMaterial(material_code="EN8_C40"),
+        bounding_box=BoundingBox(**bbox) if bbox else None,
+        features=features,
+    )
+    result = part_operations(part, BOOK, EN8)
+    return asyncio.run(match_tools(result, part, BOOK, EN8, FakeShop(tools)))
+
+
+BUSH_OD = _turned("OD_CYLINDER", "F1", "left", 0, diameter=60, length=8)
+LATHE_CHAMFER = _turned("CHAMFER_EDGE", "F6", "left", 8, size=4.5, angle=30)
+CHAMFER_TOOLS = [
+    T("CHM-6", "CHAMFER_MILL", 6, owned=1, free=1),  # owned, but needs a milling spindle
+    T("INS-POS", "TURN_INSERT_POS", iface="C-09", insert=True, owned=1, free=1, cb="F"),
+    T("INS-NEG", "TURN_INSERT_NEG", iface="C-12", insert=True, owned=1, free=1, cb="M"),
+    T("TH-09", "TURN_HOLDER_EXT", iface="C-09", holder=True, owned=1, free=1, hand="R"),
+    T("TH-12", "TURN_HOLDER_EXT", iface="C-12", holder=True, owned=1, free=1, hand="R"),
+    T("BB-09", "BORING_BAR", iface="C-09", holder=True, owned=1, free=1, min_bore=10),
+    T("CSK-90", "COUNTERSINK", 12, owned=1, free=1),
+]
+ROUND = {"x": 64, "y": 64, "z": 76}
+
+
+def test_a_turned_chamfer_gets_a_turning_insert_in_an_external_holder():
+    r = plan_part([BUSH_OD, LATHE_CHAMFER], CHAMFER_TOOLS, ROUND)
+    ch = step(r, "CHAMFER_EDGE", feature=1)
+    assert (ch.tool.tool_code, ch.tool.substitute_for, ch.status) == (
+        "INS-POS", "CHAMFER_MILL", "ready"
+    )  # fmt: skip
+    assert ch.partner.tool_code == "TH-09"  # never the boring bar of the same interface
+    # no positive insert: the negative one, then the countersink; never the chamfer mill
+    no_pos = [t for t in CHAMFER_TOOLS if t.code not in ("INS-POS",)]
+    ch = step(plan_part([BUSH_OD, LATHE_CHAMFER], no_pos, ROUND), "CHAMFER_EDGE", feature=1)
+    assert (ch.tool.tool_code, ch.partner.tool_code) == ("INS-NEG", "TH-12")
+    # the first type that fits counts as the preferred one: a busy positive insert is still
+    # chosen over a free countersink (another type only when it is not owned)
+    busy = [T("INS-POS", "TURN_INSERT_POS", iface="C-09", insert=True, owned=1, free=0, cb="F"),
+            *[t for t in CHAMFER_TOOLS if t.code != "INS-POS"]]  # fmt: skip
+    ch = step(plan_part([BUSH_OD, LATHE_CHAMFER], busy, ROUND), "CHAMFER_EDGE", feature=1)
+    assert (ch.tool.tool_code, ch.status) == ("INS-POS", "waiting")
+    only_mill = [CHAMFER_TOOLS[0]]
+    ch = step(plan_part([BUSH_OD, LATHE_CHAMFER], only_mill, ROUND), "CHAMFER_EDGE", feature=1)
+    assert ch.tool is None and ch.status == "needs_review"
+
+
+def test_a_milled_chamfer_keeps_the_chamfer_mill_and_never_a_turning_insert():
+    flat = feat("CHAMFER_EDGE", "F1", size=1, angle=45)  # face top, not a turned part
+    ch = step(plan([flat], CHAMFER_TOOLS), "CHAMFER_EDGE")
+    assert (ch.tool.tool_code, ch.tool.substitute_for) == ("CHM-6", None)
+    no_mill = [t for t in CHAMFER_TOOLS if t.code != "CHM-6"]
+    ch = step(plan([flat], no_mill), "CHAMFER_EDGE")
+    assert (ch.tool.tool_code, ch.tool.substitute_for) == ("CSK-90", "CHAMFER_MILL")
+
+
+def test_the_filter_applies_to_every_both_operation():
+    """K4a: a countersink step in a turning setup never takes a chamfer mill as substitute;
+    in a milling setup it still may."""
+    from app.services.process_plan.inputs import feature_inputs
+    from app.services.process_plan.tooling import _Context, _match_step
+
+    hole = feat("THREADED_HOLE", "F1", thread_designation="M8x1.25", depth=16, through=False)
+    part = PartFeatures(material=PartMaterial(material_code="EN8_C40"), features=[hole])
+    csk = next(
+        o for o in part_operations(part, BOOK, EN8).features[0].operations
+        if o.operation == "COUNTERSINK"
+    )  # fmt: skip
+    shop = FakeShop([T("CHM-12", "CHAMFER_MILL", 12, owned=1, free=1)])
+    inputs = feature_inputs(hole, BOOK.threads, EN8)
+
+    def match(kind):
+        ctx = _Context(source=shop, book=BOOK, material=EN8, cache={}, machines={})
+        return asyncio.run(_match_step(ctx, csk, hole, inputs, False, kind))
+
+    milling, turning = match("milling"), match("turning")
+    assert (milling.tool.tool_code, milling.status) == ("CHM-12", "ready")
+    assert turning.tool is None or turning.tool.tool_type != "CHAMFER_MILL"
+    assert BOOK.fits_setup("CHAMFER_MILL", "milling") and not BOOK.fits_setup(
+        "CHAMFER_MILL", "turning"
+    )
+    assert BOOK.fits_setup("CHAMFER_MILL", "external") and BOOK.fits_setup("TURN_INSERT_POS", None)

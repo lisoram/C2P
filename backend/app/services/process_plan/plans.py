@@ -347,8 +347,9 @@ class ProcessPlanService:
                     s.operation == "DRILL_DEEP" and s.feature_ids[0] == fid
                     for s in [*doc.steps, *(d.step for d in doc.deleted_steps)]
                 )
+                setup_kind = next((u.kind for u in doc.setups if u.number == step.setup_no), None)
                 check = await check_tool(
-                    source, book, material, feature, inputs, step, edit, has_deep, now
+                    source, book, material, feature, inputs, step, edit, has_deep, now, setup_kind
                 )
                 doc = apply_tool(doc, edit, check)
                 raised += check.warnings

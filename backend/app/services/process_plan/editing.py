@@ -499,9 +499,11 @@ async def check_tool(
     edit: ChangeToolEdit,
     has_deep_step: bool,
     now: datetime,
+    setup_kind: str | None = None,
 ) -> ToolCheck:
     """The hand-picked tool (and partner) checked like Phase B's choice; the problems are
-    warnings, never refusals. Not in the catalogue or inactive: 422 UNKNOWN_TOOL."""
+    warnings, never refusals. Not in the catalogue or inactive: 422 UNKNOWN_TOOL.
+    setup_kind: the kind of the step's setup (C1: a tool type must fit it)."""
     iso = material.iso_group if material else None
     row = await _tool(source, edit.tool_code, iso)
     partner_row = await _tool(source, edit.partner_code, iso) if edit.partner_code else None
@@ -515,6 +517,11 @@ async def check_tool(
         warnings.append(
             f"{row.tool_code} is a {row.tool_type}; {step.operation} uses "
             + (", ".join(allowed) if allowed else "no tool type in operation_tool_types")
+        )
+    if not book.fits_setup(row.tool_type, setup_kind):
+        warnings.append(
+            f"{row.tool_code} is a {book.tool_type_kinds[row.tool_type]} tool "
+            f"({row.tool_type}) but the step is in a {setup_kind} setup"
         )
     if step.operation != MANUAL_REVIEW:
         warnings += await _size_warnings(

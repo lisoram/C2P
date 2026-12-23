@@ -32,6 +32,7 @@ from tests.process_plan_seed import (
     seed_rules,
     seed_steps,
     seed_threads,
+    seed_tool_type_kinds,
 )
 
 BOOK = seed_book()
@@ -136,7 +137,8 @@ def test_row_order_of_the_rule_tables_does_not_matter():
     ]
     for rows in lists:
         rng.shuffle(rows)
-    shuffled = RuleBook(*lists)
+    kinds = dict(reversed(list(seed_tool_type_kinds().items())))
+    shuffled = RuleBook(*lists, kinds)
     assert shuffled.key() == BOOK.key()
     assert (
         part_operations(part, shuffled, al).model_dump_json()
