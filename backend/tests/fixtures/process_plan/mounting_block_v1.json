@@ -1,0 +1,373 @@
+{
+ "file_name": "C2P_TEST_001_mounting_block.pdf",
+ "file_type": "pdf",
+ "part_model_version": 1,
+ "features": {
+  "features": [
+   {
+    "id": "F1",
+    "type": "HOLE",
+    "origin": "generated",
+    "params": {
+     "ra": null,
+     "open": null,
+     "size": null,
+     "angle": null,
+     "depth": null,
+     "width": null,
+     "length": null,
+     "through": true,
+     "diameter": 6.6,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": null,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": 0.2,
+     "thread_class": null,
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "top",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [
+      "dimensions[0]",
+      "dimensions[2]",
+      "dimensions[4]",
+      "dimensions[6]"
+     ],
+     "axial_position": null,
+     "face_acknowledged": false
+    },
+    "quantity": 4,
+    "confidence": "medium",
+    "tolerances": [],
+    "source_refs": [
+     "features[0]",
+     "dimensions[12]",
+     "gdt[0]"
+    ],
+    "user_edited": false,
+    "surface_finishes": []
+   },
+   {
+    "id": "F2",
+    "type": "POCKET",
+    "origin": "generated",
+    "params": {
+     "ra": null,
+     "open": null,
+     "size": null,
+     "angle": null,
+     "depth": 8.0,
+     "width": 20.0,
+     "length": 40.0,
+     "through": null,
+     "diameter": null,
+     "flatness": null,
+     "floor_ra": 1.6,
+     "it_grade": null,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": null,
+     "corner_radius": 5.0,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "top",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [
+      "dimensions[8]",
+      "dimensions[10]"
+     ],
+     "axial_position": null,
+     "face_acknowledged": false
+    },
+    "quantity": 1,
+    "confidence": "medium",
+    "tolerances": [
+     {
+      "text": "+0.1/0",
+      "fit_code": null,
+      "lower_mm": 0.0,
+      "tol_type": "plus_minus",
+      "upper_mm": 0.1,
+      "text_unit": "mm",
+      "nominal_mm": 20.0,
+      "source_ref": "tolerances[1]"
+     }
+    ],
+    "source_refs": [
+     "features[1]",
+     "dimensions[9]",
+     "dimensions[11]",
+     "dimensions[25]",
+     "dimensions[26]",
+     "tolerances[1]",
+     "surface_finish[0]"
+    ],
+    "user_edited": false,
+    "surface_finishes": [
+     {
+      "text": "Ra 1.6",
+      "unit": "um",
+      "value": 1.6,
+      "parameter": "Ra",
+      "text_unit": null,
+      "source_ref": "surface_finish[0]"
+     }
+    ]
+   },
+   {
+    "id": "F3",
+    "type": "THREADED_HOLE",
+    "origin": "generated",
+    "params": {
+     "ra": null,
+     "open": null,
+     "size": null,
+     "angle": null,
+     "depth": 12.0,
+     "width": null,
+     "length": null,
+     "through": null,
+     "diameter": null,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": null,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": "6H",
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": "M6x1.0-6H"
+    },
+    "location": {
+     "face": "front",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [
+      "dimensions[14]",
+      "dimensions[16]",
+      "dimensions[17]",
+      "dimensions[20]"
+     ],
+     "axial_position": null,
+     "face_acknowledged": false
+    },
+    "quantity": 2,
+    "confidence": "medium",
+    "tolerances": [],
+    "source_refs": [
+     "features[2]",
+     "dimensions[21]",
+     "dimensions[22]",
+     "dimensions[23]",
+     "threads[0]"
+    ],
+    "user_edited": false,
+    "surface_finishes": []
+   },
+   {
+    "id": "F4",
+    "type": "HOLE",
+    "origin": "generated",
+    "params": {
+     "ra": 0.8,
+     "open": null,
+     "size": null,
+     "angle": null,
+     "depth": 20.0,
+     "width": null,
+     "length": null,
+     "through": false,
+     "diameter": 10.0,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": 7,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": null,
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "front",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [
+      "dimensions[17]"
+     ],
+     "axial_position": null,
+     "face_acknowledged": false
+    },
+    "quantity": 1,
+    "confidence": "medium",
+    "tolerances": [
+     {
+      "text": "Ø10 H7",
+      "fit_code": "H7",
+      "lower_mm": null,
+      "tol_type": "fit",
+      "upper_mm": null,
+      "text_unit": null,
+      "nominal_mm": 10.0,
+      "source_ref": "tolerances[2]"
+     }
+    ],
+    "source_refs": [
+     "features[3]",
+     "dimensions[24]",
+     "dimensions[27]",
+     "tolerances[2]",
+     "surface_finish[1]"
+    ],
+    "user_edited": false,
+    "surface_finishes": [
+     {
+      "text": "Ra 0.8",
+      "unit": "um",
+      "value": 0.8,
+      "parameter": "Ra",
+      "text_unit": null,
+      "source_ref": "surface_finish[1]"
+     }
+    ]
+   },
+   {
+    "id": "F5",
+    "type": "SLOT",
+    "origin": "generated",
+    "params": {
+     "ra": null,
+     "open": true,
+     "size": null,
+     "angle": null,
+     "depth": 6.0,
+     "width": 12.0,
+     "length": 50.0,
+     "through": null,
+     "diameter": null,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": null,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": null,
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "bottom",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [
+      "dimensions[14]",
+      "dimensions[18]"
+     ],
+     "axial_position": null,
+     "face_acknowledged": false
+    },
+    "quantity": 1,
+    "confidence": "medium",
+    "tolerances": [],
+    "source_refs": [
+     "features[4]",
+     "dimensions[15]",
+     "dimensions[19]"
+    ],
+    "user_edited": true,
+    "surface_finishes": []
+   }
+  ],
+  "material": {
+   "raw_text": "ALUMINIUM 6061-T6",
+   "candidates": [],
+   "source_refs": [
+    "material[0]"
+   ],
+   "material_code": "AL_6061_T6"
+  },
+  "bounding_box": {
+   "x": 80.0,
+   "y": 50.0,
+   "z": 30.0,
+   "unit": "mm",
+   "source_refs": [
+    "dimensions[3]",
+    "dimensions[7]",
+    "dimensions[13]"
+   ],
+   "turning_axis": null
+  },
+  "unassigned_facts": [
+   "metadata[0]",
+   "metadata[1]",
+   "metadata[2]",
+   "metadata[3]",
+   "metadata[4]",
+   "metadata[5]",
+   "notes[0]",
+   "notes[1]",
+   "notes[2]",
+   "dimensions[1]",
+   "dimensions[5]",
+   "tolerances[0]",
+   "gdt[1]",
+   "gdt[2]",
+   "gdt[3]",
+   "gdt[4]",
+   "surface_finish[2]"
+  ]
+ },
+ "stock": {
+  "shape": "block",
+  "source": "suggested",
+  "catalog_id": "afd02223-3a46-52b5-b9f3-33695495db6e",
+  "dimensions": {
+   "x": 100.0,
+   "y": 75.0,
+   "z": 40.0,
+   "unit": "mm"
+  },
+  "material_code": "AL_6061_T6",
+  "shape_acknowledged": false,
+  "allowance_per_side_mm": 3.0
+ }
+}

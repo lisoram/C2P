@@ -7,6 +7,10 @@ GET   .../process-plan                 the latest version that is not discarded,
                                        review items and the part-model / availability flags
 GET   .../process-plan/versions        every version (draft, approved, discarded)
 GET   .../process-plan/versions/{n}    one version
+GET   .../process-plan/versions/{n}/steps/{step_key}/tool-options
+                                       the tools the plan's search finds for one step (Phase E)
+GET   .../process-plan/versions/{n}/pdf
+                                       the process sheet of an approved version (Phase E)
 PATCH .../process-plan                 edit (change a tool, move or delete a step); on the
                                        latest approved version this creates the next draft
 POST  .../process-plan/approve         approve a draft (every review item acknowledged)
@@ -15,7 +19,7 @@ POST  .../process-plan/discard         discard the draft (the row and its number
 
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 
 from app.api.v1.errors import error_responses
 from app.schemas.process_plan import (
@@ -25,6 +29,7 @@ from app.schemas.process_plan import (
     PlanEditRequest,
     PlanVersionSummary,
     ProcessPlanOut,
+    ToolOptions,
 )
 from app.services.process_plan.plans import ProcessPlanService
 from app.services.process_plan.repository import (
@@ -95,6 +100,43 @@ async def get_process_plan_version(
     service: ProcessPlanService = Depends(get_process_plan_service),
 ) -> ProcessPlanOut:
     return await service.get_version(drawing_id, version)
+
+
+@router.get(
+    "/versions/{version}/steps/{step_key}/tool-options",
+    response_model=ToolOptions,
+    responses=error_responses(404),
+    summary="The tools the plan's search finds for one step, best first",
+)
+async def get_step_tool_options(
+    drawing_id: uuid.UUID,
+    version: int,
+    step_key: str,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> ToolOptions:
+    return await service.tool_options(drawing_id, version, step_key)
+
+
+@router.get(
+    "/versions/{version}/pdf",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/pdf": {}}, "description": "The process sheet (PDF)"},
+        **error_responses(404, 409),
+    },
+    summary="The process sheet PDF of an approved version",
+)
+async def get_process_sheet(
+    drawing_id: uuid.UUID,
+    version: int,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> Response:
+    file_name, pdf = await service.sheet(drawing_id, version)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
+    )
 
 
 @router.patch(

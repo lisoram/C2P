@@ -3787,6 +3787,165 @@
         }
       }
     },
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}/steps/{step_key}/tool-options": {
+      "get": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "The tools the plan's search finds for one step, best first",
+        "operationId": "get_step_tool_options_api_v1_drawings__drawing_id__process_plan_versions__version__steps__step_key__tool_options_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          },
+          {
+            "name": "step_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}/pdf": {
+      "get": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "The process sheet PDF of an approved version",
+        "operationId": "get_process_sheet_api_v1_drawings__drawing_id__process_plan_versions__version__pdf_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The process sheet (PDF)",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
     "/api/v1/drawings/{drawing_id}/process-plan/approve": {
       "post": {
         "tags": [
@@ -8599,6 +8758,25 @@
         "title": "PartModelPatchRequest",
         "description": "RFC 6902 operations on the draft, as in Module 2. Paths start with /material,\n/bounding_box, /features or /stock; the result must still be a valid part model."
       },
+      "PartModelRef": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "draft | blocked_missing_fields (never confirmed here)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "status"
+        ],
+        "title": "PartModelRef"
+      },
       "PartModelVocabulary": {
         "properties": {
           "feature_types": {
@@ -9710,6 +9888,25 @@
             "type": "object",
             "title": "Live Statuses",
             "description": "When availability changed: each tool step's status now (not saved)"
+          },
+          "newer_draft_part_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartModelRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phase E: the drawing's newest part model when it is not confirmed and is newer than the plan's; the plan never uses it (a notice, not a review item)"
+          },
+          "feature_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Feature Labels",
+            "description": "Phase E: each feature in readable form with its main size, from the plan's part model, e.g. 'F3 · bore Ø51'"
           }
         },
         "type": "object",
@@ -11639,6 +11836,106 @@
           "preference"
         ],
         "title": "ToolOperation"
+      },
+      "ToolOption": {
+        "properties": {
+          "tool": {
+            "$ref": "#/components/schemas/ToolChoice"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartnerChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "waiting",
+              "outsource"
+            ],
+            "title": "Status",
+            "description": "The tool with its partner, in the shop now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool",
+          "status"
+        ],
+        "title": "ToolOption",
+        "description": "A tool Phase B's search finds for the step (sized, fitting the setup), best first."
+      },
+      "ToolOptions": {
+        "properties": {
+          "step_key": {
+            "type": "string",
+            "title": "Step Key"
+          },
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "tool_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tool Types",
+            "description": "The step's tool types that fit its setup, in order"
+          },
+          "size_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Mm"
+          },
+          "size_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Basis"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/ToolOption"
+            },
+            "type": "array",
+            "title": "Options",
+            "description": "At most `limit`; the first is the plan's pick"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Why no sized search was possible (e.g. the step's size is not known)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_key",
+          "operation",
+          "tool_types",
+          "options"
+        ],
+        "title": "ToolOptions"
       },
       "ToolPage": {
         "properties": {

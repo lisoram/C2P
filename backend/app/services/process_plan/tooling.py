@@ -519,6 +519,69 @@ async def _match_step(
     })  # fmt: skip
 
 
+@dataclass(frozen=True)
+class StepOptions:
+    tool_types: tuple[str, ...]
+    size: StepSize | None
+    options: list[tuple[ToolChoice, PartnerChoice | None, str]]  # tool, partner, status
+    problems: list[str]
+
+
+async def step_options(
+    source: ToolSource,
+    book: RuleBook,
+    material: MaterialGroup | None,
+    step: PlannedOperation,
+    feature: Feature,
+    inputs: FeatureInputs,
+    has_deep_step: bool,
+    setup_kind: str | None,
+    limit: int,
+) -> StepOptions:
+    """Phase E (tool picker): the tools Phase B's search finds for the step, best first, as
+    `_match_step` ranks them: the types that fit the setup, the preferred one first (C1: or the
+    first fitting type in its place), then owned tools of the other types, then the rest. The
+    first option is the one the plan would pick now. No sized search possible: no options and
+    the reason (the user can still enter any catalogue code; Phase D checks it)."""
+    if step.operation == MANUAL_REVIEW:
+        return StepOptions((), None, [], ["no tool: a person decides"])
+    size = size_step(step.size_rule, step.size_param, feature, inputs.facts, inputs.thread, book)
+    fits = tuple(t for t in book.tool_types_for(step.operation) if book.fits_setup(t, setup_kind))
+    if size.problem:
+        return StepOptions(fits, size, [], [size.problem])
+    preferred = step.preferred_tool_type
+    if preferred and not book.fits_setup(preferred, setup_kind):
+        preferred = fits[0] if fits else None
+    primary = (preferred,) if preferred else fits
+    others = tuple(t for t in fits if t != preferred) if preferred else ()
+    if not primary:
+        return StepOptions(fits, size, [], [f"no tool type for {step.operation} fits the setup"])
+    ctx = _Context(source=source, book=book, material=material, cache={}, machines={})
+    first, problems = await _candidates(ctx, primary, step, size, feature, inputs, has_deep_step)
+    rest, more = await _candidates(ctx, others, step, size, feature, inputs, has_deep_step)
+    owned = [c for c in rest if c.status != "outsource"]
+    if first and first[0].status != "outsource":
+        ordered = [*first, *owned]
+    else:  # _match_step: an owned tool of another type beats an outsourced preferred one
+        ordered = [*owned, *first]
+    ordered += [c for c in rest if c.status == "outsource"]
+    seen: set[tuple] = set()
+    out: list[tuple[ToolChoice, PartnerChoice | None, str]] = []
+    for c in ordered:
+        key = (c.row.tool_code, c.partner.tool_code if c.partner else None)
+        if key in seen:
+            continue
+        seen.add(key)
+        substitute = preferred if preferred and c.row.tool_type != preferred else None
+        if step.preferred_tool_type and step.preferred_tool_type != preferred:
+            substitute = step.preferred_tool_type  # C1: the rule's type, replaced
+        tool, partner = _choice(c, substitute)
+        out.append((tool, partner, c.status))
+        if len(out) == limit:
+            break
+    return StepOptions(fits, size, out, [*problems, *more] if not out else [])
+
+
 def _no_tool_reason(step: PlannedOperation, size: StepSize, tried: list[str]) -> str:
     sized = f" for {size.size_mm:g} mm" if size.size_mm is not None else ""
     if step.size_rule in PRE_DRILL_RULES:

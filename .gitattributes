@@ -3,3 +3,5 @@ data/tooling/seed/*.csv text eol=lf
 data/tooling/seed/*.json text eol=lf
 data/tooling/reference/*.gz binary
 backend/app/db/sql/*.sql text eol=lf
+# Module 4 process sheet fonts
+backend/app/assets/fonts/*.ttf binary

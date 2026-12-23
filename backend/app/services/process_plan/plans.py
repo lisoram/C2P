@@ -14,6 +14,9 @@ Agreed 22 Dec 2026 (E1-E7, A1, B1, with the changes asked for):
   and is a review item; nothing is planned again by itself;
 - B1: saved statuses are never changed by a read; when the shop changed after the plan's
   availability_as_of, the read flags it and shows each tool step's status now (not saved).
+Phase E (agreed 23 Dec 2026, P1-P8): every read also gives the features in readable form and
+a newer unconfirmed part model (a notice only, P7); the tool choices for a step (P4); the
+process sheet PDF of an approved version (sheet.py).
 Every write locks the drawing row (SELECT ... FOR UPDATE), so versions are computed safely.
 """
 
@@ -34,13 +37,17 @@ from app.schemas.process_plan import (
     EditLogEntry,
     MoveEdit,
     OperationsResult,
+    PartModelRef,
     PlanApproveRequest,
     PlanCreateRequest,
     PlanDiscardRequest,
     PlanDocument,
     PlanEditRequest,
+    PlannedOperation,
     PlanVersionSummary,
     ProcessPlanOut,
+    ToolOption,
+    ToolOptions,
 )
 from app.services.process_plan.editing import (
     apply_delete,
@@ -54,9 +61,13 @@ from app.services.process_plan.editing import (
     tolerance_text,
 )
 from app.services.process_plan.inputs import feature_inputs
+from app.services.process_plan.labels import feature_labels
 from app.services.process_plan.repository import ProcessPlanRepository
 from app.services.process_plan.service import plan_with_part
-from app.services.process_plan.tooling import worse
+from app.services.process_plan.sheet import process_sheet_pdf
+from app.services.process_plan.tooling import step_options, worse
+
+TOOL_OPTIONS_LIMIT = 30
 
 
 def _not_found(drawing_id: uuid.UUID) -> AppError:
@@ -163,6 +174,16 @@ class ProcessPlanService:
                 if s.partner is not None:
                     status = worse(status, now.get(s.partner.tool_code, "outsource"))
                 live[s.step_key] = status
+        newest = await self.repo.newest_part_model(row.drawing_id)
+        newer_draft = (
+            PartModelRef(version=newest[0], status=newest[1])
+            if newest and newest[1] != "confirmed" and newest[0] > row.part_model_version
+            else None
+        )
+        pm = await self.repo.part_model(row.part_model_id)
+        labels = (
+            feature_labels(PartFeatures.model_validate(pm.features_json).features) if pm else {}
+        )
         return ProcessPlanOut(
             id=row.id,
             drawing_id=row.drawing_id,
@@ -189,6 +210,8 @@ class ProcessPlanService:
             and latest_version > row.part_model_version,
             availability_changed_at=changed,
             live_statuses=live,
+            newer_draft_part_model=newer_draft,
+            feature_labels=labels,
         )
 
     # ── reads ────────────────────────────────────────────────────────────────
@@ -227,6 +250,66 @@ class ProcessPlanService:
             )
             for r in rows
         ]
+
+    async def tool_options(self, drawing_id: uuid.UUID, version: int, step_key: str) -> ToolOptions:
+        """P4: the tools Phase B's search finds for one step of a version, best first."""
+        async with self.repo.sessions() as session:
+            await self._drawing(session, drawing_id, lock=False)
+            row, _ = await self._version(session, drawing_id, version)
+        doc = PlanDocument.model_validate(row.plan_json)
+        step = doc.steps[find_step(doc, step_key)]
+        pm = await self.repo.part_model(doc.part_model_id)
+        part = PartFeatures.model_validate(pm.features_json)
+        book = await self.repo.rulebook()
+        material = await self.repo.material(doc.material_code)
+        fid = step.feature_ids[0]
+        feature = next(f for f in part.features if f.id == fid)
+        has_deep = any(
+            s.operation == "DRILL_DEEP" and s.feature_ids[0] == fid
+            for s in [*doc.steps, *(d.step for d in doc.deleted_steps)]
+        )
+        setup_kind = next((u.kind for u in doc.setups if u.number == step.setup_no), None)
+        found = await step_options(
+            self.repo.shop_tools(doc.shop_code),
+            book,
+            material,
+            PlannedOperation.model_validate(
+                step.model_dump(include=set(PlannedOperation.model_fields))
+            ),
+            feature,
+            feature_inputs(feature, book.threads, material),
+            has_deep,
+            setup_kind,
+            TOOL_OPTIONS_LIMIT,
+        )
+        return ToolOptions(
+            step_key=step.step_key,
+            operation=step.operation,
+            tool_types=list(found.tool_types),
+            size_mm=found.size.size_mm if found.size else None,
+            size_basis=found.size.basis if found.size else None,
+            options=[ToolOption(tool=t, partner=p, status=s) for t, p, s in found.options],
+            problems=found.problems,
+        )
+
+    async def sheet(self, drawing_id: uuid.UUID, version: int) -> tuple[str, bytes]:
+        """The process sheet PDF of an approved version (file name, bytes). It is built from
+        the saved row each time, and the same bytes come back on every download."""
+        async with self.repo.sessions() as session:
+            await self._drawing(session, drawing_id, lock=False)
+            row, _ = await self._version(session, drawing_id, version)
+        if row.status != "approved":
+            raise AppError(
+                409,
+                "PLAN_NOT_APPROVED",
+                f"Plan version {row.version} is {row.status}: only an approved version has a "
+                "process sheet",
+                {"version": row.version, "status": row.status},
+            )
+        plan = await self._out(row)
+        file_name = await self.repo.drawing_file_name(drawing_id) or str(drawing_id)
+        stem = "".join(c if c.isalnum() or c in "-_" else "_" for c in file_name.rsplit(".", 1)[0])
+        return f"process-sheet_{stem}_v{row.version}.pdf", process_sheet_pdf(plan, file_name)
 
     # ── create ───────────────────────────────────────────────────────────────
     async def create(self, drawing_id: uuid.UUID, request: PlanCreateRequest) -> ProcessPlanOut:

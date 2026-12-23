@@ -675,10 +675,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/process-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest plan version that is not discarded */
+        get: operations["get_process_plan_api_v1_drawings__drawing_id__process_plan_get"];
+        put?: never;
+        /** Plan a new draft from the latest confirmed part model */
+        post: operations["create_process_plan_api_v1_drawings__drawing_id__process_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit the plan (an approved version: creates the next draft) */
+        patch: operations["edit_process_plan_api_v1_drawings__drawing_id__process_plan_patch"];
+        trace?: never;
+    };
+    "/api/v1/drawings/{drawing_id}/process-plan/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every plan version of the drawing */
+        get: operations["list_process_plan_versions_api_v1_drawings__drawing_id__process_plan_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One plan version */
+        get: operations["get_process_plan_version_api_v1_drawings__drawing_id__process_plan_versions__version__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}/steps/{step_key}/tool-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tools the plan's search finds for one step, best first */
+        get: operations["get_step_tool_options_api_v1_drawings__drawing_id__process_plan_versions__version__steps__step_key__tool_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The process sheet PDF of an approved version */
+        get: operations["get_process_sheet_api_v1_drawings__drawing_id__process_plan_versions__version__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drawings/{drawing_id}/process-plan/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve the draft; every review item must be acknowledged */
+        post: operations["approve_process_plan_api_v1_drawings__drawing_id__process_plan_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drawings/{drawing_id}/process-plan/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard the draft (kept as discarded; its number is not reused) */
+        post: operations["discard_process_plan_api_v1_drawings__drawing_id__process_plan_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcknowledgedItem */
+        AcknowledgedItem: {
+            /**
+             * Id
+             * @description Stable: where + a hash of the text
+             */
+            id: string;
+            /** Where */
+            where: string;
+            /** Text */
+            text: string;
+            /** Acknowledged At */
+            acknowledged_at: string;
+        };
         /** ApplyKitRequest */
         ApplyKitRequest: {
             /**
@@ -699,6 +834,15 @@ export interface components {
             machines_added: number;
             /** Machines Updated */
             machines_updated: number;
+        };
+        /** Approval */
+        Approval: {
+            /** Approved By */
+            approved_by: string;
+            /** Approved At */
+            approved_at: string;
+            /** Acknowledged */
+            acknowledged: components["schemas"]["AcknowledgedItem"][];
         };
         /** AvailabilityPatch */
         AvailabilityPatch: {
@@ -872,6 +1016,23 @@ export interface components {
             /** After */
             after?: unknown;
         };
+        /** ChangeToolEdit */
+        ChangeToolEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "change_tool";
+            /** Step */
+            step: string;
+            /** Tool Code */
+            tool_code: string;
+            /**
+             * Partner Code
+             * @description Holder for an insert / insert for a holder; default: the best fit
+             */
+            partner_code?: string | null;
+        };
         /** ConfirmRequest */
         ConfirmRequest: {
             /**
@@ -920,6 +1081,24 @@ export interface components {
             ref: string;
             /** Message */
             message: string;
+        };
+        /** DeleteEdit */
+        DeleteEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "delete";
+            /** Step */
+            step: string;
+        };
+        /** DeletedStep */
+        DeletedStep: {
+            step: components["schemas"]["PlanStep"];
+            /** Deleted At */
+            deleted_at: string;
+            /** Deleted By */
+            deleted_by?: string | null;
         };
         /** DimensionItem */
         DimensionItem: {
@@ -992,6 +1171,23 @@ export interface components {
             created_at: string;
             /** Extracted At */
             extracted_at?: string | null;
+        };
+        /** EditLogEntry */
+        EditLogEntry: {
+            /** At */
+            at: string;
+            /** By */
+            by?: string | null;
+            /** Op */
+            op: string;
+            /** Step */
+            step: string;
+            /** Details */
+            details?: {
+                [key: string]: unknown;
+            };
+            /** Warnings Raised */
+            warnings_raised?: string[];
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -1747,6 +1943,25 @@ export interface components {
              */
             source: "title_block" | "notes_area" | "drawing_area";
         };
+        /** MoveEdit */
+        MoveEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "move";
+            /** Step */
+            step: string;
+            /** Before */
+            before?: string | null;
+            /** After */
+            after?: string | null;
+            /**
+             * Setup No
+             * @description Default: the setup of the step it moves to
+             */
+            setup_no?: number | null;
+        };
         /** NoteItem */
         NoteItem: {
             /** Id */
@@ -2189,6 +2404,16 @@ export interface components {
             /** Operations */
             operations: components["schemas"]["PatchOperation"][];
         };
+        /** PartModelRef */
+        PartModelRef: {
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @description draft | blocked_missing_fields (never confirmed here)
+             */
+            status: string;
+        };
         /**
          * PartModelVocabulary
          * @description What the review screen offers in its pickers (tooling DB vocabulary).
@@ -2268,6 +2493,23 @@ export interface components {
             stock_suggestion: components["schemas"]["StockSuggestion"];
         };
         /**
+         * PartnerChoice
+         * @description The holder an insert needs, or the insert a holder needs.
+         */
+        PartnerChoice: {
+            /** Tool Code */
+            tool_code: string;
+            /** Name */
+            name: string;
+            /** Tool Type */
+            tool_type: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "waiting" | "outsource";
+        };
+        /**
          * PatchOperation
          * @description One RFC 6902 operation. move / copy / test are not supported.
          */
@@ -2294,6 +2536,299 @@ export interface components {
             expected_revision: number;
             /** Operations */
             operations: components["schemas"]["PatchOperation"][];
+        };
+        /** PlanApproveRequest */
+        PlanApproveRequest: {
+            /** Version */
+            version: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Approved By */
+            approved_by: string;
+            /**
+             * Acknowledged
+             * @description Ids of the review items the user acknowledges
+             */
+            acknowledged?: string[];
+        };
+        /** PlanCreateRequest */
+        PlanCreateRequest: {
+            /**
+             * Shop Code
+             * @description Default: the shop marked is_default
+             */
+            shop_code?: string | null;
+            /** Created By */
+            created_by?: string | null;
+        };
+        /** PlanDiscardRequest */
+        PlanDiscardRequest: {
+            /** Version */
+            version: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Discarded By */
+            discarded_by?: string | null;
+        };
+        /**
+         * PlanDocument
+         * @description process_plans.plan_json
+         */
+        PlanDocument: {
+            /**
+             * Part Model Id
+             * Format: uuid
+             */
+            part_model_id: string;
+            /** Part Model Version */
+            part_model_version: number;
+            /** Shop Code */
+            shop_code: string;
+            /** Availability As Of */
+            availability_as_of?: string | null;
+            /** Material Code */
+            material_code?: string | null;
+            /** Iso Group */
+            iso_group?: string | null;
+            /**
+             * Warnings
+             * @description Plan warnings from planning (Phases B and C)
+             */
+            warnings: string[];
+            /** Setups */
+            setups: components["schemas"]["Setup"][];
+            /** Features */
+            features: components["schemas"]["PlanFeature"][];
+            /**
+             * Steps
+             * @description In plan order, numbered 10, 20, 30...
+             */
+            steps: components["schemas"]["PlanStep"][];
+            /** Deleted Steps */
+            deleted_steps?: components["schemas"]["DeletedStep"][];
+            /**
+             * Edit Warnings
+             * @description Risky edits in the plan as it is now (never block)
+             */
+            edit_warnings?: string[];
+        };
+        /** PlanEditRequest */
+        PlanEditRequest: {
+            /**
+             * Version
+             * @description The version edited; an approved one makes the next draft
+             */
+            version: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Edited By */
+            edited_by?: string | null;
+            /** Edits */
+            edits: (components["schemas"]["ChangeToolEdit"] | components["schemas"]["MoveEdit"] | components["schemas"]["DeleteEdit"])[];
+        };
+        /** PlanFeature */
+        PlanFeature: {
+            /** Feature Id */
+            feature_id: string;
+            /** Feature Type */
+            feature_type: string;
+            /** Quantity */
+            quantity: number;
+            /** Rule Id */
+            rule_id?: string | null;
+            /** Rule Description */
+            rule_description?: string | null;
+            /** Needs Review */
+            needs_review: boolean;
+            /** Review Reasons */
+            review_reasons: string[];
+            inputs: components["schemas"]["RuleInputs"];
+            /**
+             * Tolerance
+             * @description Tolerances to check (kept even if steps go)
+             */
+            tolerance?: string | null;
+        };
+        /**
+         * PlanStep
+         * @description One step of a saved plan (plan order). `step_key` is stable: feature id + rule step.
+         */
+        PlanStep: {
+            /**
+             * Step Key
+             * @description e.g. 'F3.2': feature F3, rule step 2
+             */
+            step_key: string;
+            /** Step No */
+            step_no: number;
+            /** Setup No */
+            setup_no: number | null;
+            /** Feature Ids */
+            feature_ids: string[];
+            /** Order In Feature */
+            order_in_feature: number;
+            /** Operation */
+            operation: string;
+            /** Operation Name */
+            operation_name: string;
+            /**
+             * Machine Kind
+             * @enum {string}
+             */
+            machine_kind: "milling" | "turning" | "both" | "external";
+            /** Outsourced By Default */
+            outsourced_by_default: boolean;
+            /** Optional */
+            optional: boolean;
+            /** Preferred Tool Type */
+            preferred_tool_type?: string | null;
+            /** Size Rule */
+            size_rule: string;
+            /** Size Param */
+            size_param?: number | null;
+            /** Note */
+            note?: string | null;
+            /** Size Mm */
+            size_mm?: number | null;
+            /** Size Basis */
+            size_basis?: string | null;
+            /** Status */
+            status?: ("ready" | "waiting" | "outsource" | "needs_review") | null;
+            tool?: components["schemas"]["ToolChoice"] | null;
+            partner?: components["schemas"]["PartnerChoice"] | null;
+            /** Review Reason */
+            review_reason?: string | null;
+            /**
+             * Tolerance
+             * @description The feature's tolerances to check, on its last in-house step (no in-house step: its last step)
+             */
+            tolerance?: string | null;
+            /**
+             * Edited
+             * @default false
+             */
+            edited: boolean;
+            /**
+             * Status Checked At
+             * @description Edited tool: when its status was read from the shop
+             */
+            status_checked_at?: string | null;
+            /**
+             * Tool Warnings
+             * @description Warnings about the tool chosen by hand
+             */
+            tool_warnings?: string[];
+        };
+        /** PlanVersionSummary */
+        PlanVersionSummary: {
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "approved" | "discarded";
+            /** Based On Version */
+            based_on_version?: number | null;
+            /** Part Model Version */
+            part_model_version: number;
+            /** Shop Code */
+            shop_code: string;
+            /** Created At */
+            created_at: string;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Approved By */
+            approved_by?: string | null;
+            /** Discarded At */
+            discarded_at?: string | null;
+        };
+        /** ProcessPlanOut */
+        ProcessPlanOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Drawing Id
+             * Format: uuid
+             */
+            drawing_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "approved" | "discarded";
+            /** Based On Version */
+            based_on_version?: number | null;
+            /** Revision */
+            revision: number;
+            /**
+             * Part Model Id
+             * Format: uuid
+             */
+            part_model_id: string;
+            /** Part Model Version */
+            part_model_version: number;
+            /** Shop Code */
+            shop_code: string;
+            /** Availability As Of */
+            availability_as_of?: string | null;
+            /** Planned At */
+            planned_at: string;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /** Created By */
+            created_by?: string | null;
+            plan: components["schemas"]["PlanDocument"];
+            /**
+             * Review Items
+             * @description Everything that needs review; all must be acknowledged to approve
+             */
+            review_items: components["schemas"]["ReviewItem"][];
+            approval?: components["schemas"]["Approval"] | null;
+            /** Discarded At */
+            discarded_at?: string | null;
+            /** Discarded By */
+            discarded_by?: string | null;
+            /** Edit Log */
+            edit_log: components["schemas"]["EditLogEntry"][];
+            /**
+             * Latest Part Model Version
+             * @description The drawing's latest confirmed part model version
+             */
+            latest_part_model_version?: number | null;
+            /**
+             * Part Model Outdated
+             * @description Planned from an older part model than the latest confirmed one
+             */
+            part_model_outdated: boolean;
+            /**
+             * Availability Changed At
+             * @description The shop's last change, when it is after availability_as_of
+             */
+            availability_changed_at?: string | null;
+            /**
+             * Live Statuses
+             * @description When availability changed: each tool step's status now (not saved)
+             */
+            live_statuses?: {
+                [key: string]: "ready" | "waiting" | "outsource";
+            };
+            /** @description Phase E: the drawing's newest part model when it is not confirmed and is newer than the plan's; the plan never uses it (a notice, not a review item) */
+            newer_draft_part_model?: components["schemas"]["PartModelRef"] | null;
+            /**
+             * Feature Labels
+             * @description Phase E: each feature in readable form with its main size, from the plan's part model, e.g. 'F3 · bore Ø51'
+             */
+            feature_labels?: {
+                [key: string]: string;
+            };
         };
         /**
          * RejectedFeature
@@ -2327,6 +2862,18 @@ export interface components {
              */
             blocking: boolean;
         };
+        /** ReviewItem */
+        ReviewItem: {
+            /**
+             * Id
+             * @description Stable: where + a hash of the text
+             */
+            id: string;
+            /** Where */
+            where: string;
+            /** Text */
+            text: string;
+        };
         /** RevisionRequest */
         RevisionRequest: {
             /**
@@ -2334,6 +2881,43 @@ export interface components {
              * @description If given, act only if the draft is still at this revision
              */
             expected_revision?: number | null;
+        };
+        /**
+         * RuleInputs
+         * @description The values the rule conditions were checked against (null = not known).
+         */
+        RuleInputs: {
+            /**
+             * D
+             * @description Feature diameter in mm (a thread's nominal diameter for threads)
+             */
+            D?: number | null;
+            /**
+             * Depth Ratio
+             * @description depth / D
+             */
+            depth_ratio?: number | null;
+            /**
+             * It Grade
+             * @description Tightest IT grade on the feature; 12 (ISO 2768-m) when it has none
+             */
+            it_grade: number;
+            /**
+             * Ra
+             * @description Smallest required Ra in µm; null = no finish requirement
+             */
+            ra?: number | null;
+            /** Through */
+            through?: boolean | null;
+            /** Width */
+            width?: number | null;
+            /**
+             * Flatness
+             * @description null = no flatness requirement
+             */
+            flatness?: number | null;
+            /** @description Set for features with a thread */
+            thread?: components["schemas"]["ThreadInputs"] | null;
         };
         /** ServiceStatuses */
         ServiceStatuses: {
@@ -2357,6 +2941,34 @@ export interface components {
              * @enum {string}
              */
             gemini: "ok" | "error";
+        };
+        /**
+         * Setup
+         * @description One clamping of the part (spec: turning it over or moving it to another machine starts
+         *     a new setup); `external` holds the steps outsourced by default.
+         */
+        Setup: {
+            /** Number */
+            number: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "turning" | "milling" | "external";
+            /**
+             * Label
+             * @description e.g. 'left end (as drawn)', 'top face', 'face not known'
+             */
+            label: string;
+            /**
+             * Feature Ids
+             * @description Features with steps in this setup, plan order
+             */
+            feature_ids: string[];
+            /** Needs Review */
+            needs_review: boolean;
+            /** Review Reasons */
+            review_reasons: string[];
         };
         /** ShopOut */
         ShopOut: {
@@ -2607,6 +3219,28 @@ export interface components {
              */
             source: "title_block" | "notes_area" | "drawing_area";
         };
+        /**
+         * ThreadInputs
+         * @description A feature's thread, looked up in the tooling `metric_threads` table.
+         */
+        ThreadInputs: {
+            /**
+             * Written
+             * @description thread_designation as in the part model
+             */
+            written: string;
+            /**
+             * Matched
+             * @description The metric_threads row it matched (diameter and pitch both match; a designation without a pitch matches the row of exactly that name, the coarse thread). Null: unknown thread
+             */
+            matched?: string | null;
+            /** Nominal D Mm */
+            nominal_d_mm?: number | null;
+            /** Pitch Mm */
+            pitch_mm?: number | null;
+            /** Series */
+            series?: string | null;
+        };
         /** ThreadItem */
         ThreadItem: {
             /** Id */
@@ -2731,6 +3365,30 @@ export interface components {
             label: string;
             /** Tool Types */
             tool_types: components["schemas"]["ToolTypeSummary"][];
+        };
+        /** ToolChoice */
+        ToolChoice: {
+            /** Tool Code */
+            tool_code: string;
+            /** Name */
+            name: string;
+            /** Tool Type */
+            tool_type: string;
+            /**
+             * Origin
+             * @description generic_standard | vendor
+             */
+            origin: string;
+            /**
+             * Suitability
+             * @description first_choice | good_choice | unrated for the material's ISO group
+             */
+            suitability: string;
+            /**
+             * Substitute For
+             * @description The rule's preferred tool type this tool replaces (the shop owns none of the preferred type)
+             */
+            substitute_for?: string | null;
         };
         /** ToolDetail */
         ToolDetail: {
@@ -2867,6 +3525,46 @@ export interface components {
              * @description 1 = the preferred tool type for this operation
              */
             preference: number;
+        };
+        /**
+         * ToolOption
+         * @description A tool Phase B's search finds for the step (sized, fitting the setup), best first.
+         */
+        ToolOption: {
+            tool: components["schemas"]["ToolChoice"];
+            partner?: components["schemas"]["PartnerChoice"] | null;
+            /**
+             * Status
+             * @description The tool with its partner, in the shop now
+             * @enum {string}
+             */
+            status: "ready" | "waiting" | "outsource";
+        };
+        /** ToolOptions */
+        ToolOptions: {
+            /** Step Key */
+            step_key: string;
+            /** Operation */
+            operation: string;
+            /**
+             * Tool Types
+             * @description The step's tool types that fit its setup, in order
+             */
+            tool_types: string[];
+            /** Size Mm */
+            size_mm?: number | null;
+            /** Size Basis */
+            size_basis?: string | null;
+            /**
+             * Options
+             * @description At most `limit`; the first is the plan's pick
+             */
+            options: components["schemas"]["ToolOption"][];
+            /**
+             * Problems
+             * @description Why no sized search was possible (e.g. the step's size is not known)
+             */
+            problems?: string[];
         };
         /** ToolPage */
         ToolPage: {
@@ -5446,6 +6144,512 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartModelVocabulary"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_process_plan_api_v1_drawings__drawing_id__process_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessPlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_process_plan_api_v1_drawings__drawing_id__process_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlanCreateRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessPlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_process_plan_api_v1_drawings__drawing_id__process_plan_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanEditRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessPlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_process_plan_versions_api_v1_drawings__drawing_id__process_plan_versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanVersionSummary"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_process_plan_version_api_v1_drawings__drawing_id__process_plan_versions__version__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessPlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_step_tool_options_api_v1_drawings__drawing_id__process_plan_versions__version__steps__step_key__tool_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+                version: number;
+                step_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolOptions"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_process_sheet_api_v1_drawings__drawing_id__process_plan_versions__version__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The process sheet (PDF) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    approve_process_plan_api_v1_drawings__drawing_id__process_plan_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessPlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    discard_process_plan_api_v1_drawings__drawing_id__process_plan_discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanDiscardRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessPlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Default Response */

@@ -171,6 +171,26 @@ class ProcessPlanRepository:
                 )
             ).scalar_one_or_none()
 
+    async def newest_part_model(self, drawing_id: uuid.UUID) -> tuple[int, str] | None:
+        """Phase E: the drawing's highest part-model version and its status (any status)."""
+        async with self.sessions() as session:
+            row = (
+                await session.execute(
+                    select(PartModel.version, PartModel.status)
+                    .where(PartModel.drawing_id == drawing_id)
+                    .order_by(PartModel.version.desc())
+                    .limit(1)
+                )
+            ).first()
+        return (row.version, row.status) if row else None
+
+    async def drawing_file_name(self, drawing_id: uuid.UUID) -> str | None:
+        """Phase E: the drawing's file name, for the process sheet (Module 1's table, read)."""
+        async with self.sessions() as session:
+            return await session.scalar(
+                text("SELECT file_name FROM drawings WHERE id = :d"), {"d": drawing_id}
+            )
+
     async def part_model(self, part_model_id: uuid.UUID) -> PartModel | None:
         async with self.sessions() as session:
             return await session.get(PartModel, part_model_id)

@@ -263,6 +263,11 @@ class EditLogEntry(BaseModel):
     warnings_raised: list[str] = Field(default_factory=list)
 
 
+class PartModelRef(BaseModel):
+    version: int
+    status: str = Field(description="draft | blocked_missing_fields (never confirmed here)")
+
+
 class ProcessPlanOut(BaseModel):
     id: uuid.UUID
     drawing_id: uuid.UUID
@@ -298,6 +303,37 @@ class ProcessPlanOut(BaseModel):
     live_statuses: dict[str, ToolStatus] = Field(
         default_factory=dict,
         description="When availability changed: each tool step's status now (not saved)",
+    )
+    newer_draft_part_model: PartModelRef | None = Field(
+        None,
+        description="Phase E: the drawing's newest part model when it is not confirmed and is "
+        "newer than the plan's; the plan never uses it (a notice, not a review item)",
+    )
+    feature_labels: dict[str, str] = Field(
+        default_factory=dict,
+        description="Phase E: each feature in readable form with its main size, from the "
+        "plan's part model, e.g. 'F3 · bore Ø51'",
+    )
+
+
+class ToolOption(BaseModel):
+    """A tool Phase B's search finds for the step (sized, fitting the setup), best first."""
+
+    tool: ToolChoice
+    partner: PartnerChoice | None = None
+    status: ToolStatus = Field(description="The tool with its partner, in the shop now")
+
+
+class ToolOptions(BaseModel):
+    step_key: str
+    operation: str
+    tool_types: list[str] = Field(description="The step's tool types that fit its setup, in order")
+    size_mm: float | None = None
+    size_basis: str | None = None
+    options: list[ToolOption] = Field(description="At most `limit`; the first is the plan's pick")
+    problems: list[str] = Field(
+        default_factory=list,
+        description="Why no sized search was possible (e.g. the step's size is not known)",
     )
 
 

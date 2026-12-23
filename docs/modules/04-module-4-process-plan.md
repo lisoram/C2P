@@ -24,8 +24,6 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   there a drawing delete silently removes its confirmed part models. No endpoint deletes
   drawings or part models today. Test fixtures switch the trigger off for their cleanup.
 
-- **The shared dev database (`c2p_db`) is at migration 0007**: 0008 (Phase D) and 0009 (C1)
-  are not applied there. `alembic upgrade head` would apply both; not run (asks first).
 
 ## Later items
 - **Module 2.5: whether an edge chamfer is on an outside or inside edge.** The part model
@@ -41,6 +39,9 @@ Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f
   draft newer than its confirmed part model, the plan uses the older confirmed version
   (Phase A decision). The screen must say so (e.g. "Planned from part model v2 (confirmed);
   v3 is a draft and is not used").
+- **The process sheet font has no Indian scripts (Phase E).** DejaVu Sans covers Latin,
+  Greek and Cyrillic; a name or note in Kannada or Devanagari would print as empty boxes. A
+  Noto Sans font for those scripts would fix it.
 - **Inch threads are missing from the thread table.** `metric_threads` has 28 metric sizes
   only, so an inch thread (the locknut's `3/8-16 UNC-2B`, `2-7/8-12 UN-2B`) has an unknown
   size: rules that check the thread size (`THR-020`, `TI-010`) need review, and Phase B cannot
@@ -387,7 +388,7 @@ datum faces and the milling setup order; workholding; stock preparation.
   pre-drills.
 
 
-## Phase D — saved plans, edits, approval, versions (built, not committed)
+## Phase D — saved plans, edits, approval, versions (built)
 
 No screen. Decisions E1–E7, A1, B1, agreed 22 Dec 2026 with four changes: discard keeps the
 row (status `discarded`); a feature with no in-house step shows its tolerance on its last
@@ -509,7 +510,7 @@ model.
   0008 downgrade and upgrade on a fresh database.
 
 
-## Change C1 — chamfers on turned parts (built, not committed)
+## Change C1 — chamfers on turned parts (built)
 
 Agreed 23 Dec 2026: K1b, K2a, K3a, K4a, and the outside-edge review. Rejected earlier: C2 (a
 TURN_CHAMFER operation and rule: needs a new condition key, which the reference resolver's
@@ -580,3 +581,75 @@ the code before C1, and at 0009 with C1.
 - `test_process_plan_editing.py` (+1): a milling tool hand-picked for a turning setup warns.
 - Existing checks unchanged: Module 3 `validate_db` and the 24 demo scenarios, the rule book
   from the database equals the seed, the reference comparison.
+
+## Phase E — process plan screen and process sheet PDF (built)
+
+Agreed 23 Dec 2026: P1–P8 all option a, with three changes: each feature in readable form
+with its main size (screen and PDF), no "generated at" time in the PDF, and the line "Use
+together with the original drawing." No RPM / feed, cost or machining time anywhere.
+
+### Backend
+- `app/services/process_plan/labels.py`: a feature as "F3 · bore Ø51", "F3 · M6x1.0-6H tapped
+  hole x2": the id, a short name per type, the main size from the part model's params, and
+  " x{n}" for a quantity above 1. A size the part model does not give is left out. Thread
+  types show the full designation as stored (the M6 example in the request is shortened; the
+  pitch and class are kept here).
+- Every plan read (`ProcessPlanOut`) adds `feature_labels` (from the plan's confirmed part
+  model, so older plans get them too) and `newer_draft_part_model` {version, status}: the
+  drawing's newest part model when it is not confirmed and newer than the plan's (P7: a
+  notice only, not a review item; Phase A: the plan never uses it).
+- `GET .../process-plan/versions/{n}/steps/{step_key}/tool-options` (P4): `tooling.step_options`
+  runs Phase B's own search for the step: the tool types that fit the setup (C1), sized as in
+  Phase B, ranked as `_match_step` ranks them (the first is the plan's pick now), at most 30,
+  with the holder each insert takes and its status in the shop. No sized search possible (size
+  not known, manual review): no options and the reason; the screen still accepts any code.
+- `GET .../process-plan/versions/{n}/pdf` (P1, P3, P8): `sheet.py`, ReportLab 5.2.0 (BSD,
+  pinned in `pyproject.toml`), DejaVu Sans 2.37 regular and bold bundled in
+  `app/assets/fonts/` with its licence (P2). Only an approved version (409 `PLAN_NOT_APPROVED`
+  for a draft or a discarded one). Built from the saved approved row each time; ReportLab's
+  invariant mode and no print time make every download the same bytes. File name
+  `process-sheet_<drawing>_v<n>.pdf`.
+- The sheet, A4 landscape: on every page the header (drawing file name and id, plan version,
+  approver and date, part model version, material, shop, tool status as of), the column row
+  and "Use together with the original drawing." with "page x of y". Then the setups; the
+  warnings and review items as acknowledged at approval, numbered R1, R2...; the steps in the
+  spec's columns (step no., setup, operation, feature, tool + holder, tolerance to check,
+  status as approved, notes: the step note, optional, edited by hand, "Review: R3, R5" for
+  its feature's and its own items); needs-review rows shaded; the deleted steps.
+- `openapi.json` and `frontend/lib/api/schema.d.ts` regenerated: 2 paths, 3 schemas
+  (`PartModelRef`, `ToolOption`, `ToolOptions`) and 2 fields on `ProcessPlanOut` added, nothing
+  removed. `schema.d.ts` also gains the Phase D types (Phase D regenerated `openapi.json` only).
+
+### Frontend (interim, like the part-model screen)
+- `lib/api/processPlan.ts`; `app/process-plans/page.tsx` (drawings with a part model and the
+  state of their plan); `app/drawings/[id]/process-plan/page.tsx`; `components/process-plan/`
+  (`ReviewPanel`, `StepTable`, `ToolPicker`, `ApproveDialog`, `parts`).
+- P5: one "Process plans" link in `app/layout.tsx` and one "Process plan →" link on the
+  confirmed part-model page (Module 2.5 file, one line). The name prompt is Module 3's
+  `NamePrompt` / `useUserName`, used as it is.
+- The screen: create; plan header (status, version, shop, material, planned / approved by);
+  notices (part model used, a newer draft or confirmed one, tool availability changed with
+  the steps marked ⟳); "Needs review" in red at the top, items numbered and linked to their
+  step, items raised by the last edit marked new; steps grouped by setup with ▲ on flagged
+  rows; edits one at a time (↑ ↓, to another setup, tool picker, delete with confirmation;
+  editing an approved version asks first, then makes the next draft); approve dialog with one
+  checkbox per item and no "tick all"; discard; plan again; version list; PDF download for an
+  approved version; edit history.
+- Checked with `tsc` and a production build (`next build`); the project has no ESLint
+  configuration, so `npm run lint` only asks to set one up.
+
+### Tests
+- `tests/integration/test_process_plan_e2e_db.py` (4), the spec's "done when": the **turned**
+  bush (2.jpeg v3) and the **milled** mounting block (C2P_TEST_001 v1), part models exported
+  read-only from the dev database into `tests/fixtures/process_plan/`, in a test copy of
+  DEMO-BLR-01: plan → labels → tool choices → edit (bush: move; block: change to the second
+  tool choice) → approve → PDF read back with pypdfium2 (header, approver and date, every step,
+  tool, holder, tolerance, label and acknowledged item, the original-drawing line on every
+  page, no RPM / feed / cost / time / generated). The draft's and the discarded version's PDF
+  are refused; v1's PDF is the same bytes on every download, after v2 is made and after the
+  shop's tools change. The newer-draft notice; tool-options errors.
+- `tests/unit/test_process_plan_sheet.py` (6): columns and header, needs-review rows and
+  feature items, deleted steps, a long plan repeats header and columns on every page, names
+  in Polish, Greek and Cyrillic, no review items, same bytes.
+- `tests/unit/test_process_plan_labels.py` (27): every feature type, missing sizes, inch
+  threads, quantities.
