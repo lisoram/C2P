@@ -82,7 +82,9 @@ class ProcessPlanRepository:
             op_tools = await session.execute(
                 text("SELECT operation, tool_type, preference FROM operation_tool_types")
             )
-            kinds = await session.execute(text("SELECT tool_type, machine_kind FROM tool_types"))
+            kinds = (
+                await session.execute(text("SELECT tool_type, machine_kind, name FROM tool_types"))
+            ).all()
             reams = await session.execute(
                 text(
                     "SELECT dia_over_mm, dia_upto_mm, material_scope, allowance_min_mm, "
@@ -140,6 +142,7 @@ class ProcessPlanRepository:
                     OperationToolType(o.operation, o.tool_type, o.preference) for o in op_tools
                 ],
                 tool_type_kinds={k.tool_type: k.machine_kind for k in kinds},
+                tool_type_names={k.tool_type: k.name for k in kinds},
             )
 
     async def material(self, material_code: str | None) -> MaterialGroup | None:

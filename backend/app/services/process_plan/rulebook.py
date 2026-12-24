@@ -118,10 +118,12 @@ class RuleBook:
         ream_allowances: Iterable[ReamAllowance] = (),
         operation_tool_types: Iterable[OperationToolType] = (),
         tool_type_kinds: dict[str, str] | None = None,
+        tool_type_names: dict[str, str] | None = None,
     ) -> None:
         self.operation_types = {o.operation: o for o in operation_types}
         # tool_types.machine_kind (milling / turning / both): which setups a tool type fits
         self.tool_type_kinds = dict(tool_type_kinds or {})
+        self.tool_type_names = dict(tool_type_names or {})  # tool_types.name, for the wording
         self.threads = tuple(sorted(threads, key=lambda t: t.designation))
         self.fastener_holes = {h.thread: h for h in fastener_holes}
         self.ream_allowances = tuple(
@@ -179,7 +181,12 @@ class RuleBook:
             tuple(sorted(self._rules.items())),
             tuple(sorted(self._steps.items())),
             tuple(sorted(self.tool_type_kinds.items())),
+            tuple(sorted(self.tool_type_names.items())),
         )
+
+    def type_name(self, tool_type: str) -> str:
+        """A tool type's name (tool_types.name); the code when the book has none."""
+        return self.tool_type_names.get(tool_type, tool_type)
 
 
 # ── conditions ───────────────────────────────────────────────────────────────
@@ -268,6 +275,8 @@ CHECKS: dict[str, Check] = {
 class RuleChoice:
     rule: Rule | None
     reasons: list[str] = field(default_factory=list)
+    # (missing fact, rule description, applied): a rule checked without a fact it needs
+    missing: list[tuple[str, str, bool]] = field(default_factory=list)
 
 
 def choose_rule(rules: tuple[Rule, ...], facts: Facts) -> RuleChoice:
@@ -278,8 +287,9 @@ def choose_rule(rules: tuple[Rule, ...], facts: Facts) -> RuleChoice:
         unknown_keys = sorted(k for k in rule.conditions if k not in CHECKS)
         if unknown_keys:
             choice.reasons.append(
-                f"{rule.rule_id}: condition {', '.join(unknown_keys)} is not one this service "
-                "knows; the rule was skipped"
+                f"The method “{rule.description}” has a condition this program cannot read "
+                f"({', '.join(unknown_keys)}), so it was not used. Report this to whoever "
+                "maintains the tooling data."
             )
             continue
         results = [CHECKS[k](v, facts) for k, v in sorted(rule.conditions.items())]
@@ -289,10 +299,7 @@ def choose_rule(rules: tuple[Rule, ...], facts: Facts) -> RuleChoice:
             missing += [n for n in names if n not in missing]
         known_hold = all(ok for ok, names in results if not names)
         if missing and known_hold:
-            choice.reasons.append(
-                f"{rule.rule_id} ({rule.description}): {', '.join(missing)} not known, so the "
-                f"rule was {'applied' if holds else 'not applied'}"
-            )
+            choice.missing += [(name, rule.description, holds) for name in missing]
         if holds:
             choice.rule = rule
             return choice

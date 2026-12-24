@@ -216,7 +216,7 @@ def test_a_plan_from_an_older_part_model_must_be_acknowledged(client, drawing, d
     assert (now["part_model_outdated"], now["latest_part_model_version"]) == (True, 2)
     outdated = now["review_items"][0]
     assert outdated["where"] == "part_model"
-    assert outdated["text"].startswith("planned from part model v1; v2 is confirmed")
+    assert outdated["text"].startswith("Planned from part model v1, but v2 is now confirmed")
     r = client.post(
         url(drawing, "/approve"),
         json={"version": 1, "expected_revision": 1, "approved_by": "asha",
@@ -241,7 +241,9 @@ def test_editing_an_approved_plan_creates_v2_and_leaves_v1_unchanged(client, dra
         2, "draft", 1, 1
     )  # fmt: skip
     assert steps(v2)[1] == (20, "F1.4", "TAP")
-    assert v2["plan"]["edit_warnings"][0].startswith("step 20 (F1.4 TAP) now comes before")
+    assert v2["plan"]["edit_warnings"][0].startswith(
+        "Step 20 (tapping (cutting tap), F1) now comes before"
+    )
     assert [e["op"] for e in v2["edit_log"]] == ["move"]
 
     assert db.execute(ROW_SQL, (drawing[0], 1)).fetchone()[0] == before
@@ -324,7 +326,8 @@ def test_a_draft_is_edited_in_place_and_stale_revisions_are_refused(client, draw
     assert (log["op"], log["step"], log["by"]) == ("delete", "F1.2", "asha")
     assert log["warnings_raised"] == after["plan"]["edit_warnings"]
     assert (
-        "F1.2 DRILL was deleted, but its rule does not mark it optional" in log["warnings_raised"]
+        "Drilling (machining centre) for F1 was deleted, but the method does not mark it as "
+        "optional." in log["warnings_raised"]
     )
     edit_items = [i for i in after["review_items"] if i["where"] == "edit"]
     assert [i["text"] for i in edit_items] == after["plan"]["edit_warnings"]
@@ -379,10 +382,10 @@ def test_change_tool_rechecks_the_status_now_and_warns(client, drawing):
     assert step["status_checked_at"] is not None
     assert step["tool_warnings"] == [
         (
-            "DRL-HM-3XD-10.00 does not fit this step (6.8 mm, tap drill for M8, cutting tap "
-            "(metric_threads): 6.8)"
+            "DRL-HM-3XD-10.00 does not fit this step. It needs 6.8 mm: tap drill for M8, cutting "
+            "tap (metric thread table): 6.8."
         ),
-        "DRL-HM-3XD-10.00 is not owned in DEV-SHARED (outsource)",
+        "DRL-HM-3XD-10.00 is not owned in shop DEV-SHARED (outsource).",
     ]
     assert [i["text"] for i in r.json()["review_items"] if i["where"] == "step:F1.2"] == (
         step["tool_warnings"]
@@ -391,7 +394,9 @@ def test_change_tool_rechecks_the_status_now_and_warns(client, drawing):
     r = edit(client, drawing, plan,
              {"op": "change_tool", "step": "F1.2", "tool_code": "REAM-HSSE-H7-10.00"})  # fmt: skip
     step = next(s for s in r.json()["plan"]["steps"] if s["step_key"] == "F1.2")
-    assert step["tool_warnings"][0].startswith("REAM-HSSE-H7-10.00 is a REAMER; DRILL uses ")
+    assert step["tool_warnings"][0].startswith(
+        "REAM-HSSE-H7-10.00 is a machine reamer, but drilling (machining centre) uses: "
+    )
 
 
 # ── B1 / E7: availability changes ────────────────────────────────────────────

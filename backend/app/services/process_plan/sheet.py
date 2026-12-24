@@ -13,6 +13,11 @@ Only saved data is printed (the approved row, its approval and the confirmed par
 feature labels), and there is no "generated at" time: every download is the same bytes
 (ReportLab's invariant mode leaves out the creation date and the random document id).
 No RPM / feed, cost or machining time (not in v1).
+
+Wording (agreed 23 Dec 2026): the texts are the saved ones, as on the screen; beside each
+step number, how many review items point to it ("2 to check"); a step in the review list is
+named by its number and its feature ("Step 30 · F3 · bore Ø51"); a substitute tool type by
+its name.
 """
 
 from datetime import datetime
@@ -32,6 +37,7 @@ from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer
 
 from app.core.timeutils import to_ist
 from app.schemas.process_plan import PlanStep, ProcessPlanOut
+from app.services.process_plan.wording import with_article
 
 FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
 FONT, BOLD = "DejaVuSans", "DejaVuSans-Bold"
@@ -42,7 +48,7 @@ FOOTER_H = 9 * mm
 ORIGINAL_DRAWING = "Use together with the original drawing."
 COLUMNS = ("Step", "Setup", "Operation", "Feature", "Tool", "Tolerance to check", "Status",
            "Notes")  # fmt: skip
-WIDTHS_MM = (12, 12, 36, 40, 52, 36, 21, 68)  # 277 mm: the page less the margins
+WIDTHS_MM = (20, 12, 36, 40, 52, 36, 21, 60)  # 277 mm: the page less the margins
 STATUS_TEXT = {"ready": "ready", "waiting": "waiting", "outsource": "outsource",
                "needs_review": "NEEDS REVIEW"}  # fmt: skip
 
@@ -78,7 +84,8 @@ def _where(where: str, plan: ProcessPlanOut, numbers: dict[str, int]) -> str:
     if kind == "setup":
         return f"Setup {ref}"
     if kind == "step":
-        return f"Step {numbers[ref]} ({ref})" if ref in numbers else f"Step {ref}"
+        label = plan.feature_labels.get(ref.split(".")[0], ref.split(".")[0])
+        return f"Step {numbers[ref]} · {label}" if ref in numbers else label
     return {"plan": "Plan", "part_model": "Part model", "edit": "Edit"}.get(kind, where)
 
 
@@ -93,13 +100,19 @@ def _tool(step: PlanStep) -> str:
     text = step.tool.tool_code
     if step.partner is not None:
         text += f"\n+ {step.partner.tool_code}"
-    if step.tool.substitute_for:
-        text += f"\n(in place of {step.tool.substitute_for})"
+    replaced = step.tool.substitute_name or step.tool.substitute_for  # a plan saved before: code
+    if replaced:
+        text += f"\n(in place of {with_article(replaced)})"
     return text
 
 
+def to_check(count: int) -> str:
+    """The label beside a step number: how many review items point to the step."""
+    return f"{count} to check" if count else ""
+
+
 def _notes(step: PlanStep, refs: list[str]) -> str:
-    parts = [p for p in (step.note,) if p]
+    parts = [p for p in (step.note, step.hint) if p]
     if step.optional:
         parts.append("optional step")
     if step.edited:
@@ -163,15 +176,17 @@ class _Sheet:
             status = STATUS_TEXT.get(step.status or "", step.status or "—")
             if step.status == "needs_review":
                 review_rows.append(len(rows))
+            refs = _refs(step, self.refs)
+            number = "\n".join(t for t in (str(step.step_no), to_check(len(refs))) if t)
             rows.append([
-                _p(str(step.step_no), s.cell),
+                _p(number, s.cell),
                 _p(str(step.setup_no) if step.setup_no is not None else "—", s.cell),
                 _p(step.operation_name, s.cell),
                 _p(feature, s.cell),
                 _p(_tool(step), s.cell),
                 _p(step.tolerance or "", s.cell),
                 _p(status, s.head if step.status == "needs_review" else s.cell),
-                _p(_notes(step, _refs(step, self.refs)), s.cell),
+                _p(_notes(step, refs), s.cell),
             ])  # fmt: skip
         out.append(self._table(rows, tuple(w * mm for w in WIDTHS_MM), review_rows))
         if doc.deleted_steps:
@@ -182,7 +197,7 @@ class _Sheet:
                 feature = ", ".join(self.plan.feature_labels.get(f, f) for f in g.feature_ids)
                 by = f" by {d.deleted_by}" if d.deleted_by else ""
                 out.append(_p(
-                    f"{g.step_key} {g.operation_name} – {feature} (deleted{by}, "
+                    f"{g.operation_name} – {feature} (deleted{by}, "
                     f"{when(d.deleted_at)})", s.body,
                 ))  # fmt: skip
         return out

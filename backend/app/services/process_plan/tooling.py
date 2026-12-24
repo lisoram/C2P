@@ -47,6 +47,10 @@ Not as the reference resolver (listed in the build notes):
   operation code's _ROUGH / _FINISH), lathe holders by hand (R, N, L). They come after status,
   so they never turn an owned tool into outsource. A roughing step left with an F insert gets
   the note "take light cuts" (its status is unchanged).
+
+Wording (agreed 23 Dec 2026): a step's review reasons are findings (`findings`), worded into
+its feature's review items by wording.compose (one item per missing fact per feature); tool
+types are named by their tool_types names.
 """
 
 from collections.abc import Awaitable, Callable
@@ -59,6 +63,7 @@ from app.schemas.process_plan import (
     OperationsResult,
     PartnerChoice,
     PlannedOperation,
+    ReviewFinding,
     ToolChoice,
 )
 from app.services.process_plan.inputs import FeatureInputs, feature_inputs
@@ -66,6 +71,19 @@ from app.services.process_plan.operations import MANUAL_REVIEW
 from app.services.process_plan.rulebook import MaterialGroup, MetricThread, RuleBook
 from app.services.process_plan.sequencing import step_kinds
 from app.services.process_plan.sizing import PRE_DRILL_RULES, StepSize, size_step
+from app.services.process_plan.wording import (
+    LIGHT_CUTS_NOTE,
+    NO_SIZE,
+    NO_TOOL,
+    NOT_CHECKED,
+    Missing,
+    cap,
+    compose,
+    fact_text,
+    findings_of,
+    joined,
+    lower,
+)
 
 PRE_DRILL_WINDOW_MM = 1.0
 INDEXABLE_WINDOW_MM = 3.0  # reference: indexable drills within 3 mm below a D size
@@ -89,12 +107,11 @@ HOLDER_FOR_OP: dict[str, tuple[str, ...]] = {
 ID_OPS = frozenset({"TURN_ID_ROUGH", "TURN_ID_FINISH", "GROOVE_ID", "THREAD_TURN_ID"})
 STATUS_ORDER = {"ready": 0, "waiting": 1, "outsource": 2}
 RATING_ORDER = {"first_choice": 0, "unrated": 1, "good_choice": 2}  # as the reference
-TUBE_HINT = "drill the largest size, then rough bore, or start from tube stock"
+TUBE_HINT = "Drill the largest size, then rough bore, or start from tube stock."
 # tie-break preferences (agreed 22 Dec 2026), just before the tool code: never above status
 CHIPBREAKER_ORDER = {"rough": {"R": 0, "M": 1, "F": 2}, "finish": {"F": 0, "M": 1, "R": 2}}
 HAND_ORDER = {"R": 0, "N": 1, "L": 2}  # no hand value: last
 LATHE_HOLDERS = frozenset(t for types in HOLDER_FOR_OP.values() for t in types)
-LIGHT_CUTS_NOTE = "finishing insert (chipbreaker F) on a roughing step, so take light cuts"
 
 
 def cut_kind(operation: str) -> str | None:
@@ -198,6 +215,11 @@ class Search:
     fallback: ToolQuery | None = None  # spot drill: the largest <= 12 when none is >= D + 0.4
 
 
+def _no_thread(feature: Feature) -> Missing:
+    text = fact_text("thread size", feature.type, feature.params.thread_designation)
+    return Missing(text, "thread size")
+
+
 def build_search(
     tool_type: str,
     step: PlannedOperation,
@@ -211,27 +233,26 @@ def build_search(
     thread: MetricThread | None = inputs.thread
     D = inputs.facts.D
     q = ToolQuery(tool_type=t)
-    written = feature.params.thread_designation
     if t.startswith("TAP"):
         if thread is None:
-            return f"thread {written} is not in metric_threads, so no tap"
+            return _no_thread(feature)
         return Search(replace(q, thread_designation=thread.designation), "exact")
     if t == "THREAD_MILL":
         if thread is None:
-            return f"thread {written} is not in metric_threads, so no thread mill"
+            return _no_thread(feature)
         return Search(replace(q, pitch=thread.pitch_mm, min_thread_d_upto=D), "exact")
     if t == "THREAD_INSERT":
         if thread is None:
-            return f"thread {written} is not in metric_threads, so no threading insert"
+            return _no_thread(feature)
         return Search(replace(q, pitch=thread.pitch_mm), "exact")
     if t == "BORING_HEAD":
         if s is None:
-            return "no size for the boring head"
+            return "The bore size is not known, so no boring head can be chosen."
         tol = ("H5", "H6", "H7") if step.operation == "BORE_FINISH" else None
         return Search(replace(q, boring_size=s, hole_tol_in=tol), "exact")
     if t == "COUNTERBORE":
         if thread is None:
-            return f"thread {written} is not in metric_threads, so no counterbore"
+            return _no_thread(feature)
         screw = f"M{thread.nominal_d_mm:g}"  # a counterbore is made for the screw size (4B)
         return Search(replace(q, thread_designation=screw), "exact")
     if t == "SPOT_DRILL" and rule == "SPOT_FOR_D":
@@ -405,7 +426,9 @@ async def _partners(
     return out
 
 
-def _choice(c: Candidate, substitute_for: str | None) -> tuple[ToolChoice, PartnerChoice | None]:
+def _choice(
+    c: Candidate, substitute_for: str | None, book: RuleBook
+) -> tuple[ToolChoice, PartnerChoice | None]:
     tool = ToolChoice(
         tool_code=c.row.tool_code,
         name=c.row.name,
@@ -413,6 +436,8 @@ def _choice(c: Candidate, substitute_for: str | None) -> tuple[ToolChoice, Partn
         origin=c.row.origin,
         suitability=c.row.rating,
         substitute_for=substitute_for,
+        type_name=book.type_name(c.row.tool_type),
+        substitute_name=book.type_name(substitute_for) if substitute_for else None,
     )
     partner = (
         PartnerChoice(
@@ -436,9 +461,7 @@ async def _match_step(
     setup_kind: str | None = None,
 ) -> PlannedOperation:
     if step.operation == MANUAL_REVIEW:
-        return step.model_copy(
-            update={"status": "needs_review", "review_reason": "no tool: a person decides"}
-        )
+        return _review(step, {}, [ReviewFinding(text="No tool: a person decides.")])
     size = size_step(
         step.size_rule, step.size_param, feature, inputs.facts, inputs.thread, ctx.book
     )
@@ -446,9 +469,10 @@ async def _match_step(
     if step.outsourced_by_default:
         return step.model_copy(update={**update, "status": "outsource"})
     if size.problem:
-        return step.model_copy(
-            update={**update, "status": "needs_review", "review_reason": size.problem}
+        finding = ReviewFinding(
+            fact=size.missing, text=size.problem, effect=NO_SIZE if size.missing else None
         )
+        return _review(step, update, [finding])
 
     # C1 (K4a): only tool types that fit the setup (a chamfer mill needs a milling spindle);
     # a preferred type that does not fit is replaced, and recorded as the one replaced
@@ -463,11 +487,11 @@ async def _match_step(
     others = tuple(t for t in allowed if t != preferred) if preferred else ()
     if not primary:
         filtered = bool(ctx.book.tool_types_for(step.operation)) or replaced is not None
-        where = f" for a {setup_kind} setup" if filtered else ""
-        return step.model_copy(update={
-            **update, "status": "needs_review",
-            "review_reason": f"no tool type for {step.operation}{where} in operation_tool_types",
-        })  # fmt: skip
+        where = f" in a {setup_kind} setup" if filtered else ""
+        text = (
+            f"The tooling data lists no tool type for this operation{where}. Choose a tool by hand."
+        )
+        return _review(step, update, [ReviewFinding(text=text)])
 
     found, problems = await _candidates(ctx, primary, step, size, feature, inputs, has_deep_step)
     chosen, substitute_for = (found[0] if found else None), None
@@ -488,7 +512,7 @@ async def _match_step(
         reason = (
             problems[0]
             if problems and len(problems) == len(tried)
-            else (_no_tool_reason(step, size, tried))
+            else (_no_tool_reason(step, size, tried, ctx.book))
         )
         drills = tuple(t for t in tried if t.startswith("DRILL"))
         if drills and size.size_mm is not None and not problems:
@@ -497,25 +521,50 @@ async def _match_step(
             )
             if largest and size.size_mm > largest[0]:
                 reason += (
-                    f"; the largest catalogue drill is Ø{largest[0]:g} ({largest[1]}): {TUBE_HINT}"
+                    f" The largest catalogue drill is Ø{largest[0]:g} ({largest[1]}). {TUBE_HINT}"
                 )
-        return step.model_copy(update={**update, "status": "needs_review", "review_reason": reason})
+        fact = getattr(reason, "fact", None)
+        finding = ReviewFinding(fact=fact, text=str(reason), effect=NO_TOOL if fact else None)
+        return _review(step, update, [finding])
 
-    tool, partner = _choice(chosen, replaced or substitute_for)
-    caveats = [size.caveat] if size.caveat else []
+    tool, partner = _choice(chosen, replaced or substitute_for, ctx.book)
+    findings = [ReviewFinding(text=size.caveat)] if size.caveat else []
     if chosen.row.is_insert and chosen.row.insert_interface is None:
-        caveats.append(
-            f"the catalogue gives {chosen.row.tool_code} no insert_interface, so no holder is matched"
-        )
+        findings.append(ReviewFinding(text=no_holder_text(chosen.row.tool_code)))
     if ctx.material is None:
-        caveats.append("material group not known, so tool suitability is not checked")
+        findings.append(
+            ReviewFinding(
+                fact="material group",
+                text=fact_text("material group", feature.type),
+                effect=NOT_CHECKED,
+            )
+        )
     note = step.note
     insert = next((r for r in (chosen.row, chosen.partner) if r is not None and r.is_insert), None)
     if cut_kind(step.operation) == "rough" and insert and insert.chipbreaker_class == "F":
-        note = f"{note}; {LIGHT_CUTS_NOTE}" if note else LIGHT_CUTS_NOTE  # advice, not review
+        note = with_light_cuts(note)  # advice, not review
     return step.model_copy(update={
         **update, "status": chosen.status, "tool": tool, "partner": partner, "note": note,
-        "review_reason": "; ".join(caveats) or None,
+        "review_reason": " ".join(f.text for f in findings) or None, "findings": findings,
+    })  # fmt: skip
+
+
+def no_holder_text(code: str) -> str:
+    return (
+        f"The catalogue does not say which holder takes insert {code}, so no holder was "
+        "chosen. Choose the holder by hand."
+    )
+
+
+def with_light_cuts(note: str | None) -> str:
+    return f"{note} {LIGHT_CUTS_NOTE}" if note else LIGHT_CUTS_NOTE
+
+
+def _review(step: PlannedOperation, update: dict, findings: list[ReviewFinding]):
+    """The step needs review: its findings, and their texts as its review reason."""
+    return step.model_copy(update={
+        **update, "status": "needs_review", "findings": findings,
+        "review_reason": " ".join(f.text for f in findings),
     })  # fmt: skip
 
 
@@ -544,7 +593,7 @@ async def step_options(
     first option is the one the plan would pick now. No sized search possible: no options and
     the reason (the user can still enter any catalogue code; Phase D checks it)."""
     if step.operation == MANUAL_REVIEW:
-        return StepOptions((), None, [], ["no tool: a person decides"])
+        return StepOptions((), None, [], ["No tool: a person decides."])
     size = size_step(step.size_rule, step.size_param, feature, inputs.facts, inputs.thread, book)
     fits = tuple(t for t in book.tool_types_for(step.operation) if book.fits_setup(t, setup_kind))
     if size.problem:
@@ -555,7 +604,12 @@ async def step_options(
     primary = (preferred,) if preferred else fits
     others = tuple(t for t in fits if t != preferred) if preferred else ()
     if not primary:
-        return StepOptions(fits, size, [], [f"no tool type for {step.operation} fits the setup"])
+        return StepOptions(
+            fits,
+            size,
+            [],
+            [("The tooling data lists no tool type for this operation that fits the setup.")],
+        )
     ctx = _Context(source=source, book=book, material=material, cache={}, machines={})
     first, problems = await _candidates(ctx, primary, step, size, feature, inputs, has_deep_step)
     rest, more = await _candidates(ctx, others, step, size, feature, inputs, has_deep_step)
@@ -575,21 +629,25 @@ async def step_options(
         substitute = preferred if preferred and c.row.tool_type != preferred else None
         if step.preferred_tool_type and step.preferred_tool_type != preferred:
             substitute = step.preferred_tool_type  # C1: the rule's type, replaced
-        tool, partner = _choice(c, substitute)
+        tool, partner = _choice(c, substitute, book)
         out.append((tool, partner, c.status))
         if len(out) == limit:
             break
-    return StepOptions(fits, size, out, [*problems, *more] if not out else [])
+    return StepOptions(fits, size, out, [str(p) for p in [*problems, *more]] if not out else [])
 
 
-def _no_tool_reason(step: PlannedOperation, size: StepSize, tried: list[str]) -> str:
-    sized = f" for {size.size_mm:g} mm" if size.size_mm is not None else ""
+def _no_tool_reason(
+    step: PlannedOperation, size: StepSize, tried: list[str], book: RuleBook
+) -> str:
+    searched = "; ".join(lower(book.type_name(t)) for t in tried)
     if step.size_rule in PRE_DRILL_RULES:
+        low = size.size_mm - PRE_DRILL_WINDOW_MM
         return (
-            f"no catalogue drill within {PRE_DRILL_WINDOW_MM:g} mm below Ø{size.size_mm:g} "
-            f"({', '.join(tried)})"
+            f"There is no drill from Ø{low:g} to Ø{size.size_mm:g} in the catalogue. "
+            f"Searched: {searched}."
         )
-    return f"no catalogue tool{sized} ({', '.join(tried)})"
+    sized = f" for {size.size_mm:g} mm" if size.size_mm is not None else ""
+    return f"There is no tool{sized} in the catalogue. Searched: {searched}."
 
 
 async def match_tools(
@@ -611,18 +669,14 @@ async def match_tools(
         feature = features_by_id[fo.feature_id]
         inputs = feature_inputs(feature, book.threads, material)
         has_deep = any(o.operation == "DRILL_DEEP" for o in fo.operations)
-        steps, reasons = [], list(fo.review_reasons)
+        steps = []
         for step in fo.operations:
             matched = await _match_step(
                 ctx, step, feature, inputs, has_deep,
                 kinds.get((fo.feature_id, step.order_in_feature)),
             )  # fmt: skip
             steps.append(matched)
-            where = f"{fo.feature_id} step {step.order_in_feature}"
-            if matched.review_reason:
-                reasons.append(
-                    f"step {step.order_in_feature} {step.operation}: {matched.review_reason}"
-                )
+            where = fo.feature_id
             if step.outsourced_by_default or step.operation == MANUAL_REVIEW:
                 continue
             machines = await ctx.cached(
@@ -632,18 +686,19 @@ async def match_tools(
                 machine_gaps.setdefault(step.operation, []).append(where)
             elif all(origin == "user_entered" for _, origin in machines):
                 unverified.setdefault(step.operation, []).append(where)
-        reasons = list(dict.fromkeys(reasons))
+        findings = findings_of(fo)
+        reasons = compose(findings, steps)
         out_features.append(
             fo.model_copy(update={"operations": steps, "review_reasons": reasons,
-                                  "needs_review": bool(reasons)})
+                                  "findings": findings, "needs_review": bool(reasons)})
         )  # fmt: skip
     warnings = [
-        f"no owned machine in {source.shop_code} can do {op} "
-        f"({book.operation_types[op].name}): {', '.join(where)}"
+        f"No machine owned in shop {source.shop_code} can do "
+        f"{lower(book.operation_types[op].name)}. Needed for: {joined(where)}."
         for op, where in machine_gaps.items()
     ] + [
-        f"{op} ({book.operation_types[op].name}) can only be done on user-entered machines, "
-        f"whose specs are not verified: {', '.join(where)}"
+        f"{cap(book.operation_types[op].name)} can only be done on machines entered by users, "
+        f"whose specs are not checked. Needed for: {joined(where)}."
         for op, where in unverified.items()
     ]
     return result.model_copy(update={

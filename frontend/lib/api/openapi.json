@@ -9380,6 +9380,20 @@
             "type": "array",
             "title": "Review Reasons"
           },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReviewFinding"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings"
+          },
           "inputs": {
             "$ref": "#/components/schemas/RuleInputs"
           },
@@ -9572,6 +9586,47 @@
               }
             ],
             "title": "Review Reason"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReviewFinding"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings"
+          },
+          "note_hint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "spot_drill",
+                  "countersink"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Hint"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint",
+            "description": "The rest of the note, from the plan as it is now (note_hint)"
           },
           "tolerance": {
             "anyOf": [
@@ -9992,6 +10047,61 @@
         ],
         "title": "ReviewCheck",
         "description": "A Module 1 check, re-run on the current draft."
+      },
+      "ReviewFinding": {
+        "properties": {
+          "fact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact",
+            "description": "A missing fact (e.g. 'depth', 'thread size'); the findings of one feature with the same fact become one review item. Null: the text stands alone"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The problem and what to do, in plain words"
+          },
+          "not_used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Used",
+            "description": "Methods (rule descriptions) not used because of it"
+          },
+          "used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Used",
+            "description": "Methods used even so"
+          },
+          "effect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect",
+            "description": "On a step: what it means for the step, e.g. 'No size, so no tool, for'"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ReviewFinding",
+        "description": "One reason to review a feature or a step, before it is worded into a review item."
       },
       "ReviewItem": {
         "properties": {
@@ -11283,6 +11393,30 @@
             ],
             "title": "Substitute For",
             "description": "The rule's preferred tool type this tool replaces (the shop owns none of the preferred type)"
+          },
+          "type_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Name",
+            "description": "tool_types name of tool_type"
+          },
+          "substitute_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substitute Name",
+            "description": "tool_types name of substitute_for"
           }
         },
         "type": "object",
@@ -11888,6 +12022,14 @@
             "type": "array",
             "title": "Tool Types",
             "description": "The step's tool types that fit its setup, in order"
+          },
+          "tool_type_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tool Type Names",
+            "description": "tool_types names of tool_types, in the same order"
           },
           "size_mm": {
             "anyOf": [

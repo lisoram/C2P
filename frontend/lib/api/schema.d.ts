@@ -2642,6 +2642,8 @@ export interface components {
             needs_review: boolean;
             /** Review Reasons */
             review_reasons: string[];
+            /** Findings */
+            findings?: components["schemas"]["ReviewFinding"][] | null;
             inputs: components["schemas"]["RuleInputs"];
             /**
              * Tolerance
@@ -2698,6 +2700,15 @@ export interface components {
             partner?: components["schemas"]["PartnerChoice"] | null;
             /** Review Reason */
             review_reason?: string | null;
+            /** Findings */
+            findings?: components["schemas"]["ReviewFinding"][] | null;
+            /** Note Hint */
+            note_hint?: ("spot_drill" | "countersink") | null;
+            /**
+             * Hint
+             * @description The rest of the note, from the plan as it is now (note_hint)
+             */
+            hint?: string | null;
             /**
              * Tolerance
              * @description The feature's tolerances to check, on its last in-house step (no in-house step: its last step)
@@ -2861,6 +2872,37 @@ export interface components {
              * @description True: P1 data is missing; confirm is refused until fixed
              */
             blocking: boolean;
+        };
+        /**
+         * ReviewFinding
+         * @description One reason to review a feature or a step, before it is worded into a review item.
+         */
+        ReviewFinding: {
+            /**
+             * Fact
+             * @description A missing fact (e.g. 'depth', 'thread size'); the findings of one feature with the same fact become one review item. Null: the text stands alone
+             */
+            fact?: string | null;
+            /**
+             * Text
+             * @description The problem and what to do, in plain words
+             */
+            text: string;
+            /**
+             * Not Used
+             * @description Methods (rule descriptions) not used because of it
+             */
+            not_used?: string[];
+            /**
+             * Used
+             * @description Methods used even so
+             */
+            used?: string[];
+            /**
+             * Effect
+             * @description On a step: what it means for the step, e.g. 'No size, so no tool, for'
+             */
+            effect?: string | null;
         };
         /** ReviewItem */
         ReviewItem: {
@@ -3389,6 +3431,16 @@ export interface components {
              * @description The rule's preferred tool type this tool replaces (the shop owns none of the preferred type)
              */
             substitute_for?: string | null;
+            /**
+             * Type Name
+             * @description tool_types name of tool_type
+             */
+            type_name?: string | null;
+            /**
+             * Substitute Name
+             * @description tool_types name of substitute_for
+             */
+            substitute_name?: string | null;
         };
         /** ToolDetail */
         ToolDetail: {
@@ -3551,6 +3603,11 @@ export interface components {
              * @description The step's tool types that fit its setup, in order
              */
             tool_types: string[];
+            /**
+             * Tool Type Names
+             * @description tool_types names of tool_types, in the same order
+             */
+            tool_type_names?: string[];
             /** Size Mm */
             size_mm?: number | null;
             /** Size Basis */

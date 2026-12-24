@@ -150,7 +150,7 @@ def test_plan_for_a_drawing_has_setups_and_step_numbers(tooling_db, db, drawing)
     ]  # fmt: skip
     assert {o.status for o in steps} == {"outsource"}
     assert plan.warnings[-1].startswith("Stock preparation is not in the part model")
-    assert sum(w.startswith("no owned machine in DEV-SHARED") for w in plan.warnings) == 4
+    assert sum(w.startswith("No machine owned in shop DEV-SHARED") for w in plan.warnings) == 4
 
 
 def test_plan_in_an_unknown_shop_is_404(tooling_db, db, drawing):

@@ -237,9 +237,9 @@ def test_an_edge_chamfer_on_a_turned_part_is_turned_and_needs_review():
         assert NO_FACE not in reasons and ROUND_PART_FACE not in reasons
     assert NO_POSITION in feature(r, "F5").review_reasons
     assert NO_POSITION not in feature(r, "F6").review_reasons
-    assert OUTSIDE_EDGE == (
-        "assumed to be on an outside edge; if it is inside a bore, the external holder will "
-        "not reach it"
+    assert OUTSIDE_EDGE == (  # the wording approved for C1, as a sentence (23 Dec 2026)
+        "Assumed to be on an outside edge; if it is inside a bore, the external holder will "
+        "not reach it."
     )
 
 
@@ -292,10 +292,10 @@ def test_two_lathe_pre_drills_give_a_warning_and_one_does_not():
     one = turned("ID_BORE", "F1", "left", 0, diameter=30, depth=20, it_grade=7)
     two = turned("ID_BORE", "F2", "right", 0, diameter=32, depth=20, it_grade=7)
     r = plan([one, two], BUSH_BOX)
-    warning = next(w for w in r.warnings if "lathe pre-drills" in w)
-    assert warning.startswith("2 lathe pre-drills on the turning axis (step ")
-    assert warning.endswith("): one drill followed by boring may be enough.")
-    assert not any("lathe pre-drills" in w for w in plan([one], BUSH_BOX).warnings)
+    warning = next(w for w in r.warnings if "drill on the turning axis" in w)
+    assert warning.startswith("2 steps drill on the turning axis: step ")
+    assert warning.endswith(". One drill followed by boring may be enough.")
+    assert not any("drill on the turning axis" in w for w in plan([one], BUSH_BOX).warnings)
 
 
 # ── milling setups ───────────────────────────────────────────────────────────
@@ -317,6 +317,7 @@ def test_one_milling_setup_per_face_in_the_fixed_face_order():
     ]
     assert NO_FACE in feature(r, "F3").review_reasons
     assert ROUND_PART_FACE not in feature(r, "F3").review_reasons  # not a turned part
+
     assert r.warnings == [
         MILL_ORDER,
         (
@@ -324,6 +325,17 @@ def test_one_milling_setup_per_face_in_the_fixed_face_order():
             "stock to the part's size."
         ),
     ]
+
+
+def test_a_milled_feature_with_no_face_on_a_turned_part_is_one_review_item():
+    """Wording (23 Dec 2026): "face not known" and "on a round part" are one fact."""
+    hole = milled("HOLE", "F7", "unknown", diameter=6.6, depth=10, through=True)
+    r = plan([*BUSH, hole], BUSH_BOX)
+    assert feature(r, "F7").review_reasons == [ROUND_PART_FACE]
+    assert ROUND_PART_FACE == (
+        "Where this is on the round part is not known: on the diameter (radial) or in an end "
+        "face, and at what angle. So its setup is not known. Check the drawing."
+    )
 
 
 def test_stage_order_on_one_face():

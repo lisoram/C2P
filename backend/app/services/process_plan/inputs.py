@@ -34,6 +34,7 @@ from app.schemas.part_model import OPTIONAL_PARAMS, REQUIRED_PARAMS, Feature, Fe
 from app.schemas.process_plan import RuleInputs, ThreadInputs
 from app.services.process_plan import iso286
 from app.services.process_plan.rulebook import Facts, MaterialGroup, MetricThread
+from app.services.process_plan.wording import in_brackets
 
 DEFAULT_IT = 12  # tooling schema: "A feature with no tolerance is evaluated as IT 12"
 
@@ -77,7 +78,7 @@ def _tolerance_text(t) -> str:
 
 
 def _where(ref: str | None) -> str:
-    return f" [{ref}]" if ref else ""
+    return in_brackets(ref)
 
 
 def it_grade(feature: Feature) -> tuple[int, list[str]]:
@@ -85,7 +86,7 @@ def it_grade(feature: Feature) -> tuple[int, list[str]]:
     reasons: list[str] = []
     sources: list[tuple[int, str]] = []
     if feature.params.it_grade is not None:
-        sources.append((feature.params.it_grade, f"it_grade {feature.params.it_grade}"))
+        sources.append((feature.params.it_grade, f"part model IT{feature.params.it_grade}"))
     for t in feature.tolerances:
         code = (t.fit_code or "").strip()
         if not code or _THREAD_CLASS.match(code):
@@ -94,13 +95,17 @@ def it_grade(feature: Feature) -> tuple[int, list[str]]:
         if m and 1 <= int(m["it"]) <= 18:
             sources.append((int(m["it"]), f"fit code {code}{_where(t.source_ref)}"))
         else:
-            reasons.append(f"fit code '{code}'{_where(t.source_ref)} not read as an IT grade")
+            reasons.append(
+                f"Fit code {code}{_where(t.source_ref)} could not be read as a tolerance grade. "
+                "Check it."
+            )
     if sources:
         grade = min(g for g, _ in sources)
         if len({g for g, _ in sources}) > 1:
             reasons.append(
-                f"IT grade sources disagree ({', '.join(s for _, s in sources)}); the tightest, "
-                f"IT{grade}, is used"
+                "The tolerance grade is given more than once and the values differ "
+                f"({', '.join(s for _, s in sources)}). The tightest, IT{grade}, is used. "
+                "Check it."
             )
         return grade, reasons
     deviations = [t for t in feature.tolerances if t.tol_type in ("plus_minus", "limits")]
@@ -117,7 +122,8 @@ def it_grade(feature: Feature) -> tuple[int, list[str]]:
             derived.append(grade)
             derived_reasons.append(why)
     lookup_problems = [
-        f"tolerance {_tolerance_text(t)}{_where(t.source_ref)}: {why}; no IT grade derived"
+        f"Tolerance {_tolerance_text(t)}{_where(t.source_ref)}: {why}, so no tolerance grade "
+        "was worked out from it."
         for t, why in not_derived
         if why
     ]
@@ -125,13 +131,14 @@ def it_grade(feature: Feature) -> tuple[int, list[str]]:
         shown = ", ".join(f"{_tolerance_text(t)}{_where(t.source_ref)}" for t in deviations)
         reasons += lookup_problems
         reasons.append(
-            f"tolerance {shown} has no IT grade or fit code; IT{DEFAULT_IT} is used, check it"
+            f"Tolerance {shown} has no tolerance grade or fit code, so IT{DEFAULT_IT} is used. "
+            "Check it."
         )
         return DEFAULT_IT, reasons
     reasons += derived_reasons + lookup_problems
     reasons += [
-        f"tolerance {_tolerance_text(t)}{_where(t.source_ref)} is not on the feature's diameter "
-        "or width; not used for the IT grade, check it"
+        f"Tolerance {_tolerance_text(t)}{_where(t.source_ref)} is not on the feature's diameter "
+        "or width, so it is not used for the tolerance grade. Check it."
         for t, why in not_derived
         if not why
     ]
@@ -167,16 +174,18 @@ def _derived_grade(feature: Feature, t: FeatureTolerance) -> tuple[int | None, s
     if found.grade is None:
         return None, found.problem
     a, b = found.size_range
+    g = found.grade
     upper = (
-        f" < IT{found.grade + 1} {found.next_width_um / 1000:g} mm"
+        f" and less than IT{g + 1} ({found.next_width_um / 1000:g} mm)"
         if found.next_width_um is not None
-        else " (IT18 is the loosest grade)"
+        else ", the loosest grade,"
     )
     shown = "Ø" if name == "diameter" else "width "
-    return found.grade, (
-        f"IT{found.grade} derived from tolerance {_tolerance_text(t)}{_where(t.source_ref)} "
-        f"(band {band:g} mm on {shown}{value:g}; ISO 286-1, sizes {a:g}-{b:g} mm: "
-        f"IT{found.grade} {found.width_um / 1000:g} mm <= band{upper}); check it"
+    return g, (
+        f"Tolerance grade IT{g} was worked out from the tolerance {_tolerance_text(t)} on "
+        f"{shown}{value:g}{_where(t.source_ref)}. Check that IT{g} is right. The band is "
+        f"{band:g} mm: at least IT{g} ({found.width_um / 1000:g} mm){upper} in ISO 286-1 "
+        f"for sizes {a:g}–{b:g} mm."
     )
 
 
@@ -185,24 +194,28 @@ def required_ra(feature: Feature) -> tuple[float | None, list[str]]:
     reasons: list[str] = []
     sources: list[tuple[float, str]] = []
     if feature.params.ra is not None:
-        sources.append((feature.params.ra, f"ra {_num(feature.params.ra)}"))
+        sources.append((feature.params.ra, f"part model Ra {_num(feature.params.ra)}"))
     if feature.params.floor_ra is not None:
-        sources.append((feature.params.floor_ra, f"floor_ra {_num(feature.params.floor_ra)}"))
+        sources.append(
+            (feature.params.floor_ra, f"part model floor Ra {_num(feature.params.floor_ra)}")
+        )
     for s in feature.surface_finishes:
         if s.parameter == "Ra" and s.value is not None:
-            sources.append((s.value, f"finish Ra {_num(s.value)}{_where(s.source_ref)}"))
+            sources.append((s.value, f"drawing Ra {_num(s.value)}{_where(s.source_ref)}"))
         elif s.value is not None or s.text:
             shown = s.text or f"{s.parameter} {_num(s.value)}"
             reasons.append(
-                f"finish '{shown}'{_where(s.source_ref)} is not an Ra value; the rules read Ra only"
+                f"Surface finish {shown}{_where(s.source_ref)} is not an Ra value, and the "
+                "methods read Ra only. Check the finish."
             )
     if not sources:
         return None, reasons
     ra = min(v for v, _ in sources)
     if len({round(v, 6) for v, _ in sources}) > 1:
         reasons.append(
-            f"Ra sources disagree ({', '.join(s for _, s in sources)}); the smallest, "
-            f"Ra {_num(ra)} µm, is used"
+            "The surface finish is given more than once and the values differ "
+            f"({', '.join(s for _, s in sources)}). The smallest, Ra {_num(ra)} µm, is used. "
+            "Check it."
         )
     return ra, reasons
 

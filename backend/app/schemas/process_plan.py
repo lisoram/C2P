@@ -12,6 +12,11 @@ result.
 Phase C: every step placed in a setup and numbered 10, 20, 30... across the whole plan.
 
 Phase D: the plan saved as versions (draft / approved / discarded), edited, approved.
+
+Wording (agreed 23 Dec 2026): review texts and step notes in plain words, without rule codes,
+operation or tool-type codes or table names. A feature's review items are worded from its
+`findings` and its steps' `findings`: one item per missing fact per feature. Plans saved
+before have no findings and keep their texts as saved.
 """
 
 import uuid
@@ -61,6 +66,27 @@ class RuleInputs(BaseModel):
     thread: ThreadInputs | None = Field(None, description="Set for features with a thread")
 
 
+class ReviewFinding(BaseModel):
+    """One reason to review a feature or a step, before it is worded into a review item."""
+
+    fact: str | None = Field(
+        None,
+        description="A missing fact (e.g. 'depth', 'thread size'); the findings of one feature "
+        "with the same fact become one review item. Null: the text stands alone",
+    )
+    text: str = Field(description="The problem and what to do, in plain words")
+    not_used: list[str] = Field(
+        default_factory=list, description="Methods (rule descriptions) not used because of it"
+    )
+    used: list[str] = Field(default_factory=list, description="Methods used even so")
+    effect: str | None = Field(
+        None, description="On a step: what it means for the step, e.g. 'No size, so no tool, for'"
+    )
+
+
+NoteHint = Literal["spot_drill", "countersink"]
+
+
 class ToolChoice(BaseModel):
     tool_code: str
     name: str
@@ -74,6 +100,8 @@ class ToolChoice(BaseModel):
         description="The rule's preferred tool type this tool replaces (the shop owns none of "
         "the preferred type)",
     )
+    type_name: str | None = Field(None, description="tool_types name of tool_type")
+    substitute_name: str | None = Field(None, description="tool_types name of substitute_for")
 
 
 class PartnerChoice(BaseModel):
@@ -110,6 +138,14 @@ class PlannedOperation(BaseModel):
     tool: ToolChoice | None = None
     partner: PartnerChoice | None = None
     review_reason: str | None = Field(None, description="Why a person should check this step")
+    findings: list[ReviewFinding] | None = Field(
+        None, description="The step's review reasons, worded into its feature's review items"
+    )
+    note_hint: NoteHint | None = Field(
+        None,
+        description="The note is completed from the plan as it is (spot drill: is the hole's "
+        "drill solid carbide; countersink: is the spot drilling step there)",
+    )
     # Phase C
     step_no: int | None = Field(None, description="10, 20, 30... in plan order")
     setup_no: int | None = Field(
@@ -137,6 +173,9 @@ class FeatureOperations(BaseModel):
     rule_description: str | None = None
     needs_review: bool
     review_reasons: list[str] = Field(description="Why a person should check this feature")
+    findings: list[ReviewFinding] | None = Field(
+        None, description="The feature's own review reasons (review_reasons is worded from them)"
+    )
     inputs: RuleInputs
     operations: list[PlannedOperation]
 
@@ -187,6 +226,11 @@ class PlanStep(BaseModel):
     tool: ToolChoice | None = None
     partner: PartnerChoice | None = None
     review_reason: str | None = None
+    findings: list[ReviewFinding] | None = None
+    note_hint: NoteHint | None = None
+    hint: str | None = Field(
+        None, description="The rest of the note, from the plan as it is now (note_hint)"
+    )
     tolerance: str | None = Field(
         None,
         description="The feature's tolerances to check, on its last in-house step (no in-house "
@@ -215,6 +259,7 @@ class PlanFeature(BaseModel):
     rule_description: str | None = None
     needs_review: bool
     review_reasons: list[str]
+    findings: list[ReviewFinding] | None = None
     inputs: RuleInputs
     tolerance: str | None = Field(None, description="Tolerances to check (kept even if steps go)")
 
@@ -328,6 +373,9 @@ class ToolOptions(BaseModel):
     step_key: str
     operation: str
     tool_types: list[str] = Field(description="The step's tool types that fit its setup, in order")
+    tool_type_names: list[str] = Field(
+        default_factory=list, description="tool_types names of tool_types, in the same order"
+    )
     size_mm: float | None = None
     size_basis: str | None = None
     options: list[ToolOption] = Field(description="At most `limit`; the first is the plan's pick")

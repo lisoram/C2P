@@ -21,6 +21,7 @@ import pytest
 
 from app.services.process_plan.sheet import ORIGINAL_DRAWING, when
 from tests.integration.test_process_plan_versions_db import client  # noqa: F401 (fixture)
+from tests.unit.test_process_plan_wording import readable
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "process_plan"
 
@@ -181,11 +182,18 @@ def _check_sheet(data: bytes, plan: dict, file_name: str) -> str:
             assert step["partner"]["tool_code"] in flat
         if step["tolerance"]:
             assert _flat(step["tolerance"]) in flat
+        for words in (step["note"], step["hint"]):  # the same wording as on the screen
+            if words:
+                assert _flat(words) in flat
     for label in plan["feature_labels"].values():
         assert _flat(label) in flat
     assert approval["acknowledged"], "these plans have review items"
     for n, item in enumerate(approval["acknowledged"], 1):
         assert _flat(f"R{n}") in flat and _flat(item["text"]) in flat
+        assert readable(item["text"]), item["text"]  # no rule, operation or table codes
+    assert "to check" in text  # the count beside the step numbers
+    for step in doc["steps"]:
+        assert all(readable(w) for w in (step["note"] or "", step["hint"] or ""))
     for banned in ("RPM", "feed", "cost", "machining time", "Generated"):
         assert banned.lower() not in text.lower()
     return text
@@ -227,7 +235,7 @@ def test_turned_bush_from_plan_to_approved_process_sheet(client, db, bush, demo_
 
     data = _pdf(client, bush, 1)
     text = _check_sheet(data, plan, "2.jpeg")
-    assert "assumed to be on an outside edge" in text  # the C1 review, acknowledged
+    assert "Assumed to be on an outside edge" in text  # the C1 review, acknowledged
     assert _pdf(client, bush, 1) == data  # every download is the same bytes
 
     # a change after approval: v2 draft; v1's sheet does not change, v2 has none yet
@@ -275,6 +283,9 @@ def test_milled_block_from_plan_to_approved_process_sheet(client, block, demo_sh
     data = _pdf(client, block, 1)
     text = _check_sheet(data, plan, "C2P_TEST_001_mounting_block.pdf")
     assert "edited by hand" in text
+    hints = [s["hint"] for s in plan["plan"]["steps"] if s["hint"]]
+    assert any("only if it is not needed to chamfer the hole edge" in h for h in hints)
+    assert any(h.startswith("The spot drill (step ") and "must be kept" in h for h in hints)
     r = client.get(url(block, "/versions/1/pdf"))
     assert r.headers["content-disposition"] == (
         'attachment; filename="process-sheet_C2P_TEST_001_mounting_block_v1.pdf"'

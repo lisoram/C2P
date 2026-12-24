@@ -25,6 +25,8 @@ Setups, from what the part model has (D1, D2):
   first turning setup ("no axial position" review). A chamfer with a known face is milled.
   A chamfer placed in a turning setup needs review: the data does not say whether the edge
   is outside or inside a bore (OUTSIDE_EDGE).
+- Wording (23 Dec 2026): plain texts; "face not known" and "on a round part" are one fact of
+  the feature (where it is), so they are one review item.
 """
 
 from collections.abc import Iterable
@@ -34,10 +36,12 @@ from app.schemas.process_plan import (
     FeatureOperations,
     OperationsResult,
     PlannedOperation,
+    ReviewFinding,
     Setup,
 )
 from app.services.part_model.stock import round_axes, turning_axis
 from app.services.process_plan.operations import MANUAL_REVIEW
+from app.services.process_plan.wording import compose, findings_of
 
 STEP_GAP = 10
 STAGE: dict[str, int] = {
@@ -82,20 +86,28 @@ FULL_LENGTH_MM = 0.5  # a span within 0.5 mm of both ends counts as full length
 LATHE_PREDRILLS = frozenset({"DRILL_LATHE"})
 
 EITHER_END = (
-    "turned from either end (through or full length), so placed in the first turning setup; "
-    "a full-length diameter cannot be turned in one clamping"
+    "This can be turned from either end (it goes through or runs the full length), so it is "
+    "placed in the first turning setup. A full-length diameter cannot be turned in one clamping."
 )
-NO_POSITION = "no axial position, so the end it is turned from is not known; placed in the first turning setup"
-NO_LENGTH = "part length not known, so the end is the one it is dimensioned from"
-NO_FACE = "face not known, so the setup is not known"
+NO_POSITION = (
+    "Its position along the part is not known, so the end it is turned from is not known. It is "
+    "placed in the first turning setup. Check the drawing."
+)
+NO_LENGTH = (
+    "The part length is not known, so it is turned from the end it is dimensioned from. Check "
+    "the drawing."
+)
+NO_FACE = "The face it is on is not known, so its setup is not known. Check the drawing."
 ROUND_PART_FACE = (
-    "on a round part: whether it is on the diameter (radial) or in an end face, and its "
-    "angular position, are not in the part model"
+    "Where this is on the round part is not known: on the diameter (radial) or in an end face, "
+    "and at what angle. So its setup is not known. Check the drawing."
 )
 OUTSIDE_EDGE = (
-    "assumed to be on an outside edge; if it is inside a bore, the external holder will not "
-    "reach it"
+    "Assumed to be on an outside edge; if it is inside a bore, the external holder will not "
+    "reach it."
 )
+UNKNOWN_FACE_SETUP = "Face not known. Check where these features are and how the part is clamped."
+NOT_IN_RULE_ORDER = "Its steps are not in the method's order across the setups. Check the order."
 TURN_AND_MILL = (
     "The part needs turning and milling: turning setups are planned first, then milling. "
     "Please review."
@@ -244,9 +256,7 @@ def sequence_plan(
     for fo in result.features:
         feature = features[fo.feature_id]
         if "milling" in kinds_of[fo.feature_id] and feature.location.face == "unknown":
-            extra_reasons[fo.feature_id].append(NO_FACE)
-            if turned:
-                extra_reasons[fo.feature_id].append(ROUND_PART_FACE)
+            extra_reasons[fo.feature_id].append(ROUND_PART_FACE if turned else NO_FACE)
 
     # 2. turning: the either-end / unknown features join the first end that has features
     ends = [e for e in ("left", "right") if ("turning", e) in groups]
@@ -261,9 +271,7 @@ def sequence_plan(
     for f in faces:
         labels[("milling", f)] = "face not known" if f == "unknown" else f"{f} face"
         if f == "unknown":
-            setup_reasons[("milling", f)] = [
-                "face not known: check where these features are and how the part is clamped"
-            ]
+            setup_reasons[("milling", f)] = [UNKNOWN_FACE_SETUP]
     order = [("turning", e) for e in ends] + [("milling", f) for f in faces]
     if ("external", None) in groups:
         order.append(("external", None))
@@ -303,13 +311,18 @@ def sequence_plan(
             steps.append(s.model_copy(update={"step_no": no, "setup_no": setup}))
         by_rule = sorted(steps, key=lambda s: s.order_in_feature)
         if [s.step_no for s in by_rule] != sorted(s.step_no for s in by_rule):
-            extra_reasons[fo.feature_id].append("its steps are not in rule order across setups")
-        reasons = _unique([*fo.review_reasons, *extra_reasons[fo.feature_id]])
+            extra_reasons[fo.feature_id].append(NOT_IN_RULE_ORDER)
+        findings = [
+            *findings_of(fo),
+            *(ReviewFinding(text=r) for r in _unique(extra_reasons[fo.feature_id])),
+        ]
+        reasons = compose(findings, steps)
         out_features.append(
             fo.model_copy(
                 update={
                     "operations": steps,
                     "review_reasons": reasons,
+                    "findings": findings,
                     "needs_review": bool(reasons),
                 }
             )
@@ -346,7 +359,7 @@ def _plan_warnings(
     return out
 
 
-PREDRILL_MARK = " lathe pre-drills on the turning axis ("
+PREDRILL_MARK = " steps drill on the turning axis: "
 
 
 def predrill_warning(steps: Iterable[tuple[int, str, str, int | None]]) -> str | None:
@@ -363,7 +376,7 @@ def predrill_warning(steps: Iterable[tuple[int, str, str, int | None]]) -> str |
     return (
         f"{len(predrills)}{PREDRILL_MARK}"
         + ", ".join(w for _, w in predrills)
-        + "): one drill followed by boring may be enough."
+        + ". One drill followed by boring may be enough."
     )
 
 

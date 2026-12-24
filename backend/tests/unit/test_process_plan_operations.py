@@ -33,9 +33,18 @@ from tests.process_plan_seed import (
     seed_steps,
     seed_threads,
     seed_tool_type_kinds,
+    seed_tool_type_names,
 )
 
 BOOK = seed_book()
+DESCRIPTION = {r.rule_id: r.description for r in seed_rules()}
+
+
+def finding(result, fact):
+    """The feature's finding for a missing fact (wording: one per fact)."""
+    return next(f for f in result.findings if f.fact == fact)
+
+
 EN8 = seed_materials()["EN8_C40"]
 
 
@@ -89,7 +98,9 @@ def test_feature_with_no_rule_is_kept_as_needs_review():
     f2 = result.features[1]
     assert f2.rule_id is None and f2.operations == []
     assert f2.needs_review
-    assert f2.review_reasons == ["no rule in the tooling database for THREAD_OD"]
+    assert f2.review_reasons == [
+        "The tooling data has no method for an outer thread. Plan this feature by hand."
+    ]
     assert not result.features[2].needs_review
 
 
@@ -99,7 +110,12 @@ def test_manual_review_rule_marks_needs_review():
     assert r.rule_id == "HOLE-999"
     assert ops(r) == ["MANUAL_REVIEW"]
     assert r.needs_review
-    assert any(reason.startswith("HOLE-999") for reason in r.review_reasons)
+    assert r.review_reasons == [
+        (
+            "The method “No rule matched” leaves this feature to a person: manual process-engineer "
+            "review."
+        )
+    ]
 
 
 def _mounting_block() -> PartFeatures:
@@ -138,7 +154,8 @@ def test_row_order_of_the_rule_tables_does_not_matter():
     for rows in lists:
         rng.shuffle(rows)
     kinds = dict(reversed(list(seed_tool_type_kinds().items())))
-    shuffled = RuleBook(*lists, kinds)
+    names = dict(reversed(list(seed_tool_type_names().items())))
+    shuffled = RuleBook(*lists, kinds, names)
     assert shuffled.key() == BOOK.key()
     assert (
         part_operations(part, shuffled, al).model_dump_json()
@@ -192,15 +209,25 @@ def test_unknown_through_or_blind_needs_review():
     r = run(feat("THREADED_HOLE", thread_designation="M8"))
     assert r.rule_id == "THR-060"
     assert r.needs_review
-    assert any("THR-040" in x and "through or blind not known" in x for x in r.review_reasons)
-    assert any("THR-050" in x for x in r.review_reasons)
+    f = finding(r, "through or blind")
+    assert (f.not_used, f.used) == ([DESCRIPTION["THR-040"], DESCRIPTION["THR-050"]], [])
+    assert r.review_reasons == [
+        (
+            "Whether the tapped hole is through or blind is not known. Check the drawing. Methods "
+            "not used because of this: “Through tapped hole: spiral-point tap”; “Blind tapped hole: "
+            "spiral-flute tap”."
+        )
+    ]
 
 
 def test_unknown_depth_needs_review_but_keeps_the_reference_rule():
     r = run(feat("HOLE", diameter=6.6, through=True))
     assert r.rule_id == "HOLE-060"
     assert r.inputs.depth_ratio is None
-    assert any("HOLE-040" in x and "depth not known" in x for x in r.review_reasons)
+    f = finding(r, "depth")
+    assert f.not_used == [DESCRIPTION["HOLE-040"], DESCRIPTION["HOLE-045"]]
+    assert r.review_reasons[0].startswith("Hole depth is not known. Check the drawing. Methods not")
+    assert len(r.review_reasons) == 1  # one item for the fact, however many rules it touches
 
 
 def test_missing_ra_and_flatness_are_no_requirement_not_unknown():
@@ -212,7 +239,9 @@ def test_missing_ra_and_flatness_are_no_requirement_not_unknown():
 def test_unknown_material_group_needs_review():
     r = run(feat("THREADED_HOLE", thread_designation="M8", depth=16, through=False), None)
     assert r.rule_id == "THR-050"
-    assert any("THR-010" in x and "material group not known" in x for x in r.review_reasons)
+    f = finding(r, "material group")
+    assert DESCRIPTION["THR-010"] in f.not_used and DESCRIPTION["THR-015"] in f.not_used
+    assert r.review_reasons[0].startswith("The material group is not known. Check the material.")
 
 
 def test_rule_with_a_condition_key_this_service_does_not_know_is_skipped():
@@ -221,7 +250,10 @@ def test_rule_with_a_condition_key_this_service_does_not_know_is_skipped():
     r = run(feat("THREAD_OD", thread_designation="M20x1.5", length=25), book=book)
     assert r.rule_id == "TO-010"
     assert r.review_reasons == [
-        "TO-001: condition knurl is not one this service knows; the rule was skipped"
+        (
+            "The method “test” has a condition this program cannot read (knurl), so it was not used. "
+            "Report this to whoever maintains the tooling data."
+        )
     ]
 
 
@@ -250,13 +282,18 @@ def test_inch_tapped_hole_is_planned_but_needs_review():
     r = run(feat("THREADED_HOLE", thread_designation="3/8-16 UNC-2B", depth=15, through=False))
     assert r.rule_id == "THR-050"
     assert r.inputs.thread.matched is None and r.inputs.D is None
-    assert any("THR-020" in x and "thread size not known" in x for x in r.review_reasons)
+    assert finding(r, "thread size").not_used == [DESCRIPTION["THR-020"]]
+    assert r.review_reasons[0] == (
+        "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known. Choose "
+        "the sizes and tools by hand. Method not used because of this: “Large thread (> M24): "
+        "bore to minor diameter, thread mill”."
+    )
 
 
 def test_inch_lathe_thread_needs_review():
     r = run(feat("THREAD_ID", thread_designation="2-7/8-12 UN-2B", depth=20))
     assert r.rule_id == "TI-020"
-    assert any("TI-010" in x and "not applied" in x for x in r.review_reasons)
+    assert finding(r, "thread size").not_used == [DESCRIPTION["TI-010"]]
 
 
 def test_metric_lathe_thread_above_m24_needs_no_review():
@@ -281,8 +318,8 @@ def test_tightest_it_grade_wins_and_disagreement_needs_review():
     assert r.inputs.it_grade == 7
     assert r.review_reasons == [
         (
-            "IT grade sources disagree (it_grade 8, fit code H7 [tolerances[0]]); the tightest, "
-            "IT7, is used"
+            "The tolerance grade is given more than once and the values differ (part model IT8, fit "
+            "code H7 (drawing tolerance 1)). The tightest, IT7, is used. Check it."
         )
     ]
 
@@ -297,23 +334,26 @@ def test_thread_class_is_not_an_it_grade():
 def test_fit_pair_is_not_read():
     r = run(feat("HOLE", diameter=10, depth=20, tolerances=[fit("H7/g6")]))
     assert r.inputs.it_grade == 12
-    assert "fit code 'H7/g6' [tolerances[0]] not read as an IT grade" in r.review_reasons
+    assert (
+        "Fit code H7/g6 (drawing tolerance 1) could not be read as a tolerance grade. Check it."
+        in r.review_reasons
+    )
 
 
 @pytest.mark.parametrize(
     "tolerance, shown",
     [
         (FeatureTolerance(source_ref="tolerances[1]", tol_type="plus_minus", upper_mm=0.1,
-                          lower_mm=-0.1, text="±0.1"), "±0.1 [tolerances[1]]"),
+                          lower_mm=-0.1, text="±0.1"), "±0.1 (drawing tolerance 2)"),
         (FeatureTolerance(source_ref="tolerances[1]", tol_type="limits", upper_mm=10.015,
-                          lower_mm=10.0), "10.015 / 10 mm [tolerances[1]]"),
+                          lower_mm=10.0), "10.015 / 10 mm (drawing tolerance 2)"),
     ],
 )  # fmt: skip
 def test_deviation_tolerance_without_grade_keeps_it12_and_needs_review(tolerance, shown):
     r = run(feat("HOLE", diameter=10, depth=20, tolerances=[tolerance]))
     assert r.inputs.it_grade == 12 and r.rule_id == "HOLE-060"
     assert r.review_reasons == [
-        f"tolerance {shown} has no IT grade or fit code; IT12 is used, check it"
+        f"Tolerance {shown} has no tolerance grade or fit code, so IT12 is used. Check it."
     ]
 
 
@@ -339,8 +379,8 @@ def test_smallest_ra_wins_and_disagreement_needs_review():
     assert r.rule_id == "HOLE-035"
     assert r.review_reasons == [
         (
-            "Ra sources disagree (ra 1.6, finish Ra 0.8 [surface_finish[0]]); the smallest, "
-            "Ra 0.8 µm, is used"
+            "The surface finish is given more than once and the values differ (part model Ra 1.6, "
+            "drawing Ra 0.8 (drawing finish 1)). The smallest, Ra 0.8 µm, is used. Check it."
         )
     ]
 
@@ -360,7 +400,10 @@ def test_finish_that_is_not_ra_needs_review():
     r = run(feat("HOLE", diameter=10, depth=20, finishes=[finish(6.3, "Rz")]))
     assert r.inputs.ra is None
     assert r.review_reasons == [
-        "finish 'Rz 6.3' [surface_finish[0]] is not an Ra value; the rules read Ra only"
+        (
+            "Surface finish Rz 6.3 (drawing finish 1) is not an Ra value, and the methods read Ra "
+            "only. Check the finish."
+        )
     ]
 
 

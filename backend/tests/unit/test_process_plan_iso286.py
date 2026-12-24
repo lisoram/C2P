@@ -83,8 +83,9 @@ def test_inch_limits_on_a_bore_give_it6_and_a_precision_bore():
     assert r.rule_id == "ID-030"
     assert r.review_reasons == [
         (
-            "IT6 derived from tolerance Ø2.893-2.894 [73.49-73.50] [tolerances[3]] (band 0.0254 mm "
-            "on Ø73.4822; ISO 286-1, sizes 50-80 mm: IT6 0.019 mm <= band < IT7 0.03 mm); check it"
+            "Tolerance grade IT6 was worked out from the tolerance Ø2.893-2.894 [73.49-73.50] on "
+            "Ø73.4822 (drawing tolerance 4). Check that IT6 is right. The band is 0.0254 mm: at least "
+            "IT6 (0.019 mm) and less than IT7 (0.03 mm) in ISO 286-1 for sizes 50–80 mm."
         )
     ]
 
@@ -100,27 +101,29 @@ def test_one_sided_plus_minus_gives_it9_and_keeps_the_rule():
     r = run(feat("ID_BORE", diameter=51, depth=76, through=True, ra=3.2,
                  tolerances=[plus_minus(0.1, 0.0, 51, "+0.1")]))  # fmt: skip
     assert (r.inputs.it_grade, r.rule_id) == (9, "ID-040")
-    assert r.review_reasons[0].startswith("IT9 derived from tolerance +0.1 [tolerances[3]]")
+    assert r.review_reasons[0].startswith(
+        "Tolerance grade IT9 was worked out from the tolerance +0.1 on Ø51 (drawing tolerance 4)."
+    )
 
 
 def test_width_tolerance_counts():
     pocket = run(feat("POCKET", length=40, width=20, depth=8, floor_ra=1.6,
                       tolerances=[plus_minus(0.1, 0.0, 20, "+0.1/0")]))  # fmt: skip
     assert pocket.inputs.it_grade == 10 and pocket.rule_id == "PK-010"
-    assert "on width 20;" in pocket.review_reasons[0]
+    assert " on width 20 (drawing tolerance 4)." in pocket.review_reasons[0]
     keyway = run(feat("SLOT", width=10, depth=5, length=40,
                       tolerances=[plus_minus(0, -0.036, 10, "0/-0.036")]))  # fmt: skip
     assert (keyway.inputs.it_grade, keyway.rule_id) == (9, "SL-010")
 
 
-IT12_USED = "has no IT grade or fit code; IT12 is used, check it"
+IT12_USED = "has no tolerance grade or fit code, so IT12 is used. Check it."
 
 
 def test_tolerance_not_on_a_size_is_not_derived():
     depth_tol = plus_minus(0.1, -0.1, 20, "20 ±0.1")
     r = run(feat("HOLE", diameter=10, depth=20, tolerances=[depth_tol]))
     assert r.inputs.it_grade == 12
-    assert r.review_reasons == [f"tolerance 20 ±0.1 [tolerances[3]] {IT12_USED}"]
+    assert r.review_reasons == [f"Tolerance 20 ±0.1 (drawing tolerance 4) {IT12_USED}"]
 
 
 def test_tolerance_without_a_linked_size_is_not_derived():
@@ -134,10 +137,12 @@ def test_size_and_other_tolerance_together():
         plus_minus(0.2, -0.2, 20, "20 ±0.2", ref="tolerances[2]"),
     ]))  # fmt: skip
     assert (r.inputs.it_grade, r.rule_id) == (7, "HOLE-020")
-    assert r.review_reasons[0].startswith("IT7 derived from tolerance Ø10 +0.015/0")
+    assert r.review_reasons[0].startswith(
+        "Tolerance grade IT7 was worked out from the tolerance Ø10 +0.015/0 on Ø10"
+    )
     assert r.review_reasons[1] == (
-        "tolerance 20 ±0.2 [tolerances[2]] is not on the feature's diameter or width; not used "
-        "for the IT grade, check it"
+        "Tolerance 20 ±0.2 (drawing tolerance 3) is not on the feature's diameter or width, so it "
+        "is not used for the tolerance grade. Check it."
     )
 
 
@@ -145,7 +150,7 @@ def test_threads_are_never_derived():
     r = run(feat("THREADED_HOLE", thread_designation="M8", depth=16, through=False,
                  tolerances=[limits(6.65, 6.9, 8, "minor Ø6.65-6.90")]))  # fmt: skip
     assert r.inputs.it_grade == 12
-    assert r.review_reasons == [f"tolerance minor Ø6.65-6.90 [tolerances[3]] {IT12_USED}"]
+    assert r.review_reasons == [f"Tolerance minor Ø6.65-6.90 (drawing tolerance 4) {IT12_USED}"]
 
 
 def test_it_grade_or_fit_code_present_means_no_derivation():
@@ -157,7 +162,7 @@ def test_it_grade_or_fit_code_present_means_no_derivation():
 def test_a_missing_limit_is_not_derived():
     r = run(feat("HOLE", diameter=10, depth=20, tolerances=[plus_minus(0.1, None, 10, "+0.1")]))
     assert r.inputs.it_grade == 12
-    assert r.review_reasons == [f"tolerance +0.1 [tolerances[3]] {IT12_USED}"]
+    assert r.review_reasons == [f"Tolerance +0.1 (drawing tolerance 4) {IT12_USED}"]
 
 
 def test_band_tighter_than_it1_says_why():
@@ -165,15 +170,17 @@ def test_band_tighter_than_it1_says_why():
     assert r.inputs.it_grade == 12
     assert r.review_reasons == [
         (
-            "tolerance +0.0005 [tolerances[3]]: band 0.0005 mm is tighter than IT1 (0.001 mm) for "
-            "sizes 6-10 mm; no IT grade derived"
+            "Tolerance +0.0005 (drawing tolerance 4): band 0.0005 mm is tighter than IT1 (0.001 "
+            "mm) for sizes 6-10 mm, so no tolerance grade was worked out from it."
         ),
-        f"tolerance +0.0005 [tolerances[3]] {IT12_USED}",
+        f"Tolerance +0.0005 (drawing tolerance 4) {IT12_USED}",
     ]
 
 
 def test_size_above_the_table_says_why():
     r = run(feat("OD_CYLINDER", diameter=600, length=50, tolerances=[plus_minus(0, -0.2, 600)]))
     assert r.inputs.it_grade == 12
-    assert "size 600 mm is outside the ISO 286-1 table; no IT grade derived" in r.review_reasons[0]
+    assert r.review_reasons[0].endswith(
+        ": size 600 mm is outside the ISO 286-1 table, so no tolerance grade was worked out from it."
+    )
     assert ops(r) == ["TURN_OD_ROUGH", "TURN_OD_FINISH"]

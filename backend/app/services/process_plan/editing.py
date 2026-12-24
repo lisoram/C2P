@@ -15,6 +15,12 @@ Agreed 22 Dec 2026 (E2, E3, E4, A1, B1, with the changes asked for):
 - review items: every review reason of a feature or setup, every plan warning, every edit
   warning, every warning on a hand-picked tool, and (A1) a plan made from an older part model
   than the latest confirmed one. Each has a stable id: where it is + a hash of its text.
+
+Wording (agreed 23 Dec 2026): after every change a feature's review reasons are worded again
+from its findings and its steps' findings (deleted steps included, as before), so a tool
+picked by hand takes its step out of the item. The spot drill's and the countersink's notes
+are completed from the plan as it is (`hint`). A plan saved before has no findings or hints and
+keeps its texts as saved.
 """
 
 import hashlib
@@ -44,7 +50,6 @@ from app.services.process_plan.rulebook import MaterialGroup, RuleBook
 from app.services.process_plan.sequencing import PREDRILL_MARK, STEP_GAP, predrill_warning
 from app.services.process_plan.sizing import size_step
 from app.services.process_plan.tooling import (
-    LIGHT_CUTS_NOTE,
     ToolQuery,
     ToolRow,
     _Context,
@@ -52,7 +57,20 @@ from app.services.process_plan.tooling import (
     _partners,
     build_search,
     cut_kind,
+    no_holder_text,
+    with_light_cuts,
     worse,
+)
+from app.services.process_plan.wording import (
+    LIGHT_CUTS_NOTE,
+    cap,
+    compose,
+    countersink_hint,
+    fact_text,
+    joined,
+    lower,
+    spot_drill_hint,
+    with_article,
 )
 
 IN_HOUSE = ("turning", "milling")
@@ -122,6 +140,7 @@ def build_document(
                 rule_description=fo.rule_description,
                 needs_review=fo.needs_review,
                 review_reasons=fo.review_reasons,
+                findings=fo.findings,
                 inputs=fo.inputs,
                 tolerance=tolerances.get(fo.feature_id),
             )
@@ -193,16 +212,64 @@ def _current_warnings(warnings: list[str], steps: list[PlanStep]) -> list[str]:
     return rest
 
 
+def _features_worded(doc: PlanDocument, steps: list[PlanStep]) -> list[PlanFeature]:
+    """Each feature's review reasons worded from its findings and its steps' (wording)."""
+    of: dict[str, list[PlanStep]] = {}
+    for s in [*steps, *(d.step for d in doc.deleted_steps)]:
+        of.setdefault(s.feature_ids[0], []).append(s)
+    out = []
+    for f in doc.features:
+        if f.findings is not None:  # a plan saved before the wording keeps its texts
+            reasons = compose(f.findings, of.get(f.feature_id, []))
+            f = f.model_copy(update={"review_reasons": reasons, "needs_review": bool(reasons)})
+        out.append(f)
+    return out
+
+
+def _with_hints(doc: PlanDocument, steps: list[PlanStep]) -> list[PlanStep]:
+    """The spot drill's and the countersink's notes from the plan as it is now."""
+    deleted = [d.step for d in doc.deleted_steps]
+    out = []
+    for s in steps:
+        if s.note_hint is not None:
+            fid = s.feature_ids[0]
+            same = [(x, False) for x in steps if x.feature_ids[0] == fid] + [
+                (x, True) for x in deleted if x.feature_ids[0] == fid
+            ]
+            if s.note_hint == "spot_drill":
+                later = [
+                    (x, gone) for x, gone in same
+                    if x.operation.startswith("DRILL") and x.order_in_feature > s.order_in_feature
+                ]  # fmt: skip
+                drill, gone = min(later, key=lambda t: t[0].order_in_feature, default=(None, False))
+                hint = spot_drill_hint(drill, gone)
+            else:
+                earlier = [
+                    (x, gone) for x, gone in same
+                    if x.operation == "SPOT_DRILL" and x.order_in_feature < s.order_in_feature
+                ]  # fmt: skip
+                spot, gone = max(
+                    earlier, key=lambda t: t[0].order_in_feature, default=(None, False)
+                )
+                hint = countersink_hint(spot, gone)
+            s = s.model_copy(update={"hint": hint})
+        out.append(s)
+    return out
+
+
 def settle(doc: PlanDocument) -> PlanDocument:
     """After any change: renumber 10, 20, 30..., recompute the setups' features, the
-    tolerance placement and the plan warnings that name step numbers."""
+    tolerance placement, the plan warnings that name step numbers, the features' review
+    reasons and the notes completed from the plan (wording)."""
     steps = [s.model_copy(update={"step_no": (i + 1) * STEP_GAP}) for i, s in enumerate(doc.steps)]
+    steps = _with_hints(doc, steps)
     steps = _place_tolerances(doc, steps)
     return doc.model_copy(
         update={
             "steps": steps,
             "setups": _setups_from_steps(doc, steps),
             "warnings": _current_warnings(doc.warnings, steps),
+            "features": _features_worded(doc, steps),
         }
     )
 
@@ -276,13 +343,14 @@ def apply_tool(doc: PlanDocument, edit: ChangeToolEdit, check: "ToolCheck") -> P
             "status": check.status,
             "note": check.note,
             "review_reason": None,
+            "findings": [] if old.findings is not None else None,
             "tool_warnings": check.warnings,
             "status_checked_at": check.checked_at,
             "edited": True,
         }
     )
     features = doc.features
-    if old.review_reason:
+    if old.review_reason and old.findings is None:  # a plan saved before the wording
         stale = f"step {old.order_in_feature} {old.operation}: {old.review_reason}"
         features = []
         for f in doc.features:
@@ -295,7 +363,7 @@ def apply_tool(doc: PlanDocument, edit: ChangeToolEdit, check: "ToolCheck") -> P
 
 # ── risky edits ──────────────────────────────────────────────────────────────
 def _label(s: PlanStep) -> str:
-    return f"step {s.step_no} ({s.step_key} {s.operation})"
+    return f"step {s.step_no} ({lower(s.operation_name)}, {s.feature_ids[0]})"
 
 
 def risks(doc: PlanDocument) -> dict[tuple, str]:
@@ -310,8 +378,8 @@ def risks(doc: PlanDocument) -> dict[tuple, str]:
         for b in steps[a_i + 1 :]:
             if a.feature_ids[0] == b.feature_ids[0] and a.order_in_feature > b.order_in_feature:
                 out[("rule_order", a.step_key, b.step_key)] = (
-                    f"{_label(a)} now comes before {_label(b)}: its rule does {b.operation} "
-                    f"(step {b.order_in_feature}) before {a.operation} (step {a.order_in_feature})"
+                    f"{cap(_label(a))} now comes before {_label(b)}, but the method does "
+                    f"{lower(b.operation_name)} before {lower(a.operation_name)}."
                 )
     # a milling setup before a turning setup
     for m_i, m in enumerate(steps):
@@ -322,9 +390,9 @@ def risks(doc: PlanDocument) -> dict[tuple, str]:
                 key = ("setup_order", m.setup_no, t.setup_no)
                 out.setdefault(
                     key,
-                    f"milling setup {m.setup_no} ({labels[m.setup_no]}) now comes before "
-                    f"turning setup {t.setup_no} ({labels[t.setup_no]}) at {_label(m)}: "
-                    "turning is planned first",
+                    f"Milling setup {m.setup_no} ({labels[m.setup_no]}) now comes before "
+                    f"turning setup {t.setup_no} ({labels[t.setup_no]}) at {_label(m)}. "
+                    "Turning is planned first.",
                 )
     for s in steps:
         kind = kinds.get(s.setup_no)
@@ -333,23 +401,25 @@ def risks(doc: PlanDocument) -> dict[tuple, str]:
         outsourced = s.outsourced_by_default or s.machine_kind == "external"
         if outsourced and kind != "external":
             out[("outsourced_in_house", s.step_key)] = (
-                f"{_label(s)} is outsourced by default but is now in in-house setup "
-                f"{s.setup_no} ({labels[s.setup_no]})"
+                f"{cap(_label(s))} is normally outsourced, but is now in in-house setup "
+                f"{s.setup_no} ({labels[s.setup_no]})."
             )
         elif not outsourced and kind == "external":
             out[("in_house_outsourced", s.step_key)] = (
-                f"{_label(s)} is done in-house but is now in the outsourced setup {s.setup_no}"
+                f"{cap(_label(s))} is done in-house, but is now in the outsourced setup "
+                f"{s.setup_no}."
             )
         elif s.machine_kind in IN_HOUSE and kind in IN_HOUSE and s.machine_kind != kind:
             out[("machine_kind", s.step_key)] = (
-                f"{_label(s)} is a {s.machine_kind} operation but is now in {kind} setup "
-                f"{s.setup_no} ({labels[s.setup_no]})"
+                f"{cap(_label(s))} is a {s.machine_kind} step, but is now in {kind} setup "
+                f"{s.setup_no} ({labels[s.setup_no]})."
             )
     for d in doc.deleted_steps:
         g = d.step
         if not g.optional:
             out[("deleted_required", g.step_key)] = (
-                f"{g.step_key} {g.operation} was deleted, but its rule does not mark it optional"
+                f"{cap(lower(g.operation_name))} for {g.feature_ids[0]} was deleted, but the "
+                "method does not mark it as optional."
             )
         later = [
             s for s in steps
@@ -357,16 +427,17 @@ def risks(doc: PlanDocument) -> dict[tuple, str]:
         ]  # fmt: skip
         if later and not g.optional:  # an optional step is one its rule may skip
             out[("deleted_needed", g.step_key)] = (
-                f"{g.step_key} {g.operation} was deleted, but later steps of "
-                f"{g.feature_ids[0]} come after it in its rule: "
-                + ", ".join(_label(s) for s in later)
+                f"{cap(lower(g.operation_name))} for {g.feature_ids[0]} was deleted, but later "
+                f"steps of {g.feature_ids[0]} follow it in the method: "
+                + joined(_label(s) for s in later)
+                + "."
             )
     on_steps = {s.feature_ids[0] for s in steps}
     for f in doc.features:
         if f.tolerance and f.feature_id not in on_steps:
             out[("tolerance_orphan", f.feature_id)] = (
-                f"every step of {f.feature_id} is deleted: its tolerance to check "
-                f"({f.tolerance}) is on no step"
+                f"Every step of {f.feature_id} is deleted, so its tolerance to check "
+                f"({f.tolerance}) is on no step."
             )
     return out
 
@@ -385,8 +456,8 @@ def item(where: str, text: str) -> ReviewItem:
 
 def outdated_text(planned: int, latest: int) -> str:
     return (
-        f"planned from part model v{planned}; v{latest} is confirmed: the plan may not match "
-        "the part"
+        f"Planned from part model v{planned}, but v{latest} is now confirmed: the plan may not "
+        "match the part."
     )
 
 
@@ -433,16 +504,22 @@ async def _tool(source, code: str, iso: str | None) -> ToolRow:
 
 def _own_status(row: ToolRow, shop: str) -> str | None:
     if row.status == "waiting":
-        return f"{row.tool_code} is owned in {shop} but none is free (waiting)"
+        return f"{row.tool_code} is owned in shop {shop}, but none is free now (waiting)."
     if row.status == "outsource":
-        return f"{row.tool_code} is not owned in {shop} (outsource)"
+        return f"{row.tool_code} is not owned in shop {shop} (outsource)."
     return None
+
+
+_OLD_LIGHT_CUTS = "finishing insert (chipbreaker F) on a roughing step, so take light cuts"
 
 
 def _without_light_cuts(note: str | None) -> str | None:
     if not note:
         return note
-    parts = [p for p in note.split("; ") if p != LIGHT_CUTS_NOTE]
+    if note == LIGHT_CUTS_NOTE:
+        return None
+    note = note.removesuffix(f" {LIGHT_CUTS_NOTE}")
+    parts = [p for p in note.split("; ") if p != _OLD_LIGHT_CUTS]  # a plan saved before
     return "; ".join(parts) or None
 
 
@@ -463,11 +540,13 @@ async def _size_warnings(
     code = row.tool_code
     size = size_step(step.size_rule, step.size_param, feature, inputs.facts, inputs.thread, book)
     if size.problem:
-        return [f"the step's size is not known ({size.problem}), so {code}'s size is not checked"]
-    out = [f"{size.caveat} ({code})"] if size.caveat else []
+        return [
+            (f"This step's size is not known, so the size of {code} is not checked. {size.problem}")
+        ]
+    out = [f"{code}: {lower(size.caveat)}"] if size.caveat else []
     search = build_search(row.tool_type, op, size, feature, inputs, has_deep_step)
     if isinstance(search, str):
-        return [*out, f"{code}'s size cannot be checked: {search}"]
+        return [*out, f"The size of {code} cannot be checked. {search}"]
     if (
         search.query == ToolQuery(tool_type=row.tool_type)
         and search.fallback is None
@@ -476,16 +555,17 @@ async def _size_warnings(
         return [
             *out,
             (
-                f"the step's size ({size.size_mm:g} mm) cannot be checked against a "
-                f"{row.tool_type}, so {code}'s size is not checked"
+                f"This step's size ({size.size_mm:g} mm) cannot be checked against "
+                f"{with_article(book.type_name(row.tool_type))}, so the size of {code} is not "
+                "checked."
             ),
         ]
     rows = await source.find_tools(search.query, iso, any_rating=True)
     if not rows and search.fallback is not None:
         rows = await source.find_tools(search.fallback, iso, any_rating=True)
     if code not in {r.tool_code for r in rows}:
-        sized = f"{size.size_mm:g} mm, " if size.size_mm is not None else ""
-        out.append(f"{code} does not fit this step ({sized}{size.basis})")
+        needs = f"{size.size_mm:g} mm: " if size.size_mm is not None else ""
+        out.append(f"{code} does not fit this step. It needs {needs}{size.basis}.")
     return out
 
 
@@ -513,33 +593,39 @@ async def check_tool(
     )
     allowed = book.tool_types_for(step.operation)
 
+    type_name = lower(book.type_name(row.tool_type))
+    a_type = with_article(book.type_name(row.tool_type))
     if row.tool_type not in allowed:
-        warnings.append(
-            f"{row.tool_code} is a {row.tool_type}; {step.operation} uses "
-            + (", ".join(allowed) if allowed else "no tool type in operation_tool_types")
+        uses = (
+            f"{lower(step.operation_name)} uses: "
+            + "; ".join(lower(book.type_name(t)) for t in allowed)
+            if allowed
+            else f"the tooling data lists no tool type for {lower(step.operation_name)}"
         )
+        warnings.append(f"{row.tool_code} is {a_type}, but {uses}.")
     if not book.fits_setup(row.tool_type, setup_kind):
         warnings.append(
-            f"{row.tool_code} is a {book.tool_type_kinds[row.tool_type]} tool "
-            f"({row.tool_type}) but the step is in a {setup_kind} setup"
+            f"{row.tool_code} is a {book.tool_type_kinds[row.tool_type]} tool ({type_name}), "
+            f"but the step is in a {setup_kind} setup."
         )
     if step.operation != MANUAL_REVIEW:
         warnings += await _size_warnings(
             source, book, iso, feature, inputs, step, op, row, has_deep_step
         )
     if material is None:
-        warnings.append("material group not known, so tool suitability is not checked")
+        warnings.append(
+            f"{fact_text('material group', feature.type)} {row.tool_code} was not checked "
+            "against the material."
+        )
     elif row.rating == "not_recommended":
-        warnings.append(f"{row.tool_code} is not recommended for ISO group {iso}")
+        warnings.append(f"{row.tool_code} is not recommended for ISO material group {iso}.")
 
     ctx = _Context(source=source, book=book, material=material, cache={}, machines={})
     kind = cut_kind(step.operation)
     needs = row.insert_interface is not None and (row.is_insert or row.is_holder)
     partner: ToolRow | None = None
     if row.is_insert and row.insert_interface is None:
-        warnings.append(
-            f"the catalogue gives {row.tool_code} no insert_interface, so no holder is matched"
-        )
+        warnings.append(no_holder_text(row.tool_code))
     if needs:
         fits = (await _partners(ctx, [row], op, inputs)).get(
             (row.is_insert, row.insert_interface), []
@@ -552,21 +638,22 @@ async def check_tool(
                     partner_row.is_holder if row.is_insert else partner_row.is_insert
                 ):
                     warnings.append(
-                        f"{partner_row.tool_code} is not a {wanted} for {row.tool_code}: "
-                        f"insert_interface {partner_row.insert_interface} / {row.insert_interface}"
+                        f"{partner_row.tool_code} is not a {wanted} for {row.tool_code}: their "
+                        f"insert seats differ ({partner_row.insert_interface} and "
+                        f"{row.insert_interface})."
                     )
                 else:
                     warnings.append(
                         f"{partner_row.tool_code} does not fit this step as the {wanted} of "
-                        f"{row.tool_code} (holder type, bore size or material)"
+                        f"{row.tool_code} (holder type, bore size or material)."
                     )
         elif fits:
             partner = min(fits, key=lambda p: _partner_key(p, kind))
         else:
-            warnings.append(f"no {wanted} in the catalogue fits {row.tool_code} for this step")
+            warnings.append(f"No {wanted} in the catalogue fits {row.tool_code} for this step.")
     elif partner_row is not None:
         warnings.append(
-            f"{row.tool_code} takes no holder or insert, so {partner_row.tool_code} is not used"
+            f"{row.tool_code} takes no holder or insert, so {partner_row.tool_code} is not used."
         )
 
     for r in (row, partner):
@@ -582,17 +669,20 @@ async def check_tool(
     note = _without_light_cuts(step.note)
     insert = next((r for r in (row, partner) if r is not None and r.is_insert), None)
     if kind == "rough" and insert and insert.chipbreaker_class == "F":
-        note = f"{note}; {LIGHT_CUTS_NOTE}" if note else LIGHT_CUTS_NOTE
+        note = with_light_cuts(note)
     preferred = step.preferred_tool_type
+    substitute = (
+        preferred if preferred and row.tool_type != preferred and row.tool_type in allowed else None
+    )
     tool = ToolChoice(
         tool_code=row.tool_code,
         name=row.name,
         tool_type=row.tool_type,
         origin=row.origin,
         suitability=row.rating,
-        substitute_for=preferred
-        if preferred and row.tool_type != preferred and row.tool_type in allowed
-        else None,
+        substitute_for=substitute,
+        type_name=book.type_name(row.tool_type),
+        substitute_name=book.type_name(substitute) if substitute else None,
     )
     partner_choice = (
         PartnerChoice(

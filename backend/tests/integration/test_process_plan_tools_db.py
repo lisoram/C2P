@@ -15,6 +15,7 @@ from app.schemas.part_model import PartFeatures, PartMaterial
 from app.services.process_plan.operations import part_operations
 from app.services.process_plan.repository import ProcessPlanRepository
 from app.services.process_plan.tooling import match_tools
+from app.services.process_plan.wording import lower
 from tests.process_plan_seed import (
     REPO,
     feat,
@@ -109,11 +110,10 @@ def test_hone_stays_outsource_whatever_the_shop_owns(tooling_db):
 # ── machine warnings ─────────────────────────────────────────────────────────
 def test_no_owned_machine_gives_a_plan_warning(tooling_db, shop):
     result = _plan(tooling_db, [H7_HOLE], "EN8_C40", shop)
-    ops = [o.operation for o in result.features[0].operations]
-    assert len(result.warnings) == len(ops)
-    for op, warning in zip(ops, result.warnings, strict=True):
-        assert warning.startswith(f"no owned machine in {shop} can do {op} ")
-        assert warning.endswith("F1 step " + str(ops.index(op) + 1))
+    names = [o.operation_name for o in result.features[0].operations]
+    assert result.warnings == [
+        f"No machine owned in shop {shop} can do {lower(name)}. Needed for: F1." for name in names
+    ]
 
 
 def test_only_user_entered_machines_give_a_plan_warning(tooling_db, db, shop):
@@ -128,7 +128,7 @@ def test_only_user_entered_machines_give_a_plan_warning(tooling_db, db, shop):
     )
     result = _plan(tooling_db, [H7_HOLE], "EN8_C40", shop)
     assert result.warnings
-    assert all("can only be done on user-entered machines" in w for w in result.warnings)
+    assert all("can only be done on machines entered by users" in w for w in result.warnings)
 
     db.execute("UPDATE shop_machines SET qty_available = 0 WHERE shop_code = %s", (shop,))
     busy = _plan(tooling_db, [H7_HOLE], "EN8_C40", shop)

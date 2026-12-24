@@ -653,3 +653,50 @@ together with the original drawing." No RPM / feed, cost or machining time anywh
   in Polish, Greek and Cyrillic, no review items, same bytes.
 - `tests/unit/test_process_plan_labels.py` (27): every feature type, missing sizes, inch
   threads, quantities.
+
+## Wording — plain review texts and step notes (built, not committed)
+
+Agreed 23 Dec 2026 (W1 a, W2 a, W3 a; "stock" in the drill note = tools in stock), with two
+changes: the spot drill's note says it can be skipped only if it is not needed to chamfer the
+hole edge; the countersink's note never says the spot drill can do the chamfer without saying
+that the spot drilling step must then be kept (and says so when that step is deleted).
+
+- `app/services/process_plan/wording.py`: the plain wording. No rule codes, operation or
+  tool-type codes, or table names in any text a person reads; the codes stay in the plan data
+  as fields. Tool types are named by `tool_types.name` (now loaded into the rule book).
+- One review item per missing fact per feature (`ReviewFinding`: fact, text, rules not used /
+  used, effect on a step). The item names every rule the fact kept out (by its description)
+  and every step it left without a size or a tool (by operation name), e.g. "Thread 3/8-16
+  UNC-2B is not in the metric thread table, so its size is not known. Choose the sizes and
+  tools by hand. Method not used because of this: “Large thread (> M24): …”. No size, so no
+  tool, for: spot drilling, drilling (machining centre), countersinking and tapping (cutting
+  tap)." The same problem on several steps of a feature is one item naming them. "Face not
+  known" and "on a round part" are one item. A feature's items are worded again after every
+  edit (deleted steps included, as before), so a tool picked by hand takes its step out.
+- Step notes (W1 a): the 27 notes of `rule_operations` are shown through a table in
+  `wording.NOTES`; Module 3 data is unchanged. A note the table does not have is shown as
+  written (a test fails when the seed has a note the table lacks).
+- Notes completed from the plan as it is (`PlanStep.hint`, after every edit): the spot drill
+  (this hole's drill: solid carbide — the tool types the tooling data names "Solid carbide …"
+  — so it can be skipped only if not needed to chamfer the hole edge; not solid carbide, so
+  do not skip; no tool yet; deleted) and the countersink (the spot drill of step N can do the
+  chamfer, but then step N must be kept; the spot drilling step is deleted; no spot drilling
+  step in the method). A hint is a note, never a review item.
+- A drawing source as "drawing tolerance 2" / "drawing finish 1" (W2 a, counting from 1).
+- Screen and PDF: "▲ 2 to check" beside the step number (PDF: under it, Step column 20 mm,
+  Notes 60 mm); a step in the review list as "Step 30 · F3 · bore Ø51" (W3 a); a substitute
+  tool type by name ("in place of a solid roughing end mill (chipbreaker)"); the deleted steps
+  without step keys; the tool picker shows type names.
+- Plans saved before keep their texts (no findings, no hints): an approved plan's texts and
+  acknowledgements never change; its PDF changes once in layout only (the count and column
+  widths). A draft saved before keeps the old wording until "Plan again".
+- `openapi.json` and `schema.d.ts` regenerated: 1 schema (`ReviewFinding`) and fields added
+  (`findings`, `note_hint`, `hint`, `type_name`, `substitute_name`, `tool_type_names`),
+  nothing removed.
+- Tests: `tests/unit/test_process_plan_wording.py` (16): every seed note has a wording, no codes
+  in any text of a plan with every feature type (no tools, material or machines), merging per
+  fact and per text, an inch thread as one item, a tool picked by hand leaves the item, old
+  plans keep their texts, the spot drill note in every case and after move / tool change /
+  delete, the countersink note in every case. The PDF test checks the count, the step label,
+  the hint and the substitute name; the end-to-end tests check that every acknowledged item,
+  note and hint is readable and in the PDF. The texts in the Phase A–E tests are updated.

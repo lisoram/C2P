@@ -65,7 +65,8 @@ export default function ToolPicker({
       {options && (
         <>
           <p className="text-xs text-slate-600">
-            Tool types for this setup: {options.tool_types.join(", ") || "none"}
+            Tool types for this setup:{" "}
+            {((options.tool_type_names ?? []).length ? options.tool_type_names ?? [] : options.tool_types).join("; ") || "none"}
             {options.size_mm != null && ` · size ${options.size_mm} mm (${options.size_basis})`}
           </p>
           {(options.problems ?? []).map((p) => (
@@ -79,7 +80,7 @@ export default function ToolPicker({
                   <span className="font-mono text-xs">{o.tool.tool_code}</span>
                   {o.partner && <span className="font-mono text-xs text-slate-500"> + {o.partner.tool_code}</span>}
                   <span className="block truncate text-xs text-slate-500">
-                    {o.tool.tool_type} · {o.tool.name}
+                    {o.tool.type_name ?? o.tool.tool_type} · {o.tool.name}
                     {i === 0 && " · the plan's pick"}
                   </span>
                 </span>

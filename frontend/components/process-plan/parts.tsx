@@ -23,16 +23,34 @@ function split(where: string): [string, string] {
   return i < 0 ? [where, ""] : [where.slice(0, i), where.slice(i + 1)];
 }
 
-/** "feature:F3" → "F3 · bore Ø51"; "step:F3.1" → "Step 30 (F3.1)"; "setup:1" → "Setup 1". */
+/** "feature:F3" → "F3 · bore Ø51"; "step:F3.1" → "Step 30 · F3 · bore Ø51"; "setup:1" →
+ * "Setup 1" (as the process sheet). */
 export function whereText(where: string, plan: ProcessPlan): string {
   const [kind, ref] = split(where);
   if (kind === "feature") return plan.feature_labels?.[ref] ?? ref;
   if (kind === "setup") return `Setup ${ref}`;
   if (kind === "step") {
+    const fid = ref.split(".")[0];
+    const label = plan.feature_labels?.[fid] ?? fid;
     const step = plan.plan.steps.find((s) => s.step_key === ref);
-    return step ? `Step ${step.step_no} (${ref})` : `Step ${ref}`;
+    return step ? `Step ${step.step_no} · ${label}` : label;
   }
   return { plan: "Plan", part_model: "Part model", edit: "Edit" }[kind] ?? where;
+}
+
+/** The label beside a step number, as on the process sheet: "2 to check". */
+export function toCheck(count: number): string {
+  return count > 0 ? `${count} to check` : "";
+}
+
+/** "Solid roughing end mill (chipbreaker)" → "a solid roughing end mill (chipbreaker)", as the
+ * process sheet (wording.with_article); a code from a plan saved before is shown as it is. */
+export function withArticle(name: string): string {
+  if (name.includes("_") || name === name.toUpperCase()) return name;
+  const word = name[1] && name[1] === name[1].toLowerCase() ? name[0].toLowerCase() + name.slice(1) : name;
+  const first = word.split(" ")[0];
+  const vowel = "aeiou".includes(first[0] ?? "") || (first === first.toUpperCase() && "AEFHILMNORSX".includes(first[0] ?? ""));
+  return `${vowel ? "an" : "a"} ${word}`;
 }
 
 /** Where on the page a review item points to (an element id), if anywhere. */

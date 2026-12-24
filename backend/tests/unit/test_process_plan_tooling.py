@@ -48,7 +48,11 @@ def test_inch_thread_has_no_size_and_says_why():
     for rule in ("D", "D_MINUS_P", "SPOT_FOR_D", "CLEARANCE_MEDIUM", "PITCH"):
         s = size(f, rule)
         assert s.size_mm is None
-        assert s.problem == "thread 3/8-16 UNC-2B is not in metric_threads, so no size"
+        assert s.problem == (
+            "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known. "
+            "Choose the sizes and tools by hand."
+        )
+        assert s.missing == "thread size"  # one review item for the fact (wording)
 
 
 def test_clearance_and_counterbore_from_the_screw_row():
@@ -63,14 +67,18 @@ def test_clearance_and_counterbore_from_the_screw_row():
 def test_a_fine_thread_uses_the_same_nominal_size_row_and_names_it():
     s = size(feat("COUNTERBORED_HOLE", thread_designation="M8x1", depth=20), "CLEARANCE_MEDIUM")
     assert s.size_mm == 9
-    assert "fastener_holes row M8 (same nominal size as M8x1)" in s.basis
+    assert "screw clearance hole table, row M8 (same nominal size as M8x1)" in s.basis
 
 
 def test_no_screw_row_for_that_size_needs_review():
     s = size(feat("COUNTERBORED_HOLE", thread_designation="M14", depth=20), "CLEARANCE_MEDIUM")
-    assert s.size_mm is None and s.problem == "fastener_holes has no row for M14"
+    assert s.size_mm is None and s.problem == (
+        "The screw clearance hole table has no row for M14. Choose the size by hand."
+    )
     fine = size(feat("COUNTERBORED_HOLE", thread_designation="M14x1.5"), "CBORE_DIA")
-    assert fine.problem == "fastener_holes has no row for M14x1.5 or M14"
+    assert fine.problem == (
+        "The screw clearance hole table has no row for M14x1.5 or M14. Choose the size by hand."
+    )
 
 
 @pytest.mark.parametrize(
@@ -79,12 +87,12 @@ def test_no_screw_row_for_that_size_needs_review():
 def test_ream_pre_drill_is_diameter_minus_mean_allowance_rounded_down(diameter, expected):
     s = size(feat("HOLE", diameter=diameter, depth=20, it_grade=7), "REAM_PREDRILL")
     assert s.size_mm == expected
-    assert "ream_allowances, general" in s.basis
+    assert "(reaming allowance table, general, Ø" in s.basis
 
 
 def test_ream_pre_drill_beyond_the_table_needs_review():
     s = size(feat("HOLE", diameter=70, depth=20, it_grade=7), "REAM_PREDRILL")
-    assert s.problem == "ream_allowances has no row for Ø70"
+    assert s.problem == "The reaming allowance table has no row for Ø70. Choose the drill by hand."
 
 
 def test_bore_pre_drill_leaves_stock_per_side():
@@ -94,7 +102,8 @@ def test_bore_pre_drill_leaves_stock_per_side():
 
 def test_spot_drill_and_corner_radius_follow_the_schema_comment():
     spot = size(feat("HOLE", diameter=10, depth=20), "SPOT_FOR_D")
-    assert spot.size_mm == 10.4 and "else the largest <= 12" in spot.basis
+    assert spot.size_mm == 10.4
+    assert spot.basis == "spot drill at least Ø10 + 2 x 0.2 = 10.4, else the largest up to Ø12"
     pocket = feat("POCKET", length=40, width=20, depth=8, corner_radius=5)
     assert size(pocket, "CORNER_RADIUS_LIMIT").size_mm == 8  # 2 x 5 x 0.8
     no_radius = feat("POCKET", length=40, width=20, depth=8)
@@ -108,7 +117,9 @@ def test_limits_that_cannot_be_checked_are_caveats_not_problems():
     nose = size(
         feat("OD_PROFILE", diameter=40, length=30, min_concave_radius=2), "NOSE_RADIUS_LIMIT"
     )
-    assert nose.caveat.startswith("insert nose radius against R2")
+    assert nose.caveat.startswith(
+        "The insert nose radius is not checked against the smallest inside radius R2"
+    )
 
 
 @pytest.mark.parametrize("bar, width", [(20, 2), (25, 2), (40, 3), (80, 4), (100, 5)])
@@ -118,8 +129,12 @@ def test_parting_width_by_bar_diameter(bar, width):
 
 def test_missing_width_and_unknown_rule_need_review():
     groove = feat("GROOVE_OD", diameter=25)
-    assert size(groove, "WIDTH_LE").problem == "width not known, so no insert width"
-    assert "not one this service knows" in size(groove, "NEW_RULE").problem
+    width = size(groove, "WIDTH_LE")
+    assert (width.problem, width.missing) == (
+        "Outer groove width is not known. Check the drawing.",
+        "width",
+    )
+    assert "NEW_RULE is not one this program knows" in size(groove, "NEW_RULE").problem
 
 
 # ── matching, on a small in-memory shop ──────────────────────────────────────
@@ -244,9 +259,15 @@ def test_status_is_ready_waiting_outsource_and_ready_wins():
 def test_no_catalogue_tool_is_needs_review_not_outsource():
     ream = step(plan([H7], []), "REAM")
     assert (ream.status, ream.tool) == ("needs_review", None)
-    assert ream.review_reason == "no catalogue tool for 10 mm (REAMER)"
+    assert (
+        ream.review_reason
+        == "There is no tool for 10 mm in the catalogue. Searched: machine reamer."
+    )
     feature = plan([H7], []).features[0]
-    assert "step 3 REAM: no catalogue tool for 10 mm (REAMER)" in feature.review_reasons
+    assert (
+        "Reaming: there is no tool for 10 mm in the catalogue. Searched: machine reamer."
+        in feature.review_reasons
+    )
     assert feature.needs_review
 
 
@@ -277,7 +298,7 @@ def test_bore_pre_drill_prefers_an_owned_drill_within_1_mm():
 def test_no_drill_within_1_mm_needs_review():
     drill = step(plan([H7], [T("DRL-HSS-08.50", "DRILL_HSS", 8.5, owned=1, free=1)]), "DRILL")
     assert drill.status == "needs_review"
-    assert drill.review_reason.startswith("no catalogue drill within 1 mm below Ø9.8")
+    assert drill.review_reason.startswith("There is no drill from Ø8.8 to Ø9.8 in the catalogue.")
 
 
 def test_a_bore_larger_than_every_drill_suggests_tube_stock():
@@ -285,9 +306,10 @@ def test_a_bore_larger_than_every_drill_suggests_tube_stock():
     drills = [T("UDRL-40", "DRILL_INDEXABLE", 40, owned=1, free=1)]
     first = plan([bush], drills).features[0].operations[0]
     assert first.status == "needs_review" and first.size_mm == 49
-    assert first.review_reason.endswith(
-        "the largest catalogue drill is Ø40 (UDRL-40): drill the largest size, then rough "
-        "bore, or start from tube stock"
+    assert first.review_reason == (
+        "There is no drill from Ø48 to Ø49 in the catalogue. Searched: solid carbide drill; twist "
+        "drill, HSS / HSS-E; indexable insert drill (U-drill). The largest catalogue drill is Ø40 "
+        "(UDRL-40). Drill the largest size, then rough bore, or start from tube stock."
     )
 
 
@@ -311,7 +333,10 @@ def test_an_insert_with_no_interface_is_kept_with_a_note():
     ins = T("SV-GROOVE-1.5", "GROOVE_PART_INSERT", cw=1.5, insert=True)
     g = step(plan([groove], [ins]), "GROOVE_OD")
     assert (g.tool.tool_code, g.status, g.partner) == ("SV-GROOVE-1.5", "outsource", None)
-    assert "no insert_interface, so no holder is matched" in g.review_reason
+    assert g.review_reason == (
+        "The catalogue does not say which holder takes insert SV-GROOVE-1.5, so no holder was "
+        "chosen. Choose the holder by hand."
+    )
 
 
 def test_partner_insert_follows_the_material():
@@ -370,7 +395,12 @@ def test_outsourced_and_manual_steps():
 def test_unknown_material_skips_suitability_and_says_so():
     ream = step(plan([H7], REAMERS, material=None), "REAM")
     assert ream.status == "ready"
-    assert ream.review_reason == "material group not known, so tool suitability is not checked"
+    assert ream.review_reason == "The material group is not known. Check the material."
+    reasons = plan([H7], REAMERS, material=None).features[0].review_reasons
+    assert reasons[-1] == (  # one item for the fact, naming the steps it touches
+        "The material group is not known. Check the material. Tools not checked against the "
+        "material for: reaming."
+    )
 
 
 def test_machine_warnings_for_no_owned_machine_and_user_entered_only():
@@ -378,10 +408,10 @@ def test_machine_warnings_for_no_owned_machine_and_user_entered_only():
     machines = {"DRILL": [("USR-VMC", "user_entered")], "SPOT_DRILL": [("VMC-1", "catalogue")]}
     result = plan([bore], [], machines=machines)
     assert result.warnings == [
-        "no owned machine in TEST can do BORE_FINISH (Fine boring (milling)): F1 step 3",
+        "No machine owned in shop TEST can do fine boring (milling). Needed for: F1.",
         (
-            "DRILL (Drilling (machining centre)) can only be done on user-entered machines, "
-            "whose specs are not verified: F1 step 2"
+            "Drilling (machining centre) can only be done on machines entered by users, whose "
+            "specs are not checked. Needed for: F1."
         ),
     ]
 

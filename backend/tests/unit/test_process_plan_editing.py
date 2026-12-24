@@ -158,7 +158,9 @@ def test_tolerance_follows_the_steps_after_edits_and_is_never_lost():
     d = apply_delete(d, DeleteEdit(op="delete", step="F3.1"), NOW, "asha")
     assert "F3.1" not in tolerances(d)
     assert next(f for f in d.features if f.feature_id == "F3").tolerance == "H7"
-    assert "every step of F3 is deleted: its tolerance to check (H7) is on no step" in warnings(d)
+    assert "Every step of F3 is deleted, so its tolerance to check (H7) is on no step." in warnings(
+        d
+    )
     assert all(x.step.tolerance is None for x in d.deleted_steps)
 
 
@@ -187,10 +189,7 @@ def test_tapping_before_drilling_warns_and_is_kept():
     assert keys(d)[2:5] == [(30, "F2.1"), (40, "F2.3"), (50, "F2.2")]
     assert next(s for s in d.steps if s.step_key == "F2.3").edited
     assert warnings(d) == [
-        (
-            "step 40 (F2.3 TAP) now comes before step 50 (F2.2 DRILL): its rule does DRILL "
-            "(step 2) before TAP (step 3)"
-        )
+        "Step 40 (tap, F2) now comes before step 50 (drill, F2), but the method does drill before tap."
     ]
 
 
@@ -199,13 +198,10 @@ def test_a_moved_step_takes_the_setup_of_the_step_it_moves_to():
     moved = next(s for s in d.steps if s.step_key == "F1.1")
     assert (moved.step_no, moved.setup_no) == (50, 2)
     assert set(warnings(d)) == {
+        "Step 50 (turn od rough, F1) is a turning step, but is now in milling setup 2 (top face).",
         (
-            "step 50 (F1.1 TURN_OD_ROUGH) is a turning operation but is now in milling setup 2 "
-            "(top face)"
-        ),
-        (
-            "step 10 (F1.2 TURN_OD_FINISH) now comes before step 50 (F1.1 TURN_OD_ROUGH): its rule "
-            "does TURN_OD_ROUGH (step 1) before TURN_OD_FINISH (step 2)"
+            "Step 10 (turn od finish, F1) now comes before step 50 (turn od rough, F1), but the "
+            "method does turn od rough before turn od finish."
         ),
     }
     assert [s.feature_ids for s in d.setups] == [["F1"], ["F2", "F1"], ["F3", "F1"]]
@@ -214,22 +210,19 @@ def test_a_moved_step_takes_the_setup_of_the_step_it_moves_to():
 def test_a_milling_setup_before_a_turning_setup_warns():
     d = apply_move(doc(), MoveEdit(op="move", step="F2.2", before="F1.1", setup_no=2))
     assert (
-        "milling setup 2 (top face) now comes before turning setup 1 (left end (as drawn)) at "
-        "step 10 (F2.2 DRILL): turning is planned first"
+        "Milling setup 2 (top face) now comes before turning setup 1 (left end (as drawn)) at "
+        "step 10 (drill, F2). Turning is planned first."
     ) in warnings(d)
 
 
 def test_outsourced_and_in_house_steps_in_the_wrong_setup_warn():
     d = apply_move(doc(), MoveEdit(op="move", step="F3.1", before="F1.1"))
     assert warnings(d) == [
-        (
-            "step 10 (F3.1 HONE) is outsourced by default but is now in in-house setup 1 "
-            "(left end (as drawn))"
-        )
+        "Step 10 (hone, F3) is normally outsourced, but is now in in-house setup 1 (left end (as drawn))."
     ]
     d = apply_move(doc(), MoveEdit(op="move", step="F2.3", after="F1.3"))
     assert warnings(d)[-1] == (
-        "step 70 (F2.3 TAP) is done in-house but is now in the outsourced setup 3"
+        "Step 70 (tap, F2) is done in-house, but is now in the outsourced setup 3."
     )
 
 
@@ -244,8 +237,8 @@ def test_renumbering_alone_and_risks_already_generated_raise_nothing():
     d = apply_move(generated, MoveEdit(op="move", step="F1.1", after="F1.2"))
     assert warnings(d, generated) == [
         (
-            "step 10 (F1.2 TURN_OD_FINISH) now comes before step 20 (F1.1 TURN_OD_ROUGH): its rule "
-            "does TURN_OD_ROUGH (step 1) before TURN_OD_FINISH (step 2)"
+            "Step 10 (turn od finish, F1) now comes before step 20 (turn od rough, F1), but the "
+            "method does turn od rough before turn od finish."
         )
     ]
 
@@ -257,11 +250,8 @@ def test_deleting_a_required_step_that_later_steps_need_warns():
     assert d.deleted_steps[0].step.step_key == "F2.2"
     assert (d.deleted_steps[0].deleted_by, d.deleted_steps[0].deleted_at) == ("asha", NOW)
     assert warnings(d) == [
-        "F2.2 DRILL was deleted, but its rule does not mark it optional",
-        (
-            "F2.2 DRILL was deleted, but later steps of F2 come after it in its rule: "
-            "step 40 (F2.3 TAP)"
-        ),
+        "Drill for F2 was deleted, but the method does not mark it as optional.",
+        "Drill for F2 was deleted, but later steps of F2 follow it in the method: step 40 (tap, F2).",
     ]
 
 
@@ -315,9 +305,9 @@ def test_review_items_cover_every_reason_and_have_stable_ids():
     assert [(i.where, i.text) for i in items] == [
         ("plan", "Please review the setups."),
         ("feature:F3", "face not known"),
-        ("edit", "F2.2 DRILL was deleted, but its rule does not mark it optional"),
-        ("edit", ("F2.2 DRILL was deleted, but later steps of F2 come after it in its rule: "
-                 "step 40 (F2.3 TAP)")),
+        ("edit", "Drill for F2 was deleted, but the method does not mark it as optional."),
+        ("edit", ("Drill for F2 was deleted, but later steps of F2 follow it in the method: "
+                  "step 40 (tap, F2).")),
     ]  # fmt: skip
     assert items[0].id == item("plan", "Please review the setups.").id
     assert items[0].id.startswith("plan#") and len(items[0].id) == len("plan#") + 8
@@ -332,7 +322,7 @@ def test_a_plan_from_an_older_part_model_is_a_review_item():
     first = review_items(d, 2)[0]
     assert (first.where, first.text) == (
         "part_model",
-        "planned from part model v1; v2 is confirmed: the plan may not match the part",
+        "Planned from part model v1, but v2 is now confirmed: the plan may not match the part.",
     )
 
 
@@ -443,20 +433,22 @@ def test_a_tool_that_fits_is_ready_with_no_warning():
 def test_hand_picked_tool_warnings_never_refuse():
     assert check(DRILLS, "DRL-10").warnings == [
         (
-            "DRL-10 does not fit this step (6.8 mm, tap drill for M8, cutting tap (metric_threads): "
-            "6.8)"
+            "DRL-10 does not fit this step. It needs 6.8 mm: tap drill for M8, cutting tap (metric "
+            "thread table): 6.8."
         )
     ]
     c = check(DRILLS, "REAM-10")
     assert c.warnings[0] == (
-        "REAM-10 is a REAMER; DRILL uses DRILL_SOLID_CARBIDE, DRILL_HSS, DRILL_EXCH_TIP, "
-        "DRILL_STEP_CHAMFER"
+        "REAM-10 is a machine reamer, but drilling (machining centre) uses: solid carbide drill; "
+        "twist drill, HSS / HSS-E; exchangeable drill tip; solid carbide step / chamfer drill."
     )
-    assert check(DRILLS, "DRL-68-BAD").warnings == ["DRL-68-BAD is not recommended for ISO group P"]
+    assert check(DRILLS, "DRL-68-BAD").warnings == [
+        "DRL-68-BAD is not recommended for ISO material group P."
+    ]
     busy = check(DRILLS, "DRL-68-BUSY")
     assert (busy.status, busy.warnings) == (
         "waiting",
-        ["DRL-68-BUSY is owned in TEST but none is free (waiting)"],
+        ["DRL-68-BUSY is owned in shop TEST, but none is free now (waiting)."],
     )
     hss = check(DRILLS, "DRL-68-HSS")
     assert (hss.status, hss.warnings, hss.tool.substitute_for) == ("ready", [], None)
@@ -488,13 +480,15 @@ def test_an_insert_gets_a_holder_and_a_wrong_holder_warns():
     step = _drill_step(TURN, "TURN_OD_ROUGH")
     c = check(INSERTS, "INS-R", step=step, feature=TURN)
     assert (c.partner.tool_code, c.status) == ("HLD-12", "waiting")  # the holder is busy
-    assert c.warnings == ["HLD-12 is owned in TEST but none is free (waiting)"]
+    assert c.warnings == ["HLD-12 is owned in shop TEST, but none is free now (waiting)."]
     c = check(INSERTS, "INS-R", partner="HLD-09", step=step, feature=TURN)
     assert c.partner.tool_code == "HLD-09"
-    assert c.warnings[0] == "HLD-09 is not a holder for INS-R: insert_interface C-09 / C-12"
+    assert c.warnings[0] == (
+        "HLD-09 is not a holder for INS-R: their insert seats differ (C-09 and C-12)."
+    )
     c = check(INSERTS, "INS-LONE", step=step, feature=TURN)
     assert c.partner is None
-    assert c.warnings == ["no holder in the catalogue fits INS-LONE for this step"]
+    assert c.warnings == ["No holder in the catalogue fits INS-LONE for this step."]
 
 
 def test_a_finishing_insert_on_a_roughing_step_gets_the_light_cuts_note_once():
@@ -508,7 +502,12 @@ def test_a_finishing_insert_on_a_roughing_step_gets_the_light_cuts_note_once():
 
 def test_unknown_material_says_suitability_is_not_checked():
     c = check(DRILLS, "DRL-68", material=None)
-    assert c.warnings == ["material group not known, so tool suitability is not checked"]
+    assert c.warnings == [
+        (
+            "The material group is not known. Check the material. DRL-68 was not checked against "
+            "the material."
+        )
+    ]
 
 
 # ── a size that is not known or cannot be checked (fix of 23 Dec 2026) ──────────
@@ -533,37 +532,44 @@ INCH_TOOLS = [
     T("THR-INS", "THREAD_INSERT", owned=1, free=1, tp=2.0, iface="16IR", insert=True),
     T("THR-BAR", "THREAD_TURN_BAR_INT", owned=1, free=1, iface="16IR", holder=True),
 ]
-UNC = "thread 3/8-16 UNC-2B is not in metric_threads, so no size"
+UNC = (
+    "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known. Choose "
+    "the sizes and tools by hand."
+)
 
 
 def test_a_locknut_inch_thread_keeps_a_size_not_known_warning():
     drill = _drill_step(LOCKNUT_F1, "DRILL")
     assert check(INCH_TOOLS, "DRL-68", step=drill, feature=LOCKNUT_F1).warnings == [
-        f"the step's size is not known ({UNC}), so DRL-68's size is not checked"
+        f"This step's size is not known, so the size of DRL-68 is not checked. {UNC}"
     ]
     tap = _drill_step(LOCKNUT_F1, "TAP")
     assert check(INCH_TOOLS, "TAP-M8", step=tap, feature=LOCKNUT_F1).warnings == [
-        f"the step's size is not known ({UNC}), so TAP-M8's size is not checked"
+        f"This step's size is not known, so the size of TAP-M8 is not checked. {UNC}"
     ]
     # a tool type the operation does not allow: the size warning is still there (it was lost)
     assert check(INCH_TOOLS, "SPOT-12", step=tap, feature=LOCKNUT_F1).warnings == [
-        "SPOT-12 is a SPOT_DRILL; TAP uses TAP_SPIRAL_FLUTE, TAP_SPIRAL_POINT, TAP_STRAIGHT_FLUTE",
-        f"the step's size is not known ({UNC}), so SPOT-12's size is not checked",
+        (
+            "SPOT-12 is an NC spot drill, but tapping (cutting tap) uses: machine tap, spiral "
+            "flute; machine tap, spiral point (gun nose); machine tap, straight flute."
+        ),
+        f"This step's size is not known, so the size of SPOT-12 is not checked. {UNC}",
     ]
     thread = _drill_step(LOCKNUT_F3, "THREAD_TURN_ID")
     c = check(INCH_TOOLS, "THR-INS", step=thread, feature=LOCKNUT_F3)
     assert c.warnings == [
         (
-            "the step's size is not known (thread 2-7/8-12 UN-2B is not in metric_threads, so no "
-            "size), so THR-INS's size is not checked"
+            "This step's size is not known, so the size of THR-INS is not checked. Thread "
+            "2-7/8-12 UN-2B is not in the metric thread table, so its size is not known. Choose "
+            "the sizes and tools by hand."
         )
     ]
     assert c.partner.tool_code == "THR-BAR"
 
 
 def test_the_warning_survives_on_the_plan_after_the_tool_change():
-    """In the saved plan: Phase B's step reason goes, the tool's size warning stays and is a
-    review item."""
+    """In a plan saved before the wording (no findings): Phase B's step reason goes, the tool's
+    size warning stays and is a review item."""
     tap = _drill_step(LOCKNUT_F1, "TAP").model_copy(
         update={"step_key": "F1.4", "status": "needs_review", "review_reason": UNC}
     )
@@ -578,7 +584,7 @@ def test_the_warning_survives_on_the_plan_after_the_tool_change():
     d = apply_tool(d, edit, c)
     assert d.features[0].review_reasons == []
     assert [(i.where, i.text) for i in review_items(d, 1) if i.where.startswith("step")] == [
-        ("step:F1.4", f"the step's size is not known ({UNC}), so TAP-M8's size is not checked")
+        ("step:F1.4", f"This step's size is not known, so the size of TAP-M8 is not checked. {UNC}")
     ]
 
 
@@ -587,19 +593,23 @@ def test_a_size_that_cannot_be_checked_against_the_tool_says_so():
     c = check(INCH_TOOLS, "SPOT-12")
     assert c.warnings == [
         (
-            "SPOT-12 is a SPOT_DRILL; DRILL uses DRILL_SOLID_CARBIDE, DRILL_HSS, DRILL_EXCH_TIP, "
-            "DRILL_STEP_CHAMFER"
+            "SPOT-12 is an NC spot drill, but drilling (machining centre) uses: solid carbide "
+            "drill; twist drill, HSS / HSS-E; exchangeable drill tip; solid carbide step / chamfer "
+            "drill."
         ),
         (
-            "the step's size (6.8 mm) cannot be checked against a SPOT_DRILL, so SPOT-12's size is "
-            "not checked"
+            "This step's size (6.8 mm) cannot be checked against an NC spot drill, so the size of "
+            "SPOT-12 is not checked."
         ),
     ]
     surface = feat("SURFACE_3D")
     step = _drill_step(surface, "SURFACE_3D_FINISH")
     ball = [T("BALL-6", "END_MILL_BALL", 6, owned=1, free=1)]
     assert check(ball, "BALL-6", step=step, feature=surface).warnings == [
-        "smallest concave radius not given, so the tool size is not checked (BALL-6)"
+        (
+            "BALL-6: the smallest inside radius is not given, so the tool size is not checked. "
+            "Check the drawing."
+        )
     ]
 
 
@@ -618,8 +628,8 @@ def test_the_pre_drill_warning_shows_the_current_step_numbers():
     assert d.warnings == [  # unedited: exactly as generated
         "first",
         (
-            "2 lathe pre-drills on the turning axis (step 10 (F1), step 30 (F2)): one drill "
-            "followed by boring may be enough."
+            "2 steps drill on the turning axis: step 10 (F1), step 30 (F2). One drill followed by "
+            "boring may be enough."
         ),
         "last",
     ]
@@ -627,13 +637,13 @@ def test_the_pre_drill_warning_shows_the_current_step_numbers():
     assert d.warnings == [
         "first",
         (
-            "2 lathe pre-drills on the turning axis (step 20 (F1), step 40 (F2)): one drill "
-            "followed by boring may be enough."
+            "2 steps drill on the turning axis: step 20 (F1), step 40 (F2). One drill followed by "
+            "boring may be enough."
         ),
         "last",
     ]
     review = [i.text for i in review_items(d, 1) if i.where == "plan"]
-    assert review[1].startswith("2 lathe pre-drills on the turning axis (step 20 (F1)")
+    assert review[1].startswith("2 steps drill on the turning axis: step 20 (F1)")
     d = apply_delete(d, DeleteEdit(op="delete", step="F1.1"), NOW, None)
     assert d.warnings == ["first", "last"]  # one pre-drill left: nothing to merge
 
@@ -662,6 +672,6 @@ def test_a_milling_tool_hand_picked_for_a_turning_setup_warns():
         ).warnings
 
     assert run("turning") == [
-        "CHM-6 is a milling tool (CHAMFER_MILL) but the step is in a turning setup"
+        "CHM-6 is a milling tool (chamfer / spot mill 90°), but the step is in a turning setup."
     ]
     assert run("milling") == [] and run(None) == []

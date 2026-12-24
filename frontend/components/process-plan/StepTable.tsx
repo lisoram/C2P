@@ -3,8 +3,9 @@
 /**
  * The plan's steps in order, grouped by setup: step no., feature (readable, with its main
  * size), operation, tool (+ holder), status, tolerance to check, notes. A step that needs
- * review, or whose feature has review items, has a red bar and ▲. When tool availability
- * changed after planning, a step whose status would now differ shows both (⟳).
+ * review, or whose feature has review items, has a red bar and "▲ N to check" beside its
+ * number (the PDF says the same). When tool availability changed after planning, a step
+ * whose status would now differ shows both (⟳).
  *
  * Edits (when the version can be edited): ↑ / ↓ move a step past its neighbour, "setup"
  * moves it to the end of another setup, "Tool" opens the tool picker, ✕ deletes it.
@@ -14,7 +15,7 @@ import { Fragment, useState } from "react";
 
 import type { PlanEdit, PlanStep, ProcessPlan, ReviewItem } from "@/lib/api/processPlan";
 
-import { featureText, itemsOfStep, smallButtonCls, StepStatus } from "./parts";
+import { featureText, itemsOfStep, smallButtonCls, StepStatus, toCheck, withArticle } from "./parts";
 import ToolPicker from "./ToolPicker";
 
 export default function StepTable({
@@ -74,7 +75,7 @@ export default function StepTable({
   }
 
   function remove(step: PlanStep) {
-    const extra = step.optional ? " Its rule marks it optional." : " Its rule does not mark it optional.";
+    const extra = step.optional ? " The method marks it as optional." : " The method does not mark it as optional.";
     if (!window.confirm(`Delete step ${step.step_no} (${step.operation_name})?${extra}`)) return;
     onEdit({ op: "delete", step: step.step_key }, `step ${step.step_no} deleted`);
   }
@@ -127,8 +128,8 @@ export default function StepTable({
                           {featureAnchor && <span id={featureAnchor} />}
                           {s.step_no}
                           {flagged && (
-                            <span className="ml-1 font-bold text-red-600" title={its.map((i) => i.text).join("\n")}>
-                              ▲{its.length > 0 ? its.length : ""}
+                            <span className="ml-1 whitespace-nowrap font-sans text-xs font-bold text-red-600" title={its.map((i) => i.text).join("\n")}>
+                              ▲{its.length > 0 ? ` ${toCheck(its.length)}` : ""}
                             </span>
                           )}
                         </td>
@@ -139,8 +140,10 @@ export default function StepTable({
                             <>
                               <div>{s.tool.tool_code}</div>
                               {s.partner && <div className="text-slate-500">+ {s.partner.tool_code}</div>}
-                              {s.tool.substitute_for && (
-                                <div className="font-sans text-slate-500">in place of {s.tool.substitute_for}</div>
+                              {(s.tool.substitute_name ?? s.tool.substitute_for) && (
+                                <div className="font-sans text-slate-500">
+                                  in place of {withArticle(s.tool.substitute_name ?? s.tool.substitute_for ?? "")}
+                                </div>
                               )}
                             </>
                           ) : (
@@ -158,6 +161,7 @@ export default function StepTable({
                         <td className="px-2 py-1.5 text-xs">{s.tolerance ?? ""}</td>
                         <td className="space-y-0.5 px-2 py-1.5 text-xs">
                           {s.note && <div className="text-slate-700">{s.note}</div>}
+                          {s.hint && <div className="text-slate-700">{s.hint}</div>}
                           {s.optional && <div className="text-slate-500">optional step</div>}
                           {s.edited && <div className="text-slate-500">edited by hand</div>}
                           {s.status === "needs_review" && s.review_reason && (
@@ -223,7 +227,7 @@ export default function StepTable({
         <div className="border-t p-3 text-xs text-slate-600">
           <span className="font-medium">Deleted steps ({plan.plan.deleted_steps?.length}):</span>{" "}
           {(plan.plan.deleted_steps ?? [])
-            .map((d) => `${d.step.step_key} ${d.step.operation_name} (${featureText(d.step, plan)})${d.deleted_by ? ` by ${d.deleted_by}` : ""}`)
+            .map((d) => `${d.step.operation_name} (${featureText(d.step, plan)})${d.deleted_by ? ` by ${d.deleted_by}` : ""}`)
             .join(" · ")}
         </div>
       )}

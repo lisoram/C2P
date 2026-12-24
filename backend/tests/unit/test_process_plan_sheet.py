@@ -16,6 +16,7 @@ from app.schemas.process_plan import (
     Approval,
     DeletedStep,
     ProcessPlanOut,
+    ToolChoice,
 )
 from app.services.process_plan.editing import review_items
 from app.services.process_plan.sheet import COLUMNS, ORIGINAL_DRAWING, process_sheet_pdf
@@ -111,8 +112,48 @@ def test_needs_review_steps_feature_items_and_deleted_steps():
     assert flat("R2 F3 · bore Ø30 check the bore") in flat(text)
     gone = steps[-1]
     assert "Removed from the plan" in text
-    assert flat(f"{gone.step_key} {gone.operation_name}") in flat(text)
+    label = plan.feature_labels[gone.feature_ids[0]]
+    assert flat(f"{gone.operation_name} – {label}") in flat(text)
+    assert gone.step_key not in text  # no internal step key (wording, W3)
     assert flat("deleted by ravi, 23 Dec 2026 14:00 IST") in flat(text)
+
+
+def test_the_count_to_check_the_completed_note_and_a_substitute_by_name():
+    """Wording (23 Dec 2026): "N to check" beside the step number, as on the screen; a step in
+    the review list by its number and feature; the hint after the note; the tool type replaced
+    by its name."""
+    d = doc()
+    steps = list(d.steps)
+    tap = next(i for i, x in enumerate(steps) if x.step_key == "F2.3")
+    spot = next(i for i, x in enumerate(steps) if x.step_key == "F2.1")
+    steps[tap] = steps[tap].model_copy(
+        update={
+            "tool_warnings": ["TAP-X is owned in shop TEST, but none is free now (waiting)."],
+            "tool": ToolChoice(
+                tool_code="TAP-X",
+                name="TAP-X",
+                tool_type="TAP_SPIRAL_POINT",
+                origin="generic_standard",
+                suitability="unrated",
+                substitute_for="TAP_SPIRAL_FLUTE",
+                substitute_name="Machine tap, spiral flute",
+            ),
+        }
+    )
+    steps[spot] = steps[spot].model_copy(update={"hint": "This hole's drill is solid carbide."})
+    d = d.model_copy(update={
+        "steps": steps,
+        "features": [f.model_copy(update={"review_reasons": ["Check the thread."]})
+                     if f.feature_id == "F2" else f for f in d.features],
+    })  # fmt: skip
+    text = flat("\n".join(read(process_sheet_pdf(plan_out(d), "part.png"))))
+    no = steps[tap].step_no
+    assert flat(f"R3 Step {no} · F2 · M8x1.25 tapped hole x2 TAP-X is owned") in text
+    assert flat(f"{no} 2 to check") in text  # the feature's item and its own
+    assert flat(f"{steps[spot].step_no} 1 to check") in text
+    assert flat("(in place of a machine tap, spiral flute)") in text
+    assert flat("This hole's drill is solid carbide.") in text
+    assert "TAP_SPIRAL_FLUTE" not in text
 
 
 def test_a_long_plan_repeats_the_header_and_columns_on_every_page():

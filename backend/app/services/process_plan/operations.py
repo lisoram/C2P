@@ -11,20 +11,45 @@ them), so the same part model and rule book always give the same result.
 - Operations are the rule's steps, in rule order (`order_in_feature` = rule_operations.seq),
   optional steps included and marked. A feature with quantity 4 (4X) has one set of
   operations, not four. Nothing is sized or matched to a tool here (Phase B).
+- Wording (23 Dec 2026): the review reasons are findings, one per missing fact, naming every
+  rule the fact kept out or let in (wording.compose); the step notes are in plain words.
 """
 
 import uuid
 
 from app.schemas.part_model import Feature, PartFeatures
-from app.schemas.process_plan import FeatureOperations, OperationsResult, PlannedOperation
+from app.schemas.process_plan import (
+    FeatureOperations,
+    OperationsResult,
+    PlannedOperation,
+    ReviewFinding,
+)
 from app.services.process_plan.inputs import feature_inputs
 from app.services.process_plan.rulebook import MaterialGroup, RuleBook, choose_rule
+from app.services.process_plan.wording import (
+    compose,
+    fact_text,
+    lower,
+    noun,
+    plain_note,
+    with_article,
+)
 
 MANUAL_REVIEW = "MANUAL_REVIEW"  # tooling operation_types: "No rule matched: a person must decide"
 
 
-def _unique(reasons: list[str]) -> list[str]:
-    return list(dict.fromkeys(reasons))
+def missing_findings(missing: list[tuple[str, str, bool]], feature: Feature) -> list[ReviewFinding]:
+    """One finding per missing fact, with the rules it kept out and let in."""
+    out: dict[str, ReviewFinding] = {}
+    for fact, description, applied in missing:
+        f = out.setdefault(
+            fact,
+            ReviewFinding(
+                fact=fact, text=fact_text(fact, feature.type, feature.params.thread_designation)
+            ),
+        )
+        (f.used if applied else f.not_used).append(description)
+    return list(out.values())
 
 
 def feature_operations(
@@ -35,19 +60,28 @@ def feature_operations(
     rules = book.rules_for(feature.type)
     choice = choose_rule(rules, inputs.facts)
     reasons += choice.reasons
+    findings = [ReviewFinding(text=r) for r in dict.fromkeys(reasons)]
+    findings += missing_findings(choice.missing, feature)
+    reasons = []
     operations: list[PlannedOperation] = []
     rule = choice.rule
+    n = noun(feature.type)
     if rule is None:
         reasons.append(
-            f"no rule in the tooling database for {feature.type}"
+            f"The tooling data has no method for {with_article(n)}. Plan this feature by hand."
             if not rules
-            else f"no {feature.type} rule in the tooling database matches this feature"
+            else f"None of the tooling data's methods for {with_article(n)} fits this feature. "
+            "Plan it by hand."
         )
     else:
         for step in book.steps_for(rule.rule_id):
             op = book.operation_types[step.operation]
             if step.operation == MANUAL_REVIEW:
-                reasons.append(f"{rule.rule_id} ({rule.description}): {op.name}")
+                reasons.append(
+                    f"The method “{rule.description}” leaves this feature to a person: "
+                    f"{lower(op.name)}."
+                )
+            note, hint = plain_note(step.note)
             operations.append(
                 PlannedOperation(
                     feature_ids=[feature.id],
@@ -60,12 +94,17 @@ def feature_operations(
                     preferred_tool_type=step.preferred_tool_type,
                     size_rule=step.size_rule,
                     size_param=step.size_param,
-                    note=step.note,
+                    note=note,
+                    note_hint=hint,
                 )
             )
         if not operations:
-            reasons.append(f"{rule.rule_id} has no steps in the tooling database")
-    reasons = _unique(reasons)
+            reasons.append(
+                f"The method “{rule.description}” has no steps in the tooling data. Plan this "
+                "feature by hand."
+            )
+    findings += [ReviewFinding(text=r) for r in dict.fromkeys(reasons)]
+    reasons = compose(findings, operations)
     return FeatureOperations(
         feature_id=feature.id,
         feature_type=feature.type,
@@ -74,6 +113,7 @@ def feature_operations(
         rule_description=rule.description if rule else None,
         needs_review=bool(reasons),
         review_reasons=reasons,
+        findings=findings,
         inputs=inputs.shown,
         operations=operations,
     )

@@ -286,6 +286,7 @@ class ProcessPlanService:
             step_key=step.step_key,
             operation=step.operation,
             tool_types=list(found.tool_types),
+            tool_type_names=[book.type_name(t) for t in found.tool_types],
             size_mm=found.size.size_mm if found.size else None,
             size_basis=found.size.basis if found.size else None,
             options=[ToolOption(tool=t, partner=p, status=s) for t, p, s in found.options],
