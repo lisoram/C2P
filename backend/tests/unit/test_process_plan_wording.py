@@ -185,9 +185,11 @@ def test_the_same_problem_on_several_steps_is_one_item_naming_them():
     ]
 
 
-INCH = feat("THREADED_HOLE", thread_designation="3/8-16 UNC-2B", depth=15, through=False)
+# a thread whose size is not known: UNJ is not read (B1 reads UNC / UNF / UNEF / UN / UNS)
+INCH = feat("THREADED_HOLE", thread_designation="3/8-16 UNJC-3B", depth=15, through=False)
 INCH_ITEM = (
-    "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known and spot "
+    "Thread 3/8-16 UNJC-3B is not in the metric thread table and was not read as an inch thread, "
+    "so its size is not known and spot "
     "drilling, drilling (machining centre) and tapping (cutting tap) are planned. If its "
     "diameter is Ø25 or more, use indexable drilling with an indexable insert drill (U-drill) "
     "instead of spot drilling and drilling (machining centre) and use thread milling with a "

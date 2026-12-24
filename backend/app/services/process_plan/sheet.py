@@ -22,6 +22,9 @@ tool type by its name.
 acknowledged; the step's notes keep "Review: R4"); under each tool code its short catalogue
 name (no hole-type remark); the "choose HSS or carbide" note is not shown once a tool is
 chosen. The saved plan is unchanged.
+
+B4 (24 Dec 2026): an item of several features ("features:F5,F6") is named by their labels and
+referred to from the steps of each of them.
 """
 
 from datetime import datetime
@@ -41,6 +44,7 @@ from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer
 
 from app.core.timeutils import to_ist
 from app.schemas.process_plan import PlanStep, ProcessPlanOut
+from app.services.process_plan.editing import group_fids
 from app.services.process_plan.wording import short_tool_name, shown_note, with_article
 
 FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
@@ -83,8 +87,8 @@ class _Styles:
 
 def _where(where: str, plan: ProcessPlanOut, numbers: dict[str, int]) -> str:
     kind, _, ref = where.partition(":")
-    if kind == "feature":
-        return plan.feature_labels.get(ref, ref)
+    if kind in ("feature", "features"):  # features: B4, several features' reasons as one
+        return ", ".join(plan.feature_labels.get(fid, fid) for fid in group_fids(where))
     if kind == "setup":
         return f"Setup {ref}"
     if kind == "step":
@@ -131,7 +135,8 @@ class _Sheet:
         self.items = [(f"R{i}", a) for i, a in enumerate(approval.acknowledged, 1)]
         self.refs: dict[str, list[str]] = {}
         for ref, a in self.items:
-            self.refs.setdefault(a.where, []).append(ref)
+            for key in [f"feature:{fid}" for fid in group_fids(a.where)] or [a.where]:
+                self.refs.setdefault(key, []).append(ref)
 
     # every page: header and footer, drawn on the canvas
     def header_lines(self) -> tuple[str, str, str]:

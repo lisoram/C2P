@@ -235,3 +235,19 @@ def test_the_short_name_and_the_shown_note_are_the_same_on_the_screen():
     assert short_tool_name("Carbide end mill 3-flute for aluminium Ø12 (polished)") == (
         "Carbide end mill 3-flute for aluminium Ø12 (polished)"
     )
+
+
+def test_an_item_of_several_features_is_named_by_each_and_referred_to_from_their_steps():
+    """B4: "features:F1,F2" is one item; every step of F1 and F2 refers to it. An item saved
+    before (one feature) keeps its reference."""
+    d = doc()
+    d = d.model_copy(update={"features": [
+        f.model_copy(update={"review_reasons": ["Same check."] if f.feature_id != "F3" else
+                             ["check the bore"]}) for f in d.features
+    ]})  # fmt: skip
+    plan = plan_out(d)
+    assert [a.where for a in plan.approval.acknowledged] == ["plan", "features:F1,F2", "feature:F3"]
+    text = flat("\n".join(read(process_sheet_pdf(plan, "part.png"))))
+    assert flat("R2 F1 · outer diameter Ø20, F2 · M8x1.25 tapped hole x2 Same check.") in text
+    assert text.count(flat("Review: R2")) == sum(1 for s in d.steps if s.feature_ids[0] != "F3")
+    assert flat("R3 F3 · bore Ø30 check the bore") in text

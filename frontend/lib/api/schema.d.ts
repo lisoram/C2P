@@ -2653,12 +2653,12 @@ export interface components {
         };
         /**
          * PlanStep
-         * @description One step of a saved plan (plan order). `step_key` is stable: feature id + rule step.
+         * @description One step of a saved plan (plan order). `step_key` is stable: feature id + its step.
          */
         PlanStep: {
             /**
              * Step Key
-             * @description e.g. 'F3.2': feature F3, rule step 2
+             * @description e.g. 'F3.2': feature F3, its step 2 (order_in_feature)
              */
             step_key: string;
             /** Step No */
@@ -2690,6 +2690,8 @@ export interface components {
             size_param?: number | null;
             /** Note */
             note?: string | null;
+            /** Reach Mm */
+            reach_mm?: number | null;
             /** Size Mm */
             size_mm?: number | null;
             /** Size Basis */

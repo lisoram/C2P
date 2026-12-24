@@ -4,7 +4,7 @@ book and a small in-memory shop (no database).
 """
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pytest
 
@@ -43,16 +43,64 @@ def test_tap_drill_for_every_thread_is_the_table_value(thread):
     assert size(f, "PITCH").basis.startswith(f"pitch {thread.pitch_mm:g}")
 
 
-def test_inch_thread_has_no_size_and_says_why():
-    f = feat("THREADED_HOLE", thread_designation="3/8-16 UNC-2B", depth=12, through=True)
+def test_a_thread_that_is_not_read_has_no_size_and_says_why():
+    f = feat("THREADED_HOLE", thread_designation="3/8-16 UNJC-3B", depth=12, through=True)
     for rule in ("D", "D_MINUS_P", "SPOT_FOR_D", "CLEARANCE_MEDIUM", "PITCH"):
         s = size(f, rule)
         assert s.size_mm is None
         assert s.problem == (
-            "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known. "
-            "Choose the sizes and tools by hand."
+            "Thread 3/8-16 UNJC-3B is not in the metric thread table and was not read as an inch "
+            "thread, so its size is not known. Choose the sizes and tools by hand."
         )
         assert s.missing == "thread size"  # one review item for the fact (wording)
+
+
+@pytest.mark.parametrize(
+    "written, D, P, cut, form",
+    [
+        ("1/2-13 UNC-2B", 12.7, 1.9538, 10.7462, 11.7231),  # not in either drawing
+        ("#8-32 UNC", 4.1656, 0.7938, 3.3719, 3.7687),  # numbered: (0.060 + 0.013 x 8) in
+        ("No. 6-40 UNF", 3.5052, 0.635, 2.8702, 3.1877),
+        ("1-1/4-7 UNC-2B", 31.75, 3.6286, 28.1214, 29.9357),
+        ("0.75-16 UNF", 19.05, 1.5875, 17.4625, 18.2563),
+        ("3/8-16 UNC-2B", 9.525, 1.5875, 7.9375, 8.7313),  # the locknut's F1
+    ],
+)
+def test_inch_sizes_come_from_the_designation_with_their_formulas(written, D, P, cut, form):
+    """B1: D from the nominal size (ASME B1.1), P = 25.4 / TPI, tap drills D - P and D - P/2
+    (Sandvik Coromant threading formulas); every basis names its formula and source."""
+    f = feat("THREADED_HOLE", thread_designation=written, depth=12, through=True)
+    assert size(f, "D").size_mm == D
+    c, m = size(f, "D_MINUS_P"), size(f, "D_MINUS_HALF_P")
+    assert (c.size_mm, m.size_mm) == (cut, form)
+    assert c.basis.endswith(
+        "(Sandvik Coromant threading formulas; D and P from the designation, ASME B1.1)"
+    )
+    assert f"D − P = {D:g} − {P:g} = {cut:g}" in c.basis
+    assert "threads per inch)" in size(f, "PITCH").basis
+
+
+def test_inch_screws_have_no_metric_clearance_hole_unless_the_drawing_gives_it():
+    f = feat("COUNTERBORED_HOLE", thread_designation="1/4-20 UNC", depth=10)
+    s = size(f, "CLEARANCE_MEDIUM")
+    assert s.size_mm is None and s.problem == (
+        "The screw clearance hole table is for metric screws (ISO 273, ISO 4762), so it has no "
+        "size for inch thread 1/4-20 UNC. Choose the size by hand."
+    )
+    drawn = feat("COUNTERBORED_HOLE", thread_designation="1/4-20 UNC", depth=10, cbore_diameter=11)
+    assert size(drawn, "CBORE_DIA").size_mm == 11
+
+
+def test_a_lathe_thread_is_pre_drilled_for_its_bore_not_its_major_diameter():
+    """B2: M30x3.5's bore (tap drill 26.5) minus 2 x 1 mm, not Ø30 minus 2 x 1 (28 would be
+    larger than the bore)."""
+    m30 = size(feat("THREAD_ID", thread_designation="M30x3.5", depth=30), "BORE_PREDRILL", 1)
+    assert m30.size_mm == 24.5
+    assert m30.basis == (
+        "Ø26.5 (the bore for thread M30, its tap drill size) minus 2 x 1 stock per side: 24.5"
+    )
+    unc = size(feat("THREAD_ID", thread_designation="1-1/2-6 UNC", depth=30), "BORE_PREDRILL", 1)
+    assert unc.size_mm == 31.9  # 33.8667 - 2
 
 
 def test_clearance_and_counterbore_from_the_screw_row():
@@ -159,12 +207,15 @@ class T:
     tol: str | None = None
     cb: str | None = None
     hand: str | None = None
+    kapr: float | None = None
+    reach: float | None = None
+    reach_basis: str | None = None
 
     def row(self) -> ToolRow:
         return ToolRow(
             self.code, self.code, self.type, self.origin, self.dc, self.cw, self.rating,
             self.iface, self.insert, self.holder, self.min_bore, self.owned, self.free,
-            self.cb, self.hand,
+            self.cb, self.hand, self.kapr, self.reach, self.reach_basis,
         )  # fmt: skip
 
 
@@ -504,8 +555,8 @@ CHAMFER_TOOLS = [
     T("CHM-6", "CHAMFER_MILL", 6, owned=1, free=1),  # owned, but needs a milling spindle
     T("INS-POS", "TURN_INSERT_POS", iface="C-09", insert=True, owned=1, free=1, cb="F"),
     T("INS-NEG", "TURN_INSERT_NEG", iface="C-12", insert=True, owned=1, free=1, cb="M"),
-    T("TH-09", "TURN_HOLDER_EXT", iface="C-09", holder=True, owned=1, free=1, hand="R"),
-    T("TH-12", "TURN_HOLDER_EXT", iface="C-12", holder=True, owned=1, free=1, hand="R"),
+    T("TH-09", "TURN_HOLDER_EXT", iface="C-09", holder=True, owned=1, free=1, hand="R", kapr=95),
+    T("TH-12", "TURN_HOLDER_EXT", iface="C-12", holder=True, owned=1, free=1, hand="R", kapr=95),
     T("BB-09", "BORING_BAR", iface="C-09", holder=True, owned=1, free=1, min_bore=10),
     T("CSK-90", "COUNTERSINK", 12, owned=1, free=1),
 ]
@@ -515,9 +566,8 @@ ROUND = {"x": 64, "y": 64, "z": 76}
 def test_a_turned_chamfer_gets_a_turning_insert_in_an_external_holder():
     r = plan_part([BUSH_OD, LATHE_CHAMFER], CHAMFER_TOOLS, ROUND)
     ch = step(r, "CHAMFER_EDGE", feature=1)
-    assert (ch.tool.tool_code, ch.tool.substitute_for, ch.status) == (
-        "INS-POS", "CHAMFER_MILL", "ready"
-    )  # fmt: skip
+    # B7: chosen because the chamfer mill does not fit a lathe, not in place of it
+    assert (ch.tool.tool_code, ch.tool.substitute_for, ch.status) == ("INS-POS", None, "ready")
     assert ch.partner.tool_code == "TH-09"  # never the boring bar of the same interface
     # no positive insert: the negative one, then the countersink; never the chamfer mill
     no_pos = [t for t in CHAMFER_TOOLS if t.code not in ("INS-POS",)]
@@ -569,3 +619,146 @@ def test_the_filter_applies_to_every_both_operation():
         "CHAMFER_MILL", "turning"
     )
     assert BOOK.fits_setup("CHAMFER_MILL", "external") and BOOK.fits_setup("TURN_INSERT_POS", None)
+
+
+# ── B7: can the lathe chamfer's insert and holder cut it (24 Dec 2026) ───────────
+BUSH_CHAMFER_TEXT = (
+    "Holder TH-09 (95°) with insert INS-POS (C-shape, 80°, ISO 1832), cutting towards the chuck "
+    "from the left end (as drawn), cuts a chamfer facing that end at up to 95° to the axis, and "
+    "one facing the other end at up to 5° (180° − 95° − 80°). This chamfer is 30°: to the axis, "
+    "or to the end face (60° to the axis). The part model says neither which, nor which way the "
+    "chamfer faces.\n"
+    "If it faces the other end, it cannot be cut (at most 5° to the axis).\n"
+    "Check the drawing; if it cannot be cut from this end, turn it from the other end or choose "
+    "a holder that can."
+)
+
+
+def test_the_bush_30_degree_chamfer_cannot_be_cut_if_it_faces_away_from_its_end():
+    """The bush's F6 (4.5 x 30°, 8 mm from the left end): a C (80°) insert in a 95° holder
+    cuts it facing the left end, never facing the other end (trailing edge 5°)."""
+    r = plan_part([BUSH_OD, LATHE_CHAMFER], CHAMFER_TOOLS, ROUND)
+    ch = step(r, "CHAMFER_EDGE", feature=1)
+    assert [f.text for f in ch.findings] == [BUSH_CHAMFER_TEXT]
+    assert ch.status == "ready"  # a review item, not a missing tool
+
+
+V_TOOLS = [
+    T("INS-V", "TURN_INSERT_POS", iface="V-16", insert=True, owned=1, free=0, cb="F"),
+    T("TH-V", "TURN_HOLDER_EXT", iface="V-16", holder=True, owned=1, free=1, hand="R", kapr=93),
+]
+
+
+V_READY = [
+    T("INS-V", "TURN_INSERT_POS", iface="V-16", insert=True, owned=1, free=1, cb="F"),
+    V_TOOLS[1],
+]
+SHAFT = _turned("OD_CYLINDER", "F1", "left", 0, diameter=40, length=50)
+EDGE_45 = _turned("CHAMFER_EDGE", "F2", "left", 0, size=1, angle=45)
+C_AWAY = "If it faces the other end, it cannot be cut (at most 5° to the axis)."
+
+
+def chamfer_step(tools):
+    return step(plan_part([SHAFT, EDGE_45], tools, {"x": 50, "y": 40, "z": 40}), "CHAMFER_EDGE",
+                feature=1)  # fmt: skip
+
+
+def test_a_ready_insert_that_cuts_the_chamfer_either_way_is_chosen():
+    """Not in either drawing: 1 x 45° on a Ø40 shaft end. C (80°) in 95°: 5° facing the other
+    end, so one way only; V (35°) in 93°: 52°, so either way. Both ready: V, and the step says
+    why."""
+    ch = chamfer_step([*CHAMFER_TOOLS, *V_READY])
+    assert (ch.tool.tool_code, ch.partner.tool_code, ch.status) == ("INS-V", "TH-V", "ready")
+    assert ch.findings == [] and ch.note.endswith(
+        "Chosen so that it can cut this chamfer whichever way it faces."
+    )
+
+
+def test_a_waiting_insert_never_replaces_a_ready_one_that_cuts_one_way():
+    """V is waiting (none free), C is ready and cuts the chamfer facing its end: C stays, with
+    the review item for the other direction. Only C in the shop: the same."""
+    for tools in ([*CHAMFER_TOOLS, *V_TOOLS], CHAMFER_TOOLS):
+        ch = chamfer_step(tools)
+        assert (ch.tool.tool_code, ch.status) == ("INS-POS", "ready")
+        assert ch.findings[0].text.splitlines()[1] == C_AWAY
+        assert not (ch.note or "").startswith("Chosen")
+
+
+def test_the_best_stock_status_that_cuts_one_way_wins_over_a_worse_one_that_cuts_every_way():
+    """The same rule a step down: C waiting, V outsourced (not owned): C stays."""
+    busy_c = [replace(t, free=0) if t.code in ("INS-POS", "INS-NEG") else t for t in CHAMFER_TOOLS]
+    outsourced_v = [replace(V_TOOLS[0], owned=0, free=0), V_TOOLS[1]]
+    ch = chamfer_step([*busy_c, *outsourced_v])
+    assert (ch.tool.tool_code, ch.status) == ("INS-POS", "waiting")
+    assert ch.findings[0].text.splitlines()[1] == C_AWAY
+
+
+def test_a_ready_pair_that_cannot_be_checked_does_not_keep_a_waiting_one_out():
+    """The ready holders give no lead angle, so they are not known to cut it at all; the
+    waiting V is known to cut it either way: V."""
+    no_kapr = [replace(t, kapr=None) if t.code in ("TH-09", "TH-12") else t for t in CHAMFER_TOOLS]
+    ch = chamfer_step([*no_kapr, *V_TOOLS])
+    assert (ch.tool.tool_code, ch.status) == ("INS-V", "waiting")
+    assert ch.findings == []
+
+
+def test_the_tool_picker_lists_first_the_insert_the_plan_chose_for_a_chamfer():
+    """The first option is the plan's pick, from the end its setup turns."""
+    from app.services.process_plan.tooling import step_options
+
+    inputs = feature_inputs(EDGE_45, BOOK.threads, EN8)
+
+    def first(tools, end):
+        planned = chamfer_step(tools)
+        turn = (end, None, None) if end else None
+        found = asyncio.run(step_options(FakeShop(tools), BOOK, EN8, planned, EDGE_45, inputs,
+                                         False, "turning", 5, turn))  # fmt: skip
+        return planned.tool.tool_code, found.options[0][0].tool_code
+
+    assert first([*CHAMFER_TOOLS, *V_READY], "left") == ("INS-V", "INS-V")
+    assert first([*CHAMFER_TOOLS, *V_TOOLS], "left") == ("INS-POS", "INS-POS")  # V waiting
+    assert first([*CHAMFER_TOOLS, *V_READY], None)[1] == "INS-POS"  # end not known: rank order
+
+
+def test_a_chamfer_exactly_at_a_limit_is_a_review_item():
+    """Zero margin (agreed): an S (90°) insert in a 75° holder reaches 75° outward and 15°
+    inward; a 15° chamfer (15° or 75° to the axis) is exactly at both limits in some reading."""
+    from app.services.process_plan.lathe import chamfer_check
+
+    edge = _turned("CHAMFER_EDGE", "F2", "right", 0, size=2, angle=15)
+    ok, text = chamfer_check(edge, "right", "TH-S", 75, "INS-S", "S-N-12")
+    assert not ok
+    assert text.splitlines()[1:3] == [
+        (
+            "If it faces the right end (as drawn), 75° to the axis is exactly at the limit (75°), "
+            "with no clearance left: check it."
+        ),
+        (
+            "If it faces the other end, it cannot be cut at 75° (at most 15° to the axis); 15° to the "
+            "axis is exactly at the limit (15°), with no clearance left: check it."
+        ),
+    ]
+    # just under both limits in every reading: nothing to check (not in either drawing)
+    v = _turned("CHAMFER_EDGE", "F2", "right", 0, size=1, angle=45)
+    assert chamfer_check(v, "right", "TH-V", 93, "INS-V", "V-C-16") == (True, None)
+
+
+def test_a_chamfer_with_an_unknown_angle_or_holder_angle_is_not_checked_and_says_so():
+    from app.services.process_plan.lathe import chamfer_check
+
+    no_angle = _turned("CHAMFER_EDGE", "F2", "left", 0, size=1)
+    assert chamfer_check(no_angle, "left", "TH", 95, "INS", "C-09") == (
+        False,
+        (
+            "The chamfer angle is not known, so whether holder TH with insert INS can cut it is not "
+            "checked. Check the drawing."
+        ),
+    )
+    edge = _turned("CHAMFER_EDGE", "F2", "left", 0, size=1, angle=45)
+    assert chamfer_check(edge, "left", "TH", None, "INS", "C-09")[1].startswith(
+        "The catalogue gives no lead angle for holder TH"
+    )
+    assert (
+        "whose included angle this program does not have"
+        in chamfer_check(edge, "left", "TH", 95, "INS-R", "R-N-12")[1]
+    )

@@ -9426,7 +9426,7 @@
           "step_key": {
             "type": "string",
             "title": "Step Key",
-            "description": "e.g. 'F3.2': feature F3, rule step 2"
+            "description": "e.g. 'F3.2': feature F3, its step 2 (order_in_feature)"
           },
           "step_no": {
             "type": "integer",
@@ -9516,6 +9516,17 @@
               }
             ],
             "title": "Note"
+          },
+          "reach_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reach Mm"
           },
           "size_mm": {
             "anyOf": [
@@ -9681,7 +9692,7 @@
           "size_rule"
         ],
         "title": "PlanStep",
-        "description": "One step of a saved plan (plan order). `step_key` is stable: feature id + rule step."
+        "description": "One step of a saved plan (plan order). `step_key` is stable: feature id + its step."
       },
       "PlanVersionSummary": {
         "properties": {

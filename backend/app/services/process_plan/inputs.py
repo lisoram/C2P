@@ -8,9 +8,23 @@ Decided with the team:
   reference resolver does).
 - Thread: `thread_designation` is matched to a tooling `metric_threads` row only when its
   diameter and pitch both match that row ("M6x1.0-6H" -> M6, pitch 1.0). A designation with
-  no pitch matches the row of exactly that name ("M8", the coarse thread). Anything else -
-  inch threads, a pitch the table does not have, text that is not a metric designation - is
-  an unknown thread. The class ("-6H") is not read.
+  no pitch matches the row of exactly that name ("M8", the coarse thread). The class ("-6H")
+  is not read.
+- Inch threads (B1, agreed 24 Dec 2026, option b): a Unified designation (UNC, UNF, UNEF, UN,
+  UNS; "3/8-16 UNC-2B", "2-7/8-12 UN-2B", "#10-24 UNC") is read from the designation itself,
+  with no thread table (Module 3 is unchanged):
+  - nominal size = basic major diameter D (ASME B1.1); a numbered size #N is
+    0.060 + 0.013 x N in (ASME B1.1); 1 in = 25.4 mm exactly;
+  - pitch P = 25.4 / threads per inch (ASME B1.1: pitch = 1 / n);
+  - tap drill, cutting tap D - P; forming tap D - P/2 (Sandvik Coromant threading formulas,
+    the tooling data's source SANDVIK-THREAD-FORMULAS, as the metric table's tap drills).
+  Always a review item: the size was not checked against a standard thread table. A bare
+  whole number that can be a numbered size or inches ("4-40 UNC": #4 or 4 in) is not read
+  unless only one reading can be a thread (D - 1.082532 P > 0, the basic minor diameter of
+  ASME B1.1's basic profile): 0 and 5-12 in UNC / UNF / UNEF are numbered sizes (those series
+  have no inch sizes there). Left-hand, UNJ and other thread forms are not read.
+  Anything else - a pitch the table does not have, text that is not a designation - is an
+  unknown thread.
 - IT grade: the tightest of `it_grade` and the IT number of the feature's size fit codes
   (H7 -> 7, js6 -> 6). Thread classes (6H, 6g, 2B) are not fit codes and are never read as
   IT grades. Sources that disagree -> needs review.
@@ -23,15 +37,28 @@ Decided with the team:
   showing the tolerance. Inch limits: the stored mm limits are exact conversions of the inch
   limits (Module 2.5), never the drawing's rounded mm text.
 - Ra: the smallest of `ra`, `floor_ra` and the feature's Ra finish values. Sources that
-  disagree -> needs review. A finish that is not Ra (Rz, an N grade left as written) is not
-  read and needs review.
+  disagree -> needs review. A finish that is not Ra (Rz) is not read and needs review.
+- N grades (B6, 24 Dec 2026): an N grade (ISO 1302, "N8") is read as its Ra value from the
+  ISO 1302 table Module 2.5 uses (part_model.facts.N_GRADE_RA_UM, read, not changed): N8 is
+  Ra 3.2 µm. A part model saved before Module 2.5 converted N grades still holds "N_grade 8".
+- Finishes as shown (B3, B6): `finish_text` - "N8 (Ra 3.2 µm)", "250 µin (Ra 6.3 µm)" (the
+  value Module 2.5 converted with the standard Ra series), "Ra 3.2 µm".
 """
 
 import re
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 
-from app.schemas.part_model import OPTIONAL_PARAMS, REQUIRED_PARAMS, Feature, FeatureTolerance
+from app.schemas.part_model import (
+    OPTIONAL_PARAMS,
+    REQUIRED_PARAMS,
+    Feature,
+    FeatureFinish,
+    FeatureTolerance,
+)
 from app.schemas.process_plan import RuleInputs, ThreadInputs
+from app.services.part_model.facts import N_GRADE_RA_UM, n_grade
 from app.services.process_plan import iso286
 from app.services.process_plan.rulebook import Facts, MaterialGroup, MetricThread
 from app.services.process_plan.wording import in_brackets
@@ -62,6 +89,108 @@ def match_thread(written: str, threads: tuple[MetricThread, ...]) -> MetricThrea
     return next(
         (t for t in threads if abs(t.nominal_d_mm - d) < _EPS and abs(t.pitch_mm - p) < _EPS),
         None,
+    )
+
+
+# ── inch threads (B1): read from the designation, no table ──────────────────────
+MM_PER_INCH = Fraction("25.4")  # exact (the international inch)
+# ASME B1.1: a numbered size #N is 0.060 + 0.013 x N in
+NUMBERED_BASE_IN, NUMBERED_STEP_IN = Fraction("0.060"), Fraction("0.013")
+MINOR_FACTOR = Fraction("1.082532")  # ASME B1.1 basic profile: basic minor D1 = D - 1.082532 P
+_NO_LARGE_SIZES = frozenset({"UNC", "UNF", "UNEF"})  # no whole-inch sizes from 5 in up
+_INCH = re.compile(
+    r"^(?:(?P<numbered>#|NO\.?)\s*)?"
+    r"(?P<size>\d+-\d+/\d+|\d+/\d+|\d*\.\d+|\d+)\s*(?:\"|IN\.?)?\s*-\s*"
+    r"(?P<tpi>\d+(?:\.\d+)?)\s*-?\s*(?P<series>UNEF|UNC|UNF|UNS|UN)R?"
+    r"(?:\s*-?\s*[123][AB])?$"
+)
+_MM_DECIMALS = Decimal("0.0001")  # sizes in mm to 4 decimals, rounded half up
+
+
+def _mm(x: Fraction) -> float:
+    """An exact length in mm to 4 decimals, half up (25.4 / 32 = 0.79375 -> 0.7938)."""
+    return float(
+        (Decimal(x.numerator) / Decimal(x.denominator)).quantize(_MM_DECIMALS, ROUND_HALF_UP)
+    )
+
+
+def _inches(size: str) -> Fraction:
+    if "/" in size:
+        whole, _, frac = size.rpartition("-")
+        return (Fraction(whole) if whole else Fraction(0)) + Fraction(frac)
+    return Fraction(size)
+
+
+def inch_thread(written: str) -> tuple[MetricThread | None, str | None]:
+    """(thread, None) for a Unified inch designation read from the designation itself;
+    (None, reason) when it is one but its size cannot be read; (None, None) when it is not one."""
+    m = _INCH.match(written.strip().upper())
+    if not m:
+        return None, None
+    tpi = Fraction(m["tpi"])
+    series = m["series"]
+    if tpi <= 0:
+        return None, None
+    pitch_in = 1 / tpi
+    size = m["size"]
+
+    def numbered(n: Fraction) -> Fraction | None:
+        if n.denominator != 1 or not 0 <= n <= 12:
+            return None
+        d = NUMBERED_BASE_IN + NUMBERED_STEP_IN * n
+        return d if d - MINOR_FACTOR * pitch_in > 0 else None
+
+    if m["numbered"]:
+        d_in = numbered(Fraction(size)) if size.isdigit() else None
+        if d_in is None:
+            return None, (
+                f"Thread {written}: #{size} is not a numbered size this program can read "
+                "(#0 to #12 with a pitch that fits), so its size is not known. Check the drawing."
+            )
+    elif size.isdigit():
+        n = Fraction(size)
+        as_numbered = numbered(n)
+        as_inch = n >= 1 and not (series in _NO_LARGE_SIZES and 5 <= n <= 12)
+        if as_numbered is not None and as_inch:
+            return None, (
+                f"Thread {written}: the size {size} can be read as the numbered size #{size} or "
+                f"as {size} in, so its size is not known. Check the drawing."
+            )
+        if as_numbered is None and not as_inch:
+            return None, None
+        d_in = as_numbered if as_numbered is not None else n
+    else:
+        d_in = _inches(size)
+    shown = f"#{size}" if (m["numbered"] or (size.isdigit() and d_in != Fraction(size))) else size
+    tpi_text = f"{float(tpi):g}"
+    D, P = d_in * MM_PER_INCH, MM_PER_INCH / tpi
+    return (
+        MetricThread(
+            designation=f"{shown}-{tpi_text} {series}",
+            nominal_d_mm=_mm(D),
+            pitch_mm=_mm(P),
+            series=series,
+            tap_drill_cut_mm=_mm(D - P),
+            tap_drill_form_mm=_mm(D - P / 2),
+            tpi=float(tpi),
+        ),
+        None,
+    )
+
+
+def inch_review(written: str, thread: MetricThread) -> str:
+    """B1: the review item of every inch thread (its size is not checked against a table)."""
+    size = thread.designation.rsplit("-", 1)[0]  # "2-7/8-12 UN" -> "2-7/8"
+    how = (
+        f"{size} = (0.060 + 0.013 × {size[1:]}) in × 25.4"
+        if size.startswith("#")
+        else (f"{size} in × 25.4")
+    )
+    return (
+        f"Thread {written} is an inch thread. Its size was read from the designation (ASME "
+        f"B1.1): Ø{_num(thread.nominal_d_mm)} mm ({how}) and pitch {_num(thread.pitch_mm)} mm "
+        f"(25.4 / {thread.tpi:g} threads per inch). It was not checked against a standard thread "
+        "table: check the size, the pitch and the tap drill."
     )
 
 
@@ -189,6 +318,40 @@ def _derived_grade(feature: Feature, t: FeatureTolerance) -> tuple[int | None, s
     )
 
 
+_NUMBER = re.compile(r"^\d+(?:\.\d+)?$")
+
+
+def _grade(s: FeatureFinish) -> int | None:
+    return n_grade({"raw_text": s.text, "parameter": s.parameter, "value": s.value})
+
+
+def finish_ra(s: FeatureFinish) -> float | None:
+    """The Ra (µm) a finish asks for: its Ra value, or an N grade's Ra (ISO 1302 table)."""
+    if s.parameter == "Ra" and s.value is not None:
+        return s.value
+    grade = _grade(s)
+    return N_GRADE_RA_UM[grade] if grade is not None else None
+
+
+def finish_text(s: FeatureFinish) -> str | None:
+    """A finish as shown: the drawing's text with its unit and its Ra value."""
+    grade = _grade(s)
+    if grade is not None:
+        return f"N{grade} (Ra {_num(N_GRADE_RA_UM[grade])} µm)"
+    text = (s.text or "").strip()
+    if s.parameter in ("Ra", "Rz") and s.value is not None:
+        own = f"{s.parameter} {_num(s.value)} µm"
+        if not text:
+            return own
+        if _NUMBER.match(text):
+            if s.text_unit == "uin":
+                return f"{text} µin ({own})"
+            if s.text_unit == "um" and float(text) == s.value:
+                return own
+            return f"{own} (drawing: {text})"
+    return text or None
+
+
 def required_ra(feature: Feature) -> tuple[float | None, list[str]]:
     """The smallest required Ra (µm), or None when nothing is required."""
     reasons: list[str] = []
@@ -200,10 +363,11 @@ def required_ra(feature: Feature) -> tuple[float | None, list[str]]:
             (feature.params.floor_ra, f"part model floor Ra {_num(feature.params.floor_ra)}")
         )
     for s in feature.surface_finishes:
-        if s.parameter == "Ra" and s.value is not None:
-            sources.append((s.value, f"drawing Ra {_num(s.value)}{_where(s.source_ref)}"))
+        ra = finish_ra(s)
+        if ra is not None:
+            sources.append((ra, f"drawing {finish_text(s)}{_where(s.source_ref)}"))
         elif s.value is not None or s.text:
-            shown = s.text or f"{s.parameter} {_num(s.value)}"
+            shown = finish_text(s) or f"{s.parameter} {_num(s.value)}"
             reasons.append(
                 f"Surface finish {shown}{_where(s.source_ref)} is not an Ra value, and the "
                 "methods read Ra only. Check the finish."
@@ -238,6 +402,12 @@ def feature_inputs(
     if has_thread(feature.type):
         written = p.thread_designation or ""
         thread = match_thread(written, threads) if written else None
+        if thread is None and written:
+            thread, why = inch_thread(written)
+            if thread is not None:
+                reasons.append(inch_review(written, thread))
+            elif why:
+                reasons.append(why)
         thread_shown = ThreadInputs(
             written=written,
             matched=thread.designation if thread else None,

@@ -247,8 +247,38 @@ class ProcessPlanRepository:
 _TOOL_COLUMNS = (
     "t.tool_code, t.name, t.tool_type, t.origin, t.dc_mm, t.cw_mm, t.insert_interface, "
     "t.min_bore_mm, t.chipbreaker_class, t.hand, tt.is_insert, tt.is_holder, "
+    "t.kapr_deg, t.dcon_mm, t.params, t.source_id, t.source_page, t.dimension_basis, "
     "coalesce(i.qty_owned, 0) AS owned, coalesce(i.qty_available, 0) AS free"
 )
+# B2 (24 Dec 2026): a boring bar's reach, from its catalogue row only (nothing is assumed):
+# a vendor bar's maximum overhang (OHX, ISO 13399 "Maximum overhang"; the first turning
+# position's), else a generic bar's maximum overhang in steel as a multiple of its shank
+# diameter (params max_overhang_steel_xD x dcon_mm). Neither: the reach is not known.
+OHX_KEY = "OHX_TURNING_1"
+XD_KEY = "max_overhang_steel_xD"
+
+
+def bar_reach(r) -> tuple[float | None, str | None]:
+    """(reach in mm, its source in words) of a tool row, or (None, None)."""
+    if r.tool_type != "BORING_BAR":
+        return None, None
+    params = _json(r.params) if r.params else {}
+    where = f"tooling data, source {r.source_id}" + (
+        f", {r.source_page}" if getattr(r, "source_page", None) else ""
+    )
+    try:
+        if params.get(OHX_KEY) is not None:
+            v = float(params[OHX_KEY])
+            return v, f"maximum overhang OHX {v:g} mm ({where})"
+        if params.get(XD_KEY) is not None and r.dcon_mm is not None:
+            x, d = float(params[XD_KEY]), float(r.dcon_mm)
+            basis = f", {r.dimension_basis}" if getattr(r, "dimension_basis", None) else ""
+            return round(x * d, 3), (
+                f"maximum overhang in steel {x:g} × shank Ø{d:g} = {x * d:g} mm ({where}{basis})"
+            )
+    except (TypeError, ValueError):
+        return None, None
+    return None, None
 
 
 def _row(r, rating: str = "unrated") -> ToolRow:
@@ -268,6 +298,9 @@ def _row(r, rating: str = "unrated") -> ToolRow:
         free=int(r.free),
         chipbreaker_class=r.chipbreaker_class,
         hand=r.hand,
+        kapr_deg=_float(r.kapr_deg),
+        reach_mm=(reach := bar_reach(r))[0],
+        reach_basis=reach[1],
     )
 
 

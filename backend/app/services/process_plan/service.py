@@ -11,6 +11,7 @@ import uuid
 from app.core.errors import AppError
 from app.schemas.part_model import PartFeatures, Stock
 from app.schemas.process_plan import OperationsResult
+from app.services.process_plan.lathe import merge_lathe_predrills
 from app.services.process_plan.operations import part_operations
 from app.services.process_plan.repository import ProcessPlanRepository
 from app.services.process_plan.sequencing import sequence_plan
@@ -70,6 +71,7 @@ async def plan_with_part(
     result = part_operations(
         part, book, material, part_model_id=row.id, part_model_version=row.version
     )
+    result = merge_lathe_predrills(result, part, book, material)  # B2: one drill per end
     matched = await match_tools(
         result,
         part,

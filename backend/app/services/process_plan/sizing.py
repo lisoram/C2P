@@ -17,6 +17,9 @@ Decided with the team (Phase B):
   needs review with the reason; no tool is searched for.
 - Wording (23 Dec 2026): problems, caveats and size bases in plain words; a problem that is a
   missing fact names it (`missing`), so the feature's review item for that fact lists the step.
+- Inch threads (B1, 24 Dec 2026): sizes from the designation (inputs.inch_thread), each basis
+  naming its formula and source; the screw clearance hole table is metric, so an inch screw
+  has no clearance hole or counterbore size unless the drawing gives it.
 """
 
 import math
@@ -60,6 +63,16 @@ def screw_row(book: RuleBook, thread: MetricThread) -> tuple[FastenerHole | None
     return row, note
 
 
+def bore_size(D: float, thread: MetricThread | None) -> tuple[float, str]:
+    """B2 (24 Dec 2026): the diameter a lathe pre-drill is for, and its words: a bore's
+    diameter; for an internal thread, the bore it is cut in - its tap drill (cutting) size, the
+    size its rule bores to before threading (D_MINUS_P), never its major diameter."""
+    if thread is not None and thread.tap_drill_cut_mm is not None:
+        cut = thread.tap_drill_cut_mm
+        return cut, f"Ø{_n(cut)} (the bore for thread {thread.designation}, its tap drill size)"
+    return D, f"Ø{_n(D)}"
+
+
 def _missing(fact: str, feature: Feature) -> StepSize:
     text = fact_text(fact, feature.type, feature.params.thread_designation)
     return StepSize(problem=text, missing=fact)
@@ -95,6 +108,18 @@ def size_step(
             else f"feature width {_n(D)}"
         )
         return StepSize(D, what)
+
+    if size_rule in ("D_MINUS_P", "D_MINUS_HALF_P") and thread.inch:
+        cut = size_rule == "D_MINUS_P"
+        value = thread.tap_drill_cut_mm if cut else thread.tap_drill_form_mm
+        formula = "D − P" if cut else "D − P/2"
+        p_text = _n(thread.pitch_mm) if cut else f"{_n(thread.pitch_mm)}/2"
+        return StepSize(
+            value,
+            f"tap drill for {thread.designation}, {'cutting' if cut else 'forming'} tap: "
+            f"{formula} = {_n(thread.nominal_d_mm)} − {p_text} = {_n(value)} (Sandvik Coromant "
+            "threading formulas; D and P from the designation, ASME B1.1)",
+        )
 
     if size_rule == "D_MINUS_P":
         if thread.tap_drill_cut_mm is None:
@@ -149,8 +174,9 @@ def size_step(
         if D is None:
             return _missing(d_name, feature)
         stock = size_param or 0.0
-        size = round(D - 2 * stock, 1)
-        return StepSize(size, f"Ø{_n(D)} minus 2 x {_n(stock)} stock per side: {_n(size)}")
+        bore, what = bore_size(D, thread)
+        size = round(bore - 2 * stock, 1)
+        return StepSize(size, f"{what} minus 2 x {_n(stock)} stock per side: {_n(size)}")
 
     if size_rule in ("CLEARANCE_MEDIUM", "CBORE_DIA"):
         if size_rule == "CBORE_DIA" and p.cbore_diameter is not None:
@@ -159,6 +185,11 @@ def size_step(
             )
         if thread is None:
             return _missing("thread size", feature)
+        if thread.inch:
+            return StepSize(
+                problem=f"The screw clearance hole table is for metric screws (ISO 273, ISO 4762), "
+                f"so it has no size for inch thread {thread.designation}. Choose the size by hand."
+            )
         row, where = screw_row(book, thread)
         if row is None:
             same = f"M{_n(thread.nominal_d_mm)}"
@@ -238,6 +269,11 @@ def size_step(
         )
 
     if size_rule == "PITCH":
+        if thread.inch:
+            return StepSize(
+                basis=f"pitch {_n(thread.pitch_mm)} ({thread.designation}: 25.4 / "
+                f"{thread.tpi:g} threads per inch)"
+            )
         return StepSize(
             basis=f"pitch {_n(thread.pitch_mm)} ({thread.designation}, metric thread table)"
         )

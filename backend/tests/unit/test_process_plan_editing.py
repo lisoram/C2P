@@ -32,6 +32,8 @@ from app.services.process_plan.editing import (
     build_document,
     check_tool,
     edit_risks,
+    group_feature_reasons,
+    group_fids,
     item,
     places_of,
     review_items,
@@ -331,6 +333,77 @@ def test_a_plan_from_an_older_part_model_is_a_review_item():
     )
 
 
+# B4 (24 Dec 2026): texts in neither test drawing
+NO_FACE = "The part model gives no face for this feature. Check the drawing."
+BAR = "No boring bar reaches {} mm from the left end (BAR-S reaches 64 mm). Use a longer bar."
+
+
+def test_the_same_reason_of_several_features_is_one_item():
+    assert group_feature_reasons([("F1", NO_FACE), ("F2", "other"), ("F4", NO_FACE)]) == [
+        ("features:F1,F4", NO_FACE),
+        ("feature:F2", "other"),
+    ]
+
+
+def test_the_same_check_with_other_numbers_is_one_item_with_a_line_per_feature():
+    pairs = [("F2", BAR.format(70)), ("F5", BAR.format(82.5)), ("F6", BAR.format(70))]
+    assert group_feature_reasons(pairs) == [(
+        "features:F2,F5,F6",
+        ("No boring bar reaches … mm from the left end (BAR-S reaches 64 mm). Use a longer bar.\n"
+        "F2: 70\nF5: 82.5\nF6: 70"),
+    )]  # fmt: skip
+
+
+def test_a_line_never_splits_a_bracket():
+    pairs = [
+        ("F1", "Gap (12 mm) at the end. Check it."),
+        ("F2", "Gap (14 mm) at the end. Check it."),
+    ]
+    assert group_feature_reasons(pairs) == [
+        ("features:F1,F2", "Gap … at the end. Check it.\nF1: (12 mm)\nF2: (14 mm)")
+    ]
+
+
+def test_when_the_features_share_few_words_each_line_has_its_whole_text():
+    a, b = "IT6 from 0.02 on Ø20; check it", "IT7 from 0.03 on Ø25; check it"
+    assert group_feature_reasons([("F1", a), ("F2", b)]) == [
+        ("features:F1,F2", f"F1: {a}\nF2: {b}")
+    ]
+
+
+def test_different_checks_and_multi_line_texts_are_not_grouped():
+    two_lines = "Chamfer 30° on Ø40.\nIf it faces the other end, it cannot be cut."
+    other = "Chamfer 30° on Ø45.\nIf it faces the other end, it cannot be cut."
+    pairs = [("F1", NO_FACE), ("F2", "Thread M8 is blind."), ("F3", two_lines), ("F4", other),
+             ("F5", two_lines), ("F6", "Thread M8 is through.")]  # fmt: skip
+    assert group_feature_reasons(pairs) == [
+        ("feature:F1", NO_FACE),
+        ("feature:F2", "Thread M8 is blind."),
+        ("features:F3,F5", two_lines),  # the same text: grouped
+        ("feature:F4", other),  # other numbers, but on two lines: not
+        ("feature:F6", "Thread M8 is through."),
+    ]
+
+
+def test_one_features_reasons_stay_as_they_are():
+    pairs = [("F1", BAR.format(70)), ("F1", BAR.format(80))]  # two bores of one feature
+    assert group_feature_reasons(pairs) == [("feature:F1", BAR.format(70)),
+                                            ("feature:F1", BAR.format(80))]  # fmt: skip
+
+
+def test_review_items_group_features_but_not_setups_or_steps():
+    features = [f.model_copy(update={"review_reasons": [NO_FACE], "needs_review": True})
+                for f in result().features]  # fmt: skip
+    d = build_document(result(features), TOL)
+    steps = [s.model_copy(update={"tool_warnings": ["w"]}) for s in d.steps[:2]] + d.steps[2:]
+    d = d.model_copy(update={"steps": steps})
+    items = [(i.where, i.text) for i in review_items(d, None)]
+    assert ("features:F1,F2,F3", NO_FACE) in items
+    assert [w for w, _ in items if w.startswith("step:")] == ["step:F1.1", "step:F1.2"]
+    assert group_fids("features:F1,F2,F3") == ["F1", "F2", "F3"]
+    assert group_fids("feature:F3") == ["F3"] and group_fids("step:F3.1") == []
+
+
 def test_a_tool_chosen_by_hand_replaces_the_steps_old_review_reason():
     features = result().features
     ops = list(features[1].operations)
@@ -516,17 +589,17 @@ def test_unknown_material_says_suitability_is_not_checked():
 
 
 # ── a size that is not known or cannot be checked (fix of 23 Dec 2026) ──────────
-# The locknut's inch threads as in its confirmed part model (5.jpeg, v2): metric_threads has
-# no inch sizes, so these steps have no size.
+# Threads whose size is not known: the locknut's features (5.jpeg, v2) with UNJ threads, which
+# are not read (B1 reads UNC / UNF / UNEF / UN / UNS only), so these steps have no size.
 LOCKNUT_F1 = Feature.model_validate({
     "id": "F1", "type": "THREADED_HOLE", "origin": "user", "quantity": 3, "confidence": "medium",
-    "params": {"thread_class": "2B", "thread_designation": "3/8-16 UNC-2B"},
+    "params": {"thread_class": "2B", "thread_designation": "3/8-16 UNJC-3B"},
     "location": {"face": "unknown",
                  "axial_position": {"from_end": "left", "distance_mm": 41.148}},
 })  # fmt: skip
 LOCKNUT_F3 = Feature.model_validate({
     "id": "F3", "type": "THREAD_ID", "origin": "user", "quantity": 1, "confidence": "high",
-    "params": {"depth": 54.0, "thread_class": "2B", "thread_designation": "2-7/8-12 UN-2B"},
+    "params": {"depth": 54.0, "thread_class": "2B", "thread_designation": "2-7/8-12 UNJ-3B"},
     "location": {"face": "unknown",
                  "axial_position": {"from_end": "left", "distance_mm": 131.826}},
 })  # fmt: skip
@@ -538,8 +611,8 @@ INCH_TOOLS = [
     T("THR-BAR", "THREAD_TURN_BAR_INT", owned=1, free=1, iface="16IR", holder=True),
 ]
 UNC = (
-    "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known. Choose "
-    "the sizes and tools by hand."
+    "Thread 3/8-16 UNJC-3B is not in the metric thread table and was not read as an inch "
+    "thread, so its size is not known. Choose the sizes and tools by hand."
 )
 
 
@@ -565,11 +638,28 @@ def test_a_locknut_inch_thread_keeps_a_size_not_known_warning():
     assert c.warnings == [
         (
             "This step's size is not known, so the size of THR-INS is not checked. Thread "
-            "2-7/8-12 UN-2B is not in the metric thread table, so its size is not known. Choose "
-            "the sizes and tools by hand."
+            "2-7/8-12 UNJ-3B is not in the metric thread table and was not read as an inch "
+            "thread, so its size is not known. Choose the sizes and tools by hand."
         )
     ]
     assert c.partner.tool_code == "THR-BAR"
+
+
+def test_an_inch_thread_read_from_its_designation_checks_a_hand_picked_tool():
+    """B1: 3/8-16 UNC is read (D - P = 7.9375 mm), so a hand-picked drill is checked against
+    that size, with the formula and its sources."""
+    unc = LOCKNUT_F1.model_copy(
+        update={"params": LOCKNUT_F1.params.model_copy(
+            update={"thread_designation": "3/8-16 UNC-2B"})}
+    )  # fmt: skip
+    drill = _drill_step(unc, "DRILL")
+    assert check(INCH_TOOLS, "DRL-68", step=drill, feature=unc).warnings == [
+        (
+            "DRL-68 does not fit this step. It needs 7.9375 mm: tap drill for 3/8-16 UNC, cutting "
+            "tap: D − P = 9.525 − 1.5875 = 7.9375 (Sandvik Coromant threading formulas; D and P "
+            "from the designation, ASME B1.1)."
+        )
+    ]
 
 
 def test_the_warning_survives_on_the_plan_after_the_tool_change():

@@ -21,6 +21,11 @@ Agreed 22 Dec 2026 (E2, E3, E4, A1, B1, with the changes asked for):
 - review items: every review reason of a feature or setup, every plan warning, every edit
   warning, every warning on a hand-picked tool, and (A1) a plan made from an older part model
   than the latest confirmed one. Each has a stable id: where it is + a hash of its text.
+- (B4, 24 Dec 2026) the review reasons of several features are grouped (`features:F5,F6`):
+  the same text once; the same check with other numbers (one line each, equal once every
+  number is masked) once, with one line per feature for the words that differ. Different
+  checks are never grouped, nor reasons of setups, steps or the plan. Each step still refers
+  to the item ("Review: R3"). An approved plan keeps the items as acknowledged.
 
 Wording (agreed 23 Dec 2026): after every change a feature's review reasons are worded again
 from its findings and its steps' findings (deleted steps included, as before), so a tool
@@ -30,6 +35,7 @@ keeps its texts as saved.
 """
 
 import hashlib
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -50,7 +56,8 @@ from app.schemas.process_plan import (
     Setup,
     ToolChoice,
 )
-from app.services.process_plan.inputs import FeatureInputs
+from app.services.process_plan.inputs import FeatureInputs, finish_text
+from app.services.process_plan.lathe import is_lathe_predrill
 from app.services.process_plan.operations import MANUAL_REVIEW
 from app.services.process_plan.rulebook import MaterialGroup, RuleBook
 from app.services.process_plan.sequencing import (
@@ -70,11 +77,13 @@ from app.services.process_plan.tooling import (
     build_search,
     cut_kind,
     no_holder_text,
+    picked_turning_texts,
     with_light_cuts,
     worse,
 )
 from app.services.process_plan.wording import (
     LIGHT_CUTS_NOTE,
+    NOTES,
     cap,
     compose,
     countersink_hint,
@@ -115,10 +124,8 @@ def tolerance_text(feature: Feature) -> str | None:
     if not feature.tolerances and p.it_grade is not None:
         parts.append(f"IT{p.it_grade}")
     for f in feature.surface_finishes:
-        if f.text:
-            parts.append(f.text)
-        elif f.parameter in ("Ra", "Rz") and f.value is not None:
-            parts.append(f"{f.parameter} {_g(f.value)} µm")
+        if shown := finish_text(f):  # B3, B6: "250 µin (Ra 6.3 µm)", "N8 (Ra 3.2 µm)"
+            parts.append(shown)
     if not feature.surface_finishes:
         if p.ra is not None:
             parts.append(f"Ra {_g(p.ra)} µm")
@@ -186,9 +193,17 @@ def _setup_kinds(doc: PlanDocument) -> dict[int, str]:
     return {s.number: s.kind for s in doc.setups}
 
 
+# B5 (24 Dec 2026): notes that say a step may be skipped (rule_operations.note, as written and
+# in plain words); not shown on a step that holds the tolerance, which is never optional
+SKIP_NOTES = frozenset(
+    {"Skip if roughing already meets IT/Ra", NOTES["Skip if roughing already meets IT/Ra"][0]}
+)
+
+
 def _place_tolerances(doc: PlanDocument, steps: list[PlanStep]) -> list[PlanStep]:
     """Each feature's tolerances on its last in-house step in the method's order, else its
-    last step in the method's order."""
+    last step in the method's order. B5: the step that holds them is not optional (the rule's
+    flag is overridden; its "skip if roughing already meets..." note goes)."""
     kinds = _setup_kinds(doc)
     text = {f.feature_id: f.tolerance for f in doc.features}
     last: dict[str, int] = {}
@@ -204,10 +219,13 @@ def _place_tolerances(doc: PlanDocument, steps: list[PlanStep]) -> list[PlanStep
         if kinds.get(s.setup_no) in IN_HOUSE:
             later(last_in_house, fid, i)
     on = {last_in_house.get(fid, last[fid]): fid for fid in last if text.get(fid)}
-    return [
-        s.model_copy(update={"tolerance": text[on[i]] if i in on else None})
-        for i, s in enumerate(steps)
-    ]
+    out = []
+    for i, s in enumerate(steps):
+        update: dict = {"tolerance": text[on[i]] if i in on else None}
+        if i in on and s.optional:
+            update |= {"optional": False, "note": None if s.note in SKIP_NOTES else s.note}
+        out.append(s.model_copy(update=update))
+    return out
 
 
 def _setups_from_steps(doc: PlanDocument, steps: list[PlanStep]) -> list[Setup]:
@@ -521,6 +539,69 @@ def outdated_text(planned: int, latest: int) -> str:
     )
 
 
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+FEATURES = "features:"
+
+
+def group_feature_reasons(pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """(feature id, reason) → (where, text), in order of first appearance. The same text of
+    several features is one item; single-line texts equal once their numbers are masked are one
+    item, one line per feature (`_with_lines`). Multi-line texts are grouped only when equal."""
+    groups: dict[str, list[tuple[str, str]]] = {}
+    for fid, text in pairs:
+        key = text if "\n" in text else _NUMBER.sub("#", text)
+        groups.setdefault(key, []).append((fid, text))
+    out: list[tuple[str, str]] = []
+    for members in groups.values():
+        fids = list(dict.fromkeys(fid for fid, _ in members))
+        texts = list(dict.fromkeys(text for _, text in members))
+        if len(fids) == 1:  # one feature: its reasons as they are
+            out += [(f"feature:{fid}", text) for fid, text in members]
+        elif len(texts) == 1:
+            out.append((FEATURES + ",".join(fids), texts[0]))
+        else:
+            out.append((FEATURES + ",".join(fids), _with_lines(members)))
+    return out
+
+
+def _open(words: list[str]) -> int:
+    """Brackets opened and not closed in these words (negative: closed and not opened)."""
+    text = " ".join(words)
+    return text.count("(") - text.count(")") + text.count("[") - text.count("]")
+
+
+def _with_lines(members: list[tuple[str, str]]) -> str:
+    """The words all texts share at the start and the end, "…" for the rest, then one line per
+    feature with its own words; never splitting a bracket. When the shared words are fewer
+    than a feature's own, one line per feature with its whole text."""
+    words = [text.split(" ") for _, text in members]
+    head = 0
+    while all(len(w) > head and w[head] == words[0][head] for w in words):
+        head += 1
+    tail = 0
+    while all(len(w) - head > tail and w[-1 - tail] == words[0][-1 - tail] for w in words):
+        tail += 1
+    while True:  # a bracket opened in a feature's words closes in them (else the tail gives way)
+        opened = [_open(w[head : len(w) - tail]) for w in words]
+        if any(o > 0 for o in opened) and tail:
+            tail -= 1
+        elif any(o < 0 for o in opened) and head:
+            head -= 1
+        else:
+            break
+    own = [w[head : len(w) - tail] for w in words]
+    if head + tail < max(len(o) for o in own):
+        return "\n".join(f"{fid}: {text}" for fid, text in members)
+    shared = " ".join([*words[0][:head], "…", *words[0][len(words[0]) - tail :]])
+    return "\n".join([shared, *(f"{fid}: {' '.join(o)}" for (fid, _), o in zip(members, own))])
+
+
+def group_fids(where: str) -> list[str]:
+    """The features an item is on: "feature:F3" → [F3]; "features:F5,F6" → [F5, F6]."""
+    kind, _, ref = where.partition(":")
+    return ref.split(",") if kind == "features" else [ref] if kind == "feature" else []
+
+
 def review_items(doc: PlanDocument, latest_part_model_version: int | None) -> list[ReviewItem]:
     out: list[ReviewItem] = []
     if latest_part_model_version is not None and latest_part_model_version > doc.part_model_version:
@@ -529,7 +610,8 @@ def review_items(doc: PlanDocument, latest_part_model_version: int | None) -> li
         )
     out += [item("plan", w) for w in doc.warnings]
     out += [item(f"setup:{s.number}", r) for s in doc.setups for r in s.review_reasons]
-    out += [item(f"feature:{f.feature_id}", r) for f in doc.features for r in f.review_reasons]
+    reasons = [(f.feature_id, r) for f in doc.features for r in dict.fromkeys(f.review_reasons)]
+    out += [item(where, text) for where, text in group_feature_reasons(reasons)]
     out += [item(f"step:{s.step_key}", w) for s in doc.steps for w in s.tool_warnings]
     out += [item("edit", w) for w in doc.edit_warnings]
     return list({i.id: i for i in out}.values())
@@ -640,10 +722,13 @@ async def check_tool(
     has_deep_step: bool,
     now: datetime,
     setup_kind: str | None = None,
+    turn: tuple[str, float | None, str | None] | None = None,
 ) -> ToolCheck:
     """The hand-picked tool (and partner) checked like Phase B's choice; the problems are
     warnings, never refusals. Not in the catalogue or inactive: 422 UNKNOWN_TOOL.
-    setup_kind: the kind of the step's setup (C1: a tool type must fit it)."""
+    setup_kind: the kind of the step's setup (C1: a tool type must fit it). turn: in a turning
+    setup, its end, how far the step must reach from it and why not (sequencing.step_reach;
+    B7 chamfer, B2 bar reach and drill depth)."""
     iso = material.iso_group if material else None
     row = await _tool(source, edit.tool_code, iso)
     partner_row = await _tool(source, edit.partner_code, iso) if edit.partner_code else None
@@ -651,6 +736,8 @@ async def check_tool(
     op = PlannedOperation.model_validate(
         step.model_dump(include=set(PlannedOperation.model_fields))
     )
+    if turn is not None and is_lathe_predrill(op):
+        op = op.model_copy(update={"reach_mm": turn[1]})  # B2: never an untrusted depth
     allowed = book.tool_types_for(step.operation)
 
     type_name = lower(book.type_name(row.tool_type))
@@ -716,6 +803,7 @@ async def check_tool(
             f"{row.tool_code} takes no holder or insert, so {partner_row.tool_code} is not used."
         )
 
+    warnings += picked_turning_texts(op, (row, partner), feature, setup_kind, turn)
     for r in (row, partner):
         if r is not None and (w := _own_status(r, source.shop_code)):
             warnings.append(w)
@@ -731,6 +819,8 @@ async def check_tool(
     if kind == "rough" and insert and insert.chipbreaker_class == "F":
         note = with_light_cuts(note)
     preferred = step.preferred_tool_type
+    if preferred and not book.fits_setup(preferred, setup_kind):
+        preferred = None  # B7: replaced to fit the machine, so no tool is "in place of" it
     substitute = (
         preferred if preferred and row.tool_type != preferred and row.tool_type in allowed else None
     )

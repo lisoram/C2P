@@ -45,7 +45,7 @@ from app.schemas.process_plan import (
 )
 from app.services.part_model.stock import round_axes, turning_axis
 from app.services.process_plan.operations import MANUAL_REVIEW
-from app.services.process_plan.wording import compose, findings_of
+from app.services.process_plan.wording import compose, findings_of, joined
 
 STEP_GAP = 10
 STAGE: dict[str, int] = {
@@ -169,6 +169,124 @@ def turned_end(feature: Feature, length: float | None) -> tuple[str | None, str 
     return ("left" if centre < length / 2 else "right"), None
 
 
+def reach_from_end(feature: Feature, end: str | None, length: float | None) -> float | None:
+    """B2 (24 Dec 2026): how far from the face of the end it is turned from a turned feature
+    goes (its far end), in mm; None when not known (no end, no axial position or extent, or no
+    part length for a feature dimensioned from the other end). Through or full length: the
+    part length."""
+    if end is None:
+        return None
+    param = EXTENT.get(feature.type)
+    extent = getattr(feature.params, param) if param else None
+    if feature.params.through:
+        return length
+    axial = feature.location.axial_position
+    if axial is None or extent is None:
+        return None
+    if axial.from_end == end:
+        return round(axial.distance_mm + extent, 4)
+    return round(length - axial.distance_mm, 4) if length is not None else None
+
+
+# B2 fix (24 Dec 2026): a depth is used only when the part model's position and length of
+# the feature can be trusted
+COAXIAL_INTERNAL = frozenset({"ID_BORE", "THREAD_ID", "AXIAL_HOLE"})  # one bore of the axis
+OVERLAP_MM = 0.05  # bores that meet end to end share a boundary; rounding of inch values
+UNKNOWN_DEPTH = "is not known (its position along the part or its depth is missing)"
+
+
+def axial_span(feature: Feature, length: float | None) -> tuple[float, float] | None:
+    """(start, end) of a turned feature along the axis, in mm from the left end as drawn;
+    None when its position or extent is not known (or the part length, when it is dimensioned
+    from the right end)."""
+    param = EXTENT.get(feature.type)
+    extent = getattr(feature.params, param) if param else None
+    if feature.params.through:
+        return (0.0, length) if length is not None else None
+    axial = feature.location.axial_position
+    if axial is None or extent is None:
+        return None
+    if axial.from_end == "left":
+        return axial.distance_mm, axial.distance_mm + extent
+    if length is None:
+        return None
+    return length - axial.distance_mm - extent, length - axial.distance_mm
+
+
+def position_doubt(feature: Feature, part: PartFeatures) -> str | None:
+    """Why the part model's position or length of a turned feature cannot be trusted, or None:
+    it is marked low confidence; it runs past the part; or it lies over another coaxial bore or
+    internal thread (two of them cannot fill one stretch of the axis)."""
+    if feature.confidence == "low":
+        return f"the part model gives {feature.id} low confidence"
+    length = part_length(part.bounding_box)
+    span = axial_span(feature, length)
+    if span is None:
+        return None
+    a, b = span
+    if length is not None and (a < -OVERLAP_MM or b > length + OVERLAP_MM):
+        return (
+            f"the part model puts {feature.id} at {_mm(a)} to {_mm(b)} mm from the left end, "
+            f"past the part's length ({_mm(length)} mm)"
+        )
+    if feature.type not in COAXIAL_INTERNAL:
+        return None
+    others = []
+    for other in part.features:
+        if other.id == feature.id or other.type not in COAXIAL_INTERNAL:
+            continue
+        o = axial_span(other, length)
+        if o is not None and min(b, o[1]) - max(a, o[0]) > OVERLAP_MM:
+            others.append(f"{other.id} ({_mm(o[0])} to {_mm(o[1])})")
+    if not others:
+        return None
+    return (
+        f"the part model puts {feature.id} ({_mm(a)} to {_mm(b)}) over the same stretch of the "
+        f"axis as {joined(others)}, in mm from the left end, which cannot all be right"
+    )
+
+
+def _mm(x: float) -> str:
+    return f"{round(x, 2):g}"
+
+
+def step_reach(
+    features: list[Feature], end: str | None, part: PartFeatures
+) -> tuple[float | None, str | None]:
+    """(how far from the face of `end` a step must reach: the farthest of its features' far
+    ends, why it is not used). The why completes "How deep this goes from the left end (as
+    drawn) …": "is not known (…)" or "cannot be trusted (…)"; the depth is then None."""
+    if end is None:
+        return None, None
+    length = part_length(part.bounding_box)
+    reaches = []
+    for f in features:
+        if doubt := position_doubt(f, part):
+            return None, f"cannot be trusted ({doubt})"
+        reach = reach_from_end(f, end, length)
+        if reach is None:
+            return None, UNKNOWN_DEPTH
+        reaches.append(reach)
+    return (max(reaches), None) if reaches else (None, UNKNOWN_DEPTH)
+
+
+def turning_ends(result: OperationsResult, part: PartFeatures) -> dict[str, tuple[str, str | None]]:
+    """Feature id -> (the end its turning steps are planned from, the reason it needs review)
+    for every feature with turning steps: its own end (turned_end), else (either end, no
+    position) the first end that has features, else the left end. Phase C places the steps
+    by it; Phase B reads it for the depth a boring bar or a lathe drill must reach."""
+    features = {f.id: f for f in part.features}
+    length = part_length(part.bounding_box)
+    kinds = step_kinds(result, part)
+    own: dict[str, tuple[str | None, str | None]] = {}
+    for fo in result.features:
+        if any(kinds[(fo.feature_id, s.order_in_feature)] == "turning" for s in fo.operations):
+            own[fo.feature_id] = turned_end(features[fo.feature_id], length)
+    known = [e for e in ("left", "right") if any(end == e for end, _ in own.values())]
+    first = known[0] if known else "left"
+    return {fid: (end or first, reason) for fid, (end, reason) in own.items()}
+
+
 def step_kind(
     step: PlannedOperation,
     feature: Feature,
@@ -247,7 +365,6 @@ def sequence_plan(
 ) -> OperationsResult:
     """Phase C on a Phase B result: setups, step order and step numbers."""
     features = {f.id: f for f in part.features}
-    length = part_length(part.bounding_box)
     extra_reasons: dict[str, list[str]] = {fo.feature_id: [] for fo in result.features}
 
     # 1. every step to a setup group
@@ -256,20 +373,21 @@ def sequence_plan(
     setup_reasons: dict[tuple, list[str]] = {}
     kinds_of: dict[str, set[str]] = {}
     all_kinds = step_kinds(result, part)
+    ends_of = turning_ends(result, part)
     for fi, fo in enumerate(result.features):
         feature = features[fo.feature_id]
         kinds = [all_kinds[(fo.feature_id, s.order_in_feature)] for s in fo.operations]
         kinds_of[fo.feature_id] = set(kinds)
-        end = reason = None
+        end = None
         if "turning" in kinds:
-            end, reason = turned_end(feature, length)
+            end, reason = ends_of[fo.feature_id]
             if reason:
                 extra_reasons[fo.feature_id].append(reason)
             if feature.type == "CHAMFER_EDGE":
                 extra_reasons[fo.feature_id].append(OUTSIDE_EDGE)
         for s, kind in zip(fo.operations, kinds, strict=True):
             if kind == "turning":
-                key = ("turning", end)  # None: the first turning setup, decided below
+                key = ("turning", end)  # either end / no position: the first end (turning_ends)
             elif kind == "milling":
                 key = ("milling", feature.location.face)
             else:
@@ -282,13 +400,8 @@ def sequence_plan(
         if "milling" in kinds_of[fo.feature_id] and feature.location.face == "unknown":
             extra_reasons[fo.feature_id].append(ROUND_PART_FACE if turned else NO_FACE)
 
-    # 2. turning: the either-end / unknown features join the first end that has features
+    # 2. turning: the either-end / unknown features joined the first end (turning_ends)
     ends = [e for e in ("left", "right") if ("turning", e) in groups]
-    floating = groups.pop(("turning", None), [])
-    if floating:
-        first = ends[0] if ends else "left"
-        groups.setdefault(("turning", first), []).extend(floating)
-        ends = [e for e in ("left", "right") if ("turning", e) in groups]
     for e in ends:
         labels[("turning", e)] = end_label(e)
     faces = [f for f in FACE_ORDER if ("milling", f) in groups]

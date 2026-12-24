@@ -299,13 +299,37 @@ def test_thread_matches_only_on_diameter_and_pitch(written, matched):
     assert (t.designation if t else None) == matched
 
 
-def test_inch_tapped_hole_is_planned_but_needs_review():
+def test_an_inch_thread_is_read_from_its_designation_and_always_needs_review():
+    """B1: D and P from the designation; one review item says it was not checked against a
+    standard thread table. The method is chosen on the size (Ø9.525, so not THR-020)."""
     r = run(feat("THREADED_HOLE", thread_designation="3/8-16 UNC-2B", depth=15, through=False))
+    assert r.rule_id == "THR-050"
+    t = r.inputs.thread
+    assert (t.matched, t.nominal_d_mm, t.pitch_mm, t.series) == ("3/8-16 UNC", 9.525, 1.5875, "UNC")
+    assert r.inputs.D == 9.525
+    assert r.review_reasons == [
+        (
+            "Thread 3/8-16 UNC-2B is an inch thread. Its size was read from the designation (ASME "
+            "B1.1): Ø9.525 mm (3/8 in × 25.4) and pitch 1.5875 mm (25.4 / 16 threads per inch). It "
+            "was not checked against a standard thread table: check the size, the pitch and the tap "
+            "drill."
+        )
+    ]
+    # a numbered size and a size over M24 on a lathe (not in either drawing)
+    n10 = run(feat("THREADED_HOLE", thread_designation="#10-32 UNF-2B", depth=10, through=True))
+    assert (n10.inputs.D, n10.inputs.thread.pitch_mm) == (4.826, 0.7938)
+    big = run(feat("THREAD_ID", thread_designation="1-1/2-6 UNC-2B", depth=30))
+    assert (big.rule_id, big.inputs.D) == ("TI-020", 38.1)
+
+
+def test_an_inch_thread_that_cannot_be_read_is_planned_but_needs_review():
+    r = run(feat("THREADED_HOLE", thread_designation="3/8-16 UNJC-3B", depth=15, through=False))
     assert r.rule_id == "THR-050"
     assert r.inputs.thread.matched is None and r.inputs.D is None
     assert finding(r, "thread size").not_used == [DESCRIPTION["THR-020"]]
     assert r.review_reasons[0] == (
-        "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known and "
+        "Thread 3/8-16 UNJC-3B is not in the metric thread table and was not read as an inch "
+        "thread, so its size is not known and "
         "spot drilling, drilling (machining centre) and tapping (cutting tap) are planned. If its "
         "diameter is Ø25 or more, use indexable drilling with an indexable insert drill (U-drill) "
         "instead of spot drilling and drilling (machining centre) and use thread milling with a "
@@ -316,8 +340,17 @@ def test_inch_tapped_hole_is_planned_but_needs_review():
 
 def test_inch_lathe_thread_needs_review():
     r = run(feat("THREAD_ID", thread_designation="2-7/8-12 UN-2B", depth=20))
-    assert r.rule_id == "TI-020"
-    assert finding(r, "thread size").not_used == [DESCRIPTION["TI-010"]]
+    assert r.rule_id == "TI-020" and r.inputs.D == 73.025
+    assert r.needs_review and r.review_reasons[0].startswith(
+        "Thread 2-7/8-12 UN-2B is an inch thread."
+    )
+    # a bare whole number that can be a numbered size or inches is not read
+    amb = run(feat("THREADED_HOLE", thread_designation="4-40 UNC", depth=6, through=False))
+    assert amb.inputs.D is None
+    assert (
+        "Thread 4-40 UNC: the size 4 can be read as the numbered size #4 or as 4 in, so its size "
+        "is not known. Check the drawing." in amb.review_reasons
+    )
 
 
 def test_metric_lathe_thread_above_m24_needs_no_review():

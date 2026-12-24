@@ -56,12 +56,20 @@ class OperationType:
 
 @dataclass(frozen=True)
 class MetricThread:
+    """A metric_threads row; or (B1, 24 Dec 2026) an inch thread read from its designation
+    (inputs.inch_thread): `tpi` set, sizes from formulas, not from a table."""
+
     designation: str
     nominal_d_mm: float
     pitch_mm: float
     series: str
     tap_drill_cut_mm: float | None = None
     tap_drill_form_mm: float | None = None
+    tpi: float | None = None  # inch threads only: threads per inch, as written
+
+    @property
+    def inch(self) -> bool:
+        return self.tpi is not None
 
 
 @dataclass(frozen=True)
@@ -157,6 +165,10 @@ class RuleBook:
 
     def rules_for(self, feature_type: str) -> tuple[Rule, ...]:
         return self._rules.get(feature_type, ())
+
+    def every_rule(self) -> tuple[Rule, ...]:
+        """Every rule: by feature type, then priority."""
+        return tuple(r for t in sorted(self._rules) for r in self._rules[t])
 
     def steps_for(self, rule_id: str) -> tuple[RuleStep, ...]:
         return self._steps.get(rule_id, ())

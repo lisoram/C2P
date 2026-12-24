@@ -120,17 +120,32 @@ class PartnerChoice(BaseModel):
 
 
 class PlannedOperation(BaseModel):
-    feature_ids: list[str] = Field(description="The part-model features this operation is for")
-    order_in_feature: int = Field(description="Step order within the feature (rule seq)")
+    feature_ids: list[str] = Field(
+        description="The part-model features this operation is for: one, or (B2) the coaxial "
+        "bores one lathe pre-drill serves, the one it is sized for first"
+    )
+    order_in_feature: int = Field(
+        description="Step order within the feature: the rule's seq, one more after a rough "
+        "boring step the plan added (B2)"
+    )
     operation: str = Field(description="tooling operation_types code, e.g. DRILL, TAP")
     operation_name: str
     machine_kind: MachineKind
     outsourced_by_default: bool
-    optional: bool = Field(description="The rule marks the step as one that may be skipped")
+    optional: bool = Field(
+        description="The rule marks the step as one that may be skipped; never a step that "
+        "holds the feature's tolerance or finish (B5), nor a rough boring step the drill "
+        "leaves too much stock for (B2)"
+    )
     preferred_tool_type: str | None = None
     size_rule: str = Field(description="How Phase B sizes the tool (rule_operations.size_rule)")
     size_param: float | None = None
     note: str | None = None
+    reach_mm: float | None = Field(
+        None,
+        description="B2: the depth a lathe pre-drill must reach from the face of its end (mm); "
+        "null: the feature's depth is used",
+    )
     # Phase B
     size_mm: float | None = Field(None, description="Tool size from the size rule (mm)")
     size_basis: str | None = Field(
@@ -210,9 +225,9 @@ class _Request(BaseModel):
 
 
 class PlanStep(BaseModel):
-    """One step of a saved plan (plan order). `step_key` is stable: feature id + rule step."""
+    """One step of a saved plan (plan order). `step_key` is stable: feature id + its step."""
 
-    step_key: str = Field(description="e.g. 'F3.2': feature F3, rule step 2")
+    step_key: str = Field(description="e.g. 'F3.2': feature F3, its step 2 (order_in_feature)")
     step_no: int
     setup_no: int | None
     feature_ids: list[str]
@@ -226,6 +241,7 @@ class PlanStep(BaseModel):
     size_rule: str
     size_param: float | None = None
     note: str | None = None
+    reach_mm: float | None = None
     size_mm: float | None = None
     size_basis: str | None = None
     status: StepStatus | None = None

@@ -23,11 +23,19 @@ function split(where: string): [string, string] {
   return i < 0 ? [where, ""] : [where.slice(0, i), where.slice(i + 1)];
 }
 
-/** "feature:F3" → "F3 · bore Ø51"; "step:F3.1" → "Step 30 · F3 · bore Ø51"; "setup:1" →
- * "Setup 1" (as the process sheet). */
+/** The features an item is on (editing.group_fids): "feature:F3" → [F3]; "features:F5,F6" →
+ * [F5, F6] (the reasons of several features as one item). */
+export function groupFids(where: string): string[] {
+  const [kind, ref] = split(where);
+  return kind === "features" ? ref.split(",") : kind === "feature" ? [ref] : [];
+}
+
+/** "feature:F3" → "F3 · bore Ø51"; "features:F5,F6" → "F5 · …, F6 · …"; "step:F3.1" →
+ * "Step 30 · F3 · bore Ø51"; "setup:1" → "Setup 1" (as the process sheet). */
 export function whereText(where: string, plan: ProcessPlan): string {
   const [kind, ref] = split(where);
-  if (kind === "feature") return plan.feature_labels?.[ref] ?? ref;
+  if (kind === "feature" || kind === "features")
+    return groupFids(where).map((f) => plan.feature_labels?.[f] ?? f).join(", ");
   if (kind === "setup") return `Setup ${ref}`;
   if (kind === "step") {
     const fid = ref.split(".")[0];
@@ -75,16 +83,18 @@ export function withArticle(name: string): string {
 /** Where on the page a review item points to (an element id), if anywhere. */
 export function anchorOf(where: string): string | null {
   const [kind, ref] = split(where);
-  if (kind === "feature") return `feature-${ref}`;
+  if (kind === "feature" || kind === "features") return `feature-${groupFids(where)[0]}`;
   if (kind === "step") return `step-${ref}`;
   if (kind === "setup") return `setup-${ref}`;
   return null;
 }
 
-/** The review items of one step: its feature's and its own. */
+/** The review items of one step: its features' (alone or with others) and its own. */
 export function itemsOfStep(step: PlanStep, items: ReviewItem[]): ReviewItem[] {
-  const keys = new Set([...step.feature_ids.map((f) => `feature:${f}`), `step:${step.step_key}`]);
-  return items.filter((i) => keys.has(i.where));
+  const fids = new Set(step.feature_ids);
+  return items.filter(
+    (i) => i.where === `step:${step.step_key}` || groupFids(i.where).some((f) => fids.has(f)),
+  );
 }
 
 export function featureText(step: PlanStep, plan: ProcessPlan): string {

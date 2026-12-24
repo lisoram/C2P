@@ -654,7 +654,7 @@ together with the original drawing." No RPM / feed, cost or machining time anywh
 - `tests/unit/test_process_plan_labels.py` (27): every feature type, missing sizes, inch
   threads, quantities.
 
-## Wording — plain review texts and step notes (built, not committed)
+## Wording — plain review texts and step notes (built, commit 9a301a8)
 
 Agreed 23 Dec 2026 (W1 a, W2 a, W3 a; "stock" in the drill note = tools in stock), with two
 changes: the spot drill's note says it can be skipped only if it is not needed to chamfer the
@@ -701,7 +701,7 @@ that the spot drilling step must then be kept (and says so when that step is del
   the hint and the substitute name; the end-to-end tests check that every acknowledged item,
   note and hint is readable and in the PDF. The texts in the Phase A–E tests are updated.
 
-## Fixes from testing, 24 Dec 2026 (built, not committed)
+## Fixes from testing, 24 Dec 2026 (built, commit ae3df7f)
 
 Found by moving the mounting block's F2 roughing step (pocket, top face) into setup 2 (bottom
 face), after its finishing step: only the order warning appeared, and F2's tolerance and Ra
@@ -728,7 +728,7 @@ moved to the roughing step.
   spot drill moved into a turning setup; in-house preferred in method order; `feature_places`
   and `setup_place` on the bush and on milled holes.
 
-## Wording: what is planned without a fact (24 Dec 2026, built, not committed)
+## Wording: what is planned without a fact (24 Dec 2026, built, commit f85f194)
 
 A review item for a fact that kept methods out now says what is planned without it and what
 would change once it is known, in place of the list of methods ("Methods not used because of
@@ -777,7 +777,7 @@ instead. Check the drawing."
   assumed depth, no change, no method used, every preferred tool type readable in a sentence,
   and no codes in any feature type's text.
 
-## Process sheet and screen fixes after approving v6 (24 Dec 2026, built, not committed)
+## Process sheet and screen fixes after approving v6 (24 Dec 2026, built, commit 00ea8c9)
 
 Shown differently only; no saved plan changes (approved v6 of the mounting block keeps its
 data; its PDF is made again from it on download).
@@ -794,3 +794,204 @@ data; its PDF is made again from it on download).
    (`wording.short_tool_name`, the screen's `shortToolName`). Other brackets stay
    ("(polished)").
 
+## Part B — inch threads, lathe bores, finishes, grouped review items (24 Dec 2026, built, not committed)
+
+General rules, no sizes or feature ids in code. Each is tested on parts in neither test
+drawing. Plans made after this change only: saved drafts and approved v6 keep their texts
+(v6's PDF is byte for byte the same as before).
+
+### B1 — inch threads read from the designation (no Module 3 change)
+
+- `inputs.inch_thread` reads UN / UNC / UNF / UNEF / UNS designations, with or without a class
+  ("3/8-16 UNC-2B", "#10-24 UNC", "No. 6-40 UNF", "1-1/2-6 UNC", "0.75-16 UNF"):
+  - D: the basic major diameter, the nominal size (ASME B1.1). A numbered size #N is
+    (0.060 + 0.013 × N) in (ASME B1.1). 1 in = 25.4 mm exactly.
+  - P: 25.4 / threads per inch (ASME B1.1: pitch = 1 / n).
+  - Tap drill: D − P for a cutting tap, D − P/2 for a forming tap (Sandvik Coromant threading
+    formulas). mm to 4 decimals, rounded half up.
+- Every inch thread is a review item: "Thread 3/8-16 UNC-2B is an inch thread. Its size was
+  read from the designation (ASME B1.1): Ø9.525 mm (3/8 in × 25.4) and pitch 1.5875 mm (25.4 /
+  16 threads per inch). It was not checked against a standard thread table: check the size,
+  the pitch and the tap drill." Each step's size basis names the formula and its source.
+- The screw clearance hole and counterbore tables are metric (ISO 273, ISO 4762). For an inch
+  thread they give no size or counterbore, with a review item: "Choose the size by hand."
+- Not read: UNJ (other root form), left-hand threads, and a bare whole number 1–4 ("4-40")
+  that can be a numbered size or an inch size. Those stay "not in the metric thread table and
+  not read as an inch thread". 0 and 5–12 in UNC / UNF / UNEF are numbered sizes (those series
+  have no 5–12 in sizes). A reading whose basic minor diameter D − 1.082532 P (ASME B1.1 basic
+  profile) is not above 0 is not a thread.
+- Not covered: the catalogue has no inch taps, inch-pitch threading inserts or thread mills,
+  so inch tap drills (7.9375) and taps usually find no tool (review). Pipe threads (NPT, BSP)
+  are not read.
+
+### B2 — lathe bores: one drill per end, rough boring, boring bar reach
+
+- `lathe.merge_lathe_predrills` (after Phase A): the lathe pre-drills (BORE_PREDRILL) of the
+  bores turned from one end become one step, sized for the smallest bore and on the steps of
+  all of them (`feature_ids`). Its note: "One drill for F3, F4 and F5 (on the turning axis,
+  from the right end (as drawn)): sized for the smallest, F3." The drill's depth
+  (`reach_mm`) is the deepest bore's far end from that end. One end each, never across ends.
+  Drills sized to the finished hole (no boring after them) are never merged.
+- A thread's pre-drill is sized from its tap drill size (the bore it is finish-bored to), not
+  its major diameter (`sizing.bore_size`; fix found here: M30 now 24.5, was 28).
+- Rough boring is required when the drill (own or shared) is more than the 1 mm Phase B's
+  drill window allows under the bore's own pre-drill size, or no drill within the window was
+  found. An optional rough boring step is made required: "Not optional here: the drill can be
+  at most Ø40 (the largest in the catalogue), which leaves 16.74 mm per side on Ø73.4822, more
+  than the 1 mm the method leaves for finish boring." A method without one gets one, matched
+  like any step: "Added by the plan (the method has no rough boring): the drill (Ø28) leaves
+  4 mm per side on Ø36, …". The method used for the template is the feature type's own rule
+  first, then any rule with rough boring.
+- Boring bar reach, from the tooling data only (no reach is made up):
+  - Sandvik rows: `params.OHX_TURNING_1`, ISO 13399 "Maximum overhang" (source
+    SANDVIK-2026-02, with its page);
+  - generic BB-* rows: `params.max_overhang_steel_xD` × `dcon_mm` (4 × shank Ø), source
+    DIN-TOOL-STANDARDS, dimension basis nominal_rule;
+  - neither: the reach is not known.
+
+  The depth to reach is measured from the entry face (the end the bore is turned from) to
+  the bore's far end: same end, distance + depth; other end, part length − distance (the
+  part model's distance is to the feature's start); through or full length, the part length.
+  A shared drill reaches the farthest of its bores.
+- The depth is used only when the part model's position and length can be trusted
+  (`sequencing.position_doubt`, after testing on the locknut, 24 Dec 2026). Not trusted:
+  - the feature is marked low confidence by Module 2.5;
+  - it runs past the part's length;
+  - it lies over another coaxial bore or internal thread (ID_BORE, THREAD_ID, AXIAL_HOLE) by
+    more than 0.05 mm: two of them cannot fill one stretch of the axis, so one of them is
+    wrong, and every one of them is not trusted.
+
+  Then the depth is not used anywhere: no bar or drill is ranked or taken as reaching, and the
+  step has a review item: "How deep this goes from the right end (as drawn) cannot be trusted
+  (the part model gives F5 low confidence), so the reach of boring bar … is not checked.
+  Check it." A lathe pre-drill searches with no length (`reach_mm` empty; it never falls back
+  to the feature's own depth) and says "…so the drill's length is not checked."
+- Bars that reach rank before the others (then reach not known, then too short), before
+  stock status. An insert whose holder the catalogue does not give is "reach not known",
+  never ranked as reaching (fix found here: it tied with bars that reach and could win on
+  status). Review items: no bar that takes the insert reaches ("… BAR-S reaches 64 mm
+  (maximum overhang in steel 4 × shank Ø16 = 64 mm (tooling data, source DIN-TOOL-STANDARDS,
+  nominal_rule)). Use a longer bar, or bore from the other end."); the catalogue gives no
+  reach; the depth is not known; no boring bar chosen (an insert whose holder the catalogue
+  does not give). A bar picked by hand gets the same check (warning); the tool picker ranks
+  the same way.
+- Not covered: reach is the steel overhang for every material; no damped or heavy-metal bar
+  rule; the end a bore is turned from is not changed to make a bar reach; the plan warning
+  "2 steps drill on the turning axis" stays when both ends have a drill.
+
+### B3, B6 — finishes as on the drawing, N grades read
+
+- A finish is shown in the drawing's unit with its Ra: "250 µin (Ra 6.3 µm)", "N8 (Ra 3.2
+  µm)", "Ra 3.2 µm", "Rz 16 µm". A number in µm that differs from the value: "Ra x µm
+  (drawing: t)".
+- N grades are read through Module 2.5's ISO 1302 table (`part_model.facts.N_GRADE_RA_UM`,
+  read only), from "N8" in the text or a part model saved before Module 2.5 stored the Ra
+  (parameter N_grade, value 8). The method is chosen from that Ra (N6 = Ra 0.8 → OD-025). N13
+  and above are not in the table: "not an Ra value" review item, as before.
+- Not covered: Rz and other parameters are shown but the methods read Ra only (review item).
+
+### B4 — the same review reason of several features is one item
+
+- `editing.review_items`: feature reasons are grouped across features (where
+  "features:F5,F6"). The same text is one item. Single-line texts equal once every number is
+  masked are one item: the words they share with "…" where they differ, then "F2: 70" per
+  feature. When they share fewer words than a feature's own, or a bracket would be split,
+  each line has that feature's whole text (or the bracket stays in the line). Different
+  checks are never grouped; multi-line texts only when equal; nor reasons of setups, steps,
+  the plan or edits; nor two reasons of one feature.
+- Each step still refers to its items ("Review: R3"): the sheet maps a group to each of its
+  features. Screen: `groupFids`, `whereText` (the labels joined), `anchorOf` (the first
+  feature), `itemsOfStep`. An approved plan keeps the items as acknowledged.
+
+### B5 — the step holding the tolerances to check is not optional (code rule)
+
+- `_place_tolerances`: the step that shows a feature's tolerances or finish is never optional,
+  whatever the rule's flag. Its "Skip if roughing already meets IT/Ra" note goes (OD-030 with
+  h9, PK-020 with a floor Ra). A step with nothing to check keeps the rule's flag and note.
+
+### B7 — machine-kind swaps and the lathe chamfer
+
+- A tool type chosen because the rule's preferred type does not fit the setup (a chamfer mill
+  on a lathe) is not a substitute: no "in place of" (plan, tool picker, hand-picked tool).
+- `lathe.chamfer_check`: a holder with lead angle kapr (`tools.kapr_deg`) and an insert with
+  included angle ε (ISO 1832 shape letter, the first letter of the insert seat: C 80, D 55, E
+  75, M 86, S 90, T 60, V 35, W 80), cutting towards the chuck, cuts a chamfer facing its end
+  at up to kapr to the axis and one facing the other end at up to 180 − kapr − ε. The part
+  model gives neither which face the chamfer angle is to nor which way it faces, so every
+  reading is checked: angle or 90 − angle, either direction. Zero margin: exactly at a limit
+  is a review item ("…exactly at the limit (15°), with no clearance left: check it.").
+- The plan keeps its first choice when it cuts every reading. Else, of the candidates that
+  can cut at least one reading (at the limit included), it keeps those of the best stock
+  status (ready, then waiting, then outsource), and takes the first of them (rank order)
+  that cuts every reading, with the note "Chosen so that it can cut this chamfer whichever
+  way it faces."; else the first of them, with the review item for the readings it cannot
+  cut. So a waiting tool that cuts every reading never replaces a ready one that cuts at
+  least one (24 Dec 2026, asked after testing). When no candidate is known to cut any reading
+  (angle, lead angle or shape not known), the first choice stays, with its review item. The
+  tool picker lists the same tool first; a pair picked by hand gets the same check
+  (warning).
+- Not covered: holder hand (left / right), internal chamfers with a boring bar, round inserts
+  and shapes outside the list (review item: not checked), nose radius.
+
+### API and screen
+
+- `PlannedOperation.reach_mm`, `PlanStep.reach_mm` added; `feature_ids` described as all
+  features a step serves. A review item's `where` may be "features:F5,F6". openapi.json and
+  schema.d.ts regenerated, nothing removed.
+
+### Tests (all on parts in neither drawing)
+
+- `test_process_plan_lathe.py`: a sleeve 120 long (Ø30 H7 and Ø36 Ra 1.6 from the left, M30x2
+  and Ø45 from the right): merge per end, depths, the rough boring added / made required /
+  left optional, bars that reach, too short, unknown reach, unknown depth, no bar, bars picked
+  by hand, a chamfer pair picked by hand, drills to size never merged; on a tube 200 long:
+  the depth from each entry face (140 from the left, 180 from the right), bores over the same
+  stretch of the axis (drill and bar not taken as reaching; the same bore alone gets no
+  drill), low confidence, a bore past the part, bores that meet end to end trusted, a bar
+  picked by hand on an untrusted depth, an insert with no known bar not ranked as reaching.
+- `test_process_plan_finishes.py`: N6 (saved now and before), 125 µin, Rz, N13, N6 choosing
+  OD-025, h9 under OD-030, a pocket floor Ra under PK-020, a plain diameter staying optional.
+- Editing / sheet: grouping rules (same text, numbers, brackets, few shared words, different
+  checks, multi-line, one feature), review items, the sheet's references and names.
+- Tooling / operations / wording: inch sizes (1/2-13, #8-32, No. 6-40 UNF, 1-1/4-7, 0.75-16,
+  3/8-16, #10-32 UNF, 1-1/2-6 UNC), UNJ and 4-40 not read, metric clearance for inch screws,
+  thread pre-drills, the bush's 30° chamfer, a 45° chamfer: a ready V insert chosen, a waiting
+  V never over a ready C (C kept with the review item), waiting C over an outsourced V, a
+  waiting V over ready holders with no lead angle; the S90 / 75° limit, unknown angle / kapr /
+  shape, the tool picker's first option.
+- 353 Module 4 unit tests; full backend suite 1496 passed, 2 skipped; tsc clean; ruff clean on
+  Module 4 files.
+
+### On the two drawings (fresh plans in memory, DEV-SHARED; nothing saved)
+
+- Locknut (5.jpeg, part model v2): one drill for F3, F4 and F5 from the right end (no
+  catalogue drill: Ø68.9 > Ø40); rough boring added to F3 (the thread) and made required on
+  F4. No bore's depth is used: F5 is low confidence; F3, F4 and F5 lie over F9 (Ø76.2, the
+  full length, added by hand); so every bore has the "cannot be trusted" item and no bar is
+  taken as reaching (before this fix: F5 85.75 mm, from 15.9 + 69.85; F3 85.1, from
+  216.9 − 131.8; both from part model values the drawing does not support).
+  "63 µin (Ra 1.6 µm)", "250 µin (Ra 6.3 µm)". Grouped: F1, F2 (inch thread, position); F3,
+  F9 (no drill); F4, F5, F6 (tolerance grade); F7, F9 (either end).
+- Bush (2.jpeg, part model v3): "N8 (Ra 3.2 µm)" on F3 and F4; F2's finish (h7) required, F1's
+  optional. F5 (0.5 × 45°) takes the V insert; F6 (4.5 × 30°) keeps C / SCLCR with the review
+  item that it cannot be cut from the left end if it faces the other end (no catalogue pair
+  cuts every reading; C is ready and cuts the readings facing the left end). F5, F6 grouped (outside
+  edge assumed). The bore's bar reaches (76 mm vs 100).
+
+### Module 2.5 errors seen on the two drawings (open, not fixed here)
+
+- Locknut (5.jpeg):
+  - F9, Ø76.2 for the full length, is not on the drawing (maybe from the title block
+    "1.5X3-14AL");
+  - the Ø2.766–2.770 [70.26–70.35] bore is missing;
+  - F2 is really 2X counterbored holes ⌴Ø.38 / Ø.25, but is read as 3/8-16;
+  - F1 is "3X 3/8-16 UNC-2B TAP THRU, equally spaced" (radial), not read as such;
+  - F5 (Ø2.90–2.92) is placed 15.9 mm from the right end, 69.85 deep: the 15.9 is d10
+    ".63 [15.9]", the depth of the right-end bore (F4), and the 69.85 is d9 "2.75 [69.9]".
+    On the drawing F5 is 5.19 [131.8] long, starting 1.00 [25.4] from the left end. Marked
+    low confidence, edited in review, no position facts;
+  - F3 (2-7/8-12 UN-2B) is placed 131.826 mm from the left end, which is d7 "5.19 [131.8]"
+    (F5's length), and is 54 mm deep, a number no fact on the drawing gives.
+- Bush (2.jpeg):
+  - N8 is the drawing's general finish note, but is attached to F3 and F4 only;
+  - F5 "Kanten gebrochen 0.5×45°" is a general edge-break note, not one chamfer.

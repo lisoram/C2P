@@ -64,6 +64,7 @@ from app.services.process_plan.editing import (
 from app.services.process_plan.inputs import feature_inputs
 from app.services.process_plan.labels import feature_labels
 from app.services.process_plan.repository import ProcessPlanRepository
+from app.services.process_plan.sequencing import setup_place, step_reach
 from app.services.process_plan.service import plan_with_part
 from app.services.process_plan.sheet import process_sheet_pdf
 from app.services.process_plan.tooling import step_options, worse
@@ -269,7 +270,11 @@ class ProcessPlanService:
             s.operation == "DRILL_DEEP" and s.feature_ids[0] == fid
             for s in [*doc.steps, *(d.step for d in doc.deleted_steps)]
         )
-        setup_kind = next((u.kind for u in doc.setups if u.number == step.setup_no), None)
+        setup = next((u for u in doc.setups if u.number == step.setup_no), None)
+        setup_kind = setup.kind if setup else None
+        end = setup_place(setup) if setup is not None and setup.kind == "turning" else None
+        served = [f for f in part.features if f.id in step.feature_ids]
+        turn = (end, *step_reach(served, end, part)) if end else None
         found = await step_options(
             self.repo.shop_tools(doc.shop_code),
             book,
@@ -282,6 +287,7 @@ class ProcessPlanService:
             has_deep,
             setup_kind,
             TOOL_OPTIONS_LIMIT,
+            turn,
         )
         return ToolOptions(
             step_key=step.step_key,
@@ -433,9 +439,23 @@ class ProcessPlanService:
                     s.operation == "DRILL_DEEP" and s.feature_ids[0] == fid
                     for s in [*doc.steps, *(d.step for d in doc.deleted_steps)]
                 )
-                setup_kind = next((u.kind for u in doc.setups if u.number == step.setup_no), None)
+                setup = next((u for u in doc.setups if u.number == step.setup_no), None)
+                setup_kind = setup.kind if setup else None
+                end = setup_place(setup) if setup is not None and setup.kind == "turning" else None
+                served = [f for f in part.features if f.id in step.feature_ids]
+                turn = (end, *step_reach(served, end, part)) if end else None
                 check = await check_tool(
-                    source, book, material, feature, inputs, step, edit, has_deep, now, setup_kind
+                    source,
+                    book,
+                    material,
+                    feature,
+                    inputs,
+                    step,
+                    edit,
+                    has_deep,
+                    now,
+                    setup_kind,
+                    turn,
                 )
                 doc = apply_tool(doc, edit, check)
                 raised += check.warnings

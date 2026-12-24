@@ -223,8 +223,8 @@ def fact_parts(fact: str, feature_type: str, thread_written: str | None = None) 
         if thread_written:
             return (
                 (
-                    f"Thread {thread_written} is not in the metric thread table, so its size is not "
-                    "known"
+                    f"Thread {thread_written} is not in the metric thread table and was not read as "
+                    "an inch thread, so its size is not known"
                 ),
                 "Choose the sizes and tools by hand.",
             )
