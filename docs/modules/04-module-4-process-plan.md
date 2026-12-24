@@ -981,9 +981,12 @@ drawing. Plans made after this change only: saved drafts and approved v6 keep th
 ### Module 2.5 errors seen on the two drawings (open, not fixed here)
 
 - Locknut (5.jpeg):
-  - F9, Ø76.2 for the full length, is not on the drawing (maybe from the title block
-    "1.5X3-14AL");
-  - the Ø2.766–2.770 [70.26–70.35] bore is missing;
+  - F9, Ø76.2 for the full length, is not on the drawing. It is not from the title block:
+    the verified d3 "Ø2.766-2.770 [70.26-70.35]" has value 3.0 in (76.2 mm), an edit made in
+    verification with its text and tolerance t2 left as read; generation built the bore from
+    it and the reviewer added it again by hand as F9 (correction of 24 Dec 2026, from the
+    Module 2.5 investigation; fixed in Module 2.5 Phase A on feature/m2.5-part-model-fixes);
+  - the Ø2.766–2.770 [70.26–70.35] bore is missing (the same error: the bore carries 76.2);
   - F2 is really 2X counterbored holes ⌴Ø.38 / Ø.25, but is read as 3/8-16;
   - F1 is "3X 3/8-16 UNC-2B TAP THRU, equally spaced" (radial), not read as such;
   - F5 (Ø2.90–2.92) is placed 15.9 mm from the right end, 69.85 deep: the 15.9 is d10
