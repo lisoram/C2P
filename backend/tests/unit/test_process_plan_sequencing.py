@@ -29,8 +29,10 @@ from app.services.process_plan.sequencing import (
     ROUND_PART_FACE,
     TURN_AND_MILL,
     WHICH_END,
+    feature_places,
     order_setup,
     sequence_plan,
+    setup_place,
 )
 from tests.process_plan_seed import (
     feat,
@@ -208,6 +210,37 @@ def test_turned_features_go_to_the_end_their_centre_is_nearer():
     assert EITHER_END in feature(r, "F3").review_reasons  # through: either end
     assert r.warnings[0] == WHICH_END and TURN_AND_MILL not in r.warnings
     assert r.warnings[-1].endswith("facing to length and parting off.")
+
+
+def test_where_each_feature_is_for_the_warning_on_a_moved_step():
+    """24 Dec 2026: the end or face a feature was placed by; None when it was placed for want
+    of one (F3 through: either end; F5 no axial position)."""
+    part = PartFeatures(
+        material=PartMaterial(material_code="EN8_C40"), bounding_box=BUSH_BOX, features=BUSH
+    )
+    r = sequence_plan(part_operations(part, BOOK, EN8), part, BAR)
+    kind = {s.number: s.kind for s in r.setups}
+    kinds = {f.feature_id: {kind[o.setup_no] for o in f.operations} for f in r.features}
+    assert feature_places(kinds, part) == {
+        "F1": {"turning": "left"},
+        "F2": {"turning": "left"},
+        "F3": {"turning": None},
+        "F4": {"turning": "right"},
+        "F5": {"turning": None},
+        "F6": {"turning": "left"},
+    }
+    assert [setup_place(s) for s in r.setups] == ["left", "right"]
+    holes = [milled("HOLE", "F1", "top", diameter=6), milled("HOLE", "F2", "unknown", diameter=6)]
+    part = PartFeatures(material=PartMaterial(material_code="EN8_C40"), features=holes)
+    assert feature_places({"F1": {"milling"}, "F2": {"milling"}}, part) == {
+        "F1": {"milling": "top"},
+        "F2": {"milling": None},
+    }
+    r = plan(holes)
+    assert [(s.label, setup_place(s)) for s in r.setups] == [
+        ("top face", "top"),
+        ("face not known", None),
+    ]
 
 
 def test_rough_before_finish_and_tool_grouping_in_a_turning_setup():

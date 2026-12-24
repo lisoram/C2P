@@ -7,11 +7,17 @@ Agreed 22 Dec 2026 (E2, E3, E4, A1, B1, with the changes asked for):
 - the plan is one flat list of steps in plan order, numbered 10, 20, 30... after every edit;
   `step_key` (feature id + rule step, "F3.2") names a step across edits and versions;
 - a feature's tolerances to check are shown on its last in-house step (a step in a turning or
-  milling setup); a feature with no in-house step shows them on its last step; when every
-  step of a feature is deleted they stay on the feature, with an edit warning. Never dropped;
+  milling setup) in the method's order (24 Dec 2026: not the plan's order, so a roughing step
+  moved after its finishing step does not take them); a feature with no in-house step shows
+  them on its last step in the method's order; a deleted step's go to the last step left.
+  When every step of a feature is deleted they stay on the feature, with an edit warning.
+  Never dropped;
 - an edit is never blocked for being risky; it gets a warning. Edit warnings are the risks in
   the plan as it is now that the plan as generated did not have (renumbering alone never
   raises one);
+- (24 Dec 2026) a step moved to a setup of another face or end than its feature's warns
+  (`feature_places`); a feature placed for want of a face or end (either end, no axial
+  position, face not known) has none, so moving it never warns;
 - review items: every review reason of a feature or setup, every plan warning, every edit
   warning, every warning on a hand-picked tool, and (A1) a plan made from an older part model
   than the latest confirmed one. Each has a stable id: where it is + a hash of its text.
@@ -28,7 +34,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.core.errors import AppError
-from app.schemas.part_model import Feature
+from app.schemas.part_model import Feature, PartFeatures
 from app.schemas.process_plan import (
     ChangeToolEdit,
     DeletedStep,
@@ -47,7 +53,13 @@ from app.schemas.process_plan import (
 from app.services.process_plan.inputs import FeatureInputs
 from app.services.process_plan.operations import MANUAL_REVIEW
 from app.services.process_plan.rulebook import MaterialGroup, RuleBook
-from app.services.process_plan.sequencing import PREDRILL_MARK, STEP_GAP, predrill_warning
+from app.services.process_plan.sequencing import (
+    PREDRILL_MARK,
+    STEP_GAP,
+    feature_places,
+    predrill_warning,
+    setup_place,
+)
 from app.services.process_plan.sizing import size_step
 from app.services.process_plan.tooling import (
     ToolQuery,
@@ -175,15 +187,22 @@ def _setup_kinds(doc: PlanDocument) -> dict[int, str]:
 
 
 def _place_tolerances(doc: PlanDocument, steps: list[PlanStep]) -> list[PlanStep]:
+    """Each feature's tolerances on its last in-house step in the method's order, else its
+    last step in the method's order."""
     kinds = _setup_kinds(doc)
     text = {f.feature_id: f.tolerance for f in doc.features}
     last: dict[str, int] = {}
     last_in_house: dict[str, int] = {}
+
+    def later(at: dict[str, int], fid: str, i: int) -> None:
+        if fid not in at or steps[i].order_in_feature > steps[at[fid]].order_in_feature:
+            at[fid] = i
+
     for i, s in enumerate(steps):
         fid = s.feature_ids[0]
-        last[fid] = i
+        later(last, fid, i)
         if kinds.get(s.setup_no) in IN_HOUSE:
-            last_in_house[fid] = i
+            later(last_in_house, fid, i)
     on = {last_in_house.get(fid, last[fid]): fid for fid in last if text.get(fid)}
     return [
         s.model_copy(update={"tolerance": text[on[i]] if i in on else None})
@@ -366,9 +385,31 @@ def _label(s: PlanStep) -> str:
     return f"step {s.step_no} ({lower(s.operation_name)}, {s.feature_ids[0]})"
 
 
-def risks(doc: PlanDocument) -> dict[tuple, str]:
+def _place_text(kind: str, place: str) -> str:
+    return (
+        f"is turned from the {place} end (as drawn)"
+        if kind == "turning"
+        else f"is on the {place} face"
+    )
+
+
+def places_of(generated: PlanDocument, part: PartFeatures) -> dict[str, dict[str, str | None]]:
+    """Where each feature is (sequencing.feature_places), for the setup kinds the plan as
+    generated has its steps in."""
+    kinds = _setup_kinds(generated)
+    of: dict[str, set[str]] = {}
+    for s in generated.steps:
+        if kinds.get(s.setup_no) in IN_HOUSE:
+            of.setdefault(s.feature_ids[0], set()).add(kinds[s.setup_no])
+    return feature_places(of, part)
+
+
+def risks(
+    doc: PlanDocument, places: dict[str, dict[str, str | None]] | None = None
+) -> dict[tuple, str]:
     """Every risk in the plan as it is: key -> warning text. The key does not hold step
-    numbers, so renumbering does not make an old risk look new."""
+    numbers, so renumbering does not make an old risk look new. places: where each feature
+    is (`places_of`); without it a step in a setup of another face or end is not checked."""
     out: dict[tuple, str] = {}
     kinds = _setup_kinds(doc)
     labels = {s.number: s.label for s in doc.setups}
@@ -414,6 +455,21 @@ def risks(doc: PlanDocument) -> dict[tuple, str]:
                 f"{cap(_label(s))} is a {s.machine_kind} step, but is now in {kind} setup "
                 f"{s.setup_no} ({labels[s.setup_no]})."
             )
+        elif kind in IN_HOUSE and places:
+            fid = s.feature_ids[0]
+            at = places.get(fid, {})
+            setup = next(u for u in doc.setups if u.number == s.setup_no)
+            # its place in this kind of setup (None: placed for want of one, not checked);
+            # planned in the other kind only: its place there
+            if kind in at:
+                want = (kind, at[kind]) if at[kind] else None
+            else:
+                want = next(((k, p) for k, p in at.items() if p), None)
+            if want and (want[0] != kind or setup_place(setup) != want[1]):
+                out[("setup_place", s.step_key)] = (
+                    f"{cap(_label(s))} is now in {kind} setup {s.setup_no} "
+                    f"({labels[s.setup_no]}), but {fid} {_place_text(*want)}."
+                )
     for d in doc.deleted_steps:
         g = d.step
         if not g.optional:
@@ -442,10 +498,14 @@ def risks(doc: PlanDocument) -> dict[tuple, str]:
     return out
 
 
-def edit_risks(doc: PlanDocument, generated: PlanDocument) -> dict[tuple, str]:
+def edit_risks(
+    doc: PlanDocument,
+    generated: PlanDocument,
+    places: dict[str, dict[str, str | None]] | None = None,
+) -> dict[tuple, str]:
     """The risks the plan as generated did not have."""
-    base = risks(generated)
-    return {key: text for key, text in risks(doc).items() if key not in base}
+    base = risks(generated, places)
+    return {key: text for key, text in risks(doc, places).items() if key not in base}
 
 
 # ── review items ─────────────────────────────────────────────────────────────

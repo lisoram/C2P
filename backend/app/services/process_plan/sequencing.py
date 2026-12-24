@@ -27,6 +27,10 @@ Setups, from what the part model has (D1, D2):
   is outside or inside a bore (OUTSIDE_EDGE).
 - Wording (23 Dec 2026): plain texts; "face not known" and "on a round part" are one fact of
   the feature (where it is), so they are one review item.
+- Where a feature is (24 Dec 2026, for Phase D's warning on a step moved to a setup of another
+  face or end): `feature_places` gives, per setup kind the feature was planned in, the end or
+  face it was placed by, as above; None when it was placed for want of one (either end, no
+  axial position, face not known). `setup_place` reads a setup's end or face from its label.
 """
 
 from collections.abc import Iterable
@@ -116,6 +120,26 @@ WHICH_END = "Which end of the part is clamped first is not in the data: the left
 MILL_ORDER = (
     "Milling setup order and datum faces are not in the data: check the order of the setups."
 )
+
+
+def end_label(end: str) -> str:
+    return f"{end} end (as drawn)"
+
+
+def face_label(face: str) -> str:
+    return "face not known" if face == "unknown" else f"{face} face"
+
+
+_PLACES = {
+    "turning": {end_label(e): e for e in ("left", "right")},
+    "milling": {face_label(f): f for f in FACE_ORDER if f != "unknown"},
+}
+
+
+def setup_place(setup: Setup) -> str | None:
+    """The end ('left' / 'right') or face ('top'...) a turning or milling setup is for; None
+    for 'face not known' and the other setups."""
+    return _PLACES.get(setup.kind, {}).get(setup.label)
 
 
 def part_length(bbox: BoundingBox | None) -> float | None:
@@ -266,10 +290,10 @@ def sequence_plan(
         groups.setdefault(("turning", first), []).extend(floating)
         ends = [e for e in ("left", "right") if ("turning", e) in groups]
     for e in ends:
-        labels[("turning", e)] = f"{e} end (as drawn)"
+        labels[("turning", e)] = end_label(e)
     faces = [f for f in FACE_ORDER if ("milling", f) in groups]
     for f in faces:
-        labels[("milling", f)] = "face not known" if f == "unknown" else f"{f} face"
+        labels[("milling", f)] = face_label(f)
         if f == "unknown":
             setup_reasons[("milling", f)] = [UNKNOWN_FACE_SETUP]
     order = [("turning", e) for e in ends] + [("milling", f) for f in faces]
@@ -335,6 +359,29 @@ def sequence_plan(
             "warnings": [*result.warnings, *_plan_warnings(out_features, setups, part, stock)],
         }
     )
+
+
+def feature_places(
+    kinds: dict[str, set[str]], part: PartFeatures
+) -> dict[str, dict[str, str | None]]:
+    """Feature id -> {setup kind: end or face}, for the kinds of setup ('turning', 'milling')
+    its steps were planned in (kinds: feature id -> setup kinds). None: it was placed for want
+    of an end or face (either end, no axial position, face not known)."""
+    features = {f.id: f for f in part.features}
+    length = part_length(part.bounding_box)
+    out: dict[str, dict[str, str | None]] = {}
+    for fid, ks in kinds.items():
+        feature = features.get(fid)
+        if feature is None:
+            continue
+        places: dict[str, str | None] = {}
+        if "turning" in ks:
+            places["turning"] = turned_end(feature, length)[0]
+        if "milling" in ks:
+            face = feature.location.face
+            places["milling"] = None if face == "unknown" else face
+        out[fid] = places
+    return out
 
 
 def _plan_warnings(

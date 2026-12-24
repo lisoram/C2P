@@ -292,6 +292,56 @@ def test_milled_block_from_plan_to_approved_process_sheet(client, block, demo_sh
     )
 
 
+# ── 24 Dec 2026: the move found in testing, through the API ──────────────────
+def test_block_roughing_moved_to_the_bottom_face_warns_and_keeps_the_tolerance(
+    client,  # noqa: F811
+    block,
+    demo_shop,
+):
+    """F2's roughing (pocket, top face) into setup 2 (bottom face), after its finishing step:
+    two warnings (order, face), never refused; F2's tolerance stays on finishing (last in the
+    method's order), and goes to roughing once finishing is deleted."""
+    plan = _ok(client.post(url(block), json={"shop_code": demo_shop}), 201)
+    assert [(s["number"], s["label"]) for s in plan["plan"]["setups"]][:2] == [
+        (1, "top face"),
+        (2, "bottom face"),
+    ]
+    tol = next(f["tolerance"] for f in plan["plan"]["features"] if f["feature_id"] == "F2")
+    assert tol
+
+    def f2(p):
+        return [
+            (s["step_no"], s["step_key"], s["setup_no"], s["tolerance"])
+            for s in p["plan"]["steps"]
+            if s["feature_ids"] == ["F2"]
+        ]
+
+    assert f2(plan) == [(10, "F2.1", 1, None), (40, "F2.2", 1, tol)]
+    plan = _edit(
+        client, block, plan, {"op": "move", "step": "F2.1", "after": "F2.2", "setup_no": 2}
+    )
+    assert f2(plan) == [(30, "F2.2", 1, tol), (40, "F2.1", 2, None)]
+    expected = [
+        (
+            "Step 30 (pocket finishing, F2) now comes before step 40 (pocket / adaptive "
+            "roughing, F2), but the method does pocket / adaptive roughing before pocket "
+            "finishing."
+        ),
+        (
+            "Step 40 (pocket / adaptive roughing, F2) is now in milling setup 2 (bottom face), "
+            "but F2 is on the top face."
+        ),
+    ]
+    assert plan["plan"]["edit_warnings"] == expected
+    assert plan["edit_log"][-1]["warnings_raised"] == expected
+    edits = [i["text"] for i in plan["review_items"] if i["where"] == "edit"]
+    assert edits == expected
+    plan = _edit(client, block, plan, {"op": "delete", "step": "F2.2"})
+    assert f2(plan) == [(30, "F2.1", 2, tol)]
+    plan = _approve(client, block, plan)  # every warning acknowledged: approved
+    assert plan["status"] == "approved"
+
+
 # ── P7: a newer part model that is not confirmed is a notice ─────────────────
 def test_a_newer_draft_part_model_is_a_notice_not_a_review_item(client, db, block, demo_shop):  # noqa: F811
     plan = _ok(client.post(url(block), json={"shop_code": demo_shop}), 201)

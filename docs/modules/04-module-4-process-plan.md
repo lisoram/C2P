@@ -700,3 +700,30 @@ that the spot drilling step must then be kept (and says so when that step is del
   delete, the countersink note in every case. The PDF test checks the count, the step label,
   the hint and the substitute name; the end-to-end tests check that every acknowledged item,
   note and hint is readable and in the PDF. The texts in the Phase A–E tests are updated.
+
+## Fixes from testing, 24 Dec 2026 (built, not committed)
+
+Found by moving the mounting block's F2 roughing step (pocket, top face) into setup 2 (bottom
+face), after its finishing step: only the order warning appeared, and F2's tolerance and Ra
+moved to the roughing step.
+
+- A step moved to a setup of another face or end than its feature's warns (never refused):
+  "Step 40 (pocket / adaptive roughing, F2) is now in milling setup 2 (bottom face), but F2 is
+  on the top face." A feature's face or end is read from the part model as sequencing places
+  it (`sequencing.feature_places`), for the kinds of setup its steps were planned in. A
+  feature placed for want of one (turned from either end, no axial position, face not known)
+  has none, so moving its steps never warns. A step in a turning setup whose feature was
+  planned only in milling (a spot drill moved to the lathe) warns with its face; a turning or
+  milling step in the other kind of setup keeps the machine warning only. A setup's face or end
+  is read from its label (`setup_place`; the labels are made by the same helpers). Plans saved
+  before are checked too (the part model is loaded for every edit). No change to the plan's
+  JSON or the API.
+- A feature's tolerances to check go on its last in-house step in the method's order, not the
+  plan's; with no in-house step, its last step in the method's order; a deleted step's go to
+  the last step left in the method's order. The Phase D test that expected the plan's order
+  (tapping moved before drilling put them on drilling) now expects tapping.
+- Tests: the exact move on the mounting block's part model (unit, seed rule book) and through
+  the API (warnings, edit log, review items, the tolerance before and after deleting the
+  finishing step, approval); the other end of a turned part, with and without a known end; a
+  spot drill moved into a turning setup; in-house preferred in method order; `feature_places`
+  and `setup_place` on the bush and on milled holes.

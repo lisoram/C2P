@@ -5,12 +5,14 @@ in-memory shop (no database).
 """
 
 import asyncio
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
 from app.core.errors import AppError
-from app.schemas.part_model import Feature, FeatureFinish, FeatureTolerance
+from app.schemas.part_model import Feature, FeatureFinish, FeatureTolerance, PartFeatures
 from app.schemas.process_plan import (
     ChangeToolEdit,
     DeleteEdit,
@@ -31,12 +33,14 @@ from app.services.process_plan.editing import (
     check_tool,
     edit_risks,
     item,
+    places_of,
     review_items,
     settle,
     tolerance_text,
 )
 from app.services.process_plan.inputs import feature_inputs
 from app.services.process_plan.operations import part_operations
+from app.services.process_plan.sequencing import sequence_plan
 from app.services.process_plan.tooling import LIGHT_CUTS_NOTE, ToolQuery
 from tests.process_plan_seed import feat, seed_book, seed_materials
 from tests.unit.test_process_plan_tooling import FakeShop, T, _matches
@@ -154,7 +158,8 @@ def test_tolerance_follows_the_steps_after_edits_and_is_never_lost():
     d = apply_delete(d, DeleteEdit(op="delete", step="F1.1"), NOW, "asha")
     assert tolerances(d)["F1.3"] == "Ø20 h6; Ra 0.4 µm"  # only the outsourced step left
     d = apply_move(d, MoveEdit(op="move", step="F2.3", before="F2.2"))
-    assert tolerances(d)["F2.2"] == "6H"  # DRILL is now F2's last in-house step
+    assert tolerances(d)["F2.3"] == "6H"  # still last in the method's order (24 Dec 2026)
+    assert "F2.2" not in tolerances(d)
     d = apply_delete(d, DeleteEdit(op="delete", step="F3.1"), NOW, "asha")
     assert "F3.1" not in tolerances(d)
     assert next(f for f in d.features if f.feature_id == "F3").tolerance == "H7"
@@ -675,3 +680,140 @@ def test_a_milling_tool_hand_picked_for_a_turning_setup_warns():
         "CHM-6 is a milling tool (chamfer / spot mill 90°), but the step is in a turning setup."
     ]
     assert run("milling") == [] and run(None) == []
+
+
+# ── 24 Dec 2026: a step moved to a setup of another face or end; tolerances by method order ──
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "process_plan"
+BLOCK = PartFeatures.model_validate(
+    json.loads((FIXTURES / "mounting_block_v1.json").read_text(encoding="utf-8"))["features"]
+)
+# the move found in testing: F2's roughing (pocket, top face) into setup 2 (bottom face), after
+# its finishing step
+BLOCK_MOVE = MoveEdit(op="move", step="F2.1", after="F2.2", setup_no=2)
+
+
+def _block():
+    """The mounting block (C2P_TEST_001 v1) planned on the seed rule book, no tools."""
+    result = sequence_plan(part_operations(BLOCK, BOOK, seed_materials()["AL_6061_T6"]), BLOCK)
+    result = result.model_copy(
+        update={"part_model_id": PM_ID, "part_model_version": 1, "shop_code": "TEST"}
+    )
+    d = build_document(result, {f.id: tolerance_text(f) for f in BLOCK.features})
+    return d, places_of(d, BLOCK)
+
+
+def _f2(d):
+    return [(s.step_no, s.step_key, s.operation, s.setup_no, s.tolerance) for s in d.steps
+            if s.feature_ids[0] == "F2"]  # fmt: skip
+
+
+def test_the_mounting_block_as_planned():
+    d, places = _block()
+    assert [(s.number, s.label) for s in d.setups] == [
+        (1, "top face"), (2, "bottom face"), (3, "front face"),
+    ]  # fmt: skip
+    tol = next(f.tolerance for f in d.features if f.feature_id == "F2")
+    assert tol
+    assert _f2(d) == [
+        (10, "F2.1", "POCKET_ROUGH", 1, None),
+        (40, "F2.2", "POCKET_FINISH", 1, tol),
+    ]
+    assert places == {fid: {"milling": face} for fid, face in (
+        ("F1", "top"), ("F2", "top"), ("F3", "front"), ("F4", "front"), ("F5", "bottom"),
+    )}  # fmt: skip
+    assert edit_risks(d, d, places) == {}
+
+
+def test_roughing_moved_to_the_bottom_face_after_finishing_warns_twice_and_is_kept():
+    generated, places = _block()
+    d = apply_move(generated, BLOCK_MOVE)
+    tol = next(f.tolerance for f in d.features if f.feature_id == "F2")
+    assert _f2(d) == [
+        (30, "F2.2", "POCKET_FINISH", 1, tol),  # the tolerance stays on the finishing step
+        (40, "F2.1", "POCKET_ROUGH", 2, None),
+    ]
+    assert list(edit_risks(d, generated, places).values()) == [
+        (
+            "Step 30 (pocket finishing, F2) now comes before step 40 (pocket / adaptive "
+            "roughing, F2), but the method does pocket / adaptive roughing before pocket "
+            "finishing."
+        ),
+        (
+            "Step 40 (pocket / adaptive roughing, F2) is now in milling setup 2 (bottom face), "
+            "but F2 is on the top face."
+        ),
+    ]
+    assert [s.feature_ids for s in d.setups][:2] == [["F1", "F2"], ["F2", "F5"]]
+    # back on the top face, after finishing: the order warning only
+    d = apply_move(d, MoveEdit(op="move", step="F2.1", after="F2.2", setup_no=1))
+    assert [w[:30] for w in edit_risks(d, generated, places).values()] == [
+        "Step 30 (pocket finishing, F2)"
+    ]
+    # back where it was: nothing
+    d = apply_move(d, MoveEdit(op="move", step="F2.1", before="F2.2"))
+    assert edit_risks(d, generated, places) == {}
+
+
+def test_after_the_move_deleting_finishing_puts_the_tolerance_on_roughing():
+    generated, _ = _block()
+    d = apply_move(generated, BLOCK_MOVE)
+    d = apply_delete(d, DeleteEdit(op="delete", step="F2.2"), NOW, "asha")
+    tol = next(f.tolerance for f in d.features if f.feature_id == "F2")
+    assert _f2(d) == [(30, "F2.1", "POCKET_ROUGH", 2, tol)]  # the last step left
+
+
+def test_the_tolerance_prefers_an_in_house_step_in_method_order():
+    """F1: rough, finish (turning), grind (outsourced). Finishing moved after grinding, into
+    the outsourced setup, and roughing after it: the tolerance goes to the last in-house step
+    in the method's order (roughing), not to an outsourced step."""
+    d = apply_move(doc(), MoveEdit(op="move", step="F1.2", after="F1.3"))
+    d = apply_move(d, MoveEdit(op="move", step="F1.1", after="F1.2", setup_no=1))
+    assert tolerances(d)["F1.1"] == "Ø20 h6; Ra 0.4 µm"
+    assert "F1.2" not in tolerances(d) and "F1.3" not in tolerances(d)
+
+
+def _two_ends():
+    r = result([
+        fo("F1", "OD_CYLINDER", [op("F1", 1, "TURN_OD_ROUGH", "turning", 1, 10),
+                                 op("F1", 2, "TURN_OD_FINISH", "turning", 1, 20)]),
+        fo("F4", "OD_CYLINDER", [op("F4", 1, "TURN_OD_ROUGH", "turning", 2, 30)]),
+    ])  # fmt: skip
+    setups = [
+        Setup(number=1, kind="turning", label="left end (as drawn)", feature_ids=["F1"],
+              needs_review=False, review_reasons=[]),
+        Setup(number=2, kind="turning", label="right end (as drawn)", feature_ids=["F4"],
+              needs_review=False, review_reasons=[]),
+    ]  # fmt: skip
+    return build_document(r.model_copy(update={"setups": setups}))
+
+
+def test_a_step_moved_to_the_other_end_warns_unless_its_end_was_not_known():
+    generated = _two_ends()
+    d = apply_move(generated, MoveEdit(op="move", step="F1.2", after="F4.1"))
+    known = {"F1": {"turning": "left"}, "F4": {"turning": "right"}}
+    assert list(edit_risks(d, generated, known).values()) == [
+        (
+            "Step 30 (turn od finish, F1) is now in turning setup 2 (right end (as drawn)), but F1 "
+            "is turned from the left end (as drawn)."
+        )
+    ]
+    # either end, or no axial position: placed in the first setup for want of an end
+    assert edit_risks(d, generated, {"F1": {"turning": None}}) == {}
+    assert edit_risks(d, generated) == {}  # no places given: not checked
+
+
+def test_a_spot_drill_moved_into_a_turning_setup_warns_with_its_face():
+    """A 'both' step raises no machine warning, so the face is the only one; a turning step
+    in a milling setup keeps the machine warning only."""
+    places = {"F1": {"turning": "left"}, "F2": {"milling": "top"}}
+    d = apply_move(doc(), MoveEdit(op="move", step="F2.1", after="F1.2"))
+    assert list(edit_risks(d, doc(), places).values()) == [
+        (
+            "Step 30 (spot drill, F2) is now in turning setup 1 (left end (as drawn)), but F2 is on "
+            "the top face."
+        )
+    ]
+    d = apply_move(doc(), MoveEdit(op="move", step="F1.2", after="F2.3"))
+    assert [w for w in edit_risks(d, doc(), places).values() if "is now in" in w] == [
+        "Step 50 (turn od finish, F1) is a turning step, but is now in milling setup 2 (top face)."
+    ]

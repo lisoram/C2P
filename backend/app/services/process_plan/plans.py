@@ -57,6 +57,7 @@ from app.services.process_plan.editing import (
     check_tool,
     edit_risks,
     find_step,
+    places_of,
     review_items,
     tolerance_text,
 )
@@ -407,15 +408,16 @@ class ProcessPlanService:
     ) -> tuple[PlanDocument, list[EditLogEntry]]:
         """Every edit in order on a copy; an error anywhere raises before anything is saved."""
         baseline = build_document(generated)
-        part = book = material = None
+        pm = await self.repo.part_model(doc.part_model_id)
+        part = PartFeatures.model_validate(pm.features_json)
+        places = places_of(baseline, part)
+        book = material = None
         if any(isinstance(e, ChangeToolEdit) for e in request.edits):
-            pm = await self.repo.part_model(doc.part_model_id)
-            part = PartFeatures.model_validate(pm.features_json)
             book = await self.repo.rulebook()
             material = await self.repo.material(doc.material_code)
         source = self.repo.shop_tools(doc.shop_code)
         log: list[EditLogEntry] = []
-        risks_before = edit_risks(doc, baseline)
+        risks_before = edit_risks(doc, baseline, places)
         for edit in request.edits:
             raised: list[str] = []
             if isinstance(edit, MoveEdit):
@@ -437,7 +439,7 @@ class ProcessPlanService:
                 )
                 doc = apply_tool(doc, edit, check)
                 raised += check.warnings
-            risks_now = edit_risks(doc, baseline)
+            risks_now = edit_risks(doc, baseline, places)
             raised += [t for k, t in risks_now.items() if k not in risks_before]
             risks_before = risks_now
             doc = doc.model_copy(update={"edit_warnings": list(risks_now.values())})
