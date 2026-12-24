@@ -142,6 +142,26 @@ def plain_note(note: str | None) -> tuple[str | None, NoteHint | None]:
     return NOTES.get(note, (note, None))
 
 
+# Notes about which tool to choose: not shown once a tool is chosen for the step (24 Dec 2026).
+# The saved note is the plain one, or the tooling data's for a plan saved before the wording.
+_CHOOSE = "HSS or carbide; choose by material suitability and stock"
+TOOL_CHOICE_NOTES = frozenset({_CHOOSE, NOTES[_CHOOSE][0]})
+# a catalogue name's hole-type remark, left out of the short name ("(blind holes)")
+HOLE_REMARK = r"\s*\((?:blind|through) holes?\)"
+
+
+def shown_note(step: PlanStep) -> str | None:
+    """The step's note as shown (screen and PDF; the saved note is kept as it is)."""
+    if step.tool is not None and step.note in TOOL_CHOICE_NOTES:
+        return None
+    return step.note
+
+
+def short_tool_name(name: str) -> str:
+    """A tool's catalogue name (tools.name) without its hole-type remark."""
+    return re.sub(HOLE_REMARK, "", name).strip()
+
+
 def ref_text(ref: str | None) -> str | None:
     """'tolerances[1]' -> 'drawing tolerance 2'."""
     if not ref:

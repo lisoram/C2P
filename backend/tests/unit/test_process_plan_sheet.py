@@ -8,6 +8,7 @@ Western European, no review items, and the same bytes for the same plan.
 import re
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pypdfium2 as pdfium
 
@@ -118,10 +119,10 @@ def test_needs_review_steps_feature_items_and_deleted_steps():
     assert flat("deleted by ravi, 23 Dec 2026 14:00 IST") in flat(text)
 
 
-def test_the_count_to_check_the_completed_note_and_a_substitute_by_name():
-    """Wording (23 Dec 2026): "N to check" beside the step number, as on the screen; a step in
-    the review list by its number and feature; the hint after the note; the tool type replaced
-    by its name."""
+def test_review_references_the_completed_note_and_a_substitute_by_name():
+    """Wording (23 Dec 2026): a step in the review list by its number and feature; the hint
+    after the note; the tool type replaced by its name. 24 Dec 2026: no "N to check" beside the
+    step number (the plan is approved); the notes keep "Review: R..."."""
     d = doc()
     steps = list(d.steps)
     tap = next(i for i, x in enumerate(steps) if x.step_key == "F2.3")
@@ -149,8 +150,9 @@ def test_the_count_to_check_the_completed_note_and_a_substitute_by_name():
     text = flat("\n".join(read(process_sheet_pdf(plan_out(d), "part.png"))))
     no = steps[tap].step_no
     assert flat(f"R3 Step {no} · F2 · M8x1.25 tapped hole x2 TAP-X is owned") in text
-    assert flat(f"{no} 2 to check") in text  # the feature's item and its own
-    assert flat(f"{steps[spot].step_no} 1 to check") in text
+    assert not re.search(r"\d+ to check", text)
+    assert flat("Review: R2, R3") in text  # the tap: its feature's item and its own
+    assert flat("Review: R2") in text
     assert flat("(in place of a machine tap, spiral flute)") in text
     assert flat("This hole's drill is solid carbide.") in text
     assert "TAP_SPIRAL_FLUTE" not in text
@@ -184,3 +186,52 @@ def test_a_plan_with_no_review_items_says_so():
 def test_the_same_plan_gives_the_same_bytes():
     plan = plan_out()
     assert process_sheet_pdf(plan, "part.png") == process_sheet_pdf(plan, "part.png")
+
+
+def test_each_tool_has_its_short_name_and_the_choose_note_goes_once_a_tool_is_chosen():
+    """24 Dec 2026: under each tool code its catalogue name without a hole-type remark; the
+    "HSS or carbide" note is not shown on a step with a tool (it is kept in the saved plan)."""
+    d = doc()
+    steps = list(d.steps)
+    drill = next(i for i, x in enumerate(steps) if x.step_key == "F2.2")
+    tap = next(i for i, x in enumerate(steps) if x.step_key == "F2.3")
+    spot = next(i for i, x in enumerate(steps) if x.step_key == "F2.1")
+    note = "HSS or carbide: choose by what suits the material and what is in stock."
+
+    def tool(code, name, kind):
+        return ToolChoice(tool_code=code, name=name, tool_type=kind, origin="generic_standard",
+                          suitability="first_choice")  # fmt: skip
+
+    steps[drill] = steps[drill].model_copy(update={
+        "note": note, "tool": tool("DRL-HM-5XD-06.80", "Solid carbide drill Ø6.8 5xD",
+                                   "DRILL_SOLID_CARBIDE"),
+    })  # fmt: skip
+    steps[tap] = steps[tap].model_copy(
+        update={
+            "tool": tool("TAP-SF-M8", "Spiral flute tap M8 6H (blind holes)", "TAP_SPIRAL_FLUTE")
+        }
+    )
+    steps[spot] = steps[spot].model_copy(update={"note": note, "tool": None})  # no tool: shown
+    d = d.model_copy(update={"steps": steps})
+    text = flat("\n".join(read(process_sheet_pdf(plan_out(d), "part.png"))))
+    assert flat("DRL-HM-5XD-06.80 Solid carbide drill Ø6.8 5xD") in text
+    assert flat("TAP-SF-M8 Spiral flute tap M8 6H") in text and "blind holes" not in text
+    assert text.count(flat(note)) == 1  # on the step with no tool only
+    assert d.steps[drill].note == note  # the saved plan keeps it
+
+
+def test_the_short_name_and_the_shown_note_are_the_same_on_the_screen():
+    from app.services.process_plan.wording import HOLE_REMARK, TOOL_CHOICE_NOTES, short_tool_name
+
+    tsx = (Path(__file__).resolve().parents[3] / "frontend" / "components" / "process-plan"
+           / "parts.tsx").read_text(encoding="utf-8")  # fmt: skip
+    assert f"/{HOLE_REMARK}/g" in tsx
+    assert all(f'"{n}"' in tsx for n in TOOL_CHOICE_NOTES)
+    table = (Path(__file__).resolve().parents[3] / "frontend" / "components" / "process-plan"
+             / "StepTable.tsx").read_text(encoding="utf-8")  # fmt: skip
+    assert "shortToolName(s.tool.name)" in table and "shownNote(s)" in table
+    assert 'flagged && plan.status !== "approved"' in table  # no "N to check" once approved
+    assert short_tool_name("Spiral point tap M6 6H (through holes)") == "Spiral point tap M6 6H"
+    assert short_tool_name("Carbide end mill 3-flute for aluminium Ø12 (polished)") == (
+        "Carbide end mill 3-flute for aluminium Ø12 (polished)"
+    )

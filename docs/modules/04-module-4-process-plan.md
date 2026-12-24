@@ -776,3 +776,21 @@ instead. Check the drawing."
   an inch lathe thread, a bore with no diameter, an outer diameter with no material, the
   assumed depth, no change, no method used, every preferred tool type readable in a sentence,
   and no codes in any feature type's text.
+
+## Process sheet and screen fixes after approving v6 (24 Dec 2026, built, not committed)
+
+Shown differently only; no saved plan changes (approved v6 of the mounting block keeps its
+data; its PDF is made again from it on download).
+
+1. The note "HSS or carbide: choose by what suits the material and what is in stock." is not
+   shown on a step that has a tool (screen and PDF; `wording.shown_note`, the screen's
+   `shownNote`). It stays in the saved plan, and shows on a step with no tool. Only that note
+   (and its wording from before 23 Dec); the other notes are shown as before.
+2. The process sheet has no "N to check" beside the step numbers (the plan is approved, every
+   item acknowledged); the notes keep "Review: R4". The screen shows the "▲ N to check" badge
+   only until the plan is approved.
+3. Under each tool code (and a holder's or insert's), its catalogue name (tools.name, as saved
+   with the tool), without a hole-type remark "(blind holes)" / "(through holes)"
+   (`wording.short_tool_name`, the screen's `shortToolName`). Other brackets stay
+   ("(polished)").
+

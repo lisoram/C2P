@@ -14,10 +14,14 @@ feature labels), and there is no "generated at" time: every download is the same
 (ReportLab's invariant mode leaves out the creation date and the random document id).
 No RPM / feed, cost or machining time (not in v1).
 
-Wording (agreed 23 Dec 2026): the texts are the saved ones, as on the screen; beside each
-step number, how many review items point to it ("2 to check"); a step in the review list is
-named by its number and its feature ("Step 30 · F3 · bore Ø51"); a substitute tool type by
-its name.
+Wording (agreed 23 Dec 2026): the texts are the saved ones, as on the screen; a step in the
+review list is named by its number and its feature ("Step 30 · F3 · bore Ø51"); a substitute
+tool type by its name.
+
+24 Dec 2026: no "N to check" beside the step numbers (the plan is approved: every item is
+acknowledged; the step's notes keep "Review: R4"); under each tool code its short catalogue
+name (no hole-type remark); the "choose HSS or carbide" note is not shown once a tool is
+chosen. The saved plan is unchanged.
 """
 
 from datetime import datetime
@@ -37,7 +41,7 @@ from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer
 
 from app.core.timeutils import to_ist
 from app.schemas.process_plan import PlanStep, ProcessPlanOut
-from app.services.process_plan.wording import with_article
+from app.services.process_plan.wording import short_tool_name, shown_note, with_article
 
 FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
 FONT, BOLD = "DejaVuSans", "DejaVuSans-Bold"
@@ -97,22 +101,17 @@ def _refs(step: PlanStep, refs: dict[str, list[str]]) -> list[str]:
 def _tool(step: PlanStep) -> str:
     if step.tool is None:
         return "—"
-    text = step.tool.tool_code
+    text = f"{step.tool.tool_code}\n{short_tool_name(step.tool.name)}"
     if step.partner is not None:
-        text += f"\n+ {step.partner.tool_code}"
+        text += f"\n+ {step.partner.tool_code}\n{short_tool_name(step.partner.name)}"
     replaced = step.tool.substitute_name or step.tool.substitute_for  # a plan saved before: code
     if replaced:
         text += f"\n(in place of {with_article(replaced)})"
     return text
 
 
-def to_check(count: int) -> str:
-    """The label beside a step number: how many review items point to the step."""
-    return f"{count} to check" if count else ""
-
-
 def _notes(step: PlanStep, refs: list[str]) -> str:
-    parts = [p for p in (step.note, step.hint) if p]
+    parts = [p for p in (shown_note(step), step.hint) if p]
     if step.optional:
         parts.append("optional step")
     if step.edited:
@@ -177,9 +176,8 @@ class _Sheet:
             if step.status == "needs_review":
                 review_rows.append(len(rows))
             refs = _refs(step, self.refs)
-            number = "\n".join(t for t in (str(step.step_no), to_check(len(refs))) if t)
             rows.append([
-                _p(number, s.cell),
+                _p(str(step.step_no), s.cell),
                 _p(str(step.setup_no) if step.setup_no is not None else "—", s.cell),
                 _p(step.operation_name, s.cell),
                 _p(feature, s.cell),

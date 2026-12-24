@@ -43,6 +43,25 @@ export function toCheck(count: number): string {
   return count > 0 ? `${count} to check` : "";
 }
 
+/** Notes about which tool to choose: not shown once a tool is chosen (wording.TOOL_CHOICE_NOTES;
+ * the second is a plan saved before the wording). The saved note is kept. */
+export const TOOL_CHOICE_NOTES = [
+  "HSS or carbide: choose by what suits the material and what is in stock.",
+  "HSS or carbide; choose by material suitability and stock",
+];
+
+/** The step's note as shown, as on the process sheet (wording.shown_note). */
+export function shownNote(step: PlanStep): string | null {
+  if (step.tool && step.note && TOOL_CHOICE_NOTES.includes(step.note)) return null;
+  return step.note ?? null;
+}
+
+/** A tool's catalogue name without its hole-type remark, as on the process sheet
+ * (wording.short_tool_name): "Spiral flute tap M6 6H (blind holes)" → "Spiral flute tap M6 6H". */
+export function shortToolName(name: string): string {
+  return name.replace(/\s*\((?:blind|through) holes?\)/g, "").trim();
+}
+
 /** "Solid roughing end mill (chipbreaker)" → "a solid roughing end mill (chipbreaker)", as the
  * process sheet (wording.with_article); a code from a plan saved before is shown as it is. */
 export function withArticle(name: string): string {

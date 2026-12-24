@@ -19,7 +19,9 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pytest
 
+from app.schemas.process_plan import PlanStep
 from app.services.process_plan.sheet import ORIGINAL_DRAWING, when
+from app.services.process_plan.wording import TOOL_CHOICE_NOTES, short_tool_name, shown_note
 from tests.integration.test_process_plan_versions_db import client  # noqa: F401 (fixture)
 from tests.unit.test_process_plan_wording import readable
 
@@ -176,13 +178,16 @@ def _check_sheet(data: bytes, plan: dict, file_name: str) -> str:
         assert heading in text
     for step in doc["steps"]:
         assert _flat(step["operation_name"]) in flat
-        if step["tool"]:
-            assert step["tool"]["tool_code"] in flat
-        if step["partner"]:
-            assert step["partner"]["tool_code"] in flat
+        for tool in (step["tool"], step["partner"]):  # the code, and its short name under it
+            if tool:
+                assert _flat(f"{tool['tool_code']} {short_tool_name(tool['name'])}") in flat
+                assert "holes)" not in short_tool_name(tool["name"])
         if step["tolerance"]:
             assert _flat(step["tolerance"]) in flat
-        for words in (step["note"], step["hint"]):  # the same wording as on the screen
+        note = PlanStep.model_validate(step)
+        if step["tool"] and step["note"] in TOOL_CHOICE_NOTES:  # a tool is chosen: not shown
+            assert shown_note(note) is None and _flat(step["note"]) not in flat
+        for words in (shown_note(note), step["hint"]):  # the same wording as on the screen
             if words:
                 assert _flat(words) in flat
     for label in plan["feature_labels"].values():
@@ -191,7 +196,9 @@ def _check_sheet(data: bytes, plan: dict, file_name: str) -> str:
     for n, item in enumerate(approval["acknowledged"], 1):
         assert _flat(f"R{n}") in flat and _flat(item["text"]) in flat
         assert readable(item["text"]), item["text"]  # no rule, operation or table codes
-    assert "to check" in text  # the count beside the step numbers
+    # approved: no "N to check" beside the step numbers; the notes point to the items
+    assert not re.search(r"\d+ to check", text)
+    assert re.search(r"Review:R\d", flat)  # a step points to its items
     for step in doc["steps"]:
         assert all(readable(w) for w in (step["note"] or "", step["hint"] or ""))
     for banned in ("RPM", "feed", "cost", "machining time", "Generated"):
