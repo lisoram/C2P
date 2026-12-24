@@ -71,7 +71,7 @@ function Items({
             >
               {whereText(i.where, plan)}
             </button>
-            <span className="text-slate-800">
+            <span className="whitespace-pre-line text-slate-800">
               {fresh.has(i.id) && (
                 <span className="mr-1 rounded bg-red-600 px-1 text-[10px] font-bold uppercase text-white">new</span>
               )}

@@ -119,11 +119,13 @@ class RuleBook:
         operation_tool_types: Iterable[OperationToolType] = (),
         tool_type_kinds: dict[str, str] | None = None,
         tool_type_names: dict[str, str] | None = None,
+        iso_group_names: dict[str, str] | None = None,
     ) -> None:
         self.operation_types = {o.operation: o for o in operation_types}
         # tool_types.machine_kind (milling / turning / both): which setups a tool type fits
         self.tool_type_kinds = dict(tool_type_kinds or {})
         self.tool_type_names = dict(tool_type_names or {})  # tool_types.name, for the wording
+        self.iso_group_names = dict(iso_group_names or {})  # iso_material_groups.name, wording
         self.threads = tuple(sorted(threads, key=lambda t: t.designation))
         self.fastener_holes = {h.thread: h for h in fastener_holes}
         self.ream_allowances = tuple(
@@ -182,6 +184,7 @@ class RuleBook:
             tuple(sorted(self._steps.items())),
             tuple(sorted(self.tool_type_kinds.items())),
             tuple(sorted(self.tool_type_names.items())),
+            tuple(sorted(self.iso_group_names.items())),
         )
 
     def type_name(self, tool_type: str) -> str:
@@ -271,12 +274,23 @@ CHECKS: dict[str, Check] = {
 }
 
 
+@dataclass(frozen=True)
+class Skipped:
+    """A rule checked without a fact it needs. held: it holds anyway (so it is the rule
+    used); conditions: its conditions that need the fact."""
+
+    fact: str
+    rule: Rule
+    held: bool
+    conditions: dict
+
+
 @dataclass
 class RuleChoice:
     rule: Rule | None
     reasons: list[str] = field(default_factory=list)
-    # (missing fact, rule description, applied): a rule checked without a fact it needs
-    missing: list[tuple[str, str, bool]] = field(default_factory=list)
+    # the rules checked without a fact they need, in priority order
+    missing: list[Skipped] = field(default_factory=list)
 
 
 def choose_rule(rules: tuple[Rule, ...], facts: Facts) -> RuleChoice:
@@ -292,14 +306,22 @@ def choose_rule(rules: tuple[Rule, ...], facts: Facts) -> RuleChoice:
                 "maintains the tooling data."
             )
             continue
-        results = [CHECKS[k](v, facts) for k, v in sorted(rule.conditions.items())]
-        holds = all(ok for ok, _ in results)
+        results = {k: CHECKS[k](v, facts) for k, v in sorted(rule.conditions.items())}
+        holds = all(ok for ok, _ in results.values())
         missing: list[str] = []
-        for _, names in results:
+        for _, names in results.values():
             missing += [n for n in names if n not in missing]
-        known_hold = all(ok for ok, names in results if not names)
+        known_hold = all(ok for ok, names in results.values() if not names)
         if missing and known_hold:
-            choice.missing += [(name, rule.description, holds) for name in missing]
+            choice.missing += [
+                Skipped(
+                    name,
+                    rule,
+                    holds,
+                    {k: rule.conditions[k] for k, (_, names) in results.items() if name in names},
+                )
+                for name in missing
+            ]
         if holds:
             choice.rule = rule
             return choice

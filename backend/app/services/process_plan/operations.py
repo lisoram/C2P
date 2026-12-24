@@ -25,10 +25,11 @@ from app.schemas.process_plan import (
     ReviewFinding,
 )
 from app.services.process_plan.inputs import feature_inputs
-from app.services.process_plan.rulebook import MaterialGroup, RuleBook, choose_rule
+from app.services.process_plan.rulebook import MaterialGroup, Rule, RuleBook, Skipped, choose_rule
 from app.services.process_plan.wording import (
     compose,
-    fact_text,
+    fact_parts,
+    if_known,
     lower,
     noun,
     plain_note,
@@ -38,17 +39,25 @@ from app.services.process_plan.wording import (
 MANUAL_REVIEW = "MANUAL_REVIEW"  # tooling operation_types: "No rule matched: a person must decide"
 
 
-def missing_findings(missing: list[tuple[str, str, bool]], feature: Feature) -> list[ReviewFinding]:
-    """One finding per missing fact, with the rules it kept out and let in."""
+def missing_findings(
+    missing: list[Skipped],
+    feature: Feature,
+    book: RuleBook,
+    used: Rule | None,
+    d: float | None = None,
+) -> list[ReviewFinding]:
+    """One finding per missing fact, with the rules it kept out and let in, and (wording,
+    24 Dec 2026) what is planned without it and what would change once it is known."""
     out: dict[str, ReviewFinding] = {}
-    for fact, description, applied in missing:
-        f = out.setdefault(
-            fact,
-            ReviewFinding(
-                fact=fact, text=fact_text(fact, feature.type, feature.params.thread_designation)
-            ),
-        )
-        (f.used if applied else f.not_used).append(description)
+    for s in missing:
+        f = out.setdefault(s.fact, ReviewFinding(fact=s.fact, text=""))
+        (f.used if s.held else f.not_used).append(s.rule.description)
+    for fact, f in out.items():
+        head, tail = fact_parts(fact, feature.type, feature.params.thread_designation)
+        same = [s for s in missing if s.fact == fact]
+        known = if_known(book, used, same, feature.type, head, tail, d)
+        f.text = known or f"{head}. {tail}"
+        f.if_known = known
     return list(out.values())
 
 
@@ -61,7 +70,7 @@ def feature_operations(
     choice = choose_rule(rules, inputs.facts)
     reasons += choice.reasons
     findings = [ReviewFinding(text=r) for r in dict.fromkeys(reasons)]
-    findings += missing_findings(choice.missing, feature)
+    findings += missing_findings(choice.missing, feature, book, choice.rule, inputs.facts.D)
     reasons = []
     operations: list[PlannedOperation] = []
     rule = choice.rule

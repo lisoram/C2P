@@ -727,3 +727,52 @@ moved to the roughing step.
   finishing step, approval); the other end of a turned part, with and without a known end; a
   spot drill moved into a turning setup; in-house preferred in method order; `feature_places`
   and `setup_place` on the bush and on milled holes.
+
+## Wording: what is planned without a fact (24 Dec 2026, built, not committed)
+
+A review item for a fact that kept methods out now says what is planned without it and what
+would change once it is known, in place of the list of methods ("Methods not used because of
+this: …"). Example (mounting block F3): "Whether the tapped hole is through or blind is not
+known, so a spiral-flute tap is planned. If the tapped hole is through, use a spiral-point tap
+instead. Check the drawing."
+
+- Only from the tooling data: each method kept out (priority order) is compared step by step
+  with the method used (operations in order, and each step's preferred tool type). The item
+  names the used method's steps that would change, and for each method kept out its
+  conditions on the fact ("If the hole is deeper than 12 × its diameter") and the change
+  ("use … instead", "use … for …", "add …", "leave out …"). A method with the same steps as
+  the one used is not named (blind, above); one with the same conditions as a method before it
+  is never reached and is not named; methods with the same change are one condition joined
+  with "or" (material groups as one list). With no method changed: "Knowing it would not
+  change the method's steps." A method used though the fact is not known (no depth, at most
+  5 × D) says what the plan assumes.
+- Words: operation names (operation_types.name, "(normally outsourced)" when
+  outsourced_by_default), tool type names (tool_types.name; eight names with a comma, such as
+  "Machine tap, spiral flute", have their words in sentence order in `wording.TOOL_TYPE_WORDS`)
+  and ISO group names (iso_material_groups.name, now loaded into the rule book). The methods
+  kept out stay in the finding's `not_used` / `used`; `if_known` holds the new text. When no
+  method is used (nothing fits) the item lists the methods as before; so do plans saved
+  before.
+- An item with more than one case: a line for the plan (what is not known, what is planned,
+  what to do), then one line per case, e.g. mounting block F1 (Ø6.6):
+  "Hole depth is not known, so spot drilling and drilling (machining centre) are planned.
+  Check the drawing." / "Deeper than 33 mm, up to 79.2 mm: use a solid carbide drill for
+  drilling (machining centre) and add deep-hole drilling with a solid carbide deep-hole drill
+  (>5xD)." / "Deeper than 79.2 mm: use gun drilling (normally outsourced) instead."
+  Depths in mm when the diameter is known (5 x 6.6 = 33). Cases on one measure (depth,
+  diameter, width...) lowest first, each capped where a method before it in the method order
+  takes over ("up to 79.2 mm"), so no two lines disagree. Cases on more than one measure (a
+  hole with no diameter: depth and diameter) stay in the method order, each after the first
+  starting "Otherwise"; cases that cannot overlap (through / blind, material groups) have no
+  "Otherwise". An item with one case keeps one sentence (F3). A step's effect ("No size, so
+  no tool, for: ...") goes on the first line.
+- Screen and PDF show the saved text, so they read the same: the review list and the approval
+  dialog keep the line breaks (whitespace-pre-line), the PDF puts each line on its own.
+- API: `ReviewFinding.if_known` added (openapi.json and schema.d.ts regenerated, nothing
+  removed).
+- Tests: every pair of methods of one feature type in the seed (each difference is named,
+  nothing else is), the line breaks on the screen and in the PDF, the mounting block's F1 and
+  F3 texts, the material group (H or S, K), an inch thread,
+  an inch lathe thread, a bore with no diameter, an outer diameter with no material, the
+  assumed depth, no change, no method used, every preferred tool type readable in a sentence,
+  and no codes in any feature type's text.

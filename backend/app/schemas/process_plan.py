@@ -79,6 +79,12 @@ class ReviewFinding(BaseModel):
         default_factory=list, description="Methods (rule descriptions) not used because of it"
     )
     used: list[str] = Field(default_factory=list, description="Methods used even so")
+    if_known: str | None = Field(
+        None,
+        description="The text when it says what is not known, what is planned without it and "
+        "what would change once it is known (in place of the lists of methods), one line per "
+        "case when there are more than one. Null: the text lists the methods",
+    )
     effect: str | None = Field(
         None, description="On a step: what it means for the step, e.g. 'No size, so no tool, for'"
     )

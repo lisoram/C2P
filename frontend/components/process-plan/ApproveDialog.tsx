@@ -65,7 +65,7 @@ export default function ApproveDialog({
                     <input type="checkbox" checked={ticked.has(i.id)} onChange={() => toggle(i.id)} className="mt-1" />
                     <span className="w-8 shrink-0 text-xs font-semibold text-slate-500">R{n + 1}</span>
                     <span className="w-44 shrink-0 text-xs font-medium text-slate-800">{whereText(i.where, plan)}</span>
-                    <span className="text-slate-800">{i.text}</span>
+                    <span className="whitespace-pre-line text-slate-800">{i.text}</span>
                   </label>
                 </li>
               ))}

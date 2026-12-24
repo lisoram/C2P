@@ -85,6 +85,7 @@ class ProcessPlanRepository:
             kinds = (
                 await session.execute(text("SELECT tool_type, machine_kind, name FROM tool_types"))
             ).all()
+            groups = await session.execute(text("SELECT iso_group, name FROM iso_material_groups"))
             reams = await session.execute(
                 text(
                     "SELECT dia_over_mm, dia_upto_mm, material_scope, allowance_min_mm, "
@@ -143,6 +144,7 @@ class ProcessPlanRepository:
                 ],
                 tool_type_kinds={k.tool_type: k.machine_kind for k in kinds},
                 tool_type_names={k.tool_type: k.name for k in kinds},
+                iso_group_names={g.iso_group: g.name for g in groups},
             )
 
     async def material(self, material_code: str | None) -> MaterialGroup | None:

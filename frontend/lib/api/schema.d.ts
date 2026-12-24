@@ -2899,6 +2899,11 @@ export interface components {
              */
             used?: string[];
             /**
+             * If Known
+             * @description The text when it says what is not known, what is planned without it and what would change once it is known (in place of the lists of methods), one line per case when there are more than one. Null: the text lists the methods
+             */
+            if_known?: string | null;
+            /**
              * Effect
              * @description On a step: what it means for the step, e.g. 'No size, so no tool, for'
              */

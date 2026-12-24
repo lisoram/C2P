@@ -29,18 +29,36 @@ from app.services.process_plan.editing import (
     review_items,
     settle,
 )
-from app.services.process_plan.operations import part_operations
+from app.services.process_plan.operations import feature_operations, part_operations
+from app.services.process_plan.rulebook import Rule, RuleBook
 from app.services.process_plan.sequencing import sequence_plan
+from app.services.process_plan.sheet import _p
 from app.services.process_plan.tooling import match_tools
 from app.services.process_plan.wording import (
     NOTES,
+    TOOL_TYPE_WORDS,
+    _changes,
+    _op,
+    _step,
     compose,
     countersink_hint,
     plain_note,
     ref_text,
     spot_drill_hint,
+    tool_words,
 )
-from tests.process_plan_seed import SEED, feat, seed_book, seed_materials
+from tests.process_plan_seed import (
+    SEED,
+    feat,
+    seed_book,
+    seed_iso_group_names,
+    seed_materials,
+    seed_operation_types,
+    seed_rules,
+    seed_steps,
+    seed_threads,
+    seed_tool_type_names,
+)
 from tests.unit.test_process_plan_tooling import FakeShop, T
 
 BOOK = seed_book()
@@ -169,10 +187,13 @@ def test_the_same_problem_on_several_steps_is_one_item_naming_them():
 
 INCH = feat("THREADED_HOLE", thread_designation="3/8-16 UNC-2B", depth=15, through=False)
 INCH_ITEM = (
-    "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known. Choose "
-    "the sizes and tools by hand. Method not used because of this: “Large thread (> M24): bore "
-    "to minor diameter, thread mill”. No size, so no tool, for: spot drilling, drilling "
-    "(machining centre), countersinking and tapping (cutting tap)."
+    "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known and spot "
+    "drilling, drilling (machining centre) and tapping (cutting tap) are planned. If its "
+    "diameter is Ø25 or more, use indexable drilling with an indexable insert drill (U-drill) "
+    "instead of spot drilling and drilling (machining centre) and use thread milling with a "
+    "solid carbide thread mill instead of tapping (cutting tap). Choose the sizes and tools by "
+    "hand. No size, so no tool, for: spot drilling, drilling (machining centre), countersinking "
+    "and tapping (cutting tap)."
 )
 
 
@@ -300,3 +321,191 @@ def test_the_completed_notes_are_review_free_advice(operation):
     doc = run([TAPPED], [])
     hint = step(doc, operation).hint
     assert hint and hint not in [i.text for i in review_items(doc, 1)]
+
+
+# ── 24 Dec 2026: what is planned without a fact, and what would change ──────
+def reasons(f, material=EN8, book=BOOK):
+    return feature_operations(f, book, material).review_reasons
+
+
+def test_every_preferred_tool_type_reads_in_a_sentence():
+    """A tool type whose name has a comma outside brackets ("Machine tap, spiral flute") has
+    its words in TOOL_TYPE_WORDS; the others are said as named."""
+    with open(SEED / "19_rule_operations.csv", encoding="utf-8", newline="") as f:
+        used = {r["preferred_tool_type"] for r in csv.DictReader(f) if r["preferred_tool_type"]}
+    names = seed_tool_type_names()
+    commas = {t for t in used if "," in re.sub(r"\([^)]*\)", "", names[t])}
+    assert commas <= set(TOOL_TYPE_WORDS)
+    assert set(TOOL_TYPE_WORDS) <= set(names)
+
+
+def test_a_method_with_the_same_steps_is_not_named():
+    """Blind would pick a method with the same steps as the one used: only "through" is said."""
+    text = reasons(feat("THREADED_HOLE", thread_designation="M6x1.0-6H"))[0]
+    assert "blind, " not in text and "If the tapped hole is through" in text
+
+
+def test_when_no_method_would_change_the_steps_it_says_so():
+    rules = [r for r in seed_rules() if r.rule_id not in ("THR-040",)]
+    steps = [s for s in seed_steps() if s.rule_id != "THR-040"]
+    book = RuleBook(rules, steps, seed_operation_types(), seed_threads())
+    f = feat("THREADED_HOLE", thread_designation="M6x1.0-6H")
+    assert reasons(f, book=book) == [
+        (
+            "Whether the tapped hole is through or blind is not known. Knowing it would not change "
+            "the method's steps. Check the drawing."
+        )
+    ]
+
+
+def test_a_method_used_without_the_fact_says_what_it_assumes():
+    """HOLE-020 holds with no depth (at most 5 x D; Ø10: 50 mm): the plan assumes it."""
+    assert reasons(feat("HOLE", diameter=10, it_grade=7)) == [
+        (
+            "Hole depth is not known, so the plan assumes the hole is at most 50 mm deep. Check the "
+            "drawing."
+        )
+    ]
+
+
+def test_with_no_method_used_the_methods_are_listed_as_before():
+    rules = [Rule("T-1", "THREADED_HOLE", 1, {"through": True}, "Through only")]
+    book = RuleBook(rules, [], seed_operation_types(), seed_threads())
+    text = reasons(feat("THREADED_HOLE", thread_designation="M6x1.0-6H"), book=book)
+    assert (
+        "Whether the tapped hole is through or blind is not known. Check the drawing. Method not "
+        "used because of this: “Through only”."
+    ) in text
+
+
+def test_a_method_never_reached_is_not_named_and_ranges_read_as_one():
+    """ID-010 has the same condition on the diameter as ID-005 before it: never reached."""
+    assert reasons(feat("ID_BORE", depth=20, it_grade=7)) == [
+        (
+            "Bore diameter is not known, so ID rough boring (turning) and ID finish boring (turning) "
+            "are planned. If its diameter is under Ø13, add centre drilling with an NC spot drill and "
+            "use reaming with a machine reamer instead of ID rough boring (turning) and ID finish "
+            "boring (turning). Check the drawing."
+        )
+    ]
+    # no diameter: cases on depth and diameter, in the method's order, "Otherwise" after the first
+    assert reasons(feat("HOLE", it_grade=12, depth=10))[0].split("\n") == [
+        (
+            "Hole diameter is not known, so manual process-engineer review is planned. Check the "
+            "drawing."
+        ),
+        "Deeper than 12 × the diameter: use gun drilling (normally outsourced) instead.",
+        (
+            "Otherwise, deeper than 5 × the diameter, up to Ø20: use spot drilling with an NC spot "
+            "drill, drilling (machining centre) with a solid carbide drill and deep-hole drilling "
+            "with a solid carbide deep-hole drill (>5xD) instead."
+        ),
+        (
+            "Otherwise, up to Ø20: use spot drilling with an NC spot drill and drilling (machining "
+            "centre) instead."
+        ),
+        (
+            "Otherwise, over Ø20, up to Ø40: use indexable drilling with an indexable insert drill "
+            "(U-drill) instead."
+        ),
+        (
+            "Otherwise, over Ø40: use helical / circular interpolation with a square end mill "
+            "instead."
+        ),
+    ]
+
+
+def test_material_groups_with_the_same_change_are_one_condition():
+    text = reasons(feat("OD_CYLINDER", diameter=20, length=30), None)[0]
+    assert text == (
+        "The material group is not known, so OD rough turning and OD finish turning are planned. "
+        "If the material is in group H (hardened materials), leave out OD rough turning and use a "
+        "CBN-tipped turning insert for OD finish turning. Check the material."
+    )
+    assert seed_iso_group_names()["H"] == "Hardened materials"
+
+
+def test_the_new_texts_are_readable_for_every_feature_type_without_a_material():
+    for ftype in FEATURE_TYPES:
+        for text in reasons(feat(ftype), None):
+            assert readable(text), text
+
+
+def test_every_change_named_is_in_the_tooling_data_and_none_is_left_out():
+    """Every pair of methods for one feature type in the seed: each step of the other method
+    that the used one lacks (operation or tool type) is named in the change, each step of the
+    used one that the other lacks is named as planned or replaced, and no operation is named
+    that neither method has."""
+    names = {}
+    for ftype in FEATURE_TYPES:
+        rules = BOOK.rules_for(ftype)
+        for u in rules:
+            for a in rules:
+                if u is a:
+                    continue
+                us, os_ = BOOK.steps_for(u.rule_id), BOOK.steps_for(a.rule_id)
+                clauses, planned = _changes(BOOK, us, os_)
+                said = " | ".join(w for _, w, _ in clauses)
+                was = " | ".join([*(x for _, _, x in clauses), *planned.values()])
+                pu = [(s.operation, s.preferred_tool_type) for s in us]
+                po = [(s.operation, s.preferred_tool_type) for s in os_]
+                if pu == po:
+                    assert clauses == [], (u.rule_id, a.rule_id)
+                    continue
+                for s in os_:
+                    if (s.operation, s.preferred_tool_type) in pu:
+                        continue
+                    t = s.preferred_tool_type
+                    assert (
+                        _step(BOOK, s) in said
+                        or (t and tool_words(BOOK, t) in said)
+                        or (t is None and _op(BOOK, s) in said)
+                    ), (u.rule_id, a.rule_id, s.operation)
+                for s in us:
+                    if (s.operation, s.preferred_tool_type) in po:
+                        continue
+                    t = s.preferred_tool_type
+                    assert _op(BOOK, s) in was or (t and tool_words(BOOK, t) in was), (
+                        u.rule_id,
+                        a.rule_id,
+                        s.operation,
+                    )
+                mine = {_op(BOOK, s) for s in (*us, *os_)}
+                for s in (x for r in rules for x in BOOK.steps_for(r.rule_id)):
+                    name = _op(BOOK, s)
+                    names[name] = True
+                    if name not in mine and name in f"{said} | {was}":
+                        # one name inside another ("drilling" in "deep-hole drilling") is fine
+                        assert any(name in m for m in mine), (u.rule_id, a.rule_id, name)
+    assert names  # the check ran
+
+
+def test_an_item_with_cases_is_one_line_each_on_the_screen_and_in_the_pdf():
+    """An item keeps its line breaks: the screen shows them (whitespace-pre-line), the PDF
+    puts each line on its own (<br/>). A step's effect goes on the first line; cases last."""
+    from reportlab.lib.styles import getSampleStyleSheet
+
+    text = reasons(feat("HOLE", diameter=6.6, through=True))[0]
+    assert text.count("\n") == 2
+    assert _p(text, getSampleStyleSheet()["Normal"]).text.count("<br/>") == 2
+    found = [ReviewFinding(fact="depth", text="Head. Check the drawing.\nDeeper than 1 mm: use X.")]
+    drill = run([feat("HOLE", diameter=6.6, through=True)], []).steps[1]
+    drill = drill.model_copy(
+        update={
+            "findings": [ReviewFinding(fact="depth", text="x", effect="No size, so no tool, for")]
+        }
+    )
+    assert compose(found, [drill]) == [
+        (
+            "Head. Check the drawing. No size, so no tool, for: drilling (machining centre).\n"
+            "Deeper than 1 mm: use X."
+        )
+    ]
+
+
+def test_the_screen_keeps_the_line_breaks():
+    for name in ("ReviewPanel.tsx", "ApproveDialog.tsx"):
+        tsx = (SEED.parents[2] / "frontend" / "components" / "process-plan" / name).read_text(
+            encoding="utf-8"
+        )
+        assert "whitespace-pre-line" in tsx, name

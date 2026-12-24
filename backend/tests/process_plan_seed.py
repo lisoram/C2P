@@ -113,6 +113,11 @@ def seed_tool_type_names() -> dict[str, str]:
 
 
 @cache
+def seed_iso_group_names() -> dict[str, str]:
+    return {g["iso_group"]: g["name"] for g in _rows("02_iso_material_groups.csv")}
+
+
+@cache
 def seed_book() -> RuleBook:
     return RuleBook(
         seed_rules(),
@@ -124,6 +129,7 @@ def seed_book() -> RuleBook:
         seed_operation_tool_types(),
         seed_tool_type_kinds(),
         seed_tool_type_names(),
+        seed_iso_group_names(),
     )
 
 

@@ -10083,6 +10083,18 @@
             "title": "Used",
             "description": "Methods used even so"
           },
+          "if_known": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Known",
+            "description": "The text when it says what is not known, what is planned without it and what would change once it is known (in place of the lists of methods), one line per case when there are more than one. Null: the text lists the methods"
+          },
           "effect": {
             "anyOf": [
               {

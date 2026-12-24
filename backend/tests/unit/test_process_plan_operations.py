@@ -25,6 +25,7 @@ from tests.process_plan_seed import (
     scenario_feature,
     seed_book,
     seed_fastener_holes,
+    seed_iso_group_names,
     seed_materials,
     seed_operation_tool_types,
     seed_operation_types,
@@ -155,7 +156,8 @@ def test_row_order_of_the_rule_tables_does_not_matter():
         rng.shuffle(rows)
     kinds = dict(reversed(list(seed_tool_type_kinds().items())))
     names = dict(reversed(list(seed_tool_type_names().items())))
-    shuffled = RuleBook(*lists, kinds, names)
+    groups = dict(reversed(list(seed_iso_group_names().items())))
+    shuffled = RuleBook(*lists, kinds, names, groups)
     assert shuffled.key() == BOOK.key()
     assert (
         part_operations(part, shuffled, al).model_dump_json()
@@ -211,13 +213,16 @@ def test_unknown_through_or_blind_needs_review():
     assert r.needs_review
     f = finding(r, "through or blind")
     assert (f.not_used, f.used) == ([DESCRIPTION["THR-040"], DESCRIPTION["THR-050"]], [])
+    # 24 Dec 2026: the method used and what would change; "blind" changes nothing, so it is
+    # not named (the methods stay in not_used)
     assert r.review_reasons == [
         (
-            "Whether the tapped hole is through or blind is not known. Check the drawing. Methods "
-            "not used because of this: “Through tapped hole: spiral-point tap”; “Blind tapped hole: "
-            "spiral-flute tap”."
+            "Whether the tapped hole is through or blind is not known, so a spiral-flute tap is "
+            "planned. If the tapped hole is through, use a spiral-point tap instead. Check the "
+            "drawing."
         )
     ]
+    assert f.if_known == r.review_reasons[0]
 
 
 def test_unknown_depth_needs_review_but_keeps_the_reference_rule():
@@ -226,8 +231,17 @@ def test_unknown_depth_needs_review_but_keeps_the_reference_rule():
     assert r.inputs.depth_ratio is None
     f = finding(r, "depth")
     assert f.not_used == [DESCRIPTION["HOLE-040"], DESCRIPTION["HOLE-045"]]
-    assert r.review_reasons[0].startswith("Hole depth is not known. Check the drawing. Methods not")
-    assert len(r.review_reasons) == 1  # one item for the fact, however many rules it touches
+    # 24 Dec 2026: a line per case, shallowest first, in mm (Ø6.6: 5 x D = 33, 12 x D = 79.2);
+    # 5-12 x D stops where the method before it (> 12 x D) takes over
+    assert r.review_reasons == [
+        (
+            "Hole depth is not known, so spot drilling and drilling (machining centre) are planned. "
+            "Check the drawing.\n"
+            "Deeper than 33 mm, up to 79.2 mm: use a solid carbide drill for drilling (machining "
+            "centre) and add deep-hole drilling with a solid carbide deep-hole drill (>5xD).\n"
+            "Deeper than 79.2 mm: use gun drilling (normally outsourced) instead."
+        )
+    ]  # one item for the fact, however many rules it touches
 
 
 def test_missing_ra_and_flatness_are_no_requirement_not_unknown():
@@ -241,7 +255,14 @@ def test_unknown_material_group_needs_review():
     assert r.rule_id == "THR-050"
     f = finding(r, "material group")
     assert DESCRIPTION["THR-010"] in f.not_used and DESCRIPTION["THR-015"] in f.not_used
-    assert r.review_reasons[0].startswith("The material group is not known. Check the material.")
+    assert r.review_reasons[0] == (
+        "The material group is not known, so drilling (machining centre) and tapping (cutting "
+        "tap) are planned. Check the material.\n"
+        "Material in groups H (hardened materials) or S (heat-resistant superalloys and "
+        "titanium): use a solid carbide drill for drilling (machining centre) and use thread "
+        "milling with a solid carbide thread mill instead of tapping (cutting tap).\n"
+        "Material in group K (cast iron): use a straight-flute tap instead of a spiral-flute tap."
+    )  # material groups cannot overlap: no "Otherwise"
 
 
 def test_rule_with_a_condition_key_this_service_does_not_know_is_skipped():
@@ -284,9 +305,12 @@ def test_inch_tapped_hole_is_planned_but_needs_review():
     assert r.inputs.thread.matched is None and r.inputs.D is None
     assert finding(r, "thread size").not_used == [DESCRIPTION["THR-020"]]
     assert r.review_reasons[0] == (
-        "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known. Choose "
-        "the sizes and tools by hand. Method not used because of this: “Large thread (> M24): "
-        "bore to minor diameter, thread mill”."
+        "Thread 3/8-16 UNC-2B is not in the metric thread table, so its size is not known and "
+        "spot drilling, drilling (machining centre) and tapping (cutting tap) are planned. If its "
+        "diameter is Ø25 or more, use indexable drilling with an indexable insert drill (U-drill) "
+        "instead of spot drilling and drilling (machining centre) and use thread milling with a "
+        "solid carbide thread mill instead of tapping (cutting tap). Choose the sizes and tools "
+        "by hand."
     )
 
 
