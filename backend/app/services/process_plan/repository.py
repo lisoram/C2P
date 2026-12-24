@@ -246,7 +246,7 @@ class ProcessPlanRepository:
 
 _TOOL_COLUMNS = (
     "t.tool_code, t.name, t.tool_type, t.origin, t.dc_mm, t.cw_mm, t.insert_interface, "
-    "t.min_bore_mm, t.chipbreaker_class, t.hand, tt.is_insert, tt.is_holder, "
+    "t.min_bore_mm, t.chipbreaker_class, t.hand, t.substrate_code, tt.is_insert, tt.is_holder, "
     "t.kapr_deg, t.dcon_mm, t.params, t.source_id, t.source_page, t.dimension_basis, "
     "coalesce(i.qty_owned, 0) AS owned, coalesce(i.qty_available, 0) AS free"
 )
@@ -281,6 +281,30 @@ def bar_reach(r) -> tuple[float | None, str | None]:
     return None, None
 
 
+# B2 (24 Dec 2026): the smallest bore a boring bar, internal grooving holder or threading bar
+# enters, from its catalogue row only: tools.min_bore_mm, else a vendor bar's DMIN (ISO 13399
+# "Minimum bore diameter"; the first turning position's). Neither: not known.
+DMIN_KEY = "DMIN_1_TURNING_1"
+
+
+def bar_min_bore(r) -> tuple[float | None, str | None]:
+    """(minimum bore in mm, its source in words) of a tool row, or (None, None)."""
+    where = f"tooling data, source {r.source_id}" + (
+        f", {r.source_page}" if getattr(r, "source_page", None) else ""
+    )
+    if r.min_bore_mm is not None:
+        v = float(r.min_bore_mm)
+        return v, f"Ø{v:g}, {where}"
+    params = _json(r.params) if r.params else {}
+    try:
+        if params.get(DMIN_KEY) is not None:
+            v = float(params[DMIN_KEY])
+            return v, f"Ø{v:g} (DMIN), {where}"
+    except (TypeError, ValueError):
+        return None, None
+    return None, None
+
+
 def _row(r, rating: str = "unrated") -> ToolRow:
     return ToolRow(
         tool_code=r.tool_code,
@@ -293,7 +317,8 @@ def _row(r, rating: str = "unrated") -> ToolRow:
         insert_interface=r.insert_interface,
         is_insert=r.is_insert,
         is_holder=r.is_holder,
-        min_bore_mm=_float(r.min_bore_mm),
+        min_bore_mm=(bore := bar_min_bore(r))[0],
+        min_bore_basis=bore[1],
         owned=int(r.owned),
         free=int(r.free),
         chipbreaker_class=r.chipbreaker_class,
@@ -301,6 +326,7 @@ def _row(r, rating: str = "unrated") -> ToolRow:
         kapr_deg=_float(r.kapr_deg),
         reach_mm=(reach := bar_reach(r))[0],
         reach_basis=reach[1],
+        substrate_code=r.substrate_code,
     )
 
 

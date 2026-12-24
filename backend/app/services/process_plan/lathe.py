@@ -15,6 +15,11 @@ B2 - one drill for coaxial bores, rough boring when the drill leaves too much:
   method without one gets one, said on the step ("Added by the plan...").
 - An added rough boring step is the tooling data's own rough boring step (rule_operations):
   of the feature's methods first, in priority order, else of any method.
+- The hole an internal step starts from (`start_hole`): what the last boring step before it
+  leaves (an optional one skipped), else the drill's hole. A boring bar, internal grooving
+  holder or threading bar must enter it: its minimum bore (tools.min_bore_mm, else ISO 13399
+  DMIN in params) at most that hole. Not known (no drill chosen, no stock, a groove's bore):
+  a review item, never assumed.
 
 B7 - can the lathe chamfer's insert cut it:
 - A holder with lead angle kapr (tools.kapr_deg) and an insert with included angle eps
@@ -186,6 +191,73 @@ def stock_words(
         f"leaves more than the {_g(stock)} mm per side the method leaves for finish boring on "
         f"{bore_words}"
     )
+
+
+# ── B2: the hole an internal step starts from (the bar must enter it) ──────────────
+ID_PASSES = frozenset({"TURN_ID_ROUGH", "TURN_ID_FINISH"})
+
+
+@dataclass(frozen=True)
+class Pass:
+    """A boring step of the feature, as `start_hole` reads it."""
+
+    operation: str
+    order: float
+    optional: bool
+    size_mm: float | None
+
+
+@dataclass(frozen=True)
+class StartHole:
+    """d: its diameter, None when not known. words: known, "the Ø40 hole the drill (X)
+    leaves"; not known, "the hole this step starts from is not known (why)"."""
+
+    d: float | None
+    words: str
+
+
+def _not_known(why: str) -> StartHole:
+    return StartHole(None, f"the hole this step starts from is not known ({why})")
+
+
+def start_hole(
+    operation: str,
+    order: float,
+    passes: list[Pass],
+    drill: tuple[str | None, float | None] | None,
+    bore: float | None,
+    stock: float | None,
+) -> StartHole:
+    """The hole an internal step (boring, internal threading or grooving) starts from: what the
+    last boring step before it in the feature leaves, an optional one skipped (it may not be
+    done), else the drill's hole. Rough boring leaves the bore less the stock per side the
+    method leaves for finish boring (its pre-drill's size_param, as `stock_words` says);
+    finish boring leaves its size. drill: (code, Ø) of the lathe pre-drill serving the
+    feature, (None, None) when it has no tool, None when no drill serves it. An internal
+    groove: the part model does not link it to the bore it is cut in, so not known."""
+    if operation == "GROOVE_ID":
+        return _not_known("the part model does not say which bore this groove is cut in")
+    before = [p for p in passes if p.operation in ID_PASSES and p.order < order and not p.optional]
+    if before:
+        last = max(before, key=lambda p: p.order)
+        if last.operation == "TURN_ID_FINISH":
+            if last.size_mm is None:
+                return _not_known("the finish boring before it has no size")
+            return StartHole(
+                last.size_mm, f"the Ø{_g(last.size_mm)} bore the finish boring before it leaves"
+            )
+        if bore is None or stock is None:
+            return _not_known("the method gives no stock for finish boring, so what rough "
+                              "boring leaves is not known")  # fmt: skip
+        d = round(bore - 2 * stock, 3)
+        return StartHole(d, f"the Ø{_g(d)} hole rough boring leaves ({_g(stock)} mm per side, "
+                            f"the stock the method leaves for finish boring, on Ø{_g(bore)})")  # fmt: skip
+    if drill is None:
+        return _not_known("no drill is planned before it")
+    code, dc = drill
+    if dc is None:
+        return _not_known("no drill is chosen for the drilling step before it")
+    return StartHole(dc, f"the Ø{_g(dc)} hole the drill ({code}) leaves")
 
 
 def bore_of(feature: Feature, book: RuleBook, material: MaterialGroup | None):

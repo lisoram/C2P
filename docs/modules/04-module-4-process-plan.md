@@ -794,7 +794,7 @@ data; its PDF is made again from it on download).
    (`wording.short_tool_name`, the screen's `shortToolName`). Other brackets stay
    ("(polished)").
 
-## Part B — inch threads, lathe bores, finishes, grouped review items (24 Dec 2026, built, not committed)
+## Part B — inch threads, lathe bores, finishes, grouped review items (24 Dec 2026, built, commit 5f77d79)
 
 General rules, no sizes or feature ids in code. Each is tested on parts in neither test
 drawing. Plans made after this change only: saved drafts and approved v6 keep their texts
@@ -991,7 +991,110 @@ drawing. Plans made after this change only: saved drafts and approved v6 keep th
     On the drawing F5 is 5.19 [131.8] long, starting 1.00 [25.4] from the left end. Marked
     low confidence, edited in review, no position facts;
   - F3 (2-7/8-12 UN-2B) is placed 131.826 mm from the left end, which is d7 "5.19 [131.8]"
-    (F5's length), and is 54 mm deep, a number no fact on the drawing gives.
+    (F5's length), and is 54 mm deep, a number no fact on the drawing gives;
+  - the finishes 250 µin and 63 µin appear attached to the wrong features: the part model
+    attaches 250 µin (surface_finish[3]) to F1 and F2 and 63 µin (surface_finish[4]) to F3;
+    F7, F8 and F9 carry Ra 1.6 as a parameter; F4, F5 and F6 have none (24 Dec 2026, seen
+    after Part B).
 - Bush (2.jpeg):
   - N8 is the drawing's general finish note, but is attached to F3 and F4 only;
   - F5 "Kanten gebrochen 0.5×45°" is a general edge-break note, not one chamfer.
+
+## Roughing inserts, the longest bar, bar entry, grouping by feature (24 Dec 2026, built)
+
+Asked after testing Part B (results2: rough boring on the bush, step 40, took
+INS-DCMT11T304-F-P10-CERMET). The cause: the bore is 76 mm deep, so BB-S16Q (64 mm) is too
+short; the three ready inserts on BB-S25T are all chipbreaker F (the shop owns no M or R
+insert for these seats); stock status ranked before the chipbreaker, and the tie between
+them went to the lower tool code, the cermet one.
+
+- Roughing (`tooling.rough_rank`, `soft_insert`): a tough insert (chipbreaker M or R, and not
+  cermet, `tools.substrate_code` CERMET) ranks before one whose chipbreaker is not known, which
+  ranks before a finishing insert (chipbreaker F) or a cermet one. This is after reach (a bar
+  that reaches first) and before stock status: an outsourced tough insert on a bar that
+  reaches is taken over a ready finishing one. When the preferred tool type gives only a
+  finishing or cermet insert, the other types are searched too, and one of them that is tough
+  (or whose chipbreaker is not known) and reaches as far is taken.
+- No tough insert fits a bar that reaches: the soft one is planned, the step is
+  `needs_review` (not ready), with the review item "No insert for roughing (chipbreaker M or
+  R, not cermet) in the catalogue fits a boring bar that reaches 76 mm, so
+  INS-DCMT11T304-F-P10-CERMET, a finishing cermet insert (chipbreaker F), is planned. Choose
+  an insert for roughing." (OD roughing: "… fits this step, …"). This replaces the Phase B
+  light-cuts note: it is no longer added, and an edit removes it from a saved step. A
+  finishing or cermet insert picked by hand for a roughing step gets the warning
+  "INS-… is a finishing cermet insert (chipbreaker F), on a roughing step."
+- The depth not known or not trusted (no lathe end, `step_reach` gives no depth): of the
+  bars, the longest reach that fits the bore is taken, a bar whose reach is not known last;
+  the review item stays. This is after the catalogue's tool type order (so a CBN insert is
+  not taken for its longer bar) and before stock status. On the locknut the preferred
+  positive type's longest bar is BB-S25T (100 mm); BB-S40V (160 mm) takes only negative
+  inserts, the second type: kept so (decided 24 Dec 2026, bar length never wins over the type
+  order). A boring step with no lathe end gets "The end this is bored from is not known, so
+  how deep it goes is not known and the reach of boring bar … is not checked. Check it."
+  (plan, tool picked by hand).
+- The bar must enter the hole the step starts from (asked 24 Dec 2026; before, its minimum
+  bore was checked only against the finished bore or the thread's tap drill size).
+  `lathe.start_hole`: what the last boring step before it in the feature leaves, an optional
+  one skipped (it may not be done), else the drill's hole (own or shared, the chosen drill's
+  Ø). Rough boring leaves the bore less the stock per side the method leaves for finish
+  boring (the pre-drill's size_param, the 1 mm the plan's notes already name); finish boring
+  leaves its size (so threading starts from the bore finished to the tap drill size). The
+  minimum bore is `tools.min_bore_mm`, else ISO 13399 DMIN (`params.DMIN_1_TURNING_1`, the
+  three Sandvik bars SV-PI-*, which have no seat in the catalogue so are never chosen today),
+  with its source. Applied to boring bars, internal grooving holders and internal threading
+  bars. Bars that enter rank first (before reach), then minimum bore not known, then too big.
+  Review items:
+  - too big: "No boring bar that fits this step enters the Ø28 hole the drill (DRL-28) leaves:
+    the minimum bore of BAR-BIG is Ø29, tooling data, source …. Make the hole larger first, or
+    choose a smaller bar." The step is `needs_review` (never ready);
+  - minimum bore not in the data: "The catalogue gives no minimum bore for boring bar …, so
+    whether it enters the Ø28 hole … is not checked. Check it.";
+  - the hole not known (no drill chosen; no stock in the method; an internal groove, whose
+    bore the part model does not name): "The hole this step starts from is not known (no
+    drill is chosen for the drilling step before it), so whether boring bar … enters it is not
+    checked (its minimum bore is Ø32, tooling data, source DIN-TOOL-STANDARDS). Check it."
+  To know the drill's hole, `match_tools` matches the lathe drills first, then decides rough
+  boring (made required or added, as before), then matches the other steps. The tool picker
+  and a tool picked by hand read the hole from the saved plan (`tooling.saved_hole`: its
+  steps now, the drill's Ø from the catalogue).
+- Review items (`editing._masked`): feature ids are no longer masked like numbers, so texts
+  that differ in the features they name ("puts F3 … over F5 and F9") are not one item.
+- `tools.substrate_code` is read by the repository (read only, no Module 3 change).
+
+### Tests
+
+- Tooling: roughing takes a tough insert before status; a cermet insert is not one for
+  roughing; chipbreaker not known before F; no tough insert is a review item and the step is
+  not ready.
+- Lathe: rough boring takes a tough insert that fits a bar that reaches; a tough insert only
+  on a bar too short leaves the step for review; a depth not trusted takes the longest bar
+  that fits; a longer bar never brings in a later tool type.
+- Editing: a finishing insert picked for roughing warns and the old note goes; texts that name
+  other features are not grouped.
+- Lathe, bar entry: the hole each step starts from (drill, rough pass, optional rough skipped,
+  threading after finishing); not known (no drill, no drill chosen, no stock, a groove); a bar
+  that enters the drilled hole wins over a ready one that does not; one that cannot enter is
+  a review item and the step not ready; a minimum bore not in the catalogue (boring bar and
+  threading bar); no drill chosen; a bar picked by hand; a saved plan's hole (own and shared
+  drill); DMIN read for a vendor bar; no lathe end (plan and picked by hand).
+- Reference scenarios (`test_process_plan_tools_db.py`): Ø30 H7 x 40 in EN8, rough boring now
+  INS-CCMT09T308-M-P25 + BB-S20R-SCLCR09 (outsource); the finish boring now matches the
+  reference (INS-DCMT11T304-F-P10-CERMET + BB-S20R-SDUCR11). The scenario has a lathe end (the
+  left end, the default) but no position, so no depth: the longest bar that fits Ø30, with the
+  "is not known" review item. The Ø28 drill and the rough pass (Ø28) both let BB-S20R (Ø25) in.
+- 371 Module 4 unit tests; full backend suite 1514 passed, 2 skipped; ruff clean on Module 4
+  files. No schema change (openapi.json not affected); no frontend change.
+
+### On the two drawings (fresh plans in memory, DEV-SHARED; nothing saved)
+
+- Bush (2.jpeg): step 40, F3 rough boring, INS-CCMT09T308-M-P25 + BB-S20R-SCLCR09 (reach 80 ≥
+  76), outsource (was the ready F cermet on BB-S25T). Finish boring unchanged
+  (INS-DCMT11T304-F-P10-CERMET + BB-S25T-SDUCR11, ready).
+- Locknut (5.jpeg): rough boring of F9, F3, F4, F5: INS-DCMT11T308-M-P25 + BB-S25T-SDUCR11
+  (100 mm, the longest positive bar), outsource. Finish boring: INS-DCMT11T304-F-P10-CERMET +
+  BB-S25T-SDUCR11, ready. The "cannot be trusted" items of F3, F4, F5 and F9 are now one each
+  (they name other features); no light-cuts notes.
+- Bar entry: no tool changes on either drawing. New review items only where no drill could
+  be chosen (larger than the catalogue's Ø40): the locknut's rough boring of F3, F4, F5 and F9
+  (one item, BB-S25T, minimum bore Ø32) and the bush's F3 rough boring (BB-S20R, Ø25). Every
+  finish boring starts from its rough pass, which the bar enters.

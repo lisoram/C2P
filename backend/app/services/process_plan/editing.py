@@ -24,7 +24,7 @@ Agreed 22 Dec 2026 (E2, E3, E4, A1, B1, with the changes asked for):
 - (B4, 24 Dec 2026) the review reasons of several features are grouped (`features:F5,F6`):
   the same text once; the same check with other numbers (one line each, equal once every
   number is masked) once, with one line per feature for the words that differ. Different
-  checks are never grouped, nor reasons of setups, steps or the plan. Each step still refers
+  checks are never grouped, nor texts that name other features (a feature id is not masked), nor reasons of setups, steps or the plan. Each step still refers
   to the item ("Review: R3"). An approved plan keeps the items as acknowledged.
 
 Wording (agreed 23 Dec 2026): after every change a feature's review reasons are worded again
@@ -57,7 +57,7 @@ from app.schemas.process_plan import (
     ToolChoice,
 )
 from app.services.process_plan.inputs import FeatureInputs, finish_text
-from app.services.process_plan.lathe import is_lathe_predrill
+from app.services.process_plan.lathe import StartHole, is_lathe_predrill
 from app.services.process_plan.operations import MANUAL_REVIEW
 from app.services.process_plan.rulebook import MaterialGroup, RuleBook
 from app.services.process_plan.sequencing import (
@@ -76,9 +76,10 @@ from app.services.process_plan.tooling import (
     _partners,
     build_search,
     cut_kind,
+    entry_finding,
     no_holder_text,
     picked_turning_texts,
-    with_light_cuts,
+    soft_insert,
     worse,
 )
 from app.services.process_plan.wording import (
@@ -540,6 +541,15 @@ def outdated_text(planned: int, latest: int) -> str:
 
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+_FEATURE_OR_NUMBER = re.compile(r"(\bF\d+\b)|\d+(?:[.,]\d+)*")
+
+
+def _masked(text: str) -> str:
+    """The text with its numbers masked, but not its feature ids: texts that name other
+    features are not the same check (24 Dec 2026)."""
+    return _FEATURE_OR_NUMBER.sub(lambda m: m.group(1) or "#", text)
+
+
 FEATURES = "features:"
 
 
@@ -549,7 +559,7 @@ def group_feature_reasons(pairs: list[tuple[str, str]]) -> list[tuple[str, str]]
     item, one line per feature (`_with_lines`). Multi-line texts are grouped only when equal."""
     groups: dict[str, list[tuple[str, str]]] = {}
     for fid, text in pairs:
-        key = text if "\n" in text else _NUMBER.sub("#", text)
+        key = text if "\n" in text else _masked(text)
         groups.setdefault(key, []).append((fid, text))
     out: list[tuple[str, str]] = []
     for members in groups.values():
@@ -723,12 +733,14 @@ async def check_tool(
     now: datetime,
     setup_kind: str | None = None,
     turn: tuple[str, float | None, str | None] | None = None,
+    hole: StartHole | None = None,
 ) -> ToolCheck:
     """The hand-picked tool (and partner) checked like Phase B's choice; the problems are
     warnings, never refusals. Not in the catalogue or inactive: 422 UNKNOWN_TOOL.
     setup_kind: the kind of the step's setup (C1: a tool type must fit it). turn: in a turning
     setup, its end, how far the step must reach from it and why not (sequencing.step_reach;
-    B7 chamfer, B2 bar reach and drill depth)."""
+    B7 chamfer, B2 bar reach and drill depth). hole: the hole an internal step starts from (B2:
+    does the bar enter it; lathe.start_hole)."""
     iso = material.iso_group if material else None
     row = await _tool(source, edit.tool_code, iso)
     partner_row = await _tool(source, edit.partner_code, iso) if edit.partner_code else None
@@ -804,6 +816,8 @@ async def check_tool(
         )
 
     warnings += picked_turning_texts(op, (row, partner), feature, setup_kind, turn)
+    if (entry := entry_finding((row, partner), hole)[0]) is not None:
+        warnings.append(entry)
     for r in (row, partner):
         if r is not None and (w := _own_status(r, source.shop_code)):
             warnings.append(w)
@@ -814,10 +828,10 @@ async def check_tool(
         if partner
         else row.status
     )
-    note = _without_light_cuts(step.note)
+    note = _without_light_cuts(step.note)  # a plan saved before: the note goes
     insert = next((r for r in (row, partner) if r is not None and r.is_insert), None)
-    if kind == "rough" and insert and insert.chipbreaker_class == "F":
-        note = with_light_cuts(note)
+    if kind == "rough" and (what := soft_insert(insert)):
+        warnings.append(f"{insert.tool_code} is {what}, on a roughing step.")
     preferred = step.preferred_tool_type
     if preferred and not book.fits_setup(preferred, setup_kind):
         preferred = None  # B7: replaced to fit the machine, so no tool is "in place of" it

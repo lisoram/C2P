@@ -8,10 +8,11 @@ import asyncio
 from dataclasses import replace
 
 from app.schemas.part_model import BoundingBox, PartFeatures, PartMaterial
-from app.services.process_plan.lathe import merge_lathe_predrills
+from app.services.process_plan.lathe import Pass, StartHole, merge_lathe_predrills, start_hole
 from app.services.process_plan.operations import part_operations
+from app.services.process_plan.repository import bar_min_bore
 from app.services.process_plan.sequencing import reach_from_end, sequence_plan, step_reach
-from app.services.process_plan.tooling import match_tools
+from app.services.process_plan.tooling import match_tools, saved_hole
 from tests.unit.test_process_plan_tooling import BOOK, EN8, FakeShop, T, _turned
 
 # a sleeve 120 long, Ø80: from the left a Ø30 H7 bore (precision method, rough boring optional)
@@ -200,7 +201,8 @@ def test_a_bore_with_no_boring_bar_chosen_says_the_reach_is_not_checked():
     ]
 
 
-def _picked(operation, fid, codes, tools, feature, end="left", need=None, why=None):
+def _picked(operation, fid, codes, tools, feature, end="left", need=None, why=None, hole=None,
+            turn=True):  # fmt: skip
     from datetime import UTC, datetime
 
     from app.schemas.process_plan import ChangeToolEdit, PlanStep
@@ -218,7 +220,8 @@ def _picked(operation, fid, codes, tools, feature, end="left", need=None, why=No
     inputs = feature_inputs(feature, BOOK.threads, EN8)
     now = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
     return asyncio.run(check_tool(CheckShop(tools), BOOK, EN8, feature, inputs, step, edit, False,
-                                  now, "turning", (end, need, why))).warnings  # fmt: skip
+                                  now, "turning", (end, need, why) if turn else None,
+                                  hole)).warnings  # fmt: skip
 
 
 def test_a_boring_bar_picked_by_hand_is_checked_for_reach():
@@ -330,3 +333,250 @@ def test_an_insert_with_no_known_bar_never_ranks_as_reaching():
         "waiting",
     )
     assert finish.findings == []
+
+
+# ── roughing inserts and the bar for a depth not trusted (24 Dec 2026) ──────────────
+INS_M = T("INS-C09-M", "TURN_INSERT_POS", iface="C-09", insert=True, cb="M")  # not owned
+
+
+def test_rough_boring_takes_a_tough_insert_that_fits_a_bar_that_reaches():
+    """The sleeve's F2 (70 mm from the left): the owned finishing insert and an outsourced M
+    insert both fit BAR-LONG (100 mm): the M insert, outsourced."""
+    rough = op(run(tools=[*TOOLS, INS_M]), "F2", "TURN_ID_ROUGH")
+    assert (rough.tool.tool_code, rough.partner.tool_code, rough.status) == (
+        "INS-C09-M",
+        "BAR-LONG",
+        "outsource",
+    )
+    assert rough.findings == []
+
+
+def test_a_tough_insert_only_on_a_bar_too_short_leaves_the_step_for_review():
+    """The M insert fits only BAR-SHORT (64 mm, too short); the F insert fits BAR-LONG: the F
+    insert on the bar that reaches, not ready, and a review item."""
+    short_m = T("INS-D-M", "TURN_INSERT_POS", iface="D-11", insert=True, owned=1, free=1, cb="M")
+    short_bar = T("BAR-SHORT", "BORING_BAR", iface="D-11", holder=True, owned=1, free=1,
+                  min_bore=20, kapr=93, reach=64, reach_basis=BASIS)  # fmt: skip
+    rough = op(run(tools=[*TOOLS, short_m, short_bar]), "F2", "TURN_ID_ROUGH")
+    assert (rough.tool.tool_code, rough.partner.tool_code, rough.status) == (
+        "INS-C09",
+        "BAR-LONG",
+        "needs_review",
+    )
+    assert [f.text for f in rough.findings] == [
+        (
+            "No insert for roughing (chipbreaker M or R, not cermet) in the catalogue fits a boring "
+            "bar that reaches 70 mm, so INS-C09, a finishing insert (chipbreaker F), is planned. "
+            "Choose an insert for roughing."
+        )
+    ]
+    finish = op(run(tools=[*TOOLS, short_m, short_bar]), "F2", "TURN_ID_FINISH")
+    assert finish.status == "ready"  # finishing: F inserts as before
+
+
+def test_a_depth_not_trusted_takes_the_longest_bar_that_fits():
+    """A low-confidence bore: no depth, so the bar most likely to reach - the longest that fits
+    the bore (BAR-LONG, 100 mm, busy) over a free shorter one (64 mm) - with the review item."""
+    low = LEFT_FINE.model_copy(update={"confidence": "low"})
+    tools = [*[replace(t, free=0) if t.code == "BAR-LONG" else t for t in TOOLS], INS_M,
+             T("BAR-SHORT", "BORING_BAR", iface="C-09", holder=True, owned=1, free=1,
+               min_bore=20, kapr=95, reach=64, reach_basis=BASIS)]  # fmt: skip
+    r = run([LEFT_H7, low], tools=tools)
+    for operation in ("TURN_ID_ROUGH", "TURN_ID_FINISH"):
+        s = op(r, "F2", operation)
+        assert s.partner.tool_code == "BAR-LONG"
+        assert any("cannot be trusted" in f.text for f in s.findings)
+    assert op(r, "F1", "TURN_ID_FINISH").partner.tool_code == "BAR-SHORT"  # F1: 40 mm, both reach
+
+
+def test_a_longer_bar_never_brings_in_a_later_tool_type():
+    """A depth not trusted: a CBN insert (the finishing step's second type, for hardened parts)
+    on a longer bar does not replace the positive insert on its own bar."""
+    low = LEFT_FINE.model_copy(update={"confidence": "low"})
+    cbn = [T("INS-CBN", "TURN_INSERT_CBN", iface="C-12", insert=True, owned=1, free=1),
+           T("BAR-CBN", "BORING_BAR", iface="C-12", holder=True, owned=1, free=1, min_bore=20,
+             kapr=95, reach=160, reach_basis=BASIS)]  # fmt: skip
+    finish = op(run([LEFT_H7, low], tools=[*TOOLS, *cbn]), "F2", "TURN_ID_FINISH")
+    assert (finish.tool.tool_code, finish.partner.tool_code) == ("INS-C09", "BAR-LONG")
+
+
+# ── B2: the bar must enter the hole the step starts from (24 Dec 2026) ─────────────
+def test_the_hole_a_step_starts_from_is_what_the_step_before_leaves():
+    rough, finish = Pass("TURN_ID_ROUGH", 2, False, None), Pass("TURN_ID_FINISH", 3, False, 36.0)
+    drill = ("DRL-28", 28.0)
+    assert start_hole("TURN_ID_ROUGH", 2, [rough, finish], drill, 36, 1) == StartHole(
+        28, "the Ø28 hole the drill (DRL-28) leaves"
+    )
+    assert start_hole("TURN_ID_FINISH", 3, [rough, finish], drill, 36, 1) == StartHole(
+        34,
+        "the Ø34 hole rough boring leaves (1 mm per side, the stock the method leaves for "
+        "finish boring, on Ø36)",
+    )
+    # an optional rough boring may not be done: the finish starts from the drill's hole
+    optional = replace(rough, optional=True)
+    assert start_hole("TURN_ID_FINISH", 3, [optional, finish], drill, 36, 1).d == 28
+    # threading starts from the bore the finish boring leaves
+    thread = start_hole("THREAD_TURN_ID", 4, [rough, replace(finish, size_mm=28.0)], drill, 28, 1)
+    assert thread == StartHole(28, "the Ø28 bore the finish boring before it leaves")
+
+
+def test_the_hole_is_not_known_without_a_drill_a_stock_or_a_bore_for_the_groove():
+    rough, finish = Pass("TURN_ID_ROUGH", 2, False, None), Pass("TURN_ID_FINISH", 3, False, 36.0)
+    why = {
+        start_hole("TURN_ID_ROUGH", 2, [rough], None, 36, 1).words,
+        start_hole("TURN_ID_ROUGH", 2, [rough], (None, None), 36, 1).words,
+        start_hole("TURN_ID_FINISH", 3, [rough, finish], ("D", 28.0), 36, None).words,
+        start_hole("GROOVE_ID", 1, [], ("D", 28.0), 36, 1).words,
+    }
+    assert why == {
+        "the hole this step starts from is not known (no drill is planned before it)",
+        (
+            "the hole this step starts from is not known (no drill is chosen for the drilling step "
+            "before it)"
+        ),
+        (
+            "the hole this step starts from is not known (the method gives no stock for finish "
+            "boring, so what rough boring leaves is not known)"
+        ),
+        (
+            "the hole this step starts from is not known (the part model does not say which bore "
+            "this groove is cut in)"
+        ),
+    }
+    assert start_hole("GROOVE_ID", 1, [], ("D", 28.0), 36, 1).d is None
+
+
+BIG = T("BAR-BIG", "BORING_BAR", iface="C-09", holder=True, owned=1, free=1, min_bore=29,
+        kapr=95, reach=100, reach_basis=BASIS)  # fmt: skip
+SMALL = T("BAR-SMALL", "BORING_BAR", iface="C-09", holder=True, min_bore=25, kapr=95,
+          reach=100, reach_basis=BASIS)  # fmt: skip
+NO_LONG = [t for t in TOOLS if t.code != "BAR-LONG"]
+
+
+def test_a_bar_that_enters_the_drilled_hole_wins_over_a_ready_one_that_does_not():
+    """F1, Ø30 H7: the Ø28 drill, rough boring optional, so the finish starts from Ø28. BAR-BIG
+    (ready, minimum bore 29) fits the finished Ø30 but not the Ø28 hole."""
+    r = run(tools=[*NO_LONG, BIG, SMALL])
+    finish = op(r, "F1", "TURN_ID_FINISH")
+    assert finish.partner.tool_code == "BAR-SMALL"
+    assert not any("enters" in f.text for f in finish.findings)
+
+
+def test_a_bar_that_cannot_enter_the_hole_is_a_review_item_and_the_step_is_not_ready():
+    r = run(tools=[*NO_LONG, BIG])
+    finish = op(r, "F1", "TURN_ID_FINISH")
+    assert finish.partner.tool_code == "BAR-BIG" and finish.status == "needs_review"
+    assert (
+        "No boring bar that fits this step enters the Ø28 hole the drill (DRL-28) leaves: the "
+        "minimum bore of BAR-BIG is Ø29, tooling data, source TEST. Make the hole larger first, "
+        "or choose a smaller bar."
+    ) in [f.text for f in finish.findings]
+    # F2, Ø36: its added rough boring starts from Ø28 (too small); its finish from Ø34
+    assert op(r, "F2", "TURN_ID_ROUGH").status == "needs_review"
+    f2 = op(r, "F2", "TURN_ID_FINISH")
+    assert f2.status == "ready" and not any("enters" in f.text for f in f2.findings)
+
+
+def test_a_minimum_bore_not_in_the_catalogue_is_a_review_item():
+    unknown = [*NO_LONG, T("BAR-N", "BORING_BAR", iface="C-09", holder=True, owned=1, free=1,
+                           kapr=95, reach=100, reach_basis=BASIS)]  # fmt: skip
+    r = run(tools=unknown)
+    assert (
+        "The catalogue gives no minimum bore for boring bar BAR-N, so whether it enters the Ø28 "
+        "hole the drill (DRL-28) leaves is not checked. Check it."
+    ) in [f.text for f in op(r, "F1", "TURN_ID_FINISH").findings]
+    # the threading bar too (THR-BAR has none): from the Ø28 bore of F3's finish boring
+    assert (
+        "The catalogue gives no minimum bore for internal threading bar THR-BAR, so whether it "
+        "enters the Ø28 bore the finish boring before it leaves is not checked. Check it."
+    ) in [f.text for f in op(r, "F3", "THREAD_TURN_ID").findings]
+
+
+def test_no_drill_chosen_means_the_hole_is_not_known():
+    """F3, the thread: no drill from Ø25 to Ø26 in the catalogue, so the added rough boring
+    does not know the hole it starts from."""
+    r = run(tools=[*TOOLS, INS_M])  # a roughing insert, so only the hole is in question
+    assert (
+        "The hole this step starts from is not known (no drill is chosen for the drilling step "
+        "before it), so whether boring bar BAR-LONG enters it is not checked (its minimum bore "
+        "is Ø20, tooling data, source TEST). Check it."
+    ) in [f.text for f in op(r, "F3", "TURN_ID_ROUGH").findings]
+    # not known: a review item only; the status is the insert's (INS-C09-M, not owned)
+    assert op(r, "F3", "TURN_ID_ROUGH").status == "outsource"
+
+
+def test_a_bar_picked_by_hand_is_checked_against_the_hole():
+    hole = StartHole(28, "the Ø28 hole the drill (DRL-28) leaves")
+    warnings = _picked("TURN_ID_FINISH", "F1", ("INS-C09", "BAR-BIG"), [*TOOLS, BIG], LEFT_H7,
+                       need=40, hole=hole)  # fmt: skip
+    assert warnings[-1] == (
+        "No boring bar that fits this step enters the Ø28 hole the drill (DRL-28) leaves: the "
+        "minimum bore of BAR-BIG is Ø29, tooling data, source TEST. Make the hole larger first, "
+        "or choose a smaller bar."
+    )
+    ok = _picked("TURN_ID_FINISH", "F1", ("INS-C09", "BAR-LONG"), TOOLS, LEFT_H7, need=40,
+                 hole=hole)  # fmt: skip
+    assert not any("enters" in w for w in ok)
+
+
+def test_a_saved_plan_reads_the_hole_from_its_drill():
+    from types import SimpleNamespace
+
+    from tests.unit.test_process_plan_editing import CheckShop
+
+    def step(operation, order, size_rule="D", optional=False, size=None, tool=None, fids=("F1",)):
+        return SimpleNamespace(operation=operation, order_in_feature=order, size_rule=size_rule,
+                               optional=optional, size_mm=size, feature_ids=list(fids),
+                               tool=SimpleNamespace(tool_code=tool) if tool else None)  # fmt: skip
+
+    drill = step("DRILL_LATHE", 1, "BORE_PREDRILL", size=28, tool="DRL-28", fids=("F1", "F2"))
+    rough, finish = step("TURN_ID_ROUGH", 2, "ANY", optional=True), step("TURN_ID_FINISH", 3)
+    hole = asyncio.run(saved_hole(CheckShop(TOOLS), [drill, rough, finish], finish, LEFT_H7,
+                                  "ID-030", BOOK, EN8))  # fmt: skip
+    assert hole == StartHole(28, "the Ø28 hole the drill (DRL-28) leaves")
+    # F2 is served by F1's drill
+    f2 = step("TURN_ID_ROUGH", 2, "ANY", fids=("F2",))
+    hole = asyncio.run(saved_hole(CheckShop(TOOLS), [drill, f2], f2, LEFT_FINE, None, BOOK, EN8))
+    assert hole.d == 28
+    assert (
+        asyncio.run(saved_hole(CheckShop(TOOLS), [drill], drill, LEFT_H7, None, BOOK, EN8)) is None
+    )
+
+
+def test_a_vendor_bar_minimum_bore_is_read_from_dmin():
+    from types import SimpleNamespace
+
+    def r(min_bore, params):
+        return SimpleNamespace(min_bore_mm=min_bore, params=params, source_id="SRC",
+                               source_page="p. 5")  # fmt: skip
+
+    assert bar_min_bore(r(32, {"DMIN_1_TURNING_1": "20.0"})) == (
+        32,
+        "Ø32, tooling data, source SRC, p. 5",
+    )
+    assert bar_min_bore(r(None, {"DMIN_1_TURNING_1": "20.0"})) == (
+        20,
+        "Ø20 (DMIN), tooling data, source SRC, p. 5",
+    )
+    assert bar_min_bore(r(None, {})) == (None, None)
+
+
+def test_a_boring_step_with_no_lathe_end_says_the_depth_is_not_known():
+    from app.services.process_plan.inputs import feature_inputs
+    from app.services.process_plan.tooling import _Context, _match_step
+
+    part = PartFeatures(material=PartMaterial(material_code="EN8_C40"), features=[LEFT_H7])
+    finish = next(o for o in part_operations(part, BOOK, EN8).features[0].operations
+                  if o.operation == "TURN_ID_FINISH")  # fmt: skip
+    ctx = _Context(source=FakeShop(TOOLS), book=BOOK, material=EN8, cache={}, machines={})
+    inputs = feature_inputs(LEFT_H7, BOOK.threads, EN8)
+    matched = asyncio.run(_match_step(ctx, finish, LEFT_H7, inputs, False, "turning", None))
+    assert (
+        "The end this is bored from is not known, so how deep it goes is not known and the reach "
+        "of boring bar BAR-LONG is not checked. Check it."
+    ) in [f.text for f in matched.findings]
+    picked = _picked("TURN_ID_FINISH", "F1", ("INS-C09", "BAR-LONG"), TOOLS, LEFT_H7, turn=False)
+    assert picked[-1] == (
+        "The end this is bored from is not known, so how deep it goes is not known and the reach "
+        "of boring bar BAR-LONG is not checked. Check it."
+    )

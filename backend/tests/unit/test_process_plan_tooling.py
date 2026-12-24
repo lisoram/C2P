@@ -13,7 +13,6 @@ from app.services.process_plan.inputs import feature_inputs
 from app.services.process_plan.operations import part_operations
 from app.services.process_plan.sizing import size_step
 from app.services.process_plan.tooling import (
-    LIGHT_CUTS_NOTE,
     PartnerQuery,
     ToolQuery,
     ToolRow,
@@ -210,12 +209,14 @@ class T:
     kapr: float | None = None
     reach: float | None = None
     reach_basis: str | None = None
+    substrate: str | None = None
 
     def row(self) -> ToolRow:
         return ToolRow(
             self.code, self.code, self.type, self.origin, self.dc, self.cw, self.rating,
             self.iface, self.insert, self.holder, self.min_bore, self.owned, self.free,
-            self.cb, self.hand, self.kapr, self.reach, self.reach_basis,
+            self.cb, self.hand, self.kapr, self.reach, self.reach_basis, self.substrate,
+            f"Ø{self.min_bore:g}, tooling data, source TEST" if self.min_bore is not None else None,
         )  # fmt: skip
 
 
@@ -506,14 +507,47 @@ def test_finishing_prefers_chipbreaker_f_then_m_then_r():
     assert finish.tool.tool_code == "INS-B-M"
 
 
-def test_chipbreaker_never_beats_status_and_an_f_insert_on_roughing_gets_a_note():
+def test_roughing_takes_a_tough_insert_before_status():
+    """24 Dec 2026 (replaces "chipbreaker never beats status"): roughing never takes a
+    finishing or cermet insert when a tough one fits, owned or not."""
     owned_f = _insert("INS-A-F", "TURN_INSERT_NEG", "F")
     unowned_r = _insert("INS-B-R", "TURN_INSERT_NEG", "R", owned=0, free=0)
     rough = step(plan([OD], [owned_f, unowned_r, _holder("TH-R", "R")]), "TURN_OD_ROUGH")
-    assert (rough.tool.tool_code, rough.status) == ("INS-A-F", "ready")
-    assert rough.note == LIGHT_CUTS_NOTE
-    assert rough.review_reason is None  # advice, not a review
-    assert not plan([OD], [owned_f, unowned_r, _holder("TH-R", "R")]).features[0].needs_review
+    assert (rough.tool.tool_code, rough.status, rough.findings) == ("INS-B-R", "outsource", [])
+    assert rough.note is None  # no "take light cuts" note any more
+
+
+def test_a_cermet_insert_is_not_one_for_roughing():
+    cermet_m = replace(_insert("INS-A-M", "TURN_INSERT_NEG", "M"), substrate="CERMET")
+    carbide_m = replace(_insert("INS-B-M", "TURN_INSERT_NEG", "M", free=0), substrate="HM")
+    rough = step(plan([OD], [cermet_m, carbide_m, _holder("TH-R", "R")]), "TURN_OD_ROUGH")
+    assert (rough.tool.tool_code, rough.status) == ("INS-B-M", "waiting")
+
+
+def test_an_insert_whose_chipbreaker_is_not_known_comes_before_a_finishing_one():
+    plain = _insert("INS-B-X", "TURN_INSERT_NEG", None, owned=0, free=0)
+    rough = step(plan([OD], [_insert("INS-A-F", "TURN_INSERT_NEG", "F"), plain,
+                             _holder("TH-R", "R")]), "TURN_OD_ROUGH")  # fmt: skip
+    assert rough.tool.tool_code == "INS-B-X" and rough.findings == []
+
+
+def test_no_tough_insert_is_a_review_item_and_the_step_is_not_ready():
+    f_only = [_insert("INS-A-F", "TURN_INSERT_NEG", "F"),
+              replace(_insert("INS-C-F", "TURN_INSERT_NEG", "F"), substrate="CERMET"),
+              _holder("TH-R", "R")]  # fmt: skip
+    result = plan([OD], f_only)
+    rough = step(result, "TURN_OD_ROUGH")
+    assert (rough.tool.tool_code, rough.status) == ("INS-A-F", "needs_review")
+    assert [f.text for f in rough.findings] == [
+        (
+            "No insert for roughing (chipbreaker M or R, not cermet) in the catalogue fits this "
+            "step, so INS-A-F, a finishing insert (chipbreaker F), is planned. Choose an insert for "
+            "roughing."
+        )
+    ]
+    assert result.features[0].needs_review
+    finish = step(result, "TURN_OD_FINISH")
+    assert finish.findings == []  # finishing takes F inserts as before
 
 
 def test_holders_prefer_right_hand_then_neutral_then_left_but_never_beat_status():

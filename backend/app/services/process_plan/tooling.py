@@ -56,8 +56,19 @@ Not as the reference resolver (listed in the build notes):
   then the lower tool code (the reference leaves them to the database's row order):
   turning inserts by chipbreaker (roughing operations R, M, F; finishing F, M, R; by the
   operation code's _ROUGH / _FINISH), lathe holders by hand (R, N, L). They come after status,
-  so they never turn an owned tool into outsource. A roughing step left with an F insert gets
-  the note "take light cuts" (its status is unchanged).
+  so they never turn an owned tool into outsource - except (24 Dec 2026) that a roughing step
+  takes a tough insert (chipbreaker M or R, not cermet; then a chipbreaker not known) before a
+  finishing or cermet one, owned or not (after a boring bar that reaches). Left with a
+  finishing or cermet insert, the step needs review ("No insert for roughing ... fits ...");
+  the old "take light cuts" note is no longer added.
+- (24 Dec 2026) a boring step whose depth is not known or not trusted takes the boring bar
+  with the longest reach that fits the bore (reach not known last), before status but after
+  the operation's tool type order (a CBN insert is not taken for its longer bar).
+- (24 Dec 2026) internal steps: bars that enter the hole the step starts from (lathe.start_hole;
+  the lathe drills are matched first, then rough boring is decided, then the other steps) rank
+  first, before reach: then a minimum bore not known, then too big (review item, needs review).
+  The hole or the minimum bore not known: a review item. No lathe end: the depth is not known
+  (review item), the longest bar is taken.
 
 Wording (agreed 23 Dec 2026): a step's review reasons are findings (`findings`), worded into
 its feature's review items by wording.compose (one item per missing fact per feature); tool
@@ -79,6 +90,8 @@ from app.schemas.process_plan import (
 )
 from app.services.process_plan.inputs import FeatureInputs, feature_inputs
 from app.services.process_plan.lathe import (
+    Pass,
+    StartHole,
     bore_of,
     chamfer_check,
     is_lathe_predrill,
@@ -86,6 +99,7 @@ from app.services.process_plan.lathe import (
     readings_cut,
     rough_step,
     rough_template,
+    start_hole,
     stock_words,
 )
 from app.services.process_plan.operations import MANUAL_REVIEW
@@ -103,7 +117,6 @@ from app.services.process_plan.sequencing import (
 Turn = tuple[str, float | None, str | None]
 from app.services.process_plan.sizing import PRE_DRILL_RULES, StepSize, size_step
 from app.services.process_plan.wording import (
-    LIGHT_CUTS_NOTE,
     NO_SIZE,
     NO_TOOL,
     NOT_CHECKED,
@@ -137,6 +150,10 @@ HOLDER_FOR_OP: dict[str, tuple[str, ...]] = {
 }
 ID_OPS = frozenset({"TURN_ID_ROUGH", "TURN_ID_FINISH", "GROOVE_ID", "THREAD_TURN_ID"})
 BORE_OPS = frozenset({"TURN_ID_ROUGH", "TURN_ID_FINISH"})  # B2: their bar's reach is checked
+# B2: tools that go into the hole; their minimum bore is checked against the hole the step
+# starts from (lathe.start_hole)
+INTERNAL_BARS = {"BORING_BAR": "boring bar", "GROOVE_HOLDER_INT": "internal grooving holder",
+                 "THREAD_TURN_BAR_INT": "internal threading bar"}  # fmt: skip
 STATUS_ORDER = {"ready": 0, "waiting": 1, "outsource": 2}
 RATING_ORDER = {"first_choice": 0, "unrated": 1, "good_choice": 2}  # as the reference
 TUBE_HINT = "Drill the largest size, then rough bore, or start from tube stock."
@@ -169,6 +186,40 @@ def tie_prefs(rows: tuple["ToolRow | None", ...], kind: str | None) -> tuple[int
         if r.tool_type in LATHE_HOLDERS:
             hand = HAND_ORDER.get(r.hand or "", 3)
     return cb, hand
+
+
+def soft_insert(r: "ToolRow | None") -> str | None:
+    """How an insert is not one for roughing, in words, or None: a finishing chipbreaker (F)
+    or a cermet substrate (tools.substrate_code)."""
+    if r is None or not r.is_insert:
+        return None
+    cermet = (r.substrate_code or "").upper() == "CERMET"
+    if r.chipbreaker_class == "F":
+        return (
+            "a finishing cermet insert (chipbreaker F)"
+            if cermet
+            else ("a finishing insert (chipbreaker F)")
+        )
+    return "a cermet insert" if cermet else None
+
+
+def rough_rank(rows: tuple["ToolRow | None", ...], kind: str | None) -> int:
+    """A roughing step's insert: 0 tough (chipbreaker M or R, not cermet), 1 chipbreaker not
+    known, 2 finishing or cermet. Not a roughing step, or no insert: 0."""
+    insert = next((r for r in rows if r is not None and r.is_insert), None)
+    if kind != "rough" or insert is None:
+        return 0
+    if soft_insert(insert):
+        return 2
+    return 0 if insert.chipbreaker_class in ("M", "R") else 1
+
+
+def longest_key(p: "ToolRow | None") -> tuple[int, float]:
+    """Boring bars longest reach first, a reach not known last (a depth not known or not
+    trusted: the bar most likely to reach)."""
+    if p is None or p.tool_type != "BORING_BAR" or p.reach_mm is None:
+        return (1, 0.0)
+    return (0, -p.reach_mm)
 
 
 # ── queries and rows ─────────────────────────────────────────────────────────
@@ -210,6 +261,8 @@ class ToolRow:
     kapr_deg: float | None = None  # holders: lead angle (tools.kapr_deg), B7
     reach_mm: float | None = None  # boring bars: how far they reach (repository.bar_reach), B2
     reach_basis: str | None = None  # where reach_mm comes from, in words
+    substrate_code: str | None = None  # tools.substrate_code: HM, CERMET, ...
+    min_bore_basis: str | None = None  # "Ø32, where from" (repository.bar_min_bore)
 
     @property
     def status(self) -> str:
@@ -411,8 +464,11 @@ async def _candidates(
     inputs: FeatureInputs,
     has_deep_step: bool,
     bar_need: float | None = None,
+    hole: StartHole | None = None,
 ) -> tuple[list[Candidate], list[str]]:
-    """bar_need (B2): the depth a boring bar must reach; bars that reach rank first."""
+    """bar_need (B2): the depth a boring bar must reach; bars that reach rank first. hole
+    (B2): the hole an internal step starts from; bars that enter it rank first, before
+    reach."""
     iso = ctx.material.iso_group if ctx.material else None
     found: list[Candidate] = []
     problems: list[str] = []
@@ -438,14 +494,92 @@ async def _candidates(
             options = partners.get((row.is_insert, row.insert_interface), []) if needs else []
             if row.is_insert and row.insert_interface is not None and not options:
                 continue  # an insert with no holder that fits this job
+            options, entry_rank = _by_entry(options, hole, step.operation)
             options, reach_rank = _by_reach(options, bar_need, step.operation)
-            partner = min(options, key=lambda p: _partner_key(p, kind)) if options else None
+            longest = step.operation in BORE_OPS and bar_need is None
+            partner = (
+                min(options, key=lambda p: (*(longest_key(p) if longest else ()),
+                                            *_partner_key(p, kind)))
+                if options
+                else None
+            )  # fmt: skip
             status = worse(row.status, partner.status) if partner else row.status
             prefs = tie_prefs((row, partner), kind)
-            key = (reach_rank, *rank_key(row, status, ranking, pref, prefs))
+            key = (
+                entry_rank,  # a bar that cannot enter the hole cannot cut at all
+                reach_rank,
+                rough_rank((row, partner), kind),  # roughing: a tough insert before status
+                pref if longest else 0,  # the catalogue's type order before a longer bar
+                *(longest_key(partner) if longest else (0, 0.0)),
+                *rank_key(row, status, ranking, pref, prefs),
+            )
             found.append(Candidate(row, partner, status, key))
     found.sort(key=lambda c: c.key)
     return found, problems
+
+
+def _by_entry(options: list[ToolRow], hole: StartHole | None, operation: str):
+    """B2: an internal step's bars - those whose minimum bore is at most the hole it starts
+    from (rank 0), else those whose minimum bore is not known (1), else all (2). The hole not
+    known, or no bar (an insert whose holder the catalogue does not give): 1 for all, so never
+    ranked as entering. Not an internal step: no ranking (0)."""
+    if hole is None or operation not in ID_OPS:
+        return options, 0
+    bars = [p for p in options if p.tool_type in INTERNAL_BARS]
+    if not bars or hole.d is None:
+        return options, 1
+    enter = [p for p in bars if p.min_bore_mm is not None and p.min_bore_mm <= hole.d + 0.0005]
+    if enter:
+        return enter, 0
+    unknown = [p for p in bars if p.min_bore_mm is None]
+    return (unknown, 1) if unknown else (bars, 2)
+
+
+def entry_finding(
+    rows: tuple[ToolRow | None, ...], hole: StartHole | None
+) -> tuple[str | None, bool]:
+    """B2: (the review text of an internal step's bar and the hole it starts from, or None;
+    True when the bar cannot enter it)."""
+    if hole is None:
+        return None, False
+    bar = next((r for r in rows if r is not None and r.tool_type in INTERNAL_BARS), None)
+    if bar is None:
+        return None, False
+    word = INTERNAL_BARS[bar.tool_type]
+    if hole.d is None:
+        known = (
+            f"whether {word} {bar.tool_code} enters it is not checked (its minimum bore is "
+            f"{bar.min_bore_basis})"
+            if bar.min_bore_mm is not None
+            else f"the catalogue gives no minimum bore for {word} {bar.tool_code}, so whether "
+            "it enters is not checked"
+        )
+        return f"{cap(hole.words)}, so {known}. Check it.", False
+    if bar.min_bore_mm is None:
+        return (
+            f"The catalogue gives no minimum bore for {word} {bar.tool_code}, so whether it "
+            f"enters {hole.words} is not checked. Check it."
+        ), False
+    if bar.min_bore_mm > hole.d + 0.0005:
+        return (
+            f"No {word} that fits this step enters {hole.words}: the minimum bore of "
+            f"{bar.tool_code} is {bar.min_bore_basis}. Make the hole larger first, or choose a "
+            "smaller bar."
+        ), True
+    return None, False
+
+
+def no_end_finding(bar: ToolRow | None) -> str:
+    """B2: a boring step with no lathe end: its depth is not known (the longest bar is taken)."""
+    if bar is None:
+        return (
+            "No boring bar is chosen, and the end this is bored from is not known, so how deep "
+            "it goes is not known and the reach is not checked. Check it."
+        )
+    return (
+        "The end this is bored from is not known, so how deep it goes is not known and the "
+        f"reach of boring bar {bar.tool_code} is not checked. Check it."
+    )
 
 
 def _by_reach(options: list[ToolRow], need: float | None, operation: str):
@@ -532,6 +666,9 @@ async def _partners(
             if step.operation == "THREAD_TURN_ID" and D is not None:
                 q = replace(q, thread_d_upto=D)
         partner_rows = await ctx.cached(("partners", q), lambda q=q: ctx.source.partner_rows(q))
+        if q.bore_upto is not None:  # a minimum bore read from params (DMIN), not the column
+            partner_rows = [p for p in partner_rows
+                            if p.min_bore_mm is None or p.min_bore_mm <= q.bore_upto + 0.0005]  # fmt: skip
         for p in partner_rows:
             out.setdefault((is_insert, p.insert_interface), []).append(p)
     return out
@@ -571,8 +708,10 @@ async def _match_step(
     has_deep_step: bool,
     setup_kind: str | None = None,
     turn: Turn | None = None,
+    hole: StartHole | None = None,
 ) -> PlannedOperation:
-    """turn: (the end a turning step is planned from, how far it must reach, why not)."""
+    """turn: (the end a turning step is planned from, how far it must reach, why not). hole:
+    the hole an internal step starts from (lathe.start_hole)."""
     if turn is not None and is_lathe_predrill(step):
         step = step.model_copy(update={"reach_mm": turn[1]})  # B2: never an untrusted depth
     if step.operation == MANUAL_REVIEW:
@@ -610,19 +749,27 @@ async def _match_step(
 
     need = turn[1] if turn and step.operation in BORE_OPS else None
     found, problems = await _candidates(
-        ctx, primary, step, size, feature, inputs, has_deep_step, need
+        ctx, primary, step, size, feature, inputs, has_deep_step, need, hole
     )
     chosen, substitute_for = (found[0] if found else None), None
     tried = list(primary)
     other: list[Candidate] = []
-    if preferred and others and (chosen is None or chosen.status == "outsource"):
+    kind = cut_kind(step.operation)
+    soft = chosen is not None and rough_rank((chosen.row, chosen.partner), kind) == 2
+    if preferred and others and (chosen is None or chosen.status == "outsource" or soft):
         other, other_problems = await _candidates(
-            ctx, others, step, size, feature, inputs, has_deep_step, need
+            ctx, others, step, size, feature, inputs, has_deep_step, need, hole
         )
         tried += others
         problems += other_problems
         owned = [c for c in other if c.status != "outsource"]
-        if owned:
+        # key: (entry, reach, roughing, ...): as good a bar, and a tough insert
+        tough = [c for c in other if c.key[2] < 2 and c.key[:2] <= chosen.key[:2]] if soft else []
+        if tough:  # roughing: a tough insert of another type before a finishing one
+            chosen, substitute_for = tough[0], preferred
+        elif soft:
+            pass  # no tougher insert of another type: the finding below
+        elif owned:
             chosen, substitute_for = owned[0], preferred
         elif chosen is None and other:
             chosen, substitute_for = other[0], preferred
@@ -656,10 +803,15 @@ async def _match_step(
             note = f"{note} {why}" if note else why
     if chosen.row.is_insert and chosen.row.insert_interface is None:
         findings.append(ReviewFinding(text=no_holder_text(chosen.row.tool_code)))
-    if step.operation in BORE_OPS and turn:
+    entry, too_big = entry_finding((chosen.row, chosen.partner), hole)
+    if entry:
+        findings.append(ReviewFinding(text=entry))
+    if step.operation in BORE_OPS:
         bar = next((r for r in (chosen.partner, chosen.row)
                     if r is not None and r.tool_type == "BORING_BAR"), None)  # fmt: skip
-        if text := bar_finding(bar, turn[0], turn[1], turn[2]):
+        if not turn:  # no lathe end: the longest bar is taken, its depth is not known
+            findings.append(ReviewFinding(text=no_end_finding(bar)))
+        elif text := bar_finding(bar, turn[0], turn[1], turn[2]):
             findings.append(ReviewFinding(text=text))
     if text := drill_depth_finding(step, turn):
         findings.append(ReviewFinding(text=text))
@@ -674,11 +826,28 @@ async def _match_step(
                 effect=NOT_CHECKED,
             )
         )
+    status = chosen.status
     insert = next((r for r in (chosen.row, chosen.partner) if r is not None and r.is_insert), None)
-    if cut_kind(step.operation) == "rough" and insert and insert.chipbreaker_class == "F":
-        note = with_light_cuts(note)  # advice, not review
+    if kind == "rough" and (what := soft_insert(insert)):
+        bar = (
+            chosen.partner if chosen.partner and chosen.partner.tool_type == "BORING_BAR" else None
+        )
+        reaches = (
+            need is not None
+            and bar is not None
+            and bar.reach_mm is not None
+            and (bar.reach_mm >= need - 0.0005)
+        )
+        where = f"a boring bar that reaches {need:g} mm" if reaches else "this step"
+        findings.append(ReviewFinding(text=(
+            f"No insert for roughing (chipbreaker M or R, not cermet) in the catalogue fits "
+            f"{where}, so {insert.tool_code}, {what}, is planned. Choose an insert for roughing."
+        )))  # fmt: skip
+        status = "needs_review"  # never ready with an insert that is not for roughing
+    if too_big:
+        status = "needs_review"  # never ready with a bar that cannot enter the hole
     return step.model_copy(update={
-        **update, "status": chosen.status, "tool": tool, "partner": partner, "note": note,
+        **update, "status": status, "tool": tool, "partner": partner, "note": note,
         "review_reason": " ".join(f.text for f in findings) or None, "findings": findings,
     })  # fmt: skip
 
@@ -743,7 +912,11 @@ def picked_turning_texts(
     turn: Turn | None,
 ) -> list[str]:
     """A tool picked by hand on a lathe, checked as `_match_step` checks the plan's: B7, can the
-    insert in the holder cut the chamfer; B2, does the boring bar reach, is the depth known."""
+    insert in the holder cut the chamfer; B2, does the boring bar reach, is the depth known
+    (no lathe end: not known)."""
+    if step.operation in BORE_OPS and turn is None:
+        bar = next((r for r in rows if r is not None and r.tool_type == "BORING_BAR"), None)
+        return [no_end_finding(bar)]
     if setup_kind != "turning" or turn is None:
         return []
     end, need, why = turn
@@ -770,10 +943,6 @@ def no_holder_text(code: str) -> str:
         f"The catalogue does not say which holder takes insert {code}, so no holder was "
         "chosen. Choose the holder by hand."
     )
-
-
-def with_light_cuts(note: str | None) -> str:
-    return f"{note} {LIGHT_CUTS_NOTE}" if note else LIGHT_CUTS_NOTE
 
 
 def _review(step: PlannedOperation, update: dict, findings: list[ReviewFinding]):
@@ -803,6 +972,7 @@ async def step_options(
     setup_kind: str | None,
     limit: int,
     turn: Turn | None = None,
+    hole: StartHole | None = None,
 ) -> StepOptions:
     """Phase E (tool picker): the tools Phase B's search finds for the step, best first, as
     `_match_step` ranks them: the types that fit the setup, the preferred one first (C1: or the
@@ -834,9 +1004,11 @@ async def step_options(
     need = turn[1] if turn is not None and step.operation in BORE_OPS else None
     end = turn[0] if turn is not None else None
     first, problems = await _candidates(
-        ctx, primary, step, size, feature, inputs, has_deep_step, need
+        ctx, primary, step, size, feature, inputs, has_deep_step, need, hole
     )
-    rest, more = await _candidates(ctx, others, step, size, feature, inputs, has_deep_step, need)
+    rest, more = await _candidates(
+        ctx, others, step, size, feature, inputs, has_deep_step, need, hole
+    )
     owned = [c for c in rest if c.status != "outsource"]
     if first and first[0].status != "outsource":
         ordered = [*first, *owned]
@@ -865,17 +1037,13 @@ async def step_options(
 
 
 # ── B2: rough boring where the drill leaves more than the method allows ──────────
-async def _rough_boring(
-    ctx: _Context,
-    features: list[FeatureOperations],
-    by_id: dict[str, Feature],
-    ends: dict[str, tuple[str, str | None]],
-    part: PartFeatures,
-) -> list[FeatureOperations]:
-    """Every bore a lathe pre-drill serves: rough boring is required when the drill (own or
-    shared) is more than PRE_DRILL_WINDOW_MM under the bore's own pre-drill size, or no drill
-    within that window was found. An optional rough boring step is made required; a method
-    without one gets one, matched like any step. Said on the step, with the stock left."""
+async def _rough_needs(
+    ctx: _Context, features: list[FeatureOperations], by_id: dict[str, Feature]
+) -> dict[str, str]:
+    """Every bore a lathe pre-drill serves (the drills matched): rough boring is required when
+    the drill (own or shared) is more than PRE_DRILL_WINDOW_MM under the bore's own pre-drill
+    size, or no drill within that window was found. Feature id -> why, in words (the stock
+    left)."""
     book = ctx.book
     types = tuple(t for t in book.tool_types_for("DRILL_LATHE")
                   if t.startswith("DRILL") and book.fits_setup(t, "turning"))  # fmt: skip
@@ -903,18 +1071,12 @@ async def _rough_boring(
                     bore[0], bore[1], rule_step.size_param or 0.0, dc,
                     largest[0] if largest else None, target, PRE_DRILL_WINDOW_MM,
                 )  # fmt: skip
-    out = []
-    for fo in features:
-        why = needs.get(fo.feature_id)
-        if why is None:
-            out.append(fo)
-            continue
-        out.append(await _with_rough(ctx, fo, by_id[fo.feature_id], why, ends, part))
-    return out
+    return needs
 
 
-async def _with_rough(ctx, fo: FeatureOperations, feature: Feature, why: str, ends, part):
-    book = ctx.book
+def _with_rough(book: RuleBook, fo: FeatureOperations, feature: Feature, why: str):
+    """Rough boring made required (an optional step) or added (the method has none), said on
+    the step; not matched (match_tools matches it with the other steps)."""
     steps = list(fo.operations)
     rough = next((i for i, s in enumerate(steps) if s.operation == "TURN_ID_ROUGH"), None)
     if rough is not None:
@@ -925,30 +1087,53 @@ async def _with_rough(ctx, fo: FeatureOperations, feature: Feature, why: str, en
         steps[rough] = s.model_copy(
             update={"optional": False, "note": f"{text} {s.note}" if s.note else text}
         )
-    else:
-        template = rough_template(book, feature.type)
-        drill = own_predrill(book, fo.rule_id)
-        if template is None or drill is None:
-            return fo
-        at = drill.seq + 1
-        steps = [
-            s.model_copy(update={"order_in_feature": s.order_in_feature + 1})
-            if s.order_in_feature >= at
-            else s
-            for s in steps
-        ]
-        new = rough_step(book, template, fo.feature_id, at, why)
-        end = ends.get(fo.feature_id, (None, None))[0]
-        turn = (end, *step_reach([feature], end, part)) if end else None
-        inputs = feature_inputs(feature, book.threads, ctx.material)
-        has_deep = any(o.operation == "DRILL_DEEP" for o in steps)
-        new = await _match_step(ctx, new, feature, inputs, has_deep, "turning", turn)
-        steps.append(new)
-        steps.sort(key=lambda s: s.order_in_feature)
-    findings = findings_of(fo)
-    reasons = compose(findings, steps)
-    return fo.model_copy(update={"operations": steps, "review_reasons": reasons,
-                                 "needs_review": bool(reasons)})  # fmt: skip
+        return fo.model_copy(update={"operations": steps})
+    template = rough_template(book, feature.type)
+    drill = own_predrill(book, fo.rule_id)
+    if template is None or drill is None:
+        return fo
+    at = drill.seq + 1
+    steps = [
+        s.model_copy(update={"order_in_feature": s.order_in_feature + 1})
+        if s.order_in_feature >= at
+        else s
+        for s in steps
+    ]
+    steps.append(rough_step(book, template, fo.feature_id, at, why))
+    steps.sort(key=lambda s: s.order_in_feature)
+    return fo.model_copy(update={"operations": steps})
+
+
+def _hole(
+    ctx: _Context,
+    fo: FeatureOperations,
+    step: PlannedOperation,
+    feature: Feature,
+    features: list[FeatureOperations],
+) -> StartHole | None:
+    """B2: the hole an internal step of a plan being made starts from (lathe.start_hole)."""
+    if step.operation not in ID_OPS:
+        return None
+    drill = None
+    for other in features:
+        d = next(
+            (
+                s
+                for s in other.operations
+                if is_lathe_predrill(s) and fo.feature_id in s.feature_ids
+            ),
+            None,
+        )
+        if d is not None:
+            dc = ctx.chosen_dc.get((other.feature_id, d.order_in_feature)) if d.tool else None
+            drill = (d.tool.tool_code if d.tool else None, dc)
+            break
+    passes = [Pass(s.operation, s.order_in_feature, s.optional, s.size_mm) for s in fo.operations]
+    bore = bore_of(feature, ctx.book, ctx.material)
+    rule_step = own_predrill(ctx.book, fo.rule_id)
+    stock = rule_step.size_param if rule_step else None
+    return start_hole(step.operation, step.order_in_feature, passes, drill,
+                      bore[0] if bore else None, stock)  # fmt: skip
 
 
 def _no_tool_reason(
@@ -963,6 +1148,35 @@ def _no_tool_reason(
         )
     sized = f" for {size.size_mm:g} mm" if size.size_mm is not None else ""
     return f"There is no tool{sized} in the catalogue. Searched: {searched}."
+
+
+async def saved_hole(
+    source: ToolSource,
+    steps: list,
+    step,
+    feature: Feature,
+    rule_id: str | None,
+    book: RuleBook,
+    material: MaterialGroup | None,
+) -> StartHole | None:
+    """B2: the hole an internal step of a saved plan starts from (its steps now, edits and
+    deletions included; the drill's Ø read from the catalogue), for the tool picker and a
+    tool picked by hand."""
+    if step.operation not in ID_OPS:
+        return None
+    fid = step.feature_ids[0]
+    d = next((s for s in steps if is_lathe_predrill(s) and fid in s.feature_ids), None)
+    drill = None
+    if d is not None:
+        code = d.tool.tool_code if d.tool else None
+        found = await source.tool(code, material.iso_group if material else None) if code else None
+        drill = (code, found[0].dc_mm if found else None)
+    passes = [Pass(s.operation, s.order_in_feature, s.optional, s.size_mm)
+              for s in steps if s.feature_ids[0] == fid]  # fmt: skip
+    bore = bore_of(feature, book, material)
+    rule_step = own_predrill(book, rule_id)
+    return start_hole(step.operation, step.order_in_feature, passes, drill,
+                      bore[0] if bore else None, rule_step.size_param if rule_step else None)  # fmt: skip
 
 
 async def match_tools(
@@ -980,20 +1194,59 @@ async def match_tools(
     ends = turning_ends(result, part)
     machine_gaps: dict[str, list[str]] = {}
     unverified: dict[str, list[str]] = {}
-    out_features: list[FeatureOperations] = []
-    for fo in result.features:
+
+    def turn_of(fo: FeatureOperations, step: PlannedOperation) -> Turn | None:
+        if kinds.get((fo.feature_id, step.order_in_feature)) != "turning":
+            return None
+        end = ends.get(fo.feature_id, (None, None))[0]
+        served = [features_by_id[f] for f in step.feature_ids if f in features_by_id]
+        return (end, *step_reach(served, end, part)) if end else None
+
+    async def match(fo: FeatureOperations, step: PlannedOperation, hole=None) -> PlannedOperation:
         feature = features_by_id[fo.feature_id]
         inputs = feature_inputs(feature, book.threads, material)
         has_deep = any(o.operation == "DRILL_DEEP" for o in fo.operations)
-        end = ends.get(fo.feature_id, (None, None))[0]
-        steps = []
+        kind = kinds.get((fo.feature_id, step.order_in_feature))
+        return await _match_step(
+            ctx, step, feature, inputs, has_deep, kind, turn_of(fo, step), hole
+        )
+
+    # B2: the lathe drills first; whether rough boring is needed, and the hole each internal
+    # step starts from, follow from them
+    drills: dict[tuple[str, int], PlannedOperation] = {}
+    for fo in result.features:
+        for s in fo.operations:
+            if is_lathe_predrill(s):
+                drills[(fo.feature_id, s.order_in_feature)] = await match(fo, s)
+    drilled = [
+        fo.model_copy(
+            update={
+                "operations": [
+                    drills.get((fo.feature_id, s.order_in_feature), s) for s in fo.operations
+                ]
+            }
+        )
+        for fo in result.features
+    ]
+    needs = await _rough_needs(ctx, drilled, features_by_id)
+    drilled = [
+        _with_rough(book, fo, features_by_id[fo.feature_id], needs[fo.feature_id])
+        if fo.feature_id in needs
+        else fo
+        for fo in drilled
+    ]
+    kinds = step_kinds(result.model_copy(update={"features": drilled}), part)  # an added step
+
+    out_features: list[FeatureOperations] = []
+    for fo in drilled:
+        steps: list[PlannedOperation] = []
         for step in fo.operations:
-            kind = kinds.get((fo.feature_id, step.order_in_feature))
-            served = [features_by_id[f] for f in step.feature_ids if f in features_by_id]
-            turn = (end, *step_reach(served, end, part)) if end else None
-            matched = await _match_step(
-                ctx, step, feature, inputs, has_deep, kind, turn if kind == "turning" else None
-            )
+            if is_lathe_predrill(step) and (fo.feature_id, step.order_in_feature) in drills:
+                matched = step  # matched above
+            else:
+                done = fo.model_copy(update={"operations": [*steps, *fo.operations[len(steps) :]]})
+                hole = _hole(ctx, done, step, features_by_id[fo.feature_id], drilled)
+                matched = await match(fo, step, hole)
             steps.append(matched)
             where = fo.feature_id
             if step.outsourced_by_default or step.operation == MANUAL_REVIEW:
@@ -1011,7 +1264,6 @@ async def match_tools(
             fo.model_copy(update={"operations": steps, "review_reasons": reasons,
                                   "findings": findings, "needs_review": bool(reasons)})
         )  # fmt: skip
-    out_features = await _rough_boring(ctx, out_features, features_by_id, ends, part)
     warnings = [
         f"No machine owned in shop {source.shop_code} can do "
         f"{lower(book.operation_types[op].name)}. Needed for: {joined(where)}."

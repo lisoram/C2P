@@ -217,8 +217,9 @@ EXPECTED_DIFFERENCES = sorted([
     'Shaft OD Ø25 IT5 (grind) EN19: step 2 TURN_OD_FINISH: reference INS-DCMT11T304-F-P10-CERMET + TH-SDJCR2525M11 (available) / ours INS-CCMT09T304-F-P25 + TH-SCLCR2525M09 (ready)',
     'Circlip groove 1.6 wide on Ø25, EN8: step 1 GROOVE_OD: reference SV-C2I-D2R-0150-1501-CS (purchase_required) / ours SV-C2I-D2L-0150-1501-CS (outsource)',
     'External thread M20x1.5 on EN8 shaft: step 1 TURN_OD_FINISH: reference INS-DCMT11T304-F-P10-CERMET + TH-SDJCR2525M11 (available) / ours INS-CCMT09T304-F-P25 + TH-SCLCR2525M09 (ready)',
-    'Bore Ø30 H7 x 40 in EN8 (lathe): step 2 TURN_ID_ROUGH: reference INS-DCMT11T304-F-P10-CERMET + BB-S20R-SDUCR11 (available) / ours INS-CCMT09T304-F-P25 + BB-S16Q-SCLCR09 (ready)',
-    'Bore Ø30 H7 x 40 in EN8 (lathe): step 3 TURN_ID_FINISH: reference INS-DCMT11T304-F-P10-CERMET + BB-S20R-SDUCR11 (available) / ours INS-CCMT09T304-F-P25 + BB-S16Q-SCLCR09 (ready)',
+    # roughing takes a tough insert (chipbreaker M or R, not cermet) before stock status; no
+    # depth here (no lathe end), so the longest bar that fits the bore
+    'Bore Ø30 H7 x 40 in EN8 (lathe): step 2 TURN_ID_ROUGH: reference INS-DCMT11T304-F-P10-CERMET + BB-S20R-SDUCR11 (available) / ours INS-CCMT09T308-M-P25 + BB-S20R-SCLCR09 (outsource)',
     # known gap: drawing hardness is not in the part model (Phase A open item)
     'M8 thread in EN24 hardened to 50 HRC: rule THR-010 / ours THR-050',
     'Hard-turned OD Ø30 on EN31 at 60 HRC: rule OD-018 / ours OD-020',

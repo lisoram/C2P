@@ -67,7 +67,7 @@ from app.services.process_plan.repository import ProcessPlanRepository
 from app.services.process_plan.sequencing import setup_place, step_reach
 from app.services.process_plan.service import plan_with_part
 from app.services.process_plan.sheet import process_sheet_pdf
-from app.services.process_plan.tooling import step_options, worse
+from app.services.process_plan.tooling import saved_hole, step_options, worse
 
 TOOL_OPTIONS_LIMIT = 30
 
@@ -275,8 +275,11 @@ class ProcessPlanService:
         end = setup_place(setup) if setup is not None and setup.kind == "turning" else None
         served = [f for f in part.features if f.id in step.feature_ids]
         turn = (end, *step_reach(served, end, part)) if end else None
+        source = self.repo.shop_tools(doc.shop_code)
+        rule_id = next((f.rule_id for f in doc.features if f.feature_id == fid), None)
+        hole = await saved_hole(source, doc.steps, step, feature, rule_id, book, material)
         found = await step_options(
-            self.repo.shop_tools(doc.shop_code),
+            source,
             book,
             material,
             PlannedOperation.model_validate(
@@ -288,6 +291,7 @@ class ProcessPlanService:
             setup_kind,
             TOOL_OPTIONS_LIMIT,
             turn,
+            hole,
         )
         return ToolOptions(
             step_key=step.step_key,
@@ -444,6 +448,8 @@ class ProcessPlanService:
                 end = setup_place(setup) if setup is not None and setup.kind == "turning" else None
                 served = [f for f in part.features if f.id in step.feature_ids]
                 turn = (end, *step_reach(served, end, part)) if end else None
+                rule_id = next((f.rule_id for f in doc.features if f.feature_id == fid), None)
+                hole = await saved_hole(source, doc.steps, step, feature, rule_id, book, material)
                 check = await check_tool(
                     source,
                     book,
@@ -456,6 +462,7 @@ class ProcessPlanService:
                     now,
                     setup_kind,
                     turn,
+                    hole,
                 )
                 doc = apply_tool(doc, edit, check)
                 raised += check.warnings

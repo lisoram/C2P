@@ -43,7 +43,8 @@ from app.services.process_plan.editing import (
 from app.services.process_plan.inputs import feature_inputs
 from app.services.process_plan.operations import part_operations
 from app.services.process_plan.sequencing import sequence_plan
-from app.services.process_plan.tooling import LIGHT_CUTS_NOTE, ToolQuery
+from app.services.process_plan.tooling import ToolQuery
+from app.services.process_plan.wording import LIGHT_CUTS_NOTE
 from tests.process_plan_seed import feat, seed_book, seed_materials
 from tests.unit.test_process_plan_tooling import FakeShop, T, _matches
 
@@ -385,6 +386,19 @@ def test_different_checks_and_multi_line_texts_are_not_grouped():
     ]
 
 
+def test_texts_that_name_other_features_are_not_grouped():
+    """24 Dec 2026: the only difference a feature id (or a feature id and its numbers)."""
+    a = "The part model puts F3 (131.83 to 185.83) over the same stretch as F9."
+    b = "The part model puts F4 (200.91 to 216.92) over the same stretch as F9."
+    c = "Moved after F7; check it."
+    d = "Moved after F8; check it."
+    assert group_feature_reasons([("F3", a), ("F4", b), ("F5", c), ("F6", d)]) == [
+        ("feature:F3", a), ("feature:F4", b), ("feature:F5", c), ("feature:F6", d),
+    ]  # fmt: skip
+    same = "Overlaps F9 (0 to 216.92)."  # the same feature named: grouped as before
+    assert group_feature_reasons([("F3", same), ("F4", same)]) == [("features:F3,F4", same)]
+
+
 def test_one_features_reasons_stay_as_they_are():
     pairs = [("F1", BAR.format(70)), ("F1", BAR.format(80))]  # two bores of one feature
     assert group_feature_reasons(pairs) == [("feature:F1", BAR.format(70)),
@@ -569,13 +583,17 @@ def test_an_insert_gets_a_holder_and_a_wrong_holder_warns():
     assert c.warnings == ["No holder in the catalogue fits INS-LONE for this step."]
 
 
-def test_a_finishing_insert_on_a_roughing_step_gets_the_light_cuts_note_once():
+def test_a_finishing_insert_picked_for_roughing_warns_and_the_old_note_goes():
+    """24 Dec 2026: a warning in place of the "take light cuts" note; a plan saved before with
+    the note loses it on the next tool change."""
     step = _drill_step(TURN, "TURN_OD_ROUGH")
     c = check(INSERTS, "INS-F", step=step, feature=TURN)
-    assert c.note.count(LIGHT_CUTS_NOTE) == 1
-    again = step.model_copy(update={"note": c.note})
-    c = check(INSERTS, "INS-R", step=again, feature=TURN)
+    assert "INS-F is a finishing insert (chipbreaker F), on a roughing step." in c.warnings
     assert LIGHT_CUTS_NOTE not in (c.note or "")
+    saved = step.model_copy(update={"note": LIGHT_CUTS_NOTE})
+    c = check(INSERTS, "INS-R", step=saved, feature=TURN)
+    assert LIGHT_CUTS_NOTE not in (c.note or "")
+    assert not any("roughing step" in w for w in c.warnings)
 
 
 def test_unknown_material_says_suitability_is_not_checked():
