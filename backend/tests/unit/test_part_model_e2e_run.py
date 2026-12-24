@@ -5,7 +5,7 @@ stored; every rule tested here is general - the drawings are only examples, and 
 also has a test on made-up data.
 
 1. a param number in no cited fact but in another verified fact: param cleared, feature kept
-   (confidence low, the note names the fact); a number in no verified fact: rejected;
+   (confidence low, the note names the fact); a number in no verified fact: cleared too;
 2. quantity from "NX" in any feature / thread / note the feature cites or is linked to;
 3. impossible geometry (overlapping outside diameters, a bore not smaller than its OD, a
    feature longer or larger than the part): confidence low + a note, never a gate block;
@@ -71,11 +71,16 @@ BUSH_BOX = BoundingBox(x=64, y=64, z=76, source_refs=["dimensions[0]", "dimensio
 # ── 1. a number from a fact the feature does not cite ────────────────────────
 def test_locknut_keeps_its_od_bore_and_grooves():
     """Run: the OD, the bore and the 19X grooves were rejected over 216.916 / 88.8746 - numbers
-    of facts they did not cite (the overall length, the other OD)."""
+    of facts they did not cite (the overall length, the other OD). The bore's diameter 76.2
+    is d3's value 3.0 in, an edit whose text still reads 2.766-2.770: cleared too."""
     result = check(LOCKNUT_ANSWER, LOCKNUT)
     assert result.rejected_features == []
     od = next(f for f in of_type(result, "OD_CYLINDER") if f.params.diameter == 89.5096)
-    bore = next(f for f in of_type(result, "ID_BORE") if f.params.diameter == 76.2)
+    bore = next(f for f in of_type(result, "ID_BORE") if "dimensions[2]" in f.source_refs)
+    assert bore.params.diameter is None
+    assert any("param diameter cleared" in n and "76.2 comes from dimensions[2] (its value 3 "
+               "is not in its own text" in n and n.endswith("Enter the diameter.")
+               for n in notes_of(result, bore.id))  # fmt: skip
     groove = of_type(result, "GROOVE_OD")[0]
     assert od.params.length is None and od.confidence == "low"
     assert bore.params.depth is None and bore.confidence == "low"
@@ -95,14 +100,15 @@ def test_a_cleared_required_param_is_asked_by_the_gate():
                for i in issues)  # fmt: skip
 
 
-def test_a_number_in_no_verified_fact_still_rejects():
+def test_a_number_in_no_verified_fact_is_cleared_too():
     answer = copy.deepcopy(LOCKNUT_ANSWER)
     answer["features"][0]["params"]["length"] = 123.456
     result = check(answer, LOCKNUT)
-    assert [r.feature["type"] for r in result.rejected_features] == ["OD_CYLINDER"]
-    assert result.rejected_features[0].reasons == [
-        "params.length: 123.456 not in any verified fact"
-    ]
+    assert result.rejected_features == []
+    od = next(f for f in of_type(result, "OD_CYLINDER") if f.params.diameter == 89.5096)
+    assert od.params.length is None and od.confidence == "low"
+    assert any("param length cleared" in n and "123.456 is not in any verified fact" in n
+               for n in notes_of(result, od.id))  # fmt: skip
 
 
 def test_a_thread_size_from_another_callout_is_cleared():

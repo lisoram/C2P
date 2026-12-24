@@ -3,7 +3,8 @@ Module 2.5: part model (features + stock). Request/response models for
 /api/v1/drawings/{id}/part-model and /api/v1/stock.
 
 Shape of the stored data:
-    part_models.features_json  = PartFeatures  (material, bounding_box, features, unassigned_facts)
+    part_models.features_json  = PartFeatures  (material, bounding_box, features, unassigned_facts,
+                                                unassigned_required, set_aside)
     part_models.stock_json     = Stock
 
 - Feature types are the tooling DB's `feature_types` codes, and `params` uses that table's
@@ -414,6 +415,17 @@ class BoundingBox(_Strict):
     )
 
 
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class SetAsideFact(_Strict):
+    """A verified fact the user chose not to use in any feature, and why (e.g. "reference
+    dimension, not machined"). Removed automatically once the fact is assigned."""
+
+    ref: SourceRef
+    reason: Reason
+
+
 class PartFeatures(_Strict):
     """part_models.features_json"""
 
@@ -423,11 +435,22 @@ class PartFeatures(_Strict):
     unassigned_facts: list[SourceRef] = Field(
         default_factory=list, description="Verified facts not used anywhere above"
     )
+    unassigned_required: list[SourceRef] = Field(
+        default_factory=list,
+        description="Computed: unassigned facts the confirm gate requires (P1 in Module 1's "
+        "priority table: features, size dimensions, tolerances other than general, threads, "
+        "GD&T frames - not datum markers), minus those set aside. Each blocks confirmation (UNASSIGNED_FACT)",
+    )
+    set_aside: list[SetAsideFact] = Field(
+        default_factory=list,
+        description="Unassigned facts the user set aside on purpose, each with a reason",
+    )
 
     @model_validator(mode="after")
     def _consistent(self):
         _unique([f.id for f in self.features], "feature id")
         _unique(self.unassigned_facts, "unassigned fact")
+        _unique([a.ref for a in self.set_aside], "set-aside fact")
         used = self.used_refs()
         both = [r for r in self.unassigned_facts if r in used]
         if both:
@@ -435,6 +458,16 @@ class PartFeatures(_Strict):
                 "assigned_and_unassigned",
                 "used and also listed as unassigned: {refs}",
                 {"refs": ", ".join(both)},
+            )
+        unassigned = set(self.unassigned_facts)
+        aside = {a.ref for a in self.set_aside}
+        wrong = [r for r in [*self.unassigned_required, *aside] if r not in unassigned]
+        wrong += [r for r in self.unassigned_required if r in aside]
+        if wrong:
+            raise PydanticCustomError(
+                "unassigned_lists",
+                "required / set-aside facts must be unassigned, and not both: {refs}",
+                {"refs": ", ".join(dict.fromkeys(wrong))},
             )
         return self
 
@@ -565,6 +598,7 @@ GateCode = Literal[
     "PARAM_NOT_ALLOWED",
     "TOLERANCE_TYPE_SUSPECT",
     "STOCK_SHAPE_MISMATCH",
+    "UNASSIGNED_FACT",
 ]
 
 
@@ -573,6 +607,7 @@ class GateIssue(BaseModel):
     feature_id: str | None = Field(None, description="Set for per-feature issues")
     feature_type: str | None = None
     param: str | None = Field(None, description="PARAM_MISSING: the missing param")
+    source_ref: str | None = Field(None, description="UNASSIGNED_FACT: the fact")
     message: str
 
 

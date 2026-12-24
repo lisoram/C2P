@@ -305,8 +305,10 @@ def test_reopen_edit_and_confirm_stores_version_2(env):
     assert reopened["revision"] == first["revision"] + 1
     assert env.drawings.drawings[drawing.id].status == "verified"   # v1 stays valid
 
-    edited = env.client.patch(env.url(drawing), json=replace(
-        "/dimensions/0/value", 26, reopened["revision"])).json()
+    body = replace("/dimensions/0/value", 26, reopened["revision"])
+    # the text too: a value its own text does not show blocks confirmation (VALUE_NOT_IN_TEXT)
+    body["operations"].append({"op": "replace", "path": "/dimensions/0/raw_text", "value": "Ø26 H7"})
+    edited = env.client.patch(env.url(drawing), json=body).json()
     again = env.client.post(env.url(drawing, "/confirm"),
                             json={"expected_revision": edited["revision"]}).json()
     assert again["status"] == "confirmed" and again["confirmed_version"] == 2

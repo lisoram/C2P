@@ -5213,7 +5213,8 @@
               "STOCK_TOO_SMALL",
               "PARAM_NOT_ALLOWED",
               "TOLERANCE_TYPE_SUSPECT",
-              "STOCK_SHAPE_MISMATCH"
+              "STOCK_SHAPE_MISMATCH",
+              "UNASSIGNED_FACT"
             ],
             "title": "Code"
           },
@@ -5251,6 +5252,18 @@
             ],
             "title": "Param",
             "description": "PARAM_MISSING: the missing param"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref",
+            "description": "UNASSIGNED_FACT: the fact"
           },
           "message": {
             "type": "string",
@@ -7370,6 +7383,23 @@
             "type": "array",
             "title": "Unassigned Facts",
             "description": "Verified facts not used anywhere above"
+          },
+          "unassigned_required": {
+            "items": {
+              "type": "string",
+              "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+            },
+            "type": "array",
+            "title": "Unassigned Required",
+            "description": "Computed: unassigned facts the confirm gate requires (P1 in Module 1's priority table: features, size dimensions, tolerances other than general, threads, GD&T frames - not datum markers), minus those set aside. Each blocks confirmation (UNASSIGNED_FACT)"
+          },
+          "set_aside": {
+            "items": {
+              "$ref": "#/components/schemas/SetAsideFact"
+            },
+            "type": "array",
+            "title": "Set Aside",
+            "description": "Unassigned facts the user set aside on purpose, each with a reason"
           }
         },
         "additionalProperties": false,
@@ -8187,6 +8217,29 @@
           "gemini"
         ],
         "title": "ServiceStatuses"
+      },
+      "SetAsideFact": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$",
+            "title": "Ref"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "reason"
+        ],
+        "title": "SetAsideFact",
+        "description": "A verified fact the user chose not to use in any feature, and why (e.g. \"reference\ndimension, not machined\"). Removed automatically once the fact is assigned."
       },
       "ShopOut": {
         "properties": {

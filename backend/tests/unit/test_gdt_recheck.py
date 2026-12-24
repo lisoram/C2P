@@ -335,7 +335,7 @@ def test_recheck_failure_never_fails_the_extraction(gen):
     row = repo.extractions[0]
     assert row.raw_json["gdt"][0]["symbol"] == "position"          # first pass kept
     assert "GDT_RECHECK_FAILED" in [f["code"] for f in row.checks_json["flags"]]
-    assert row.checks_json["rules_version"] == "3"
+    assert row.checks_json["rules_version"] == "4"
 
 
 def test_recheck_crash_inside_apply_still_saves(gen):

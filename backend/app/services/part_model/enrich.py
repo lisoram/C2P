@@ -27,7 +27,7 @@ deterministic, never from Gemini. Each change is recorded as a generation note.
 
 import itertools
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from app.schemas.part_model import (
     OPTIONAL_PARAMS,
@@ -151,13 +151,22 @@ def _depth_candidates(f: Feature, mm: dict) -> list[tuple[float, str, str]]:
     return found
 
 
-def fill_depth(f: Feature, mm: dict, notes: list[str]) -> Feature:
+def fill_depth(
+    f: Feature, mm: dict, notes: list[str], contradicted: Mapping[str, set[float]] | None = None
+) -> Feature:
+    """`contradicted`: per ref, numbers its own text or tolerance contradicts (a value edited in
+    review whose text was left as read) - never used to fill a depth."""
     if (
         f.params.depth is not None
         or "depth" not in REQUIRED_PARAMS[f.type] + OPTIONAL_PARAMS[f.type]
     ):
         return f
-    found = _depth_candidates(f, mm)
+    bad = contradicted or {}
+    found = [
+        (v, ref, text)
+        for v, ref, text in _depth_candidates(f, mm)
+        if facts.number_key(v) not in bad.get(ref, set())
+    ]
     values = sorted({facts.number_key(v) for v, _, _ in found})
     if len(values) == 1 and values[0] > 0:
         value, ref, text = found[0]

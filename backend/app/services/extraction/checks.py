@@ -1,14 +1,14 @@
 """
-Code checks on a Gemini extraction (rules_version "3").
+Code checks on a Gemini extraction (rules_version "4").
 
 Gemini only reads and sorts; this module decides priority and what is missing.
-Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 17 checks).
+Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 19 checks).
 These checks are pure code: nothing here calls Gemini. The optional GD&T re-check
 (recheck.py, off by default) adds its own flags to the result in service.py.
 
 Input: the stored raw_json dict (ExtractionResult.to_storage()).
 Output (stored in extractions.checks_json):
-    {"rules_version": "3", "priorities": {id: "P1"|"P2"|"P3"},
+    {"rules_version": "4", "priorities": {id: "P1"|"P2"|"P3"},
      "flags": [{code, priority, item_id, message}], "excluded_items": [id, ...]}
 Pure functions, no I/O: same input -> same output.
 
@@ -17,13 +17,17 @@ v2 (30 Nov 2026): + TOLERANCE_UNLINKED; a grade that is only a family word
 v3 (1-2 Dec 2026): + GDT_FORM_WITH_DATUM (15), TEXT_CORRUPTED (16),
 GDT_DUPLICATE_FRAME (17); results may also carry the GDT_* re-check
 flags and the checks_json["gdt_recheck"] block (added in service.py, see recheck.py).
+v4 (24 Dec 2026): + VALUE_NOT_IN_TEXT (18), VALUE_OUTSIDE_TOLERANCE (19).
 """
 
 import re
+from decimal import Decimal
 from fractions import Fraction
 from typing import Any
 
-RULES_VERSION = "3"
+from app.core.units import MM_PER_INCH, N_GRADE_RA_UM, RA_SERIES_UIN_TO_UM, UM_PER_UIN
+
+RULES_VERSION = "4"
 
 # Grade values that only name a material family (compared after normalising case/spaces)
 FAMILY_ONLY_GRADES = {
@@ -98,6 +102,193 @@ def parse_thread_nominal(raw_text: str, standard: str | None = None) -> float | 
                 return None
     return None
 
+
+# ── A value against its own text (VALUE_NOT_IN_TEXT, VALUE_OUTSIDE_TOLERANCE) ──
+# Every way a number can be written: "2-7/8" and "1 1/2" (mixed), "3/8", ".38", "0,5", "2.766"
+_TEXT_MIXED = re.compile(r"(?<![\d./])(\d+)(?:-|\s+)(\d+)/(\d+)(?![\d/])")
+_TEXT_FRACTION = re.compile(r"(?<![\d./])(\d+)/(\d+)(?![\d/])")
+_TEXT_DECIMAL = re.compile(r"\d+(?:[.,]\d+)?|[.,]\d+")
+_TEXT_N_GRADE = re.compile(r"(?<![A-Za-z])N\s*(\d{1,2})(?!\d)")
+_SAME = 1e-9
+# A rounded converted / fraction value is at most this share off (76 for 3 in = 76.2: 0.26%)
+ROUNDING_SHARE = 0.005
+UM_TO_UIN = {um: uin for uin, um in RA_SERIES_UIN_TO_UM.items()}
+
+
+def _fractions(text: str) -> list[float]:
+    """The fractions "3/8" and mixed numbers "2-7/8" / "1 1/2" written in a text."""
+    found = [int(m.group(1)) / int(m.group(2))
+             for m in _TEXT_FRACTION.finditer(text) if int(m.group(2))]
+    found += [int(m.group(1)) + int(m.group(2)) / int(m.group(3))
+              for m in _TEXT_MIXED.finditer(text) if int(m.group(3))]
+    return found
+
+
+def text_numbers(text: str) -> list[float]:
+    """Every number written in a text, in every reading: decimals (also ".38" and "0,5"),
+    fractions "3/8" and mixed numbers "2-7/8" / "1 1/2" (plus their parts, since "2X 3/8" or
+    a limit "2.766-2.770" also reads that way). Generous on purpose: a value in this list is
+    accepted, so a reading too many can only hide a flag, never raise a false one."""
+    found: list[float] = []
+    for m in _TEXT_DECIMAL.finditer(text):
+        token = m.group(0)
+        found.append(float(token.replace(",", ".")))
+        if "," in token:  # "1,000" may also be a thousands separator
+            found.extend(float(part) for part in token.split(",") if part)
+    return found + _fractions(text)
+
+
+def _half_step(value: float) -> float:
+    """Half of the last written decimal place of a value: 70.26 -> 0.005, 3.0 -> 0.5."""
+    exponent = Decimal(repr(float(value))).normalize().as_tuple().exponent
+    return 0.5 * 10.0 ** min(int(exponent), 0) if isinstance(exponent, int) else 0.0
+
+
+def _same(value: float, target: float) -> bool:
+    return abs(abs(value) - abs(target)) <= _SAME * max(1.0, abs(target))
+
+
+def _rounds_to(value: float, target: float) -> bool:
+    """`value` is `target` rounded (a converted or fraction value is rounded: 2.766 in =
+    70.2564 mm stored as 70.26): within half the last decimal `value` is written with, and
+    never more than ROUNDING_SHARE of `target` - a float does not keep how many decimals were
+    written, so 3.0 alone would allow ±0.5 (and match 2.77)."""
+    slack = min(_half_step(value), ROUNDING_SHARE * abs(target))
+    return abs(abs(value) - abs(target)) <= slack + _SAME * max(1.0, abs(target))
+
+
+def length_matches(value: float, text: str) -> bool:
+    """A length (or a GD&T tolerance value) matches its text: as written; a fraction or mixed
+    number, rounded (3/8 -> 0.375, 1/3 -> 0.333); or converted inch <-> mm (x / ÷ 25.4) and
+    rounded. A decimal as written is never rounded: 3.0 does not match "2.766"."""
+    if any(_same(value, n) for n in text_numbers(text)):
+        return True
+    if any(_rounds_to(value, n) for n in _fractions(text)):
+        return True
+    return any(_rounds_to(value, n * MM_PER_INCH) or _rounds_to(value, n / MM_PER_INCH)
+               for n in text_numbers(text))
+
+
+def angle_matches(value: float, text: str) -> bool:
+    return any(_same(value, n) for n in text_numbers(text))
+
+
+def roughness_matches(value: float, text: str) -> bool:
+    """A roughness value matches its text: as written; µin <-> µm (the standard Ra series,
+    or x / ÷ 0.0254 rounded); or an ISO 1302 grade "N8" read as Ra 3.2 µm (or its µin)."""
+    for n in text_numbers(text):
+        if _same(value, n):
+            return True
+        if float(n).is_integer() and int(n) in RA_SERIES_UIN_TO_UM \
+                and _same(value, RA_SERIES_UIN_TO_UM[int(n)]):
+            return True
+        if any(_same(n, um) and _same(value, uin) for um, uin in UM_TO_UIN.items()):
+            return True
+        if _rounds_to(value, n * UM_PER_UIN) or _rounds_to(value, n / UM_PER_UIN):
+            return True
+    for m in _TEXT_N_GRADE.finditer(text):
+        um = N_GRADE_RA_UM.get(int(m.group(1)))
+        if um is not None and (_same(value, um) or _same(value, UM_TO_UIN.get(um, -1.0))):
+            return True
+    return False
+
+
+def _number(value) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
+
+
+def value_text_mismatches(data: dict, excluded: set[str]) -> list[tuple[dict, str, float]]:
+    """(item, field, value) for every stored number its own raw_text does not show, as written
+    or converted (check 18). Also used by Module 2.5 to clear a param taken from such a value."""
+    found: list[tuple[dict, str, float]] = []
+
+    def check(item: dict, field: str, matches) -> None:
+        number = _number(item.get(field))
+        text = str(item.get("raw_text") or "")
+        if number is not None and text_numbers(text) and not matches(number, text):
+            found.append((item, field, number))
+
+    for d in data.get("dimensions", []):
+        if d.get("id") in excluded:
+            continue
+        check(d, "value", angle_matches if d.get("unit") == "deg" else length_matches)
+        check(d, "secondary_value", angle_matches)
+    for s in data.get("surface_finish", []):
+        check(s, "value", roughness_matches)
+    for g in data.get("gdt", []):
+        if g.get("kind") == "frame":
+            check(g, "value", length_matches)
+    return found
+
+
+_WHAT = {"dimensions": "Dimension", "surface_finish": "Surface finish", "gdt": "GD&T frame"}
+
+
+def value_not_in_text_flags(data: dict, excluded: set[str], priorities: dict) -> list[dict]:
+    """
+    Check 18, VALUE_NOT_IN_TEXT: a stored number that its own raw_text does not show, as
+    written or converted (fractions, inch <-> mm, µin <-> µm, N grades). An edited value
+    whose text was left as read (5.jpeg: d3 2.766 changed to 3.0) is caught here. Skipped
+    when the text has no number at all. Nothing is edited: fix the value or the text.
+    """
+    section = {id(x): key for key in _WHAT for x in data.get(key, [])}
+    return [
+        _flag("VALUE_NOT_IN_TEXT",
+              f"{_WHAT[section[id(item)]]} '{_label(item)}': {field} {number:g} is not in its "
+              "text, as written or converted. Correct the value or the text.",
+              item.get("id"), priorities.get(item.get("id"), "P1"))
+        for item, field, number in value_text_mismatches(data, excluded)
+    ]
+
+
+def _deviation_like(upper: float, lower: float, value: float) -> bool:
+    """Limits that are really deviations (+0.02 / -0.01): a limit at or below zero, or both
+    far smaller than the size (the same rule as Module 2.5's TOLERANCE_TYPE_SUSPECT)."""
+    return lower <= 0 or upper <= 0 or max(upper, lower) < 0.1 * abs(value)
+
+
+def values_outside_tolerance(data: dict, excluded: set[str]) -> list[tuple[dict, dict]]:
+    """
+    (dimension, tolerance) for every dimension whose value lies outside the limits of the
+    tolerance linked to it (tol_type limits; check 19). The value may be in the other unit
+    (inch <-> mm, rounded). Deviation-like limits are skipped (Module 2.5 flags those).
+    """
+    dims = {d.get("id"): d for d in data.get("dimensions", []) if d.get("id") not in excluded}
+    found: list[tuple[dict, dict]] = []
+    for t in data.get("tolerances", []):
+        d = dims.get(t.get("dimension_ref"))
+        upper, lower = _number(t.get("upper")), _number(t.get("lower"))
+        value = _number(d.get("value")) if d else None
+        if t.get("tol_type") != "limits" or value is None or upper is None or lower is None:
+            continue
+        lo, hi = min(upper, lower), max(upper, lower)
+        if _deviation_like(hi, lo, value):
+            continue
+        slack = _half_step(value)
+        inside = any(lo * f - _SAME * hi <= value <= hi * f + _SAME * hi
+                     or (f != 1 and lo * f - slack <= value <= hi * f + slack)
+                     for f in (1, MM_PER_INCH, 1 / MM_PER_INCH))
+        if not inside:
+            found.append((d, t))
+    return found
+
+
+def tolerance_limits(t: dict) -> tuple[float, float]:
+    return min(t["upper"], t["lower"]), max(t["upper"], t["lower"])
+
+
+def value_outside_tolerance_flags(data: dict, excluded: set[str], priorities: dict) -> list[dict]:
+    """Check 19, VALUE_OUTSIDE_TOLERANCE (values_outside_tolerance) as flags."""
+    flags = []
+    for d, t in values_outside_tolerance(data, excluded):
+        lo, hi = tolerance_limits(t)
+        flags.append(_flag("VALUE_OUTSIDE_TOLERANCE",
+                           f"Dimension '{_label(d)}': value {d['value']:g} is outside its "
+                           f"tolerance {t.get('id')} ({lo:g} to {hi:g}). Correct the value "
+                           "or the tolerance.", d.get("id"), priorities.get(d.get("id"), "P1")))
+    return flags
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 def _flag(code: str, message: str, item_id: str | None = None, priority: str = "P1") -> dict:
@@ -227,7 +418,7 @@ def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     return p
 
 
-# ── The 17 checks ────────────────────────────────────────────────────────────
+# ── The 19 checks ────────────────────────────────────────────────────────────
 def run_checks(data: dict[str, Any]) -> dict:
     flags: list[dict] = []
 
@@ -373,9 +564,14 @@ def run_checks(data: dict[str, Any]) -> dict:
     # 17. GDT_DUPLICATE_FRAME
     flags.extend(duplicate_frame_flags(gdt))
 
+    # 18. VALUE_NOT_IN_TEXT / 19. VALUE_OUTSIDE_TOLERANCE (v4)
+    priorities = assign_priorities(data, excluded_set)
+    flags.extend(value_not_in_text_flags(data, excluded_set, priorities))
+    flags.extend(value_outside_tolerance_flags(data, excluded_set, priorities))
+
     return {
         "rules_version": RULES_VERSION,
-        "priorities": assign_priorities(data, excluded_set),
+        "priorities": priorities,
         "flags": flags,
         "excluded_items": excluded,
     }

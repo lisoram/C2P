@@ -29,6 +29,10 @@ Two things must hold before a draft can be confirmed:
      GDT_UNREADABLE              enter the symbol and value, or delete the frame
      CATEGORY_UNREADABLE         add the data to that section
      UNITS_ASSUMED_MM            add a metadata item with key "units"
+     VALUE_NOT_IN_TEXT           correct the value, or the raw text, so they agree (a value
+                                 converted inch <-> mm, µin <-> µm or from an N grade counts
+                                 as agreeing)
+     VALUE_OUTSIDE_TOLERANCE     correct the dimension's value or its tolerance limits
 """
 
 from app.schemas.verification import DanglingReference, ReviewCheck
@@ -43,7 +47,7 @@ BLOCKING_CODES = frozenset({
     "MATERIAL_MISSING", "MATERIAL_GRADE_MISSING", "DIMENSIONS_MISSING",
     "TOLERANCE_MISSING", "TOLERANCE_UNLINKED", "HEAT_TREATMENT_UNCONFIRMED",
     "THREAD_PITCH_ASSUMED", "DATUM_REFERENCE_MISSING", "GDT_UNREADABLE",
-    "CATEGORY_UNREADABLE", "UNITS_ASSUMED_MM",
+    "CATEGORY_UNREADABLE", "UNITS_ASSUMED_MM", "VALUE_NOT_IN_TEXT", "VALUE_OUTSIDE_TOLERANCE",
 })
 
 # CATEGORY_UNREADABLE: p1_check is the extractor's own note and is never edited, so

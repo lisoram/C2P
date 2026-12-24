@@ -1338,7 +1338,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "MATERIAL_MISSING" | "BOUNDING_BOX_MISSING" | "NO_FEATURES" | "PARAM_MISSING" | "FACE_UNKNOWN" | "AXIAL_POSITION_MISSING" | "TURNING_AXIS_UNCLEAR" | "STOCK_MISSING" | "STOCK_MATERIAL_MISMATCH" | "STOCK_TOO_SMALL" | "PARAM_NOT_ALLOWED" | "TOLERANCE_TYPE_SUSPECT" | "STOCK_SHAPE_MISMATCH";
+            code: "MATERIAL_MISSING" | "BOUNDING_BOX_MISSING" | "NO_FEATURES" | "PARAM_MISSING" | "FACE_UNKNOWN" | "AXIAL_POSITION_MISSING" | "TURNING_AXIS_UNCLEAR" | "STOCK_MISSING" | "STOCK_MATERIAL_MISMATCH" | "STOCK_TOO_SMALL" | "PARAM_NOT_ALLOWED" | "TOLERANCE_TYPE_SUSPECT" | "STOCK_SHAPE_MISMATCH" | "UNASSIGNED_FACT";
             /**
              * Feature Id
              * @description Set for per-feature issues
@@ -1351,6 +1351,11 @@ export interface components {
              * @description PARAM_MISSING: the missing param
              */
             param?: string | null;
+            /**
+             * Source Ref
+             * @description UNASSIGNED_FACT: the fact
+             */
+            source_ref?: string | null;
             /** Message */
             message: string;
         };
@@ -2015,6 +2020,16 @@ export interface components {
              * @description Verified facts not used anywhere above
              */
             unassigned_facts?: string[];
+            /**
+             * Unassigned Required
+             * @description Computed: unassigned facts the confirm gate requires (P1 in Module 1's priority table: features, size dimensions, tolerances other than general, threads, GD&T frames - not datum markers), minus those set aside. Each blocks confirmation (UNASSIGNED_FACT)
+             */
+            unassigned_required?: string[];
+            /**
+             * Set Aside
+             * @description Unassigned facts the user set aside on purpose, each with a reason
+             */
+            set_aside?: components["schemas"]["SetAsideFact"][];
         };
         /** PartMaterial */
         PartMaterial: {
@@ -2357,6 +2372,17 @@ export interface components {
              * @enum {string}
              */
             gemini: "ok" | "error";
+        };
+        /**
+         * SetAsideFact
+         * @description A verified fact the user chose not to use in any feature, and why (e.g. "reference
+         *     dimension, not machined"). Removed automatically once the fact is assigned.
+         */
+        SetAsideFact: {
+            /** Ref */
+            ref: string;
+            /** Reason */
+            reason: string;
         };
         /** ShopOut */
         ShopOut: {

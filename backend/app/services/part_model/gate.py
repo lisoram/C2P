@@ -16,6 +16,9 @@ them, in a fixed order, per feature where relevant). Empty list = can be confirm
    - turned (rotational) type: axial position present                AXIAL_POSITION_MISSING
    - any other type: face known, or 'unknown' acknowledged           FACE_UNKNOWN
      (on a round part an axial position also places it)
+   every required verified fact used by a feature (or the bounding   UNASSIGNED_FACT
+   box), or set aside with a reason (PartFeatures.unassigned_required, (one each)
+   computed at generation and on every edit)
 5. stock present                                  STOCK_MISSING
 6. stock material = part material                 STOCK_MATERIAL_MISMATCH
    stock shape fits the part: round bar for a round part, block /   STOCK_SHAPE_MISMATCH
@@ -193,6 +196,15 @@ def gate_issues(part: PartFeatures, stock: Stock | None) -> list[GateIssue]:
         issues.append(GateIssue(code="NO_FEATURES", message="The part model has no features"))
     for f in part.features:
         issues += _feature_issues(f, round_part)
+    for ref in part.unassigned_required:
+        issues.append(
+            GateIssue(
+                code="UNASSIGNED_FACT",
+                source_ref=ref,
+                message=f"{ref} is a required fact of the verified drawing that no feature "
+                "uses: assign it to a feature, or set it aside with a reason",
+            )
+        )
 
     if stock is None:
         issues.append(GateIssue(code="STOCK_MISSING", message="Stock missing"))

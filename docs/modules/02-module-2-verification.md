@@ -70,6 +70,8 @@ Confirm needs both:
 | `GDT_UNREADABLE` | entering symbol and value, or deleting the frame |
 | `CATEGORY_UNREADABLE` | adding data to that section (`p1_check` itself stays as the extractor wrote it) |
 | `UNITS_ASSUMED_MM` | adding a metadata item with key `units` |
+| `VALUE_NOT_IN_TEXT` (24 Dec 2026) | correcting the value, or the raw text, so they agree. A value converted inch ↔ mm, µin ↔ µm, from a fraction or from an N grade agrees (Module 1 check 18) |
+| `VALUE_OUTSIDE_TOLERANCE` (24 Dec 2026) | correcting the dimension's value or its tolerance limits (Module 1 check 19) |
 
 Warnings only: `THREAD_PARSE_MISMATCH`, `BROKEN_REFERENCE`, `DIMENSION_IN_TITLE_BLOCK`,
 `GDT_FORM_WITH_DATUM`, `TEXT_CORRUPTED`, `GDT_DUPLICATE_FRAME`. The GD&T re-check flags are not

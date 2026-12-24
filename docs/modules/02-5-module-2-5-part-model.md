@@ -142,10 +142,19 @@ reused through its internal helpers, not changed.)
 - **Gemini's answer** uses a loose schema (`GeminiPartModel`, no `additionalProperties`),
   parsed feature by feature, so one bad feature does not lose the others.
 - **A feature is rejected** (not stored; returned in `rejected_features` with all reasons, and
-  logged) when: a `source_ref` does not exist, repeats, or there are none; **any number** in its
-  params (or axial position) is not a number (in mm) of the facts it references, or a number in
-  its thread size is not one as written (no invented values); or it fails the `Feature` model.
-  Accepted features are numbered F1, F2… in Gemini's order.
+  logged) only when it has no valid `source_ref` left, or it is not a feature at all (not an
+  object, unknown type, a `Feature` model error at a field that cannot be cleared). Since
+  Phase A (24 Dec 2026) everything else is cleared, not rejected (confidence `low`, a
+  generation note says why): a `source_ref` that does not exist is dropped (one listed twice
+  is kept once); a param number that is not a number (in mm) of the facts it cites - from
+  another fact, an inch number as written, or in no fact at all - is cleared; a param whose
+  number is a cited fact's value that its own text or limits contradict (Module 1 checks 18 /
+  19 on the snapshot) is cleared, and `fill_depth` does not fill it back; a `Feature` model
+  error at a param or a location field clears that field and the feature is validated once
+  more; a tolerance / finish fact that does not make a valid entry is left out of
+  `tolerances` / `surface_finishes`. The facts of a rejected feature become unassigned, and
+  block confirmation when required (below). Accepted features are numbered F1, F2… in
+  Gemini's order.
 - **Location note (Step 5 fix 1):** free text, so it never rejects a feature. A note with a
   number not in the cited facts (e.g. "2.75 [69.9]" on an inch drawing) is cleared, the
   feature's confidence set to `low`, and a generation note records it with the original text
@@ -162,6 +171,15 @@ reused through its internal helpers, not changed.)
 - **`unassigned_facts` is computed:** every verified fact not used by the material, the
   bounding box or a kept feature (Gemini's own list is ignored). Every fact is therefore
   used or listed — the acceptance criterion holds by construction and is tested.
+- **Required facts (Phase A, 24 Dec 2026):** `unassigned_required` is computed with it: the
+  unassigned facts that Module 1's priority table makes P1 (`facts.required_refs`: features,
+  dimensions other than chamfer / radius / angle / location and title-block ones, tolerances
+  other than general, threads, GD&T frames), minus those in `set_aside`. The material,
+  notes and GD&T datum markers are never required (datum markers not until Phase D can
+  store datums); surface finishes (P2) are not required yet (Phase
+  B). Each required unassigned fact blocks confirmation (`UNASSIGNED_FACT`) until it is
+  attached to a feature or set aside with a reason (`set_aside: [{ref, reason}]`). Drafts
+  stored before Phase A get both lists at their next generation or edit.
 - **Inch drawings** (more inch than mm dimensions; Module 1 records the unit):
   `facts.in_mm` converts dimension values, tolerances (in their dimension's unit), thread
   depths and GD&T values to mm (4 decimals, exact for inch values given to 3 decimals:
@@ -228,6 +246,7 @@ confirmed):
 | `PARAM_NOT_ALLOWED` | no param outside the type's params (rows stored before the rule) |
 | `TOLERANCE_TYPE_SUSPECT` | no `limits` tolerance with zero / negative values or values under 10 % of its nominal |
 | `STOCK_SHAPE_MISMATCH` | round bar for a round part, block / plate otherwise, unless `stock.shape_acknowledged` |
+| `UNASSIGNED_FACT` | every required verified fact used by a feature (or the bounding box) or set aside with a reason; one issue per fact, `source_ref` set (Phase A) |
 
 Missing params **block** confirm; a feature with missing params is still stored. Types valid
 for both domains (e.g. `CHAMFER_EDGE`, `HOLE`) are not rotational; on a round part (one with a
@@ -276,6 +295,15 @@ dependency (`get_structurer`): the original file from GridFS through Module 1's
   becomes `source: "user"` (catalogue id and allowance cleared). `unassigned_facts` is
   recomputed from the snapshot. Values are validated strictly ("10" is not a number); every
   `source_ref` must exist in the snapshot and every material code in tooling `materials`.
+  Since Phase A: `unassigned_required` is recomputed too, and every feature's `tolerances` /
+  `surface_finishes` are built again from its `source_refs` (a feature added by hand with refs
+  gets their tolerance and finish; a value the client writes there is replaced).
+  `set_aside` is edited like a list (`add /set_aside/-` with `{ref, reason}`, `remove
+  /set_aside/<n>`); the reason is required (1-300 characters); only an unassigned fact can be
+  set aside (422 `SET_ASIDE_NOT_UNASSIGNED`); an entry is removed automatically once its fact
+  is assigned. In the review screen, "Add by hand…" on a rejected feature keeps its refs that
+  exist (each can be unticked), and the unassigned facts list the required ones first, with a
+  set-aside action (one reason for all ticked facts) and "Undo".
 - `generation_json` (migration 0007, JSONB) keeps what generation reported: model, prompt
   version, `rejected_features` with reasons, notes (GET and POST return them), plus the
   temperature and Gemini's raw answer (stored only; Part A 1 below).

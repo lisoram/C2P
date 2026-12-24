@@ -130,3 +130,26 @@ def test_possible_misreads_are_warnings_not_blockers():
     found = gate.review_checks(doc)
     assert [c.code for c in found] == ["THREAD_PARSE_MISMATCH"]
     assert found[0].blocking is False and gate.blocking_checks(doc) == []
+
+
+def test_value_checks_block_until_value_and_text_agree():
+    doc = sample_extraction()
+    doc["dimensions"][0]["value"] = 22              # text says "Ø20 H7"
+    assert codes(doc) == ["VALUE_NOT_IN_TEXT"]
+    doc["dimensions"][0]["raw_text"] = "Ø22 H7"     # or correct the text
+    assert codes(doc) == []
+    doc["dimensions"][0]["unit"] = "inch"
+    doc["dimensions"][0]["value"] = 0.866           # 22 mm in inch: a conversion agrees
+    assert codes(doc) == []
+
+
+def test_value_outside_tolerance_blocks():
+    doc = sample_extraction()
+    doc["tolerances"][0] = {"id": "t1", "tol_type": "limits", "upper": 20.02, "lower": 19.98,
+                            "dimension_ref": "d1", "raw_text": "20.02-19.98",
+                            "source": "drawing_area"}
+    doc["dimensions"][0]["raw_text"] = "Ø20 20.02-19.98"
+    doc["dimensions"][0]["value"] = 20.02
+    assert codes(doc) == []
+    doc["tolerances"][0]["upper"] = 20.01
+    assert codes(doc) == ["VALUE_OUTSIDE_TOLERANCE"]

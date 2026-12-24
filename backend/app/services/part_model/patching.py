@@ -3,7 +3,7 @@ Module 2.5: applies a PATCH (RFC 6902 operations, as in Module 2) to a part-mode
 Pure: nothing is stored here, the input is never modified; all or nothing (422 on any
 problem).
 
-The document edited is {material, bounding_box, features, stock}. Rules:
+The document edited is {material, bounding_box, features, stock, set_aside}. Rules:
 - Features are edited one at a time: `add /features/-` (or /features/<n>),
   `replace /features/<n>`, `remove /features/<n>`, or a path inside one feature. Replacing
   or removing the whole list is refused.
@@ -13,7 +13,12 @@ The document edited is {material, bounding_box, features, stock}. Rules:
   user_edited = true (its values are now the user's).
 - Stock changed in any way -> source 'user' (no longer the catalogue item that was
   suggested: catalog_id and allowance are cleared).
-- unassigned_facts is recomputed from the verification snapshot, never edited.
+- unassigned_facts is recomputed from the verification snapshot, never edited; so are
+  unassigned_required (the required facts among them, facts.required_refs) and each
+  feature's tolerances and surface_finishes (built again from its source_refs).
+- set_aside ({ref, reason}: an unassigned fact the user does not use, and why) is edited
+  like a list: add /set_aside/-, remove /set_aside/<n>. A fact added there must be
+  unassigned; an entry whose fact is now assigned is removed automatically.
 - Every source_ref must exist in the snapshot; every material code must be a tooling
   material.
 - Values are validated strictly: "25" is not a number, extra keys are refused.
@@ -25,14 +30,16 @@ from typing import Any
 
 import jsonpatch
 import jsonpointer
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app.core.errors import AppError
-from app.schemas.part_model import CHECK_PARAMS_OF_TYPE, PartFeatures, Stock
+from app.schemas.part_model import CHECK_PARAMS_OF_TYPE, PartFeatures, SetAsideFact, Stock
 from app.schemas.verification import PatchOperation
 from app.services.part_model import facts
+from app.services.part_model.structuring import rebuild_from_facts
 
-ROOTS = ("material", "bounding_box", "features", "stock")
+ROOTS = ("material", "bounding_box", "features", "stock", "set_aside")
+_SET_ASIDE = TypeAdapter(list[SetAsideFact])
 SERVER_FIELDS = ("id", "origin", "user_edited")
 
 
@@ -168,6 +175,7 @@ def apply_part_patch(
         "material": before_features["material"],
         "bounding_box": before_features["bounding_box"],
         "features": before_features["features"],
+        "set_aside": before_features["set_aside"],
     }
     if before_stock is not None:
         doc["stock"] = before_stock
@@ -216,8 +224,15 @@ def apply_part_patch(
         "",
     )
     stock = _strict(Stock, new_stock, "stock") if new_stock is not None else None
+    try:
+        set_aside = _SET_ASIDE.validate_json(json.dumps(doc.get("set_aside", [])), strict=True)
+    except ValidationError as exc:
+        raise _validation_failed(exc, "set_aside") from exc
 
-    unknown_refs = sorted(r for r in _all_refs_of(part) if facts.fact_at(verified, r) is None)
+    aside_refs = [a.ref for a in set_aside]
+    unknown_refs = sorted(
+        r for r in _all_refs_of(part) | set(aside_refs) if facts.fact_at(verified, r) is None
+    )
     if unknown_refs:
         raise AppError(
             422,
@@ -237,6 +252,32 @@ def apply_part_patch(
             {"material_codes": unknown_materials},
         )
 
+    mm = facts.in_mm(verified)
+    part.features = [rebuild_from_facts(f, verified, mm) for f in part.features]
     used = _all_refs_of(part)
-    part.unassigned_facts = [r for r in facts.all_refs(verified) if r not in used]
+    unassigned = [r for r in facts.all_refs(verified) if r not in used]
+    was_aside = {a["ref"] for a in before_features["set_aside"]}
+    if len(set(aside_refs)) != len(aside_refs):
+        raise _invalid("A fact is set aside twice", {"set_aside": aside_refs})
+    assigned = [r for r in aside_refs if r not in unassigned and r not in was_aside]
+    if assigned:
+        raise AppError(
+            422,
+            "SET_ASIDE_NOT_UNASSIGNED",
+            f"Only an unassigned fact can be set aside; used by the part model: "
+            f"{', '.join(assigned)}",
+            {"source_refs": assigned},
+        )
+    set_aside = [a for a in set_aside if a.ref in unassigned]  # assigned since: removed
+    aside = {a.ref for a in set_aside}
+    required = facts.required_refs(verified)
+    part = PartFeatures.model_validate(
+        {
+            **part.model_dump(mode="json"),
+            "unassigned_facts": unassigned,
+            "unassigned_required": [r for r in unassigned if r in required and r not in aside],
+            "set_aside": [a.model_dump(mode="json") for a in set_aside],
+        },
+        context=CHECK_PARAMS_OF_TYPE,
+    )
     return part, stock

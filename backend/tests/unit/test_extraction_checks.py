@@ -1,10 +1,10 @@
-"""Unit tests for the 14 code checks and the priority table (rules_version 3)."""
+"""Unit tests for the 19 code checks and the priority table (rules_version 4)."""
 
 import copy
 
 import pytest
 
-from app.services.extraction.checks import parse_thread_nominal, run_checks
+from app.services.extraction.checks import parse_thread_nominal, run_checks, text_numbers
 from tests.fakes import sample_extraction
 
 
@@ -20,7 +20,7 @@ def _data(**changes):
 
 def test_clean_extraction_has_no_flags():
     r = run_checks(sample_extraction())
-    assert r["rules_version"] == "3"
+    assert r["rules_version"] == "4"
     assert r["flags"] == []
     assert r["excluded_items"] == []
 
@@ -231,8 +231,9 @@ def test_real_grades_pass(grade):
 ])
 def test_tolerance_unlinked_fires_even_with_general_tolerance(raw):
     d = _data()                                   # has ISO 2768-m general tolerance
-    d["dimensions"].append({"id": "d9", "dim_type": "diameter", "value": 20, "unit": "mm",
-                            "raw_text": raw, "source": "drawing_area"})
+    d["dimensions"].append({"id": "d9", "dim_type": "diameter", "unit": "mm",
+                            "value": text_numbers(raw)[0], "raw_text": raw,
+                            "source": "drawing_area"})
     assert _codes(run_checks(d), "d9") == ["TOLERANCE_UNLINKED"]
 
 
@@ -351,3 +352,145 @@ def test_overlap_with_different_content_is_not_flagged(over):
 @pytest.mark.parametrize("box", [None, [1, 2, 3]])
 def test_no_usable_box_means_no_duplicate_flag(box):
     assert _dups(_dup_frame("g1", box), _dup_frame("g2", box)) == []
+
+
+# ── rules_version 4: 18 VALUE_NOT_IN_TEXT, 19 VALUE_OUTSIDE_TOLERANCE ─────────
+def _dim(value, raw, unit="mm", **over):
+    return {"id": "d9", "dim_type": "diameter", "value": value, "unit": unit, "raw_text": raw,
+            "source": "drawing_area", "is_reference": True, **over}
+
+
+def _with_dim(dim, *tolerances):
+    d = _data()
+    d["dimensions"].append(dim)
+    d["tolerances"].extend(tolerances)
+    return d
+
+
+def test_edited_value_whose_text_was_left_is_flagged():
+    # 5.jpeg: d3 read as 2.766 (limits 2.766-2.770), the value then edited to 3.0
+    tol = {"id": "t9", "tol_type": "limits", "upper": 2.770, "lower": 2.766,
+           "dimension_ref": "d9", "raw_text": "2.766-2.770", "source": "drawing_area"}
+    r = run_checks(_with_dim(_dim(3.0, "Ø2.766-2.770", "inch", is_reference=None), tol))
+    assert _codes(r, "d9") == ["VALUE_NOT_IN_TEXT", "VALUE_OUTSIDE_TOLERANCE"]
+    assert all(f["priority"] == "P1" for f in r["flags"])
+
+
+@pytest.mark.parametrize("value, raw, unit", [
+    (2.766, "Ø2.766-2.770", "inch"),          # as written
+    (2.77, "Ø2.766-2.770", "inch"),           # the other limit, trailing zero dropped
+    (0.38, "2X Ø.38", "inch"),                # no leading zero
+    (0.5, "0,5 x 45°", "mm"),                 # comma decimal
+    (70.26, "Ø2.766", "mm"),                  # inch -> mm, rounded
+    (70.2564, "Ø2.766", "mm"),                # inch -> mm, exact
+    (25.4, "1.00", "mm"),
+    (0.984, "Ø25", "inch"),                   # mm -> inch, rounded
+    (0.98, "Ø25", "inch"),
+    (76, "3.00", "mm"),                       # 76.2 rounded to whole mm (0.26%)
+    (2.766, "Ø2.766-2.770 [70.26-70.35]", "inch"),   # 5.jpeg d3 as read
+    (0.375, "3/8-16 UNC", "inch"),            # thread fraction
+    (9.525, "3/8-16 UNC", "mm"),              # thread fraction, in mm
+    (2.875, "2-7/8-12 UN-2B", "inch"),        # mixed number, hyphen
+    (1.5, "1 1/2-6 UNC", "inch"),             # mixed number, space
+    (0.333, "1/3", "inch"),                   # fraction, rounded
+])
+def test_value_as_written_or_converted_is_not_flagged(value, raw, unit):
+    assert "VALUE_NOT_IN_TEXT" not in _codes(run_checks(_with_dim(_dim(value, raw, unit))))
+
+
+@pytest.mark.parametrize("value, raw", [
+    (2.7, "Ø2.766"),        # a written decimal is never rounded
+    (3.0, "Ø2.766"),
+    (0.37, "3/8-16 UNC"),
+    (0.38, "3/8-16 UNC"),       # 3/8 rounded to 2 decimals: 1.3% off, more than rounding allows
+    (12.0, "Ø20"),
+    (3.0, "Ø2.766-2.770 [70.26-70.35]"),   # 5.jpeg d3: 70.35 mm = 2.7697 in is not 3.0
+    (1.0, "Ø25"),               # 25 mm = 0.984 in: 1.6% off
+])
+def test_value_not_written_and_not_converted_is_flagged(value, raw):
+    assert "VALUE_NOT_IN_TEXT" in _codes(run_checks(_with_dim(_dim(value, raw))), "d9")
+
+
+def test_chamfer_angle_is_checked_without_unit_conversion():
+    d = _data()
+    d["dimensions"][1]["secondary_value"] = 30          # "1x45°"
+    assert _codes(run_checks(d), "d2") == ["VALUE_NOT_IN_TEXT"]
+    assert run_checks(d)["flags"][0]["priority"] == "P2"   # the chamfer's own priority
+
+
+def test_text_without_numbers_and_title_block_dims_are_skipped():
+    assert _codes(run_checks(_with_dim(_dim(20, "Ø BORE"))), "d9") == []
+    r = run_checks(_with_dim(_dim(5, "SCALE 1:1", source="title_block")))
+    assert _codes(r, "d9") == ["DIMENSION_IN_TITLE_BLOCK"]
+
+
+def _finish(value, raw, unit="um", parameter="Ra"):
+    d = _data()
+    d["surface_finish"][0].update(value=value, raw_text=raw, unit=unit, parameter=parameter)
+    return d
+
+
+@pytest.mark.parametrize("value, raw, unit, parameter", [
+    (3.2, "N8", "um", "N_grade"),             # N grade read as Ra µm
+    (8, "N8", None, "N_grade"),               # the grade number itself
+    (125, "N8", "uin", "Ra"),                 # N8 = Ra 3.2 µm = 125 µin
+    (1.6, "63", "um", "Ra"),                  # µin -> µm, Ra series
+    (3.2, "125", "um", "Ra"),
+    (6.3, "250", "um", "Ra"),
+    (1.6002, "63", "um", "Ra"),               # µin -> µm, x 0.0254
+    (63, "Ra 1.6", "uin", "Ra"),              # µm -> µin, Ra series
+    (0.8, "Ra 0.8", "um", "Ra"),
+])
+def test_roughness_as_written_or_converted_is_not_flagged(value, raw, unit, parameter):
+    assert _codes(run_checks(_finish(value, raw, unit, parameter)), "s1") == []
+
+
+@pytest.mark.parametrize("value, raw", [(0.8, "63"), (6.3, "N8"), (1.6, "Ra 3.2")])
+def test_roughness_not_written_and_not_converted_is_flagged(value, raw):
+    assert _codes(run_checks(_finish(value, raw)), "s1") == ["VALUE_NOT_IN_TEXT"]
+
+
+def test_gdt_value_is_checked_with_inch_mm_conversion():
+    d = _data()
+    d["gdt"][0].update(value=0.2)                       # "⌖ Ø0.1 A"
+    assert _codes(run_checks(d), "g1") == ["VALUE_NOT_IN_TEXT"]
+    d["gdt"][0].update(value=0.005, raw_text="⌖ Ø.005 A")
+    assert _codes(run_checks(d), "g1") == []
+    d["gdt"][0].update(value=0.127)                     # .005 in in mm
+    assert _codes(run_checks(d), "g1") == []
+
+
+def _limits(upper, lower, **over):
+    return {"id": "t9", "tol_type": "limits", "upper": upper, "lower": lower,
+            "dimension_ref": "d9", "raw_text": "limits", "source": "drawing_area", **over}
+
+
+@pytest.mark.parametrize("value, upper, lower", [
+    (2.766, 2.770, 2.766),       # on a limit
+    (2.768, 2.770, 2.766),
+    (2.766, 2.766, 2.770),       # limits swapped
+    (70.26, 2.770, 2.766),       # value in mm, limits in inch (rounded)
+    (2.766, 70.358, 70.2564),    # value in inch, limits in mm
+    (20, 0.02, -0.01),           # deviations stored as limits: left to Module 2.5
+    (20, 0.02, 0.01),            # both far smaller than the size: deviations
+])
+def test_value_inside_or_deviation_like_limits_is_not_flagged(value, upper, lower):
+    raw = "Ø2.766-2.770 70.26 70.2564 70.358 20"
+    r = run_checks(_with_dim(_dim(value, raw, is_reference=None), _limits(upper, lower)))
+    assert "VALUE_OUTSIDE_TOLERANCE" not in _codes(r)
+
+
+@pytest.mark.parametrize("value, upper, lower", [(2.771, 2.770, 2.766), (2.76, 2.770, 2.766),
+                                                 (3.0, 2.770, 2.766)])
+def test_value_outside_its_limits_is_flagged(value, upper, lower):
+    raw = "2.771 2.76 3.0 2.766-2.770"
+    r = run_checks(_with_dim(_dim(value, raw, is_reference=None), _limits(upper, lower)))
+    assert _codes(r, "d9") == ["VALUE_OUTSIDE_TOLERANCE"]
+
+
+def test_outside_tolerance_ignores_other_types_and_missing_limits():
+    for tol in (_limits(2.770, None), _limits(0.1, -0.1, tol_type="plus_minus"),
+                {"id": "t9", "tol_type": "fit", "fit_code": "H7", "dimension_ref": "d9",
+                 "raw_text": "H7", "source": "drawing_area"}):
+        r = run_checks(_with_dim(_dim(3.0, "3.0", is_reference=None), tol))
+        assert "VALUE_OUTSIDE_TOLERANCE" not in _codes(r)
