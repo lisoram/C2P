@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from "react";
 
+import { ui } from "@/components/ui/design";
 import type { PatchOperation, ReviewCheck } from "@/lib/api";
 import { FIELDS, SECTION_LABELS, hasIds, show, type Section } from "@/lib/fields";
 
@@ -36,7 +37,7 @@ function SymbolChoice({ item, index, onPatch }: {
       {again && (
         <button
           onClick={() => onPatch([{ op: op("symbol"), path: `/gdt/${index}/symbol`, value: again }])}
-          className="text-blue-700 hover:underline"
+          className="text-accent-light hover:underline"
         >
           Use {again.replace(/_/g, " ")}
         </button>
@@ -44,7 +45,7 @@ function SymbolChoice({ item, index, onPatch }: {
       {now && (
         <button
           onClick={() => onPatch([{ op: op("symbol_checked"), path: `/gdt/${index}/symbol_checked`, value: now }])}
-          className="ml-3 text-blue-700 hover:underline"
+          className="ml-3 text-accent-light hover:underline"
         >
           Keep {now.replace(/_/g, " ")} (checked on the drawing)
         </button>
@@ -69,13 +70,16 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
   }
 
   return (
-    <section id={`section-${section}`} className="overflow-hidden rounded-xl border bg-white shadow-sm">
-      <header className="flex items-center justify-between border-b px-4 py-2">
-        <h2 className="font-semibold text-slate-900">
-          {SECTION_LABELS[section]} <span className="text-sm font-normal text-slate-400">({items.length})</span>
+    <section
+      id={`section-${section}`}
+      className={`scroll-mt-[calc(var(--app-header-h)+1rem)] overflow-hidden ${ui.card}`}
+    >
+      <header className={ui.cardHead}>
+        <h2 className={ui.cardTitle}>
+          {SECTION_LABELS[section]} <span className="text-[13px] font-normal text-muted">({items.length})</span>
         </h2>
         {!readOnly && editing === null && (
-          <button onClick={() => setEditing("new")} className="text-sm text-blue-700 hover:underline">
+          <button onClick={() => setEditing("new")} className={ui.headAction}>
             + Add
           </button>
         )}
@@ -86,17 +90,17 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
       )}
 
       {items.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-slate-400">Nothing extracted.</p>
+        <p className="px-4 py-3 text-sm text-muted">Nothing extracted.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+          <table className="w-full text-left text-[13px] text-ink">
+            <thead className="border-b border-line text-[11px] font-semibold text-muted">
               <tr>
-                <th className="px-3 py-2">{withIds ? "id" : "#"}</th>
+                <th className="px-4 py-2">{withIds ? "id" : "#"}</th>
                 {columns.map((c) => (
-                  <th key={c.name} className="whitespace-nowrap px-3 py-2">{c.label}</th>
+                  <th key={c.name} className="whitespace-nowrap px-4 py-2">{c.label}</th>
                 ))}
-                <th className="px-3 py-2" />
+                <th className="px-4 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -107,12 +111,12 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
                 const blocking = itemFlags.some((f) => f.blocking);
                 return (
                   <Fragment key={`${id}-${index}`}>
-                    <tr className={lit ? "bg-yellow-50" : blocking ? "bg-red-50/60" : itemFlags.length ? "bg-amber-50/60" : undefined}>
-                      <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-500">
+                    <tr className={lit ? "bg-info/[0.08]" : blocking ? "bg-error/[0.07]" : itemFlags.length ? "bg-caution/[0.07]" : undefined}>
+                      <td className="whitespace-nowrap px-4 py-[11px] align-top font-mono text-xs text-muted">
                         {id}
                         {itemFlags.length > 0 && (
                           <span
-                            className={`ml-1 cursor-help ${blocking ? "text-red-600" : "text-amber-600"}`}
+                            className={`ml-1 cursor-help ${blocking ? "text-error" : "text-caution"}`}
                             title={itemFlags.map((f) => `${f.code}: ${f.message}`).join("\n")}
                           >
                             ⚑
@@ -120,19 +124,19 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
                         )}
                       </td>
                       {columns.map((c) => (
-                        <td key={c.name} className="max-w-xs px-3 py-2 align-top">
+                        <td key={c.name} className="max-w-xs px-4 py-[11px] align-top">
                           <span className={c.name === "raw_text" ? "font-mono text-xs" : undefined}>
                             {show(item[c.name])}
                           </span>
                         </td>
                       ))}
-                      <td className="whitespace-nowrap px-3 py-2 text-right text-xs">
+                      <td className="whitespace-nowrap px-4 py-[11px] text-right align-top text-[13px]">
                         {!readOnly && editing === null && (
                           <>
-                            <button onClick={() => setEditing(index)} className="text-blue-700 hover:underline">
+                            <button onClick={() => setEditing(index)} className="font-semibold text-ink transition-colors duration-200 ease-out hover:text-accent-light">
                               Edit
                             </button>
-                            <button onClick={() => remove(index)} className="ml-3 text-red-600 hover:underline">
+                            <button onClick={() => remove(index)} className="ml-3 font-semibold text-ink transition-colors duration-200 ease-out hover:text-error">
                               Delete
                             </button>
                           </>
@@ -140,11 +144,11 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
                       </td>
                     </tr>
                     {itemFlags.length > 0 && (
-                      <tr className={blocking ? "bg-red-50/60" : "bg-amber-50/60"}>
+                      <tr className={blocking ? "bg-error/[0.07]" : "bg-caution/[0.07]"}>
                         <td />
-                        <td colSpan={columns.length + 1} className="px-3 pb-2 text-xs">
+                        <td colSpan={columns.length + 1} className="px-4 pb-3 text-xs">
                           {itemFlags.map((f, i) => (
-                            <div key={i} className={f.blocking ? "text-red-700" : "text-amber-800"}>
+                            <div key={i} className={f.blocking ? "text-error" : "text-caution"}>
                               {f.blocking ? "Must fix: " : "Check: "}{f.message}
                               {f.code === "GDT_SYMBOL_MISMATCH" && !readOnly && editing === null && (
                                 <SymbolChoice item={item} index={index} onPatch={onPatch} />

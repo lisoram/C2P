@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 
+import { ui } from "@/components/ui/design";
 import type { PatchOperation } from "@/lib/api";
 import { FIELDS, parse, toInput, type FieldSpec, type Section } from "@/lib/fields";
 
@@ -81,37 +82,37 @@ export default function ItemEditor({ section, item, index, onSave, onCancel }: P
   }
 
   return (
-    <form onSubmit={save} className="space-y-3 bg-slate-50 p-4">
+    <form onSubmit={save} className="space-y-3 bg-canvas/60 p-4 animate-fade-in">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {fields.map((f) => (
           <label key={f.name} className="block text-xs">
-            <span className="font-medium text-slate-600">
+            <span className="font-medium text-ink/80">
               {f.label}
-              {f.required && <span className="text-red-600"> *</span>}
+              {f.required && <span className="text-error"> *</span>}
             </span>
             <FieldInput
               field={f}
               value={values[f.name] ?? ""}
               onChange={(v) => setValues((s) => ({ ...s, [f.name]: v }))}
             />
-            {f.description && <span className="mt-0.5 block text-[11px] text-slate-400">{f.description}</span>}
+            {f.description && <span className="mt-0.5 block text-[11px] text-muted">{f.description}</span>}
           </label>
         ))}
       </div>
       {section !== "metadata" && section !== "notes" && section !== "unclassified" && (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-muted">
           raw text is the callout as read from the drawing. Changing a value does not change it.
         </p>
       )}
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-sm text-error">{error}</p>}
       <div className="flex gap-2">
         <button
           disabled={saving}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+          className={ui.smallPrimary + " !px-4 !py-2 !text-sm"}
         >
           {saving ? "Saving…" : item ? "Save changes" : "Add item"}
         </button>
-        <button type="button" onClick={onCancel} className="rounded-md border px-3 py-1.5 text-sm hover:bg-white">
+        <button type="button" onClick={onCancel} className={ui.small + " !px-4 !py-2 !text-sm"}>
           Cancel
         </button>
       </div>
@@ -124,7 +125,7 @@ function FieldInput({ field, value, onChange }: {
   value: string;
   onChange: (v: string) => void;
 }) {
-  const cls = "mt-1 block w-full rounded-md border bg-white px-2 py-1 text-sm";
+  const cls = "mt-1 block w-full rounded-md border bg-surface px-2 py-1 text-sm";
   if (field.kind === "enum" || field.kind === "boolean") {
     const options = field.kind === "boolean" ? ["true", "false"] : field.options;
     return (
