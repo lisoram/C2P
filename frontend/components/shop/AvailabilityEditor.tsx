@@ -256,7 +256,7 @@ export default function AvailabilityEditor({
 
   return (
     <div className="space-y-4">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-white/95 p-2 text-sm shadow-sm backdrop-blur">
+      <div className="sticky top-[var(--app-header-h)] z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-white/95 p-2 text-sm shadow-sm backdrop-blur">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}

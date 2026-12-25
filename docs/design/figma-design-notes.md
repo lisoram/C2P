@@ -207,7 +207,43 @@ Process plan page:
 - The design's "Edit steps" button turns on the edit controls of each step (move, move to
   another setup, change tool, delete).
 - Chat panel (not in the design): it keeps its layout, in the new colours. It starts below
-  the title row, so it never covers "Approve plan". On windows 1536 px or wider, the page
-  moves left to make room for it.
-- The signed-in header and left icon rail are a later step. Until then the old light top
-  bar stays above the dark page.
+  the title row, and never above the app header, so it never covers "Approve plan", the
+  header or the icon bar. On windows 1680 px or wider, the page moves left to make room for
+  it; on narrower windows it lies over the right part of the table.
+
+## App frame: header and icon bar
+
+Code: `frontend/components/shell/AppShell.tsx` (in `app/layout.tsx`) and
+`frontend/components/shell/steps.ts`. Icons: `frontend/public/rocetri/` (exported from
+Figma); the favicon is `frontend/app/icon.svg` (the Rocetri symbol).
+
+From the design ("App header" `5:63`, "App rail" `71:1489`, "Step bar" `86:2430`):
+
+- Header: surface, bottom border, 65 px high (`--app-header-h` in `globals.css`), 32 px
+  sides. Logo: the symbol in a 44 px box and "Rocetri" in Space Grotesk Bold 22. Then the
+  breadcrumb in 13 px muted text. It stays at the top when the page scrolls.
+- Icon bar: surface, 68 px wide, full height under the header. Six 44 px icon tiles
+  (canvas, 8 px corners, 18 px icons, 6 px apart). The current step: `rail-active`
+  background with a `rail-active-line` border.
+- Workflow panel: no separate toggle; a click on the bar's empty space opens it to 216 px
+  (width animates 0.2 s ease out). Header "WORKFLOW" 11 px semibold, 1.2 px tracking,
+  with "05 / 06". Rows 44 px: a 28 px icon tile, the name in 13 px semibold, a chevron
+  that shows the step's description (12 px muted; opens in 0.18 s ease out), and for steps
+  before the current one a "↵" Return link. A click outside, Escape or opening a page
+  closes it.
+
+Where the icons lead (`steps.ts`): on a drawing, that drawing's pages (Verify = the
+drawing page, Part model, Shop setup with `?drawing=`, Process plan; Report = the
+process plan's versions, `#plan-versions`, until there is a Report page). With no drawing,
+the list pages (Upload, Verified drawings, Part models, Shop setup, Process plans). Empty
+list pages show an "Upload a drawing" button.
+
+Our choices (not in the design):
+
+- The open panel lies over the page instead of pushing it, so the step table does not
+  reflow each time it opens.
+- Keyboard: tabbing into the bar shows a "Show step names" button.
+- The logo opens Upload (the design's Projects page does not exist yet).
+- The design's Profile button is left out (no profiles yet). Its place at the bottom has a
+  small System status link (a pulse icon; its name shows when the panel is open).
+- Pages not yet redesigned keep their light background inside the dark frame.

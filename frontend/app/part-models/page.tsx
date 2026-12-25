@@ -51,6 +51,10 @@ export default function PartModelsPage() {
         <p className="text-slate-500">
           No verified drawings yet. <Link href="/upload" className="text-blue-700 underline">Upload one</Link> and confirm its
           verification first.
+          <br />
+          <Link href="/upload" className="mt-3 inline-block rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+            Upload a drawing
+          </Link>
         </p>
       )}
       {rows && rows.length > 0 && (

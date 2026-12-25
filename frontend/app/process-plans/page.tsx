@@ -58,6 +58,10 @@ export default function ProcessPlansPage() {
       {rows?.length === 0 && (
         <p className="text-slate-500">
           No confirmed part models yet. <Link href="/part-models" className="text-blue-700 underline">Confirm one</Link> first.
+          <br />
+          <Link href="/upload" className="mt-3 inline-block rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+            Upload a drawing
+          </Link>
         </p>
       )}
       {rows && rows.length > 0 && (

@@ -19,8 +19,8 @@
  * "Check before approving" box, below the steps). "Edit steps" shows the edit controls.
  *
  * The plan chat (Phase F, ChatPanel) is folded away by default (a small icon). Open, it is a
- * panel down the right of the page that starts below the title row, so it never covers the
- * Approve button; on screens wide enough for the page and the panel side by side, the page
+ * panel down the right of the page that starts below the title row (and never above the app
+ * header), so it never covers the Approve button; on screens wide enough for the page and the panel side by side, the page
  * moves left to make room, so the step table is not narrowed.
  */
 
@@ -39,7 +39,6 @@ import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
 import { InfoIcon, OkIcon } from "@/components/ui/icons";
-import { getDrawing, type Drawing } from "@/lib/api";
 import {
   ApiError,
   approvePlan,
@@ -67,7 +66,6 @@ const PLAN_STATUS: Record<string, { cls: string; text: string }> = {
 export default function ProcessPlanPage() {
   const { id } = useParams<{ id: string }>();
   const [name, saveName, nameLoaded] = useUserName();
-  const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [latest, setLatest] = useState<ProcessPlan | null>(null);
   const [shown, setShown] = useState<ProcessPlan | null>(null);
   const [versions, setVersions] = useState<VersionSummary[]>([]);
@@ -103,18 +101,21 @@ export default function ProcessPlanPage() {
   }, [id]);
 
   useEffect(() => {
-    getDrawing(id).then(setDrawing).catch(() => undefined);
     load();
   }, [id, load]);
 
-  // the open chat starts below the title row (or at the top once it has scrolled away)
+  // the open chat starts below the title row, or below the app header once the row has
+  // scrolled away
   useEffect(() => {
     const row = titleRow.current;
     if (!chatOpen || !row) return;
     let frame = 0;
     const measure = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setChatTop(Math.max(0, Math.round(row.getBoundingClientRect().bottom + 12))));
+      frame = requestAnimationFrame(() => {
+        const appHeader = document.getElementById("app-header")?.getBoundingClientRect().bottom ?? 0;
+        setChatTop(Math.round(Math.max(0, appHeader, row.getBoundingClientRect().bottom + 12)));
+      });
     };
     measure();
     const resized = new ResizeObserver(measure);
@@ -128,6 +129,18 @@ export default function ProcessPlanPage() {
       window.removeEventListener("resize", measure);
     };
   }, [chatOpen, shown]);
+
+  // the Report step of the icon bar opens this page at the plan versions (#plan-versions)
+  const loaded = !!shown;
+  useEffect(() => {
+    if (!loaded) return;
+    const go = () => {
+      if (window.location.hash === "#plan-versions") document.getElementById("plan-versions")?.scrollIntoView({ block: "start" });
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, [loaded]);
 
   async function act(run: () => Promise<ProcessPlan | void>, ok?: string) {
     setBusy(true);
@@ -250,8 +263,6 @@ export default function ProcessPlanPage() {
           <Link href={`/drawings/${id}/part-model`} className="transition-colors duration-200 ease-out hover:text-ink">
             ← Part model
           </Link>
-          <span aria-hidden>/</span>
-          <span className="truncate">{drawing?.file_name ?? id}</span>
         </nav>
         <h1 className={ui.title}>Process plan</h1>
         {subtitle && <p className={ui.subtitle}>{subtitle}</p>}
@@ -286,7 +297,7 @@ export default function ProcessPlanPage() {
 
   return (
     <div className={ui.page}>
-      <div className={`transition-[padding] duration-200 ease-out ${chatOpen && shown ? "min-[1536px]:pr-[440px]" : ""}`}>
+      <div className={`transition-[padding] duration-200 ease-out ${chatOpen && shown ? "min-[1680px]:pr-[440px]" : ""}`}>
         <main className={ui.content}>
           {header}
           {notice && <Callout tone={notice.tone} label={notice.tone === "ok" ? "" : undefined}>{notice.text}</Callout>}
@@ -309,7 +320,7 @@ export default function ProcessPlanPage() {
 
           {shown && (
             <>
-              <section className={`${ui.card} flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px]`}>
+              <section id="plan-versions" className={`${ui.card} flex scroll-mt-[calc(var(--app-header-h)+1rem)] flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px]`}>
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${PLAN_STATUS[shown.status]?.cls ?? "border-line text-muted"}`}>

@@ -41,6 +41,11 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Height of the app header (components/shell/AppShell.tsx); sticky parts of pages sit below it. */
+:root {
+  --app-header-h: 65px;
+}
+
 /* Transitions are kept short; people who ask for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,

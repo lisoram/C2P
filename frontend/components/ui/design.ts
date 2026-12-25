@@ -8,7 +8,7 @@ const focus =
 
 export const ui = {
   /** Page background and text, with the design's dissolve when the page opens. */
-  page: "min-h-screen bg-canvas font-sans text-ink animate-fade-in",
+  page: "min-h-[calc(100vh-var(--app-header-h))] bg-canvas font-sans text-ink animate-fade-in",
   /** Content area: 32 px sides, 28 px top and bottom, 20 px between blocks. */
   content: "mx-auto w-full max-w-[1440px] space-y-5 px-8 py-7",
   title: "font-display text-[30px] font-bold leading-tight text-ink",

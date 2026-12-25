@@ -83,7 +83,16 @@ export default function VerifiedPage() {
       {rows && (
         <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
           {shown.length === 0 ? (
-            <p className="p-4 text-sm text-slate-400">Nothing here yet.</p>
+            rows.length === 0 ? (
+              <div className="p-4 text-sm text-slate-500">
+                <p>No drawings yet.</p>
+                <Link href="/upload" className="mt-3 inline-block rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                  Upload a drawing
+                </Link>
+              </div>
+            ) : (
+              <p className="p-4 text-sm text-slate-400">Nothing here yet.</p>
+            )
           ) : (
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">

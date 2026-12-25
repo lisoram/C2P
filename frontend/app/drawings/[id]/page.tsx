@@ -318,7 +318,7 @@ export default function VerifyPage() {
           ))}
           <P1Check check={shown.p1_check as unknown as Record<string, string>} />
         </div>
-        <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+        <div className="space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)] lg:self-start">
           {!readOnly && (
             <BotPanel
               drawingId={id}
