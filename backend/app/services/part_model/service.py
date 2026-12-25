@@ -44,7 +44,7 @@ from app.schemas.part_model import (
 )
 from app.services.extraction.errors import ModelError
 from app.services.part_model.failures import classify
-from app.services.part_model.gate import gate_issues
+from app.services.part_model.gate import gate_issues, overlap_warnings
 from app.services.part_model.material import MaterialLookup
 from app.services.part_model.patching import apply_part_patch
 from app.services.part_model.repository import PartModelRepository, Snapshot
@@ -88,6 +88,7 @@ def _issues(row: PartModel) -> list[GateIssue]:
 def to_out(row: PartModel) -> PartModelOut:
     gen = row.generation_json or {}
     issues = _issues(row)
+    warnings = overlap_warnings(PartFeatures.model_validate(row.features_json))
     return PartModelOut(
         part_model_id=row.id,
         drawing_id=row.drawing_id,
@@ -99,6 +100,7 @@ def to_out(row: PartModel) -> PartModelOut:
         features_json=PartFeatures.model_validate(row.features_json),
         stock_json=Stock.model_validate(row.stock_json) if row.stock_json else None,
         missing_fields=issues,
+        warnings=warnings,
         can_confirm=not issues and row.status != "confirmed",
         rejected_features=[
             RejectedFeature.model_validate(r) for r in gen.get("rejected_features", [])

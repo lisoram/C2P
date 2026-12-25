@@ -168,3 +168,21 @@ def test_hole_part_is_a_dimension_field():
     with pytest.raises(AppError):
         apply_operations(sample_extraction(), [
             PatchOperation(op="add", path="/dimensions/0/hole_part", value="spotface")])
+
+
+def test_what_a_dimension_spans_can_be_edited_in_review():
+    doc, _ = apply_operations(sample_extraction(), [
+        PatchOperation(op="add", path="/dimensions/0/span_from", value="left_end"),
+        PatchOperation(op="add", path="/dimensions/0/span_to", value="f1:left")])
+    assert (doc["dimensions"][0]["span_from"], doc["dimensions"][0]["span_to"]) == (
+        "left_end", "f1:left")
+    doc, _ = apply_operations(doc, [PatchOperation(op="remove", path="/dimensions/0/span_to")])
+    assert "span_to" not in doc["dimensions"][0] or doc["dimensions"][0]["span_to"] is None
+
+
+def test_spans_are_verification_only_never_in_geminis_schema():
+    from app.schemas.extraction import DimensionItem, ExtractionResult, VerifiedDocument
+
+    assert "span_from" not in DimensionItem.model_fields
+    assert "span_from" not in str(ExtractionResult.model_json_schema())
+    assert "span_from" in str(VerifiedDocument.model_json_schema())

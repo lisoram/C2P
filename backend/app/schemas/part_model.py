@@ -245,6 +245,23 @@ class AxialPosition(_Strict):
 
     from_end: Literal["left", "right"]
     distance_mm: float = Field(ge=0, le=10_000)
+    basis: Literal["dimensions", "reviewer", "model"] = Field(
+        "model",
+        description="Where the position comes from (set by the server, never by the client): "
+        "'dimensions' = worked out from what the drawing's dimensions span; 'reviewer' = "
+        "entered in review; 'model' = Gemini's reading (or stored before this was recorded). "
+        "Only 'dimensions' and 'reviewer' positions can block confirmation (AXIAL_OVERLAP)",
+    )
+    formula: ShortText | None = Field(
+        None,
+        description="basis 'dimensions': how the distance was worked out, in the drawing's own "
+        "numbers (e.g. '8.55 - .63 - 1.73 in = 156.2 mm')",
+    )
+    extent_formula: ShortText | None = Field(
+        None,
+        description="basis 'dimensions': how the feature's length / depth / width was worked "
+        "out, when the dimensions gave it",
+    )
 
 
 class FeatureLocation(_Strict):
@@ -426,6 +443,25 @@ class SetAsideFact(_Strict):
     reason: Reason
 
 
+class RecessSide(_Strict):
+    feature_id: FeatureId = Field(description="The feature next to the recess on this side")
+    opening_mm: float = Field(
+        description="The diameter a tool passes through there: a bore's diameter; for an "
+        "internal thread, the bore it is cut in, else its nominal size"
+    )
+
+
+class Recess(_Strict):
+    """Computed (generation and every edit, never edited): an internal feature wider than the
+    internal features on both sides of it, so it is reached through a smaller opening. Only
+    features whose positions come from the drawing's dimensions or the reviewer are used."""
+
+    feature_id: FeatureId
+    diameter_mm: float
+    left: RecessSide
+    right: RecessSide
+
+
 class PartFeatures(_Strict):
     """part_models.features_json"""
 
@@ -444,6 +480,11 @@ class PartFeatures(_Strict):
     set_aside: list[SetAsideFact] = Field(
         default_factory=list,
         description="Unassigned facts the user set aside on purpose, each with a reason",
+    )
+    recesses: list[Recess] = Field(
+        default_factory=list,
+        description="Computed at generation and on every edit (axis.recesses); empty in rows "
+        "stored before Phase C until their next edit",
     )
 
     @model_validator(mode="after")
@@ -599,6 +640,8 @@ GateCode = Literal[
     "TOLERANCE_TYPE_SUSPECT",
     "STOCK_SHAPE_MISMATCH",
     "UNASSIGNED_FACT",
+    "AXIAL_OVERLAP",
+    "AXIAL_OVERLAP_UNCERTAIN",  # a warning only (PartModelOut.warnings)
 ]
 
 
@@ -674,6 +717,10 @@ class PartModelOut(BaseModel):
     stock_json: Stock | None = None
     missing_fields: list[GateIssue] = Field(
         description="What stops confirming; empty when it can be confirmed"
+    )
+    warnings: list[GateIssue] = Field(
+        default_factory=list,
+        description="Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)",
     )
     can_confirm: bool
     rejected_features: list[RejectedFeature] = Field(

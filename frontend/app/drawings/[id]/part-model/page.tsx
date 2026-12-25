@@ -378,6 +378,8 @@ export default function PartModelPage() {
             <FeatureTable
               features={features}
               issues={issues}
+              warnings={model.warnings ?? []}
+              recesses={part.recesses ?? []}
               vocab={vocab}
               facts={facts}
               roundPart={roundPart}

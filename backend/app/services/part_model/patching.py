@@ -16,6 +16,10 @@ The document edited is {material, bounding_box, features, stock, set_aside}. Rul
 - unassigned_facts is recomputed from the verification snapshot, never edited; so are
   unassigned_required (the required facts among them, facts.required_refs) and each
   feature's tolerances and surface_finishes (built again from its source_refs).
+- A feature's axial position basis / formula / extent_formula are the server's (Phase C):
+  a position whose end and distance are unchanged keeps them, whatever the client sends; a
+  new or changed position is the reviewer's (basis 'reviewer', no formula); a changed
+  length / depth / width drops its extent_formula. recesses are recomputed (axis.recesses).
 - set_aside ({ref, reason}: an unassigned fact the user does not use, and why) is edited
   like a list: add /set_aside/-, remove /set_aside/<n>. A fact added there must be
   unassigned; an entry whose fact is now assigned is removed automatically.
@@ -35,7 +39,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 from app.core.errors import AppError
 from app.schemas.part_model import CHECK_PARAMS_OF_TYPE, PartFeatures, SetAsideFact, Stock
 from app.schemas.verification import PatchOperation
-from app.services.part_model import facts
+from app.services.part_model import axis, facts
 from app.services.part_model.structuring import rebuild_from_facts
 
 ROOTS = ("material", "bounding_box", "features", "stock", "set_aside")
@@ -152,6 +156,41 @@ def _mark_user_edits(features: list, before: dict[str, dict]) -> None:
             f["user_edited"] = True
 
 
+_POSITION_SERVER_FIELDS = ("basis", "formula", "extent_formula")
+
+
+def _mark_reviewer_positions(features: list, before: dict[str, dict]) -> None:
+    """Keep the server's basis / formulas on an unchanged axial position; a new or changed
+    one was entered by the reviewer."""
+    for f in features:
+        location = f.get("location") if isinstance(f, dict) else None
+        new = location.get("axial_position") if isinstance(location, dict) else None
+        if not isinstance(new, dict):
+            continue
+        old_f = before.get(f.get("id")) or {}
+        old = (old_f.get("location") or {}).get("axial_position") or {}
+        same = (
+            old
+            and new.get("from_end") == old.get("from_end")
+            and new.get("distance_mm") == old.get("distance_mm")
+        )
+        param = axis.EXTENT_PARAM.get(f.get("type"))
+        extent_same = (
+            old_f.get("type") == f.get("type")
+            and param is not None
+            and (f.get("params") or {}).get(param) == (old_f.get("params") or {}).get(param)
+        )
+        if same:
+            new.update({k: old.get(k) for k in _POSITION_SERVER_FIELDS})
+            new["basis"] = old.get("basis", "model")
+        else:
+            new.update({"basis": "reviewer", "formula": None, "extent_formula": None})
+            if extent_same:
+                new["extent_formula"] = old.get("extent_formula")
+        if not extent_same:
+            new["extent_formula"] = None
+
+
 def _all_refs_of(part: PartFeatures) -> set[str]:
     refs = part.used_refs()
     for f in part.features:
@@ -202,6 +241,7 @@ def apply_part_patch(
 
     features = doc.get("features")
     if isinstance(features, list):
+        _mark_reviewer_positions(features, old_by_id)
         _mark_user_edits(features, old_by_id)
 
     new_stock = doc.get("stock")
@@ -280,4 +320,5 @@ def apply_part_patch(
         },
         context=CHECK_PARAMS_OF_TYPE,
     )
+    part.recesses = axis.recesses(part)
     return part, stock

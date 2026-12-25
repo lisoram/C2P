@@ -1,5 +1,5 @@
 """
-Code checks on a Gemini extraction (rules_version "5").
+Code checks on a Gemini extraction (rules_version "6").
 
 Gemini only reads and sorts; this module decides priority and what is missing.
 Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 19 checks).
@@ -8,7 +8,7 @@ These checks are pure code: nothing here calls Gemini. The optional GD&T re-chec
 
 Input: the stored raw_json dict (ExtractionResult.to_storage()).
 Output (stored in extractions.checks_json):
-    {"rules_version": "5", "priorities": {id: "P1"|"P2"|"P3"},
+    {"rules_version": "6", "priorities": {id: "P1"|"P2"|"P3"},
      "flags": [{code, priority, item_id, message}], "excluded_items": [id, ...]}
 Pure functions, no I/O: same input -> same output.
 
@@ -20,6 +20,9 @@ flags and the checks_json["gdt_recheck"] block (added in service.py, see recheck
 v4 (24 Dec 2026): + VALUE_NOT_IN_TEXT (18), VALUE_OUTSIDE_TOLERANCE (19).
 v5 (25 Dec 2026, Module 2.5 Phase B), warnings: + COUNTERBORE_TYPE_SUSPECT (20),
 COUNTERBORE_INCOMPLETE (21), COUNT_MISMATCH (22), SURFACE_FINISH_UNLINKED (23).
+v6 (26 Dec 2026, Module 2.5 Phase C), warnings: + SPAN_REF_UNKNOWN (24), SPAN_ORDER (25) on
+what a dimension spans (span_from / span_to, typed by the reviewer in verification - they are
+not in Gemini's schema; see parse_span_end).
 """
 
 import re
@@ -29,7 +32,7 @@ from typing import Any
 
 from app.core.units import MM_PER_INCH, N_GRADE_RA_UM, RA_SERIES_UIN_TO_UM, UM_PER_UIN
 
-RULES_VERSION = "5"
+RULES_VERSION = "6"
 
 # Grade values that only name a material family (compared after normalising case/spaces)
 FAMILY_ONLY_GRADES = {
@@ -507,6 +510,82 @@ def unlinked_finish_flags(finishes: list[dict]) -> list[dict]:
     ]
 
 
+# ── What a dimension spans (v6) ─────────────────────────────────────────────
+# span_from / span_to name the two points a dimension along a turned part's axis runs
+# between, as drawn: left_end, right_end, <feature id>:left, <feature id>:right; one point
+# with several names is written joined by '=' ("f2:right=f3:left": where f2 ends, f3 starts).
+# span_from is the end nearer the left. The reviewer types them in verification
+# (VerifiedDimensionItem); Module 2.5 places turned features from them.
+_SPAN_POINT = re.compile(r"^(?:(left_end|right_end)|([A-Za-z0-9_.-]+):(left|right))$", re.IGNORECASE)
+
+
+def parse_span_end(text: Any) -> list[str] | None:
+    """The point names of one span end, normalised ("left_end", "f3:left"), or None when
+    the text is not in the form above."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    names = []
+    for part in text.split("="):
+        m = _SPAN_POINT.match(part.strip())
+        if not m:
+            return None
+        names.append(m.group(1).lower() if m.group(1) else f"{m.group(2)}:{m.group(3).lower()}")
+    return list(dict.fromkeys(names))
+
+
+def span_order_problem(start: list[str], stop: list[str]) -> str | None:
+    """Why a parsed span cannot be right, or None: one point named as two different ends
+    (left_end=right_end, f3:left=f3:right), both ends the same point, or the ends reversed
+    (span_from must be the end nearer the left)."""
+    for names in (start, stop):
+        ends = set(names)
+        if {"left_end", "right_end"} <= ends or any(
+            n.endswith(":left") and n[:-5] + ":right" in ends for n in ends
+        ):
+            return f"'{'='.join(names)}' names both ends of the part or of one feature as one point"
+    if set(start) & set(stop):
+        return "both ends are the same point"
+    if "right_end" in start or "left_end" in stop or any(
+        n.endswith(":right") and n[:-6] + ":left" in stop for n in start
+    ):
+        return "the ends are reversed: span_from is the end nearer the left"
+    return None
+
+
+def span_flags(dimensions: list[dict], feature_ids: set[str]) -> list[dict]:
+    """Checks 24-25 (warnings): a span end that is not in the form above, names a feature
+    that does not exist, or has no other end (SPAN_REF_UNKNOWN); a span whose ends cannot be
+    right (SPAN_ORDER). Module 2.5 does not use such a span."""
+    flags = []
+    for d in dimensions:
+        given = [d.get("span_from"), d.get("span_to")]
+        if not any(given):
+            continue
+        label = f"Dimension {d['id']} ('{d.get('raw_text', '')}')"
+        if not all(given):
+            flags.append(_flag("SPAN_REF_UNKNOWN", f"{label} gives only one end of what it spans: "
+                               "give both span_from and span_to, or neither.", d["id"], "P2"))
+            continue
+        ends = [parse_span_end(g) for g in given]
+        bad = [g for g, e in zip(given, ends, strict=True) if e is None]
+        if bad:
+            flags.append(_flag("SPAN_REF_UNKNOWN", f"{label}: span end '{bad[0]}' is not left_end, "
+                               "right_end, <feature id>:left or <feature id>:right (several "
+                               "joined by '=').", d["id"], "P2"))
+            continue
+        unknown = [n.split(":")[0] for e in ends for n in e
+                   if ":" in n and n.split(":")[0] not in feature_ids]
+        if unknown:
+            flags.append(_flag("SPAN_REF_UNKNOWN", f"{label} spans to feature '{unknown[0]}', which "
+                               "does not exist.", d["id"], "P2"))
+            continue
+        problem = span_order_problem(ends[0], ends[1])
+        if problem:
+            flags.append(_flag("SPAN_ORDER", f"{label}: what it spans cannot be right - {problem}.",
+                               d["id"], "P2"))
+    return flags
+
+
 def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     p: dict[str, str] = {}
     for item in data.get("features", []):
@@ -676,6 +755,9 @@ def run_checks(data: dict[str, Any]) -> dict:
     flags.extend(counterbore_flags(data.get("features", []), data.get("dimensions", []),
                                    excluded_set))
     flags.extend(unlinked_finish_flags(data.get("surface_finish", [])))
+
+    # 24-25. SPAN_REF_UNKNOWN / SPAN_ORDER (v6, warnings)
+    flags.extend(span_flags(dimensions, feature_ids))
 
     # 18. VALUE_NOT_IN_TEXT / 19. VALUE_OUTSIDE_TOLERANCE (v4)
     priorities = assign_priorities(data, excluded_set)

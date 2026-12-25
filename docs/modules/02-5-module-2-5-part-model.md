@@ -636,6 +636,103 @@ agree / no read / failed or skipped re-check / changed / checked do not, a check
 for its symbol, datums never), patching (`recheck_symbol` cannot be edited, `symbol_checked` and `hole_part`
 can), and the confirm flow (409 until checked, then confirmed). Full suite passing.
 
+## Phase C (26 Dec 2026): dimension spans, positions, overlap gate, recess
+Agreed scope: record what a dimension spans; build turned features' positions and lengths from
+it; block confirmation when coaxial features overlap; detect a recess. Decisions (26 Dec): spans
+only along a turned part's axis; a worked-out position replaces Gemini's, with a note giving
+both; dimensions that do not add up give a note and low confidence, not a block; no override
+for an overlap; the opening through a thread is the bore it is cut in, else its nominal size.
+Two changes to the gate from the user: a thread and the diameter it is cut on are not an
+overlap, and only positions backed by the drawing's dimensions or entered by the reviewer
+block (otherwise a warning). No database migration.
+
+### What changed
+- **Spans (Module 1 / 2).** A verification dimension may carry `span_from` / `span_to`: the
+  two points it runs between, as drawn - `left_end`, `right_end`, `<feature id>:left`,
+  `<feature id>:right`, one point with several names joined by `=` (`f2:right=f3:left`);
+  `span_from` is the point nearer the left. They live only in the verification draft
+  (`VerifiedDimensionItem`), never in Gemini's schema, and the reviewer types them on the
+  verification screen (two extra columns of the dimensions table). Checks rules v6
+  (warnings): `SPAN_REF_UNKNOWN` (not in that form, a feature that does not exist, or only
+  one end), `SPAN_ORDER` (reversed, both ends the same point, or one point named as both ends
+  of the part or of one feature).
+- **Positions from spans (Module 2.5, `axis.place_from_spans`, at generation).** The axis is
+  a set of points; each spanned dimension sets the distance between two; chains count (a
+  thread given only as 8.55 - 1.00 - 5.19 - .63). A limits dimension counts at its middle.
+  Reference dimensions place a point only when nothing else does. The worked-out start
+  (from the left end whenever the dimensions reach it, so all positions share one frame -
+  the bounding box holds the upper size, for stock) and length replace Gemini's, with a
+  note giving both; `through` is cleared when the dimensions put the ends inside the part;
+  the dimensions used become position refs. A dimension that does not agree with the
+  others beyond its tolerance (and, in inch, half its last written digit) gives a note and
+  low confidence.
+- **Where a position comes from** (`AxialPosition.basis`, set only by the server):
+  `dimensions` (with `formula`, and `extent_formula` for the length), `reviewer` (a new or
+  changed position in a PATCH; one sent back unchanged keeps its basis), `model` (Gemini's
+  reading, and every row stored before Phase C). Shown under the position on the review
+  screen.
+- **Overlap gate** (`axis.overlap_issues`, confirm gate). `AXIAL_OVERLAP` blocks when two
+  coaxial internal features (bore, axial hole, internal thread), or two outside ones (outside
+  diameter, external thread), cover the same stretch and both positions are `dimensions` or
+  `reviewer`. The message names both features, the shared stretch and what to change (the
+  axial position or length / depth of one of them, or its type or diameter if misread). A
+  thread and the plain diameter it is cut on are no overlap: a diameter within the thread's
+  profile, from the minor diameter d3 = D - 1.226869 P (basic profile, ISO 68-1; the same
+  for unified threads) to the nominal size D - an internal thread's tap-drill / minor bore,
+  an external thread's outside diameter. A different diameter over that stretch blocks. With
+  a position that is only the model's reading or unknown, or a thread whose pitch is not
+  written: `AXIAL_OVERLAP_UNCERTAIN`, a warning (`PartModelOut.warnings`, shown in amber),
+  never a block. Grooves and chamfers are not checked. Module 4's own overlap check is not
+  changed.
+- **Recesses** (`axis.recesses`, `PartFeatures.recesses`, computed at generation and on
+  every edit, never edited): a bore or axial hole wider than the internal features right next
+  to it on both sides, using only `dimensions` / `reviewer` positions; it records the feature
+  and opening on each side (a bore's diameter; for a thread, the bore it is cut in, else its
+  nominal size). A side open to an end of the part, or with no known neighbour, is no recess.
+  Shown under the feature. Rows stored before Phase C have none until their next edit.
+- **Fixed:** an external thread's extent was read from `depth`, which that type does not
+  have, so the geometry check never saw it; it is its `length` now.
+- **Merge order:** the Module 4 branch's copy of the part-model schema rejects unknown fields,
+  so it cannot read part models with `basis` / `recesses` until these changes reach `dev`
+  and `dev` is merged into Module 4 (only the copy database has such rows now).
+
+### Automatic spans did not work (open)
+The extraction prompt was given a span rule (v9) and then a shorter one (v10); 2 runs each.
+| | v8 (Phase B) | v9 | v10 | 
+|---|---|---|---|
+| 5.jpeg spans | - | run 1 none; run 2: 3, two malformed | none in either run |
+| 2.jpeg spans | - | run 1: 3 right (76, 8, 62); run 2 none | none in either run |
+| 5.jpeg counterbore found | 2 of 2 (4 of 4 with v7) | 1 of 2 | 2 of 2 |
+| 5.jpeg left OD Ø3.524 typed as outside diameter | 2 of 2 (4 of 4 with v7) | 0 of 2 | 1 of 2 |
+
+v10 did not meet the bar set on 26 Dec (on 5.jpeg: the left OD read right and the counterbore
+found in both runs, some correct spans, no wrong one), so the prompt stays at v8 and Gemini's
+schema has no span fields: spans are typed by the reviewer. **Next to try: a separate second
+read only for spans** (like the GD&T re-check), so the main extraction is not disturbed.
+
+### Before and after (part model)
+Baseline: today's code before Phase C, structuring the saved Phase B extractions in process
+(nothing stored, no verification confirmed): 5.jpeg 0 of 6 turned features on the right
+stretch in both runs (e.g. the left bore "through" over the whole length, the thread placed
+by Gemini's guess); 2.jpeg 0 of 2 and 1 of 2 (its Ø51 bore typed as an outside diameter in
+both runs). With the prompt back at v8 the extraction gives no spans, so a part model
+generated now is placed as before; the difference is the basis shown on every position and
+the warnings. No after-run was made for that reason. Replay without live calls of the saved
+5.jpeg answer, with spans added by hand from the drawing: 5 of 6 stretches right (the left
+bore 0-1.00 in, the thread 6.19-7.92 from the chain, the right bore, both outside diameters);
+the sixth, the middle bore, is not a feature in that extraction. Without the spans the same
+answer gives only warnings. Live requests: 22 of the 30 allowed (6 part-model baseline, 6
+extraction v9, 4 re-check v9, 4 extraction v10 with 2 re-check, no failures).
+
+Tests: span parsing and checks; positions, lengths, chains, `through`, the right end only
+and no end reached; dimensions that do not add up; spans not used; the overlap gate (two
+dimensioned positions block with both names and the stretch; reviewer positions block; a
+model or unknown position warns; a thread and its tap-drill bore or outside diameter pass,
+a different diameter blocks, an unknown pitch warns; inside and outside never clash);
+recesses (found, open to an end, model positions, the opening through a thread); a position
+sent back unchanged keeps its basis, a changed one is the reviewer's; spans editable in
+verification and never in Gemini's schema; the external-thread extent. Full suite passing.
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
 2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.

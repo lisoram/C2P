@@ -745,6 +745,23 @@ export interface components {
             from_end: "left" | "right";
             /** Distance Mm */
             distance_mm: number;
+            /**
+             * Basis
+             * @description Where the position comes from (set by the server, never by the client): 'dimensions' = worked out from what the drawing's dimensions span; 'reviewer' = entered in review; 'model' = Gemini's reading (or stored before this was recorded). Only 'dimensions' and 'reviewer' positions can block confirmation (AXIAL_OVERLAP)
+             * @default model
+             * @enum {string}
+             */
+            basis: "dimensions" | "reviewer" | "model";
+            /**
+             * Formula
+             * @description basis 'dimensions': how the distance was worked out, in the drawing's own numbers (e.g. '8.55 - .63 - 1.73 in = 156.2 mm')
+             */
+            formula?: string | null;
+            /**
+             * Extent Formula
+             * @description basis 'dimensions': how the feature's length / depth / width was worked out, when the dimensions gave it
+             */
+            extent_formula?: string | null;
         };
         /** BarDimensions */
         BarDimensions: {
@@ -1344,7 +1361,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "MATERIAL_MISSING" | "BOUNDING_BOX_MISSING" | "NO_FEATURES" | "PARAM_MISSING" | "FACE_UNKNOWN" | "AXIAL_POSITION_MISSING" | "TURNING_AXIS_UNCLEAR" | "STOCK_MISSING" | "STOCK_MATERIAL_MISMATCH" | "STOCK_TOO_SMALL" | "PARAM_NOT_ALLOWED" | "TOLERANCE_TYPE_SUSPECT" | "STOCK_SHAPE_MISMATCH" | "UNASSIGNED_FACT";
+            code: "MATERIAL_MISSING" | "BOUNDING_BOX_MISSING" | "NO_FEATURES" | "PARAM_MISSING" | "FACE_UNKNOWN" | "AXIAL_POSITION_MISSING" | "TURNING_AXIS_UNCLEAR" | "STOCK_MISSING" | "STOCK_MATERIAL_MISMATCH" | "STOCK_TOO_SMALL" | "PARAM_NOT_ALLOWED" | "TOLERANCE_TYPE_SUSPECT" | "STOCK_SHAPE_MISMATCH" | "UNASSIGNED_FACT" | "AXIAL_OVERLAP" | "AXIAL_OVERLAP_UNCERTAIN";
             /**
              * Feature Id
              * @description Set for per-feature issues
@@ -2036,6 +2053,11 @@ export interface components {
              * @description Unassigned facts the user set aside on purpose, each with a reason
              */
             set_aside?: components["schemas"]["SetAsideFact"][];
+            /**
+             * Recesses
+             * @description Computed at generation and on every edit (axis.recesses); empty in rows stored before Phase C until their next edit
+             */
+            recesses?: components["schemas"]["Recess"][];
         };
         /** PartMaterial */
         PartMaterial: {
@@ -2105,6 +2127,11 @@ export interface components {
              * @description What stops confirming; empty when it can be confirmed
              */
             missing_fields: components["schemas"]["GateIssue"][];
+            /**
+             * Warnings
+             * @description Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)
+             */
+            warnings?: components["schemas"]["GateIssue"][];
             /** Can Confirm */
             can_confirm: boolean;
             /**
@@ -2172,6 +2199,11 @@ export interface components {
              * @description What stops confirming; empty when it can be confirmed
              */
             missing_fields: components["schemas"]["GateIssue"][];
+            /**
+             * Warnings
+             * @description Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)
+             */
+            warnings?: components["schemas"]["GateIssue"][];
             /** Can Confirm */
             can_confirm: boolean;
             /**
@@ -2260,6 +2292,11 @@ export interface components {
              * @description What stops confirming; empty when it can be confirmed
              */
             missing_fields: components["schemas"]["GateIssue"][];
+            /**
+             * Warnings
+             * @description Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)
+             */
+            warnings?: components["schemas"]["GateIssue"][];
             /** Can Confirm */
             can_confirm: boolean;
             /**
@@ -2315,6 +2352,33 @@ export interface components {
             expected_revision: number;
             /** Operations */
             operations: components["schemas"]["PatchOperation"][];
+        };
+        /**
+         * Recess
+         * @description Computed (generation and every edit, never edited): an internal feature wider than the
+         *     internal features on both sides of it, so it is reached through a smaller opening. Only
+         *     features whose positions come from the drawing's dimensions or the reviewer are used.
+         */
+        Recess: {
+            /** Feature Id */
+            feature_id: string;
+            /** Diameter Mm */
+            diameter_mm: number;
+            left: components["schemas"]["RecessSide"];
+            right: components["schemas"]["RecessSide"];
+        };
+        /** RecessSide */
+        RecessSide: {
+            /**
+             * Feature Id
+             * @description The feature next to the recess on this side
+             */
+            feature_id: string;
+            /**
+             * Opening Mm
+             * @description The diameter a tool passes through there: a bore's diameter; for an internal thread, the bore it is cut in, else its nominal size
+             */
+            opening_mm: number;
         };
         /**
          * RejectedFeature

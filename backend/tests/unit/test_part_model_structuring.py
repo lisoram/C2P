@@ -1018,7 +1018,8 @@ def test_axial_position_is_traced_like_any_number(axial, kept):
     assert (len(result.part.features) == 1) is kept
     if kept:
         got = result.part.features[0].location.axial_position
-        assert (got.model_dump() if got else None) == axial
+        assert (got.model_dump(include={"from_end", "distance_mm"}) if got else None) == axial
+        assert got is None or got.basis == "model"  # Gemini's reading
     elif axial["from_end"] == "left":
         assert "from_end" in result.rejected_features[0].reasons[0]
 

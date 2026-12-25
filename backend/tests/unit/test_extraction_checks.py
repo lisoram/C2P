@@ -1,4 +1,4 @@
-"""Unit tests for the code checks and the priority table (rules_version 5)."""
+"""Unit tests for the code checks and the priority table (rules_version 6)."""
 
 import copy
 
@@ -6,8 +6,10 @@ import pytest
 
 from app.services.extraction.checks import (
     is_general_tolerance,
+    parse_span_end,
     parse_thread_nominal,
     run_checks,
+    span_order_problem,
     text_numbers,
 )
 from tests.fakes import sample_extraction
@@ -25,7 +27,7 @@ def _data(**changes):
 
 def test_clean_extraction_has_no_flags():
     r = run_checks(sample_extraction())
-    assert r["rules_version"] == "5"
+    assert r["rules_version"] == "6"
     assert r["flags"] == []
     assert r["excluded_items"] == []
 
@@ -635,3 +637,79 @@ def test_a_table_row_typed_plus_minus_stops_tolerance_missing():
     assert "TOLERANCE_MISSING" not in _codes(run_checks(d))
     d["tolerances"][-1]["dimension_ref"] = "d1"   # now a tolerance on a real dimension
     assert "TOLERANCE_MISSING" in _codes(run_checks(d), "d9")
+
+
+# ── v6: what a dimension spans ───────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "text, names",
+    [
+        ("left_end", ["left_end"]),
+        ("LEFT_END=f2:Left", ["left_end", "f2:left"]),
+        (" f2:right = f3:left ", ["f2:right", "f3:left"]),
+        ("f2", None),
+        ("f2:middle", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_parse_span_end(text, names):
+    assert parse_span_end(text) == names
+
+
+@pytest.mark.parametrize(
+    "start, stop, problem",
+    [
+        ("left_end", "f1:left", None),
+        ("left_end=f1:left", "f1:right=f2:left", None),
+        ("f1:right", "f1:left", "reversed"),
+        ("right_end", "f1:left", "reversed"),
+        ("f1:left", "left_end", "reversed"),
+        ("f1:left", "f1:left=f2:right", "the same point"),
+        ("left_end=right_end", "f1:left", "both ends"),
+        ("f1:left=f1:right", "f2:left", "both ends"),
+    ],
+)
+def test_span_order_problem(start, stop, problem):
+    got = span_order_problem(parse_span_end(start), parse_span_end(stop))
+    assert (got is None) if problem is None else (problem in got)
+
+
+def _span_data(*spans):
+    data = copy.deepcopy(sample_extraction())
+    base = data["dimensions"][0]
+    data["dimensions"] = []
+    for n, (start, stop) in enumerate(spans):
+        d = {**base, "id": f"ds{n}", "dim_type": "length", "feature_ref": None}
+        if start is not None:
+            d["span_from"] = start
+        if stop is not None:
+            d["span_to"] = stop
+        data["dimensions"].append(d)
+    data["tolerances"] = []
+    return data
+
+
+def test_span_checks_are_warnings_on_the_dimension():
+    fid = sample_extraction()["features"][0]["id"]
+    flags = run_checks(_span_data(
+        ("left_end", f"{fid}:left"),      # fine
+        ("left_end", None),                # one end only
+        ("left_end", "f99:left"),          # no such feature
+        ("left end", f"{fid}:left"),       # not the form
+        (f"{fid}:right", f"{fid}:left"),   # reversed
+    ))["flags"]  # fmt: skip
+    got = [(f["code"], f["item_id"], f["priority"]) for f in flags if f["code"].startswith("SPAN")]
+    ids = [f"ds{n}" for n in range(5)]
+    assert got == [
+        ("SPAN_REF_UNKNOWN", ids[1], "P2"),
+        ("SPAN_REF_UNKNOWN", ids[2], "P2"),
+        ("SPAN_REF_UNKNOWN", ids[3], "P2"),
+        ("SPAN_ORDER", ids[4], "P2"),
+    ]
+    msgs = {f["item_id"]: f["message"] for f in flags if f["code"].startswith("SPAN")}
+    assert "only one end" in msgs[ids[1]] and "'f99'" in msgs[ids[2]]
+    assert "reversed" in msgs[ids[4]]
+
+
+def test_dimensions_without_spans_give_no_span_flags():
+    assert not [f for f in run_checks(sample_extraction())["flags"] if f["code"].startswith("SPAN")]

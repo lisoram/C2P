@@ -19,6 +19,13 @@ them, in a fixed order, per feature where relevant). Empty list = can be confirm
    every required verified fact used by a feature (or the bounding   UNASSIGNED_FACT
    box), or set aside with a reason (PartFeatures.unassigned_required, (one each)
    computed at generation and on every edit)
+   no two coaxial internal features (bore, axial hole, internal       AXIAL_OVERLAP
+   thread), or two outside ones (outside diameter, external thread),  (one per feature
+   over the same stretch of the axis, when both positions come from   of each pair)
+   the drawing's dimensions or the reviewer (axis.overlap_issues); a
+   thread and the diameter it is cut on are not an overlap. With a
+   position that is only the model's reading: a warning instead
+   (AXIAL_OVERLAP_UNCERTAIN, overlap_warnings), never a block
 5. stock present                                  STOCK_MISSING
 6. stock material = part material                 STOCK_MATERIAL_MISMATCH
    stock shape fits the part: round bar for a round part, block /   STOCK_SHAPE_MISMATCH
@@ -40,6 +47,7 @@ from app.schemas.part_model import (
     PartFeatures,
     Stock,
 )
+from app.services.part_model.axis import overlap_issues
 from app.services.part_model.stock import (
     is_round_part,
     stock_fits,
@@ -166,6 +174,12 @@ def _feature_issues(f: Feature, round_part: bool) -> list[GateIssue]:
     return issues
 
 
+def overlap_warnings(part: PartFeatures) -> list[GateIssue]:
+    """Overlaps that do not block (a position that is only the model's reading, or a thread
+    whose pitch is unknown): shown as warnings."""
+    return [GateIssue(**i) for i in overlap_issues(part)[1]]
+
+
 def gate_issues(part: PartFeatures, stock: Stock | None) -> list[GateIssue]:
     issues: list[GateIssue] = []
     material = part.material.material_code
@@ -196,6 +210,7 @@ def gate_issues(part: PartFeatures, stock: Stock | None) -> list[GateIssue]:
         issues.append(GateIssue(code="NO_FEATURES", message="The part model has no features"))
     for f in part.features:
         issues += _feature_issues(f, round_part)
+    issues += [GateIssue(**i) for i in overlap_issues(part)[0]]
     for ref in part.unassigned_required:
         issues.append(
             GateIssue(

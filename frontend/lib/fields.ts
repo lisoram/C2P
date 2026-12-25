@@ -66,13 +66,31 @@ function describe(name: string, spec: JsonSchema, required: boolean): FieldSpec 
   };
 }
 
+/**
+ * Fields that exist only in a verification draft (the backend's VerifiedDimensionItem), not in
+ * the extraction schema the OpenAPI file describes: what a dimension along a turned part's
+ * axis spans, typed by the reviewer (automatic spans did not work, Module 2.5 Phase C).
+ */
+const SPAN_HELP =
+  "Only for a length along a turned part's axis: left_end, right_end, <feature id>:left or " +
+  "<feature id>:right; one point with several names joined by = (f2:right=f3:left).";
+const VERIFY_ONLY: Partial<Record<Section, FieldSpec[]>> = {
+  dimensions: [
+    { name: "span_from", label: "span from", kind: "string", options: [], required: false, nullable: true,
+      description: `${SPAN_HELP} The point nearer the left.` },
+    { name: "span_to", label: "span to", kind: "string", options: [], required: false, nullable: true,
+      description: `${SPAN_HELP} The point nearer the right.` },
+  ],
+};
+
 function sectionFields(section: Section): FieldSpec[] {
   const ref: string = schemas.ExtractionResult.properties[section].items.$ref;
   const item = schemas[ref.split("/").pop()!];
   const required = new Set<string>(item.required ?? []);
-  return Object.entries(item.properties as Record<string, JsonSchema>)
+  const fields = Object.entries(item.properties as Record<string, JsonSchema>)
     .filter(([name]) => !HIDDEN.has(name))
     .map(([name, spec]) => describe(name, spec, required.has(name)));
+  return [...fields, ...(VERIFY_ONLY[section] ?? [])];
 }
 
 export const FIELDS: Record<Section, FieldSpec[]> = Object.fromEntries(

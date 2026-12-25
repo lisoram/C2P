@@ -37,6 +37,7 @@ from app.schemas.part_model import (
     Feature,
 )
 from app.services.part_model import facts, stock
+from app.services.part_model.axis import EXTENT_PARAM
 
 _THREAD_DEPTH_TYPES = ("THREADED_HOLE", "THREAD_ID")
 _THREAD_TYPES = ("THREADED_HOLE", "THREAD_ID")
@@ -399,15 +400,7 @@ def tap_drill_of(mm: dict, holes: dict[int, tuple], threads: dict[int, tuple]) -
 
 # ── impossible geometry ──────────────────────────────────────────────────────
 # the param that gives a turned feature's extent along the axis, from its axial position
-_EXTENT = {
-    "OD_CYLINDER": "length",
-    "ID_BORE": "depth",
-    "AXIAL_HOLE": "depth",
-    "THREAD_OD": "depth",
-    "THREAD_ID": "depth",
-    "GROOVE_OD": "width",
-    "GROOVE_ID": "width",
-}
+_EXTENT = EXTENT_PARAM  # an external thread's extent is its length (it was read from depth)
 _OUTSIDE_DIAMETER = ("OD_CYLINDER",)  # one per axial zone; a groove or thread sits in it
 _INSIDE_DIAMETER = ("ID_BORE", "AXIAL_HOLE", "GROOVE_ID")  # must be smaller than the OD around
 _LENGTHS = ("length", "depth", "width")

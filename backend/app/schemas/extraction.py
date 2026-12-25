@@ -244,9 +244,24 @@ class VerifiedGdtItem(GdtItem):
     symbol_checked: GdtSymbol | None = None
 
 
-class VerifiedDocument(ExtractionResult):
-    """A verification draft: the extraction schema, with VerifiedGdtItem for GD&T."""
+class VerifiedDimensionItem(DimensionItem):
+    """A dimension in a verification draft (never in Gemini's schema: automatic spans were
+    tried in Module 2.5 Phase C and did not work, so the reviewer types them).
 
+    span_from / span_to: only for a length, depth or location along a turned part's axis,
+    the two points it runs between, as drawn - left_end, right_end, <feature id>:left or
+    <feature id>:right; several names for one point joined by '=' (f2:right=f3:left).
+    span_from is the point nearer the left. Module 2.5 places turned features from them."""
+
+    span_from: str | None = None
+    span_to: str | None = None
+
+
+class VerifiedDocument(ExtractionResult):
+    """A verification draft: the extraction schema, with VerifiedGdtItem for GD&T and
+    VerifiedDimensionItem for dimensions."""
+
+    dimensions: list[VerifiedDimensionItem]
     gdt: list[VerifiedGdtItem]
 
 

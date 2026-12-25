@@ -59,8 +59,12 @@ change is a generation note:
   feature cut into an edge of that view's outline): no view caps the confidence at medium, a
   face that does not match sets it to low. The face is not changed. `face_view` and
   `face_view_edge` are required (nullable) in the schema, so Gemini answers them every time;
+- turned features placed from what the verified dimensions span (axis.place_from_spans,
+  Phase C): the worked-out position (basis 'dimensions') and length / depth replace
+  Gemini's, with a note giving both; the dimensions used become position_refs;
 - impossible geometry (two outside diameters over one axial zone, a bore not smaller than
   its OD, a feature longer or larger than the part): confidence low + a note, not a block.
+- recesses (axis.recesses) are computed from the placed features.
 `position_refs` are the dimensions that locate the feature; they may trace its location
 note, never its params. They count as used, so they are not unassigned.
 
@@ -104,6 +108,7 @@ from app.schemas.part_model import (
 from app.services.extraction import checks, gemini_extractor
 from app.services.extraction.errors import ModelError
 from app.services.part_model import enrich, facts
+from app.services.part_model.axis import place_from_spans, recesses
 from app.services.part_model.failures import GenerationFailed, classify, failed
 from app.services.part_model.gate import DEVIATION_SHARE
 from app.services.part_model.material import MaterialLookup, resolve_material
@@ -861,6 +866,7 @@ def check_output(
 
     bbox = _bounding_box(output.get("bounding_box"), verified, notes)
     kept = enrich.check_turned_types(kept, bbox, notes)
+    kept = place_from_spans(kept, original, verified, notes)
     kept = enrich.check_geometry(kept, bbox, notes)
     material = resolve_material(original, aliases, notes)
     if material.material_code is None and not material.candidates:
@@ -881,6 +887,7 @@ def check_output(
     part.unassigned_facts = [r for r in facts.all_refs(verified) if r not in used]
     required = facts.required_refs(original)
     part.unassigned_required = [r for r in part.unassigned_facts if r in required]
+    part.recesses = recesses(part)
     for r in rejected:
         logger.warning(
             "Part-model feature rejected",
