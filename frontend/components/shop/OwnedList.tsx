@@ -332,7 +332,7 @@ export function OwnedMachines({
                     <span className="block text-slate-900">{label(m)}</span>
                     <span className="font-mono text-xs text-slate-500">{m.machine_code}</span>
                     {m.origin === "user_entered" && (
-                      <span className="ml-2 rounded bg-amber-100 px-1 text-xs text-amber-800" title="C2P hasn't verified these specs">
+                      <span className="ml-2 rounded bg-amber-100 px-1 text-xs text-amber-800" title="Rocetri hasn't verified these specs">
                         user entered
                       </span>
                     )}

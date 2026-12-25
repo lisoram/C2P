@@ -1,4 +1,13 @@
-/** @type {import('tailwindcss').Config} */
+const defaultTheme = require("tailwindcss/defaultTheme");
+
+/**
+ * Colours and fonts from the Figma design (docs/design/figma-design-notes.md).
+ * The first group are the Figma variables; `caution`, `info`, `ok` and `error` are not in
+ * the design: they mark warnings, notices and results, and are chosen to look clearly
+ * different from the brand red.
+ *
+ * @type {import('tailwindcss').Config}
+ */
 module.exports = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
@@ -6,7 +15,42 @@ module.exports = {
     "./lib/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        // Figma variables
+        canvas: "#0f0e15", // --bg-dark
+        surface: "#1a1921", // --surface-dark
+        line: "#2b2a35", // --border-dark
+        ink: "#f2f0f7", // --text-light
+        muted: "#9a98a8", // --text-muted
+        accent: { DEFAULT: "#dc2626", light: "#ff6b63" }, // --accent-red, --accent-red-light
+        "button-black": "#111111", // --button-black
+        "nav-ink": "#14131a", // --nav-text
+        hero: { top: "#ee9a92", middle: "#f6dedf", bottom: "#f4e2e8" }, // --hero-*
+        rail: { active: "#342227", "active-line": "#733a41" }, // active rail item
+        // not in the design: states
+        caution: "#fbbf24", // warnings and "needs review" (amber, with an icon and a label)
+        info: "#7dd3fc", // notices
+        ok: "#6ee7b7", // done, saved
+        error: "#fca5a5", // something failed (with an icon and a label)
+      },
+      fontFamily: {
+        sans: ["Inter", ...defaultTheme.fontFamily.sans],
+        display: ['"Space Grotesk"', "Inter", ...defaultTheme.fontFamily.sans],
+      },
+      keyframes: {
+        "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+        "panel-in": {
+          from: { opacity: "0", transform: "translateX(16px)" },
+          to: { opacity: "1", transform: "translateX(0)" },
+        },
+      },
+      animation: {
+        // the design's page change: dissolve, 0.25 s, ease out
+        "fade-in": "fade-in 0.25s ease-out",
+        "panel-in": "panel-in 0.25s ease-out",
+      },
+    },
   },
   plugins: [],
 };

@@ -1,0 +1,42 @@
+/**
+ * Class names of the Figma design's building blocks (docs/design/figma-design-notes.md), for
+ * the pages already moved to the dark design. Hover: 0.2 s ease out, as the design.
+ */
+
+const focus =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
+
+export const ui = {
+  /** Page background and text, with the design's dissolve when the page opens. */
+  page: "min-h-screen bg-canvas font-sans text-ink animate-fade-in",
+  /** Content area: 32 px sides, 28 px top and bottom, 20 px between blocks. */
+  content: "mx-auto w-full max-w-[1440px] space-y-5 px-8 py-7",
+  title: "font-display text-[30px] font-bold leading-tight text-ink",
+  subtitle: "text-sm text-muted",
+
+  /** Button/Action Primary: red; hover light red with dark text. */
+  primary: `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-ink transition-colors duration-200 ease-out hover:bg-accent-light hover:text-canvas disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-accent disabled:hover:text-ink ${focus}`,
+  /** Button/Action Secondary: surface with a border; hover red border. */
+  secondary: `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line bg-surface px-5 py-3 text-sm font-semibold text-ink transition-colors duration-200 ease-out hover:border-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line ${focus}`,
+  /** A smaller secondary button, for controls inside tables and panels (not in the design). */
+  small: `inline-flex items-center justify-center whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-ink transition-colors duration-200 ease-out hover:border-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line ${focus}`,
+  smallPrimary: `inline-flex items-center justify-center whitespace-nowrap rounded-md bg-accent px-3 py-1 text-xs font-semibold text-ink transition-colors duration-200 ease-out hover:bg-accent-light hover:text-canvas disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-accent disabled:hover:text-ink ${focus}`,
+  link: `text-accent-light underline-offset-2 transition-colors duration-200 ease-out hover:underline ${focus}`,
+
+  /** Input field box (the design's: canvas background, border, radius 8). */
+  input: `rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-muted disabled:opacity-50 ${focus}`,
+  inputSmall: `rounded-md border border-line bg-canvas px-2 py-1 text-xs text-ink placeholder:text-muted disabled:opacity-50 ${focus}`,
+  label: "text-[13px] font-medium text-muted",
+
+  /** Card: surface, border, radius 12. */
+  card: "rounded-xl border border-line bg-surface",
+  cardHead: "flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3",
+  cardTitle: "text-[15px] font-semibold text-ink",
+
+  /** Dialog over the page. */
+  overlay: "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in",
+  dialog: "flex max-h-[90vh] w-full max-w-3xl flex-col gap-4 rounded-2xl border border-line bg-surface p-6 text-ink shadow-2xl",
+  dialogTitle: "font-display text-2xl font-bold text-ink",
+
+  checkbox: "mt-0.5 h-4 w-4 shrink-0 accent-accent",
+};

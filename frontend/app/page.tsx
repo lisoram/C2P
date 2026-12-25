@@ -38,7 +38,7 @@ export default async function HomePage() {
       <div className="w-full max-w-md space-y-6">
         {/* Header */}
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-slate-900">C2P — System Status</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Rocetri — System Status</h1>
           <p className="mt-1 text-sm text-slate-500">Module 0 — Infrastructure health</p>
         </div>
 

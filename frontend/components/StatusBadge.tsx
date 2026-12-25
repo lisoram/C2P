@@ -14,13 +14,23 @@ const LABELS: Record<string, string> = {
   blocked_missing_fields: "missing required fields",
 };
 
-export default function StatusBadge({ status }: { status: string }) {
+/** The same states on the dark Figma design (pages already moved to it pass `dark`). */
+const DARK_STYLES: Record<string, string> = {
+  uploaded: "border-info/40 text-info",
+  extracted: "border-caution/50 text-caution",
+  verified: "border-ok/40 text-ok",
+  failed: "border-error/50 text-error",
+  pending: "border-caution/50 text-caution",
+  blocked_missing_fields: "border-error/50 text-error",
+  confirmed: "border-ok/40 text-ok",
+};
+
+export default function StatusBadge({ status, dark = false }: { status: string; dark?: boolean }) {
+  const cls = dark
+    ? DARK_STYLES[status] ?? "border-line text-muted"
+    : STYLES[status] ?? "bg-slate-50 text-slate-700 border-slate-200";
   return (
-    <span
-      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${
-        STYLES[status] ?? "bg-slate-50 text-slate-700 border-slate-200"
-      }`}
-    >
+    <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${cls}`}>
       {LABELS[status] ?? status}
     </span>
   );

@@ -7,8 +7,9 @@
  * The backend's lookups give every fact, and its checks decide whether the assistant's reply
  * is shown; every proposal and warning is built by code.
  *
- * Folded away: a small assistant icon at the bottom right. Open: a panel down the right side
- * with the messages, one text box, Send and Close. The chat lives only while the page is open
+ * Folded away: a small assistant icon at the bottom right. Open: a panel down the right side,
+ * from `top` (below the page's title row, so the Approve button is never covered) to the
+ * bottom, with the messages, one text box, Send and Close. The chat lives only while the page is open
  * (the panel stays mounted while folded away).
  *
  * One answer per message: a grey "Looked up: …" line, then the assistant's checked reply (AI
@@ -72,7 +73,7 @@ function plainError(e: unknown): Problem {
     return { text: "I can't reach the server just now. Check that it is running, then try again.", detail };
   if (e.status === 404 && (e.code === "HTTP_404" || e.message === "Not Found"))
     return {
-      text: "The assistant isn't available on this server. It may be running an older version of C2P.",
+      text: "The assistant isn't available on this server. It may be running an older version of Rocetri.",
       detail,
     };
   if (e.status === 404) return { text: "This plan version wasn't found. Reload the page and try again.", detail };
@@ -118,6 +119,7 @@ export default function ChatPanel({
   canAccept,
   name,
   open,
+  top = 0,
   onOpen,
   onClose,
   onHighlight,
@@ -131,6 +133,8 @@ export default function ChatPanel({
   canAccept: boolean;
   name: string;
   open: boolean;
+  /** Where the open panel starts, in px from the top of the window. */
+  top?: number;
   onOpen: () => void;
   onClose: () => void;
   /** The steps the latest current proposal would change (empty: none, or the panel is folded). */
@@ -257,7 +261,7 @@ export default function ChatPanel({
   const a = nos[Math.min(2, nos.length - 1)];
   const b = nos[Math.min(7, nos.length - 1)];
   return (
-    <aside className={chat.panel} aria-label="Plan assistant">
+    <aside className={chat.panel} style={{ top }} aria-label="Plan assistant">
       <div className={chat.head}>
         <div>
           <div className={chat.title}>Plan assistant · v{plan.version}</div>

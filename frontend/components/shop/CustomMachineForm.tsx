@@ -114,7 +114,7 @@ export default function CustomMachineForm({
       <div>
         <h3 className="font-medium text-slate-900">Add a machine that isn&apos;t in the list</h3>
         <p className="text-xs text-slate-500">
-          Saved as &ldquo;user entered&rdquo;: C2P can&apos;t check these specs, so plans that use this
+          Saved as &ldquo;user entered&rdquo;: Rocetri can&apos;t check these specs, so plans that use this
           machine will carry a warning.
         </p>
       </div>

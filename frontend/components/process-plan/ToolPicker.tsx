@@ -9,6 +9,8 @@
 import { useEffect, useState } from "react";
 
 import { describeError } from "@/components/part-model/ui";
+import { ui } from "@/components/ui/design";
+import { WarningIcon } from "@/components/ui/icons";
 import { getToolOptions, type PlanStep, type ToolOptions } from "@/lib/api/processPlan";
 
 import { buttonCls, inputCls, StepStatus } from "./parts";
@@ -56,30 +58,33 @@ export default function ToolPicker({
   }
 
   return (
-    <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm">
-      <div className="font-medium text-slate-900">
+    <div className="space-y-2 rounded-xl border border-line bg-canvas p-3 text-sm animate-fade-in">
+      <div className="font-semibold text-ink">
         Change the tool of step {step.step_no} ({step.operation_name})
       </div>
-      {error && <p className="text-red-700">{error}</p>}
-      {!options && !error && <p className="text-slate-500">Finding tools…</p>}
+      {error && <p className="text-error">{error}</p>}
+      {!options && !error && <p className="text-muted">Finding tools…</p>}
       {options && (
         <>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-muted">
             Tool types for this setup:{" "}
             {((options.tool_type_names ?? []).length ? options.tool_type_names ?? [] : options.tool_types).join("; ") || "none"}
             {options.size_mm != null && ` · size ${options.size_mm} mm (${options.size_basis})`}
           </p>
           {(options.problems ?? []).map((p) => (
-            <p key={p} className="text-xs text-amber-800">⚠ {p}</p>
+            <p key={p} className="flex items-start gap-1.5 text-xs text-caution">
+              <WarningIcon className="mt-0.5" />
+              <span>{p}</span>
+            </p>
           ))}
-          <div className="max-h-64 overflow-y-auto rounded border bg-white">
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-line bg-surface">
             {options.options.map((o, i) => (
-              <label key={`${o.tool.tool_code}+${o.partner?.tool_code ?? ""}`} className="flex cursor-pointer items-start gap-2 border-b px-2 py-1 last:border-b-0 hover:bg-slate-50">
-                <input type="radio" checked={picked === i} onChange={() => setPicked(i)} className="mt-1" />
+              <label key={`${o.tool.tool_code}+${o.partner?.tool_code ?? ""}`} className="flex cursor-pointer items-start gap-2 border-b border-line px-3 py-1.5 transition-colors duration-200 ease-out hover:bg-line/50">
+                <input type="radio" checked={picked === i} onChange={() => setPicked(i)} className="mt-1 accent-accent" />
                 <span className="min-w-0 flex-1">
                   <span className="font-mono text-xs">{o.tool.tool_code}</span>
-                  {o.partner && <span className="font-mono text-xs text-slate-500"> + {o.partner.tool_code}</span>}
-                  <span className="block truncate text-xs text-slate-500">
+                  {o.partner && <span className="font-mono text-xs text-muted"> + {o.partner.tool_code}</span>}
+                  <span className="block truncate text-xs text-muted">
                     {o.tool.type_name ?? o.tool.tool_type} · {o.tool.name}
                     {i === 0 && " · the plan's pick"}
                   </span>
@@ -87,8 +92,8 @@ export default function ToolPicker({
                 <StepStatus status={o.status} />
               </label>
             ))}
-            <label className="flex cursor-pointer items-center gap-2 px-2 py-1 hover:bg-slate-50">
-              <input type="radio" checked={picked === "other"} onChange={() => setPicked("other")} />
+            <label className="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-1.5 transition-colors duration-200 ease-out hover:bg-line/50">
+              <input type="radio" checked={picked === "other"} onChange={() => setPicked("other")} className="accent-accent" />
               <span className="text-xs">Other catalogue code</span>
               <input
                 value={code}
@@ -120,7 +125,7 @@ export default function ToolPicker({
           type="button"
           onClick={submit}
           disabled={busy || !options || (picked === "other" && !code.trim())}
-          className="rounded-md bg-slate-900 px-3 py-1 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
+          className={ui.smallPrimary}
         >
           Change tool
         </button>
