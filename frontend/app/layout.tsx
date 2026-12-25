@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      {/* the frame is dark (Figma); pages not yet redesigned keep their light background inside it */}
-      <body className="min-h-screen bg-slate-100 font-sans antialiased">
+      {/* every page is on the dark Figma design */}
+      <body className="min-h-screen bg-canvas font-sans text-ink antialiased">
         <AppShell>{children}</AppShell>
       </body>
     </html>

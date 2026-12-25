@@ -387,3 +387,14 @@ Text, columns and behaviour are the app's own and unchanged.
   loading, "could not load"), then "Open →".
 - The empty state is a card with the "Confirm one" link and the red "Upload a drawing"
   button.
+
+### System status (`/`)
+
+- Left-aligned title and subtitle like the other pages (the old page was centred), then
+  the overall banner (green all working, pink degraded, amber backend unreachable), the
+  four services as rows in one card (name, coloured dot and state), the red "Upload and
+  verify a drawing →" button and the fetch time.
+- Every load of this page makes the backend send one small request to Gemini (its health
+  check). The screenshots for the redesign were taken from a scratch build pointed at a
+  fake health answer, so they cost no model calls.
+- With this page done, the page body is dark too: no light page is left.
