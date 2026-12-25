@@ -35,14 +35,17 @@ from app.schemas.process_plan_chat import (
     ChatAnswer,
     ChatAsk,
     ChatProposal,
+    ChatUnderstand,
+    ChatUnderstood,
     StepNote,
 )
-from app.services.process_plan import chat
-from app.services.process_plan.editing import find_step
+from app.services.process_plan import chat, chat_reading
+from app.services.process_plan.editing import find_step, is_size_not_checked
 from app.services.process_plan.inputs import feature_inputs
 from app.services.process_plan.labels import feature_labels
 from app.services.process_plan.plans import TOOL_OPTIONS_LIMIT, EditInputs, ProcessPlanService
 from app.services.process_plan.rulebook import MaterialGroup, RuleBook
+from app.services.process_plan.tooling import cut_kind
 from app.services.process_plan.wording import cap, lower
 
 logger = logging.getLogger(__name__)
@@ -187,11 +190,15 @@ class PlanChatService:
                 p.doc, p.generated, request, now_ist(), inputs=p.inputs
             )
             rows = chat.proposal_rows(p.doc, after, edits, log, p.status_now, p.labels)
-            bad = {
-                r.step_key: b
-                for r in rows
-                if (b := chat.blocking(r.warnings, (r.new_tool, r.new_partner), p.doc.shop_code))
-            }
+            await self._attrs(p, [c for r in rows
+                                  for c in (r.old_tool, r.old_partner, r.new_tool, r.new_partner)])  # fmt: skip
+            bad = {}
+            for r in rows:
+                s = p.doc.steps[find_step(p.doc, r.step_key)]
+                size_ok, _ = self._size_ok(p, s, (r.new_tool, r.new_partner))
+                codes = (r.new_tool, r.new_partner)
+                if b := chat.blocking(r.warnings, codes, p.doc.shop_code, size_ok):
+                    bad[r.step_key] = b
             if not bad:
                 break
             for e in edits:
@@ -254,6 +261,49 @@ class PlanChatService:
         )
         return answer
 
+    async def understand(
+        self, drawing_id: uuid.UUID, request: ChatUnderstand, interpret: chat_reading.Interpreter
+    ) -> ChatUnderstood:
+        """Phase F2: the message read as one fixed question (one model call, checked by
+        code), then answered as that question; or a clarification. Asking changes nothing.
+        Logged without the message: its length and what it was read as."""
+        started = time.monotonic()
+        p = await self._plan(drawing_id, request.version)
+        briefs = chat_reading.step_briefs(p.doc.steps, p.labels, p.status_now)
+        reading, failure = await chat_reading.read(interpret, request.message, briefs)
+        if reading is None:
+            checked = chat_reading.Checked(None, chat_reading.clarify("not_read"), False,
+                                           "not_read")  # fmt: skip
+        else:
+            checked = chat_reading.check(reading, request.version, p.doc.steps, p.labels)
+        ask = checked.ask
+        logger.info(
+            "plan chat read",
+            extra={
+                "drawing_id": str(drawing_id),
+                "version": request.version,
+                "message_length": len(request.message),
+                "outcome": checked.outcome,
+                "question": ask.question if ask else (reading.question if reading else None),
+                "prefer": ask.prefer if ask else None,
+                "topic": ask.topic if ask else None,
+                "steps": len(ask.step_keys or []) if ask else None,
+                "more_requests": checked.more_requests,
+                "failure": failure,
+                "model": chat_reading.reading_model(),
+                "prompt_version": chat_reading.PROMPT_VERSION,
+                "duration_ms": round((time.monotonic() - started) * 1000),
+            },
+        )
+        if ask is None:
+            return ChatUnderstood(clarification=checked.clarification)
+        return ChatUnderstood(
+            reading=chat_reading.reading_line(ask, p.doc.steps),
+            ask=ask,
+            answer=await self.ask(drawing_id, ask),
+            more_requests=chat_reading.MORE_REQUESTS if checked.more_requests else None,
+        )
+
     async def _q_explain_step(self, p: _Plan, ask: ChatAsk, scope: list[PlanStep]) -> ChatAnswer:
         s = scope[0]
         pf, feature = self._feature(p, s)
@@ -306,12 +356,25 @@ class PlanChatService:
             for c in missing:
                 p.attrs.setdefault(c, chat.NO_ATTRS)
 
+    def _size_ok(
+        self, p: _Plan, step: PlanStep, new: tuple[str | None, str | None]
+    ) -> tuple[tuple[str, str] | None, chat.SizeAllowance]:
+        """The finishing-step allowance (chat.finish_size_allowance) of the new tools on the
+        step: (insert code, its type's name) whose "size not checked" passes, or None."""
+        now = (step.tool and step.tool.tool_code, step.partner and step.partner.tool_code)
+        a = chat.finish_size_allowance(step.operation, now, new, p.attrs)
+        return ((a.code, p.book.type_name(a.tool_type)) if a.code else None), a
+
     async def _blocking(self, p: _Plan, step: PlanStep, option) -> list[str]:
         """The warnings the option raises on the step, checked as the accepted edit is (a
-        dry run of the one edit), less the one allowed: owned but busy."""
+        dry run of the one edit), less those allowed: owned but busy, and on a finishing step
+        a matching finishing insert's "size not checked" (chat.finish_size_allowance). When
+        that one is what turns the option down, the reason says why it was not let through."""
         partner = option.partner.tool_code if option.partner else None
         key = (step.step_key, option.tool.tool_code, partner)
         if key not in p.checks:
+            await self._attrs(p, [step.tool and step.tool.tool_code,
+                                  step.partner and step.partner.tool_code, *key[1:]])  # fmt: skip
             if p.inputs is None:
                 p.inputs = await self.plans.edit_inputs(p.doc, p.generated)
             edit = ChangeToolEdit(op="change_tool", step=step.step_key,
@@ -326,7 +389,19 @@ class PlanChatService:
                 warnings = log[0].warnings_raised
             except AppError as exc:  # e.g. a tool made inactive since the search
                 warnings = [exc.message]
-            p.checks[key] = chat.blocking(warnings, key[1:], p.doc.shop_code)
+            size_ok, allowance = self._size_ok(p, step, key[1:])
+            found = chat.blocking(warnings, key[1:], p.doc.shop_code, size_ok)
+            insert = chat.turning_insert(key[1:], p.attrs)
+            if (
+                found
+                and insert
+                and cut_kind(step.operation) == "finish"
+                and is_size_not_checked(
+                    found[0], p.book.type_name(p.attrs[insert].tool_type), insert
+                )
+            ):
+                found[0] = f"{found[0].rstrip('.')} ({allowance.why})."
+            p.checks[key] = found
             p.counts["checks"] += 1
         return p.checks[key]
 

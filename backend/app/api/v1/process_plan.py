@@ -20,6 +20,9 @@ POST  .../process-plan/chat            a fixed question about a version (Phase F
                                        proposal (a table of tool changes) where it has one
 POST  .../process-plan/chat/accept     accept that proposal: all its edits or none, as one
                                        PATCH (an approved version: creates the next draft)
+POST  .../process-plan/chat/understand a message in the user's words (Phase F2): read by one
+                                       model call as one fixed question, checked by code, and
+                                       answered as that question; or a clarification
 """
 
 import uuid
@@ -36,7 +39,15 @@ from app.schemas.process_plan import (
     ProcessPlanOut,
     ToolOptions,
 )
-from app.schemas.process_plan_chat import ChatAccept, ChatAccepted, ChatAnswer, ChatAsk
+from app.schemas.process_plan_chat import (
+    ChatAccept,
+    ChatAccepted,
+    ChatAnswer,
+    ChatAsk,
+    ChatUnderstand,
+    ChatUnderstood,
+)
+from app.services.process_plan.chat_reading import Interpreter, get_plan_chat_interpreter
 from app.services.process_plan.chat_service import PlanChatService
 from app.services.process_plan.plans import ProcessPlanService
 from app.services.process_plan.repository import (
@@ -220,3 +231,18 @@ async def accept_plan_chat(
     service: PlanChatService = Depends(get_plan_chat_service),
 ) -> ChatAccepted:
     return await service.accept(drawing_id, request)
+
+
+@router.post(
+    "/chat/understand",
+    response_model=ChatUnderstood,
+    responses=error_responses(404),
+    summary="Read a message as one fixed question and answer it (no change is made)",
+)
+async def understand_plan_chat(
+    drawing_id: uuid.UUID,
+    request: ChatUnderstand,
+    service: PlanChatService = Depends(get_plan_chat_service),
+    interpret: Interpreter = Depends(get_plan_chat_interpreter),
+) -> ChatUnderstood:
+    return await service.understand(drawing_id, request, interpret)

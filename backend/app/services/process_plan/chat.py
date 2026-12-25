@@ -33,10 +33,10 @@ from app.schemas.process_plan import (
     ToolOption,
 )
 from app.schemas.process_plan_chat import ProposalRow, StepNote
-from app.services.process_plan.editing import waiting_text
+from app.services.process_plan.editing import is_size_not_checked, waiting_text
 from app.services.process_plan.operations import MANUAL_REVIEW
 from app.services.process_plan.rulebook import CHECKS, Facts, Rule, RuleBook, choose_rule
-from app.services.process_plan.tooling import STATUS_ORDER, worse
+from app.services.process_plan.tooling import STATUS_ORDER, cut_kind, worse
 from app.services.process_plan.wording import lower
 
 STATUS_WORDS = {
@@ -332,11 +332,15 @@ def place_in_search(step: PlanStep, options: list[ToolOption], limit: int) -> st
 
 @dataclass(frozen=True)
 class ToolAttrs:
-    """A catalogue tool's attributes the chat reads (tools.substrate_code, coating, hand)."""
+    """A catalogue tool's attributes the chat reads (tools.substrate_code, coating, hand,
+    tool_type, re_mm, chipbreaker_class)."""
 
     substrate: str | None = None
     coating: str | None = None
     hand: str | None = None  # holders: R / L / N
+    tool_type: str | None = None
+    re_mm: float | None = None  # nose radius (inserts)
+    chipbreaker: str | None = None  # R / M / F (turning inserts)
 
 
 NO_ATTRS = ToolAttrs()
@@ -397,11 +401,91 @@ def hand_text(step: PlanStep, option: ToolOption, attrs: Mapping[str, ToolAttrs]
     )
 
 
-def blocking(warnings: Iterable[str], codes: Iterable[str | None], shop: str) -> list[str]:
+# A finishing step's turning insert (agreed 25 Dec 2026): the check cannot compare a turning
+# insert with the step's size, so it warns "size not checked". A proposal lets that one warning
+# through only for a finishing insert (chipbreaker F) with the nose radius of the step's insert
+# now; both must be in the data. The warning stays in the proposal's table.
+TURNING_INSERTS = frozenset({"TURN_INSERT_NEG", "TURN_INSERT_POS", "TURN_INSERT_CBN"})
+FINISH_CHIPBREAKER = "F"
+RE_TOLERANCE_MM = 0.001
+
+
+def turning_insert(codes: Iterable[str | None], attrs: Mapping[str, ToolAttrs]) -> str | None:
+    """The turning insert among a tool and its partner."""
+    return next(
+        (c for c in codes if c and attrs.get(c, NO_ATTRS).tool_type in TURNING_INSERTS), None
+    )
+
+
+@dataclass(frozen=True)
+class SizeAllowance:
+    """Whether a candidate's "size not checked" may pass on this step, and why (not)."""
+
+    code: str | None  # the insert whose warning passes; None: it does not
+    tool_type: str | None
+    why: str
+
+
+def finish_size_allowance(
+    operation: str,
+    now: Iterable[str | None],
+    new: Iterable[str | None],
+    attrs: Mapping[str, ToolAttrs],
+) -> SizeAllowance:
+    """May the "size not checked" warning of the new tools' turning insert pass on a finishing
+    step whose tools now are `now`? Only for a turning insert with chipbreaker F and the nose
+    radius of the step's turning insert now, both known."""
+
+    def no(why: str) -> SizeAllowance:
+        return SizeAllowance(None, None, why)
+
+    if cut_kind(operation) != "finish":
+        return no("it is let through only on a finishing step")
+    rule = (
+        "it is let through only for a finishing turning insert (chipbreaker F) with the nose "
+        "radius of the step's insert now"
+    )
+    code = turning_insert(new, attrs)
+    if code is None:
+        return no(f"{rule}, and this is not a turning insert")
+    current = turning_insert(now, attrs)
+    if current is None:
+        return no(f"{rule}, and the step has no turning insert now")
+    a, b = attrs[code], attrs[current]
+    if b.re_mm is None:
+        return no(f"{rule}, and {current} has no nose radius in the data")
+    if a.re_mm is None:
+        return no(f"{rule}, and {code} has no nose radius in the data")
+    if a.chipbreaker is None:
+        return no(f"{rule}, and {code} has no chipbreaker in the data")
+    if a.chipbreaker != FINISH_CHIPBREAKER:
+        return no(f"{rule}; {code} has chipbreaker {a.chipbreaker}")
+    if abs(a.re_mm - b.re_mm) > RE_TOLERANCE_MM:
+        return no(f"{rule}; {code} has nose radius {_g(a.re_mm)} mm, {current} {_g(b.re_mm)} mm")
+    return SizeAllowance(
+        code,
+        a.tool_type,
+        f"its size is not checked, as for any turning insert on a finishing step; it is a "
+        f"finishing insert (chipbreaker F) with the nose radius of {current} "
+        f"({_g(b.re_mm)} mm)",
+    )
+
+
+def blocking(
+    warnings: Iterable[str],
+    codes: Iterable[str | None],
+    shop: str,
+    size_ok: tuple[str, str] | None = None,
+) -> list[str]:
     """The warnings that stop a tool from being proposed: all of them, except that a tool
-    (or its partner) is owned but busy (agreed 25 Dec 2026)."""
+    (or its partner) is owned but busy (agreed 25 Dec 2026), and, with size_ok = (insert
+    code, its tool type's name), that insert's "size not checked" (finish_size_allowance)."""
     allowed = {waiting_text(c, shop) for c in codes if c}
-    return [w for w in warnings if w not in allowed]
+    return [
+        w
+        for w in warnings
+        if w not in allowed and not (size_ok and is_size_not_checked(w, size_ok[1], size_ok[0]))
+    ]
 
 
 # ── choosing a tool ──────────────────────────────────────────────────────────

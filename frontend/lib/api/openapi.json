@@ -4267,6 +4267,79 @@
           }
         }
       }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/chat/understand": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Read a message as one fixed question and answer it (no change is made)",
+        "operationId": "understand_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_understand_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatUnderstand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatUnderstood"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5199,6 +5272,122 @@
         "title": "ChatAsk",
         "description": "One fixed question about one plan version."
       },
+      "ChatClarification": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "unclear_step",
+              "no_such_step",
+              "not_understood",
+              "not_read"
+            ],
+            "title": "Reason"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Built by code"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "explain_step",
+                  "explain_method",
+                  "avoid_outsourcing",
+                  "avoid_waiting",
+                  "prefer",
+                  "fewer_tools",
+                  "faster",
+                  "cheaper",
+                  "not_answerable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question",
+            "description": "unclear_step: the question, once a step is picked"
+          },
+          "prefer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "generic",
+                  "vendor",
+                  "carbide",
+                  "coated",
+                  "first_choice"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefer"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cost",
+                  "tool_life",
+                  "machining_time",
+                  "speed_feed",
+                  "machine",
+                  "tool_not_in_db",
+                  "part_model",
+                  "approval"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepChoice"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "The steps that could be meant (pick one)"
+          },
+          "questions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "explain_step",
+                "explain_method",
+                "avoid_outsourcing",
+                "avoid_waiting",
+                "prefer",
+                "fewer_tools",
+                "faster",
+                "cheaper",
+                "not_answerable"
+              ]
+            },
+            "type": "array",
+            "title": "Questions",
+            "description": "The fixed questions to pick from instead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "text",
+          "questions"
+        ],
+        "title": "ChatClarification",
+        "description": "The message could not be read as one fixed question: ask back. Nothing was asked."
+      },
       "ChatProposal": {
         "properties": {
           "proposal_id": {
@@ -5274,6 +5463,90 @@
           "edits"
         ],
         "title": "ChatProposal"
+      },
+      "ChatUnderstand": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "message"
+        ],
+        "title": "ChatUnderstand",
+        "description": "A message in the user's own words about one plan version."
+      },
+      "ChatUnderstood": {
+        "properties": {
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading",
+            "description": "\"I read this as: …\" (built by code)"
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAsk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fixed question the message was read as"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "more_requests": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More Requests",
+            "description": "The message asks more than one thing: only the first is answered"
+          },
+          "clarification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatClarification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ChatUnderstood",
+        "description": "What the message was read as (a line built by code) and the fixed question's answer;\nor a clarification. Accepting a proposal is a separate request (chat/accept, with\nrequest_text = the message)."
       },
       "ConfirmRequest": {
         "properties": {
@@ -11411,6 +11684,30 @@
           "qty"
         ],
         "title": "StarterKitTool"
+      },
+      "StepChoice": {
+        "properties": {
+          "step_key": {
+            "type": "string",
+            "title": "Step Key"
+          },
+          "step_no": {
+            "type": "integer",
+            "title": "Step No"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The step, as the plan names it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_key",
+          "step_no",
+          "text"
+        ],
+        "title": "StepChoice"
       },
       "StepNote": {
         "properties": {

@@ -830,6 +830,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/process-plan/chat/understand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a message as one fixed question and answer it (no change is made) */
+        post: operations["understand_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_understand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1186,6 +1203,41 @@ export interface components {
              */
             topic?: ("cost" | "tool_life" | "machining_time" | "speed_feed" | "machine" | "tool_not_in_db" | "part_model" | "approval") | null;
         };
+        /**
+         * ChatClarification
+         * @description The message could not be read as one fixed question: ask back. Nothing was asked.
+         */
+        ChatClarification: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "unclear_step" | "no_such_step" | "not_understood" | "not_read";
+            /**
+             * Text
+             * @description Built by code
+             */
+            text: string;
+            /**
+             * Question
+             * @description unclear_step: the question, once a step is picked
+             */
+            question?: ("explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable") | null;
+            /** Prefer */
+            prefer?: ("generic" | "vendor" | "carbide" | "coated" | "first_choice") | null;
+            /** Topic */
+            topic?: ("cost" | "tool_life" | "machining_time" | "speed_feed" | "machine" | "tool_not_in_db" | "part_model" | "approval") | null;
+            /**
+             * Steps
+             * @description The steps that could be meant (pick one)
+             */
+            steps?: components["schemas"]["StepChoice"][];
+            /**
+             * Questions
+             * @description The fixed questions to pick from instead
+             */
+            questions: ("explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable")[];
+        };
         /** ChatProposal */
         ChatProposal: {
             /**
@@ -1216,6 +1268,38 @@ export interface components {
             distinct_tools_before?: number | null;
             /** Distinct Tools After */
             distinct_tools_after?: number | null;
+        };
+        /**
+         * ChatUnderstand
+         * @description A message in the user's own words about one plan version.
+         */
+        ChatUnderstand: {
+            /** Version */
+            version: number;
+            /** Message */
+            message: string;
+        };
+        /**
+         * ChatUnderstood
+         * @description What the message was read as (a line built by code) and the fixed question's answer;
+         *     or a clarification. Accepting a proposal is a separate request (chat/accept, with
+         *     request_text = the message).
+         */
+        ChatUnderstood: {
+            /**
+             * Reading
+             * @description "I read this as: …" (built by code)
+             */
+            reading?: string | null;
+            /** @description The fixed question the message was read as */
+            ask?: components["schemas"]["ChatAsk"] | null;
+            answer?: components["schemas"]["ChatAnswer"] | null;
+            /**
+             * More Requests
+             * @description The message asks more than one thing: only the first is answered
+             */
+            more_requests?: string | null;
+            clarification?: components["schemas"]["ChatClarification"] | null;
         };
         /** ConfirmRequest */
         ConfirmRequest: {
@@ -3368,6 +3452,18 @@ export interface components {
             category: string;
             /** Qty */
             qty: number;
+        };
+        /** StepChoice */
+        StepChoice: {
+            /** Step Key */
+            step_key: string;
+            /** Step No */
+            step_no: number;
+            /**
+             * Text
+             * @description The step, as the plan names it
+             */
+            text: string;
         };
         /**
          * StepNote
@@ -7060,6 +7156,59 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    understand_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_understand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatUnderstand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatUnderstood"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

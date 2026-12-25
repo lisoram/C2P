@@ -246,20 +246,31 @@ class ProcessPlanRepository:
 
     # ── Phase F: the constraints chat ────────────────────────────────────────
     async def tool_attributes(self, tool_codes: list[str]) -> dict[str, ToolAttrs]:
-        """Substrate, coating and hand of each catalogue tool, as listed."""
+        """Substrate, coating, hand, tool type, nose radius and chipbreaker of each catalogue
+        tool, as listed."""
         if not tool_codes:
             return {}
         async with self.sessions() as session:
             rows = (
                 await session.execute(
                     text(
-                        "SELECT tool_code, substrate_code, coating, hand FROM tools "
-                        "WHERE tool_code = ANY(:codes)"
+                        "SELECT tool_code, substrate_code, coating, hand, tool_type, re_mm, "
+                        "chipbreaker_class FROM tools WHERE tool_code = ANY(:codes)"
                     ),
                     {"codes": list(tool_codes)},
                 )
             ).all()
-        return {r.tool_code: ToolAttrs(r.substrate_code, r.coating, r.hand) for r in rows}
+        return {
+            r.tool_code: ToolAttrs(
+                r.substrate_code,
+                r.coating,
+                r.hand,
+                r.tool_type,
+                float(r.re_mm) if r.re_mm is not None else None,
+                r.chipbreaker_class,
+            )
+            for r in rows
+        }
 
     async def capabilities(self, operations: list[str]) -> dict[str, Capability]:
         """process_capability rows of the operations (the IT grade and Ra each can hold)."""

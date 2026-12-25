@@ -38,7 +38,8 @@ class Plans:
     """The two things the chat uses from ProcessPlanService: the dry run of edits (here the
     real hand-picked tool check and apply_tool, on the in-memory shop) and the inputs."""
 
-    def __init__(self, tools, feature, setup_kind=None, turn=None, hole=None):
+    def __init__(self, tools, feature, setup_kind=None, turn=None, hole=None, re=None):
+        self.re = re or {}  # nose radius by tool code (T has none)
         self.shop = CheckShop(tools)
         self.tools = {t.code: t for t in tools}
         self.feature, self.setup_kind, self.turn, self.hole = feature, setup_kind, turn, hole
@@ -47,7 +48,14 @@ class Plans:
 
     async def _attrs(self, codes):
         return {
-            c: chat.ToolAttrs(self.tools[c].substrate, None, self.tools[c].hand)
+            c: chat.ToolAttrs(
+                self.tools[c].substrate,
+                None,
+                self.tools[c].hand,
+                self.tools[c].type,
+                self.re.get(c),
+                self.tools[c].cb,
+            )
             for c in codes
             if c in self.tools
         }
@@ -142,13 +150,114 @@ def test_no_finishing_or_cermet_insert_is_proposed_for_roughing():
 
 
 def test_on_a_finishing_step_a_finishing_insert_is_not_turned_down_for_being_soft():
-    """...but, as for finish boring, a sized finishing step turns every insert down: the
-    check cannot compare a turning insert with the step's diameter, and says so."""
-    plans = Plans(LATHE, TURN)
+    """...and, with the nose radius of the step's insert, its "size not checked" passes."""
+    plans = Plans(LATHE, TURN, re={"INS-R": 0.8, "INS-F": 0.8})
     p = plan_with(_drill_step(TURN, "TURN_OD_FINISH"), "INS-R", "HLD-R", plans)
     chosen, turned = pick(plans, p, [("INS-F", "HLD-R")])
-    assert chosen is None and "roughing" not in turned[0][1]
-    assert turned[0][1].startswith("This step's size (20 mm) cannot be checked against")
+    assert chosen == ("INS-F", "HLD-R") and turned == []
+
+
+# ── a finishing step: "size not checked" passes only for a matching finishing insert ──
+SIZE = "This step's size (20 mm) cannot be checked against"
+RULE = (
+    "it is let through only for a finishing turning insert (chipbreaker F) with the nose "
+    "radius of the step's insert now"
+)
+FINISH = [
+    *LATHE,
+    T("INS-F2", "TURN_INSERT_NEG", iface="C-12", insert=True, owned=1, free=1, cb="F"),
+    T("INS-NOCB", "TURN_INSERT_NEG", iface="C-12", insert=True, owned=1, free=1),
+]  # fmt: skip
+
+
+def finish_pick(re, candidates, now=("INS-R", "HLD-R")):
+    plans = Plans(FINISH, TURN, re=re)
+    p = plan_with(_drill_step(TURN, "TURN_OD_FINISH"), *now, plans)
+    return pick(plans, p, candidates)
+
+
+def test_finishing_a_matching_finishing_insert_is_proposed_and_its_warning_stays_shown():
+    from app.schemas.process_plan import ChangeToolEdit
+
+    chosen, turned = finish_pick({"INS-R": 0.8, "INS-F": 0.8}, [("INS-F", "HLD-R")])
+    assert chosen == ("INS-F", "HLD-R") and turned == []
+    plans = Plans(FINISH, TURN, re={"INS-R": 0.8, "INS-F": 0.8})
+    p = plan_with(_drill_step(TURN, "TURN_OD_FINISH"), "INS-R", "HLD-R", plans)
+    edit = ChangeToolEdit(op="change_tool", step=p.doc.steps[0].step_key, tool_code="INS-F",
+                          partner_code="HLD-R")  # fmt: skip
+    ask = ChatAsk(version=1, question="avoid_waiting")
+    proposal, dropped = asyncio.run(PlanChatService(plans)._proposal(p, ask, [edit]))
+    assert dropped == [] and [e.tool_code for e in proposal.edits] == ["INS-F"]
+    (warning,) = proposal.rows[0].warnings  # the table still shows it
+    assert warning.startswith(SIZE) and warning.endswith(", so the size of INS-F is not checked.")
+
+
+def test_finishing_an_insert_of_another_nose_radius_is_not_proposed():
+    chosen, turned = finish_pick({"INS-R": 0.8, "INS-F": 0.4}, [("INS-F", "HLD-R")])
+    assert chosen is None
+    assert turned[0][1].startswith(SIZE)
+    assert turned[0][1].endswith(f"({RULE}; INS-F has nose radius 0.4 mm, INS-R 0.8 mm).")
+
+
+def test_finishing_an_insert_whose_chipbreaker_is_not_f_is_not_proposed():
+    chosen, turned = finish_pick({"INS-R": 0.8, "INS-M": 0.8}, [("INS-M", "HLD-R")])
+    assert chosen is None
+    assert turned[0][1].endswith(f"({RULE}; INS-M has chipbreaker M).")
+
+
+def test_finishing_no_nose_radius_or_chipbreaker_in_the_data_is_not_proposed():
+    chosen, turned = finish_pick({"INS-R": 0.8}, [("INS-F", "HLD-R")])
+    assert chosen is None
+    assert turned[0][1].endswith(f"({RULE}, and INS-F has no nose radius in the data).")
+    chosen, turned = finish_pick({"INS-F": 0.8}, [("INS-F", "HLD-R")])
+    assert chosen is None
+    assert turned[0][1].endswith(f"({RULE}, and INS-R has no nose radius in the data).")
+    chosen, turned = finish_pick({"INS-R": 0.8, "INS-NOCB": 0.8}, [("INS-NOCB", "HLD-R")])
+    assert chosen is None
+    assert turned[0][1].endswith(f"({RULE}, and INS-NOCB has no chipbreaker in the data).")
+
+
+def test_finishing_the_first_matching_insert_is_taken_after_those_turned_down():
+    re = {"INS-R": 0.8, "INS-M": 0.8, "INS-F": 0.4, "INS-F2": 0.8}
+    chosen, turned = finish_pick(re, [("INS-M", "HLD-R"), ("INS-F", "HLD-R"),
+                                      ("INS-F2", "HLD-R")])  # fmt: skip
+    assert chosen == ("INS-F2", "HLD-R")
+    assert [c for c, _ in turned] == ["INS-M", "INS-F"]
+
+
+def test_the_allowance_is_only_for_a_finishing_step_and_a_turning_insert():
+    attrs = {
+        "INS-R": chat.ToolAttrs(tool_type="TURN_INSERT_NEG", re_mm=0.8, chipbreaker="R"),
+        "INS-F": chat.ToolAttrs(tool_type="TURN_INSERT_NEG", re_mm=0.8, chipbreaker="F"),
+        "GRV": chat.ToolAttrs(tool_type="GROOVE_PART_INSERT", re_mm=0.8, chipbreaker="F"),
+    }
+    ok = chat.finish_size_allowance("TURN_OD_FINISH", ("INS-R",), ("INS-F",), attrs)
+    assert (ok.code, ok.tool_type) == ("INS-F", "TURN_INSERT_NEG")
+    assert chat.finish_size_allowance("TURN_OD_ROUGH", ("INS-R",), ("INS-F",), attrs).code is None
+    assert chat.finish_size_allowance("TURN_OD_FINISH", ("INS-R",), ("GRV",), attrs).code is None
+    assert chat.finish_size_allowance("TURN_OD_FINISH", ("GRV",), ("INS-F",), attrs).code is None
+    # 0.001 mm: the same radius
+    attrs["INS-F"] = chat.ToolAttrs(tool_type="TURN_INSERT_NEG", re_mm=0.8004, chipbreaker="F")
+    assert chat.finish_size_allowance("TURN_OD_FINISH", ("INS-R",), ("INS-F",), attrs).code
+    attrs["INS-F"] = chat.ToolAttrs(tool_type="TURN_INSERT_NEG", re_mm=0.802, chipbreaker="F")
+    assert not chat.finish_size_allowance("TURN_OD_FINISH", ("INS-R",), ("INS-F",), attrs).code
+
+
+def test_only_the_size_not_checked_warning_of_that_insert_passes():
+    warnings = [
+        (
+            "This step's size (20 mm) cannot be checked against a turning insert, so the size of "
+            "INS-F is not checked."
+        ),
+        (
+            "This step's size (20 mm) cannot be checked against a turning insert, so the size of "
+            "INS-X is not checked."
+        ),
+        "INS-F: a caveat.",
+    ]
+    left = chat.blocking(warnings, ("INS-F",), "TEST", ("INS-F", "turning insert"))
+    assert left == warnings[1:]
+    assert chat.blocking(warnings, ("INS-F",), "TEST") == warnings
 
 
 # ── the holder's hand ────────────────────────────────────────────────────────
@@ -197,14 +306,21 @@ def test_no_boring_bar_is_proposed_that_does_not_enter_the_hole():
     )
 
 
-def test_a_finish_boring_tool_is_never_proposed_as_its_size_cannot_be_checked():
-    """What the rule means today: the size of a turning insert cannot be checked against a
-    finish boring step's diameter, so every candidate warns and none is proposed."""
-    plans = Plans(BARS, BORE, "turning", turn=("left", 70.0, None))
+def test_finish_boring_takes_a_matching_finishing_insert_only_on_a_bar_that_reaches():
+    """The size of a turning insert cannot be checked against a finish boring step's
+    diameter; a finishing insert of the same nose radius passes that, but every other rule
+    still applies: the bar that does not reach is still turned down."""
+    tools = [*BARS, T("INS-C09F", "TURN_INSERT_POS", iface="C-09", insert=True, owned=1, free=1,
+                      cb="F")]  # fmt: skip
+    re = {"INS-C09": 0.4, "INS-C09F": 0.4}
+    plans = Plans(tools, BORE, "turning", turn=("left", 70.0, None), re=re)
     p = plan_with(_drill_step(BORE, "TURN_ID_FINISH"), "INS-C09", "BAR-OLD", plans)
-    chosen, turned = pick(plans, p, [("INS-C09", "BAR-LONG")])
-    assert chosen is None
-    assert "cannot be checked against" in turned[0][1]
+    chosen, turned = pick(plans, p, [("INS-C09", "BAR-LONG"), ("INS-C09F", "BAR-SHORT"),
+                                     ("INS-C09F", "BAR-LONG")])  # fmt: skip
+    assert chosen == ("INS-C09F", "BAR-LONG")
+    assert turned[0][0] == "INS-C09F" and "reaches 64 mm" in turned[0][1]  # ready: first
+    assert turned[1][0] == "INS-C09"
+    assert "cannot be checked against" in turned[1][1] and "chipbreaker M" in turned[1][1]
 
 
 # ── the chamfer's cutting direction ──────────────────────────────────────────

@@ -654,6 +654,28 @@ async def _tool(source, code: str, iso: str | None) -> ToolRow:
     return found[0]
 
 
+def size_not_checked_text(size_mm: float, type_name: str, code: str) -> str:
+    """The warning on a hand-picked tool whose type the step's size cannot be checked against
+    (Phase F: a chat proposal lets it through only for a matching finishing insert)."""
+    return (
+        f"This step's size ({size_mm:g} mm) cannot be checked against {with_article(type_name)}, "
+        f"so the size of {code} is not checked."
+    )
+
+
+def is_size_not_checked(warning: str, type_name: str, code: str) -> bool:
+    """Is the warning size_not_checked_text(<any size>, type_name, code)?"""
+    head, sep, tail = warning.partition(" mm) cannot be checked against ")
+    lead = "This step's size ("
+    if not sep or not head.startswith(lead):
+        return False
+    try:
+        float(head[len(lead) :])
+    except ValueError:
+        return False
+    return tail == f"{with_article(type_name)}, so the size of {code} is not checked."
+
+
 def waiting_text(code: str, shop: str) -> str:
     """The warning on a tool that is owned but busy (Phase F: the only warning a chat
     proposal may raise)."""
@@ -710,14 +732,7 @@ async def _size_warnings(
         and search.fallback is None
         and size.size_mm is not None
     ):
-        return [
-            *out,
-            (
-                f"This step's size ({size.size_mm:g} mm) cannot be checked against "
-                f"{with_article(book.type_name(row.tool_type))}, so the size of {code} is not "
-                "checked."
-            ),
-        ]
+        return [*out, size_not_checked_text(size.size_mm, book.type_name(row.tool_type), code)]
     rows = await source.find_tools(search.query, iso, any_rating=True)
     if not rows and search.fallback is not None:
         rows = await source.find_tools(search.fallback, iso, any_rating=True)

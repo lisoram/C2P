@@ -1,5 +1,6 @@
 """
-Module 4, Phase F1: the constraints chat with fixed questions (no AI model yet).
+Module 4, Phase F: the constraints chat. F1: the fixed questions, answered by code. F2 (at the
+end): a message in the user's words, read by one model call as one fixed question.
 
 Agreed 25 Dec 2026 (decisions 1-8 and the two additions):
 - the rules and the tooling database decide; every answer, fact and proposal here is built
@@ -163,3 +164,81 @@ class ChatAccepted(BaseModel):
     edits_applied: int
     rows: list[ProposalRow] = Field(description="The accepted proposal's rows")
     note: str = Field(description="The note added to each edit-log entry")
+
+
+# ── Phase F2: reading the user's own words (agreed 25 Dec 2026) ──────────────
+# One model call reads the message as one of the fixed questions above, or as "ask back".
+# The model never writes an edit, a tool code or a number: the code checks its reading
+# against these enums and the plan's step keys, and answers exactly as for the fixed question.
+ReadingKind = Literal["question", "unclear_step", "no_such_step", "not_understood"]
+MESSAGE_MAX = 300  # as ChatAccept.request_text, which keeps the words in the edit log
+
+
+class ChatReading(BaseModel):
+    """The model's reading of one message (its structured output). Nothing else is read."""
+
+    kind: ReadingKind = Field(
+        description="question: the message is one of the fixed questions. unclear_step: it "
+        "names a step that could be several of the plan's steps. no_such_step: it names a "
+        "step the plan does not have. not_understood: none of the fixed questions"
+    )
+    question: Question | None = Field(
+        None, description="The fixed question (kind question; also unclear_step if known)"
+    )
+    step_keys: list[str] | None = Field(
+        None,
+        description="kind question: the steps the question is about, if the message names "
+        "any. kind unclear_step: every step that could be meant",
+    )
+    prefer: Preference | None = Field(None, description="question prefer only")
+    topic: Topic | None = Field(None, description="question not_answerable only")
+    more_requests: bool = Field(
+        False,
+        description="The message asks more than one thing (the reading is of the first)",
+    )
+
+
+class ChatUnderstand(_Request):
+    """A message in the user's own words about one plan version."""
+
+    version: int
+    message: str = Field(min_length=1, max_length=MESSAGE_MAX)
+
+
+class StepChoice(BaseModel):
+    step_key: str
+    step_no: int
+    text: str = Field(description="The step, as the plan names it")
+
+
+ClarifyReason = Literal["unclear_step", "no_such_step", "not_understood", "not_read"]
+
+
+class ChatClarification(BaseModel):
+    """The message could not be read as one fixed question: ask back. Nothing was asked."""
+
+    reason: ClarifyReason
+    text: str = Field(description="Built by code")
+    question: Question | None = Field(
+        None, description="unclear_step: the question, once a step is picked"
+    )
+    prefer: Preference | None = None
+    topic: Topic | None = None
+    steps: list[StepChoice] = Field(
+        default_factory=list, description="The steps that could be meant (pick one)"
+    )
+    questions: list[Question] = Field(description="The fixed questions to pick from instead")
+
+
+class ChatUnderstood(BaseModel):
+    """What the message was read as (a line built by code) and the fixed question's answer;
+    or a clarification. Accepting a proposal is a separate request (chat/accept, with
+    request_text = the message)."""
+
+    reading: str | None = Field(None, description='"I read this as: …" (built by code)')
+    ask: ChatAsk | None = Field(None, description="The fixed question the message was read as")
+    answer: ChatAnswer | None = None
+    more_requests: str | None = Field(
+        None, description="The message asks more than one thing: only the first is answered"
+    )
+    clarification: ChatClarification | None = None
