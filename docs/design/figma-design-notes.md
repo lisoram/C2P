@@ -353,3 +353,21 @@ Differences:
 - The drop zone has less padding than the design (48 px instead of 64 px on laptops) so
   the button stays on the first screen.
 
+
+## Pages with no design
+
+These pages have no Figma screen. They use the same dark style, following the design's
+list screen "Project · drawings" (`5:255`): title row with the red button on the right,
+then a card holding the table. Header row 12 px semibold grey, rows 14 px with the file
+name semibold, outlined status pills, and a light red "Next step" link at the end of the
+row (`ui.listTh`, `ui.listTd`, `ui.pill`, `ui.nextStep` in `components/ui/design.ts`).
+Text, columns and behaviour are the app's own and unchanged.
+
+### Verified drawings (`/verified`)
+
+- Filter chips above the table (red when chosen, like the design's tabs), with counts; the
+  search box sits at the right of the chips.
+- State pills: verified white (the design's "Verified"), editing amber, problems to fix
+  pink, in review light red (the design's "To verify").
+- Columns: Drawing (with file type), State, Last verified, Last change, then the Open /
+  Continue editing / Review link.

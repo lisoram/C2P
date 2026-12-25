@@ -46,6 +46,13 @@ export const ui = {
   th: "px-4 py-2 font-semibold",
   row: "border-b border-line last:border-b-0 transition-colors duration-200 ease-out hover:bg-white/[0.02]",
   td: "px-4 py-[11px]",
+  /** List tables (the design's "Drawings table" on Project · drawings): 12 px header, 14 px rows. */
+  listTh: "px-5 py-2.5 text-xs font-semibold text-muted",
+  listTd: "px-5 py-3.5",
+  /** Outlined status pill of that table; add a border and text colour. */
+  pill: "inline-block whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold",
+  /** The table's "Next step" link: light red, semibold. */
+  nextStep: `whitespace-nowrap rounded text-sm font-semibold text-accent-light transition-colors duration-200 ease-out hover:text-ink ${focus}`,
   /** A link-style action in a card heading (the design's "+ Add tools from the catalogue"). */
   headAction: `rounded text-[13px] font-semibold text-ink transition-colors duration-200 ease-out hover:text-accent-light ${focus}`,
   /** Filter chips (Verified drawings); the chosen one is red like the design's tabs. */
