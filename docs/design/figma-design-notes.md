@@ -247,3 +247,37 @@ Our choices (not in the design):
 - The design's Profile button is left out (no profiles yet). Its place at the bottom has a
   small System status link (a pulse icon; its name shows when the panel is open).
 - Pages not yet redesigned keep their light background inside the dark frame.
+
+## Other pages: what matches the design and what differs
+
+Shared parts for these pages are in `frontend/components/ui/design.ts` (tables, chips,
+heading actions) and `globals.css` (`.dark-page`: dark form controls, scrollbars and
+borders inside a dark page).
+
+### Shop setup (`5:572`)
+
+Matches: title row with the red "Plan the process" button, the five totals as cards
+(Space Grotesk 22 numbers), the two steps as tabs (the chosen one red), the Tools and
+Machines tables as cards (15 px heading, 11 px header row, 13 px rows), "+ Add tools from
+the catalogue" in the Tools heading, "0" free in light red.
+
+Differences:
+
+- Subtitle: the design says "Check what is free today. Your last selection is already
+  filled in."; the app has no saved selection, so it keeps the shop name and "Availability
+  last updated …".
+- "Plan the process" shows only when the page is opened from a drawing (it opens that
+  drawing's process plan); without a drawing there is nothing to plan.
+- The design shows read-only numbers. The app keeps its controls in the same style: owned
+  number boxes and Remove, the free −/+ buttons with the reason and "all free", search and
+  category filters, the save bar (Discard, Mark everything free, Save changes), the starter
+  kit button, the warnings box, the catalogue, the tool detail panel and the "machine isn't
+  in the list" form.
+- Extra columns: "Why not free" on step 2; tool codes under the names. Category names are
+  the catalogue's own (for example "boring").
+- Partly free counts are amber (not in the design); a changed, unsaved row is blue with the
+  words "changed, not saved".
+- The Machines heading has no "+ Add a machine" link: the add row is at the bottom of the
+  card, with the custom machine form under it.
+- The "Editing as …" name chip (needed to record who changed what) sits in the title row.
+

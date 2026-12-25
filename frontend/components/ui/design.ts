@@ -8,7 +8,7 @@ const focus =
 
 export const ui = {
   /** Page background and text, with the design's dissolve when the page opens. */
-  page: "min-h-[calc(100vh-var(--app-header-h))] bg-canvas font-sans text-ink animate-fade-in",
+  page: "dark-page min-h-[calc(100vh-var(--app-header-h))] bg-canvas font-sans text-ink animate-fade-in",
   /** Content area: 32 px sides, 28 px top and bottom, 20 px between blocks. */
   content: "mx-auto w-full max-w-[1440px] space-y-5 px-8 py-7",
   title: "font-display text-[30px] font-bold leading-tight text-ink",
@@ -34,9 +34,22 @@ export const ui = {
   cardTitle: "text-[15px] font-semibold text-ink",
 
   /** Dialog over the page. */
-  overlay: "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in",
+  overlay: "fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in",
   dialog: "flex max-h-[90vh] w-full max-w-3xl flex-col gap-4 rounded-2xl border border-line bg-surface p-6 text-ink shadow-2xl",
   dialogTitle: "font-display text-2xl font-bold text-ink",
 
   checkbox: "mt-0.5 h-4 w-4 shrink-0 accent-accent",
+
+  /** Tables inside a card (the design's "Tools table"): 11 px header row, 13 px rows. */
+  table: "w-full text-left text-[13px] text-ink",
+  thead: "border-b border-line text-[11px] text-muted",
+  th: "px-4 py-2 font-semibold",
+  row: "border-b border-line last:border-b-0 transition-colors duration-200 ease-out hover:bg-white/[0.02]",
+  td: "px-4 py-[11px]",
+  /** A link-style action in a card heading (the design's "+ Add tools from the catalogue"). */
+  headAction: `rounded text-[13px] font-semibold text-ink transition-colors duration-200 ease-out hover:text-accent-light ${focus}`,
+  /** Filter chips (Verified drawings); the chosen one is red like the design's tabs. */
+  chip: `rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors duration-200 ease-out ${focus}`,
+  chipOn: "border-accent bg-accent text-ink",
+  chipOff: "border-line text-ink hover:border-accent",
 };

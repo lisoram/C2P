@@ -126,16 +126,16 @@ export default function NamePrompt({
 }
 
 const LIGHT = {
-  chip: "rounded-full border bg-white px-3 py-1 text-xs text-slate-600 hover:bg-slate-50",
-  chipName: "font-medium text-slate-900",
-  overlay: "fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4",
-  form: "w-full max-w-sm space-y-3 rounded-xl bg-white p-5 shadow-xl",
-  title: "text-lg font-semibold text-slate-900",
-  text: "text-sm text-slate-500",
+  chip: "rounded-full border bg-surface px-3 py-1 text-xs text-ink/80 hover:bg-white/[0.04]",
+  chipName: "font-medium text-ink",
+  overlay: "fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 p-4",
+  form: "w-full max-w-sm space-y-3 rounded-xl bg-surface p-5 shadow-xl",
+  title: "text-lg font-semibold text-ink",
+  text: "text-sm text-muted",
   input: "w-full rounded-md border px-3 py-2 text-sm",
-  skip: "text-xs text-slate-500 hover:underline",
-  cancel: "rounded-md border px-3 py-1.5 text-sm hover:bg-slate-50",
-  save: "rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40",
+  skip: "text-xs text-muted hover:underline",
+  cancel: "rounded-md border px-3 py-1.5 text-sm hover:bg-white/[0.04]",
+  save: "rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-light hover:text-canvas disabled:opacity-40",
 };
 
 const DARK = {

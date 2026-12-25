@@ -44,7 +44,7 @@ export default function QtyInput({
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         if (e.key === "Escape") setDraft(String(value));
       }}
-      className="w-20 rounded-md border px-2 py-1 text-right text-sm disabled:bg-slate-50"
+      className="w-20 rounded-md border px-2 py-1 text-right text-sm disabled:opacity-50"
     />
   );
 }

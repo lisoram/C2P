@@ -41,6 +41,27 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Inside a dark page (ui.page adds "dark-page"): native controls, scrollbars and plain
+   borders follow the design. Zero specificity, so any class on an element still wins. */
+@layer base {
+  .dark-page {
+    color-scheme: dark;
+  }
+  :where(.dark-page) :where(*, ::before, ::after) {
+    border-color: #2b2a35; /* line */
+  }
+  :where(.dark-page) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) {
+    background-color: #0f0e15; /* canvas */
+    color: #f2f0f7; /* ink */
+  }
+  :where(.dark-page) :where(input, textarea)::placeholder {
+    color: #9a98a8; /* muted */
+  }
+  :where(.dark-page) :where(input[type="checkbox"], input[type="radio"]) {
+    accent-color: #dc2626; /* accent */
+  }
+}
+
 /* Height of the app header (components/shell/AppShell.tsx); sticky parts of pages sit below it. */
 :root {
   --app-header-h: 65px;
