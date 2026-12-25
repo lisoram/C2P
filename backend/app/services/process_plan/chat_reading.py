@@ -84,8 +84,13 @@ CLARIFY_TEXT: dict[str, str] = {
     "questions below.",
     "not_understood": "I could not match this to one of the questions the chat answers. Pick "
     "one of them below (to choose a tool yourself, change it in the plan).",
-    "not_read": "The message could not be read just now. Pick one of the questions below, or "
-    "try again.",
+    "not_read": "The model's reply could not be used, so this message was not read. Pick one "
+    "of the questions below, or try again.",
+    "model_busy": "The model that reads messages is busy just now (rate limited or "
+    "overloaded), so this message was not read. Pick one of the questions below, or try again "
+    "in a minute.",
+    "model_unavailable": "The model that reads messages could not be reached just now, so "
+    "this message was not read. Pick one of the questions below, or try again.",
 }
 
 
@@ -258,14 +263,46 @@ def _nos(keys: list[str], steps: list[PlanStep]) -> str:
     return ", ".join(str(no[k]) for k in sorted(keys, key=lambda k: no[k]))
 
 
+@dataclass(frozen=True)
+class ModelFailure:
+    """Why a model call gave nothing usable: for the user (reason) and the log (the error's
+    type and HTTP status code only, never a message or a reply)."""
+
+    reason: str  # model_busy / model_unavailable / not_read
+    error_type: str
+    status_code: int | None = None
+
+    def log(self) -> dict:
+        return {"error_type": self.error_type, "status_code": self.status_code}
+
+
+RATE_LIMITED = 429
+OVERLOADED = 503  # "This model is currently experiencing high demand": busy, not unreachable
+BUSY = frozenset({RATE_LIMITED, OVERLOADED})
+
+
+def model_failure(exc: BaseException) -> ModelFailure:
+    """A rate limit (429) or an overloaded model (503) is busy; a reply that fails the schema
+    is not_read; any other API error, a network error, Module 1's time budget or a time-out
+    is unavailable."""
+    from google.genai import errors as genai_errors
+
+    kind = type(exc).__name__
+    if isinstance(exc, genai_errors.APIError):
+        code = exc.code if isinstance(exc.code, int) else None
+        return ModelFailure("model_busy" if code in BUSY else "model_unavailable",
+                            kind, code)  # fmt: skip
+    if isinstance(exc, ReadingFailed):
+        return ModelFailure("not_read", kind)
+    return ModelFailure("model_unavailable", kind)
+
+
 async def read(
     interpret: Interpreter, message: str, briefs: list[dict]
-) -> tuple[ChatReading | None, str | None]:
+) -> tuple[ChatReading | None, ModelFailure | None]:
     """The interpreter's reading inside READ_TIME_LIMIT_S, or (None, why) on any failure."""
     try:
         async with asyncio.timeout(READ_TIME_LIMIT_S + READ_GUARD_S):
             return await interpret(message, briefs), None
-    except TimeoutError:
-        return None, "timeout"
-    except Exception as exc:  # noqa: BLE001 (model errors, schema failures, network: ask back)
-        return None, f"{type(exc).__name__}: {str(exc)[:200]}"
+    except Exception as exc:  # noqa: BLE001 (model errors, bad replies, network: ask back)
+        return None, model_failure(exc)

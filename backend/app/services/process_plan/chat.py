@@ -20,6 +20,7 @@ Pure functions; the service (chat_service.py) reads the plan and the database.
 """
 
 import hashlib
+import itertools
 import json
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -233,6 +234,45 @@ def _conditions(rule: Rule, f: Facts) -> list[tuple[str, bool]]:
     ]
 
 
+UNKNOWN_WORDS = {"through or blind": "whether the hole is through or blind"}
+
+
+def _unknown_text(names: list[str]) -> str:
+    said = [UNKNOWN_WORDS.get(n, f"the {n}") for n in names]
+    joined = said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
+    return f"{joined} {'is' if len(said) == 1 else 'are'} not known"
+
+
+def general_text(earlier: list[Rule], f: Facts) -> str:
+    """Why the general method (no conditions of its own) is used: each method before it does
+    not apply, because a condition is not met, or cannot be checked because a value is not
+    known (named). F3 review, 25 Dec 2026: the wording model made "it has no conditions"
+    into a reason, so the sentence now says the reason itself."""
+    head = "It is the general method for this kind of feature"
+    if not earlier:
+        return f"{head}: no other method in the tooling data comes before it."
+    not_met, unknown = False, []
+    for r in earlier:
+        failed = [(k, v) for k, v in sorted(r.conditions.items())
+                  if k in CHECKS and not CHECKS[k](v, f)[0]]  # fmt: skip
+        if not failed:
+            return f"{head}."  # a method before it applies now (said below the method)
+        for k, v in failed:
+            missing = CHECKS[k](v, f)[1]
+            if missing:
+                unknown += [m for m in missing if m not in unknown]
+            else:
+                not_met = True
+    if not unknown:
+        return f"{head}: it is used because the conditions of the methods below are not met."
+    cannot = f"cannot be checked because {_unknown_text(unknown)}"
+    if not not_met:
+        return f"{head}: it is used because the conditions of the methods below {cannot}."
+    return (
+        f"{head}: it is used because the conditions of the methods below are not met, or {cannot}."
+    )
+
+
 def method_facts(book: RuleBook, feature_type: str, rule_id: str | None, f: Facts) -> list[str]:
     """Why the feature's method is the one used: its conditions with the feature's values,
     and why each method before it (by priority) was not used."""
@@ -242,13 +282,12 @@ def method_facts(book: RuleBook, feature_type: str, rule_id: str | None, f: Fact
         return ["No method in the tooling data matched this feature, so a person decides."]
     out = [f"Method: {used.description}."]
     held = _conditions(used, f)
+    earlier = list(itertools.takewhile(lambda r: r is not used, rules))
     if held:
         out.append("It applies because: " + "; ".join(t for t, _ in held) + ".")
     else:
-        out.append("It is the general method for this kind of feature (it has no conditions).")
-    for r in rules:
-        if r is used:
-            break
+        out.append(general_text(earlier, f))
+    for r in earlier:
         failed = [t for t, ok in _conditions(r, f) if not ok]
         if failed:
             out.append(f"Not used: “{r.description}”: it needs " + "; ".join(failed) + ".")

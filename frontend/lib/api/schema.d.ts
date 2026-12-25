@@ -1174,6 +1174,23 @@ export interface components {
             proposal?: components["schemas"]["ChatProposal"] | null;
             /** Suggested Questions */
             suggested_questions?: ("explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable")[];
+            /**
+             * Wording
+             * @description The answer in the model's plain words, checked against what it was sent (tool codes, numbers, forbidden words); show it with `answer`, not instead of it
+             */
+            wording?: string | null;
+            /**
+             * Wording Status
+             * @description worded, or why there is no wording
+             * @default off
+             * @enum {string}
+             */
+            wording_status: "off" | "worded" | "checks_failed" | "not_read" | "model_busy" | "model_unavailable";
+            /**
+             * Wording Note
+             * @description Why there is no wording (built by code)
+             */
+            wording_note?: string | null;
         };
         /**
          * ChatAsk
@@ -1212,7 +1229,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "unclear_step" | "no_such_step" | "not_understood" | "not_read";
+            reason: "unclear_step" | "no_such_step" | "not_understood" | "not_read" | "model_busy" | "model_unavailable";
             /**
              * Text
              * @description Built by code

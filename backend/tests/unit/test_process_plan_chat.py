@@ -100,9 +100,9 @@ BOOK = RuleBook(
 )
 
 
-def facts(D=10.0, it=12, ra=None):
-    return Facts(D=D, D_name="diameter", depth=20, it_grade=it, ra=ra, through=True,
-                 width=None, flatness=None, pitch=None, series=None, iso_group="P",
+def facts(D=10.0, it=12, ra=None, through=True, group="P"):
+    return Facts(D=D, D_name="diameter", depth=20, it_grade=it, ra=ra, through=through,
+                 width=None, flatness=None, pitch=None, series=None, iso_group=group,
                  hardness_hrc=None)  # fmt: skip
 
 
@@ -119,8 +119,66 @@ def test_the_method_its_conditions_and_why_earlier_methods_were_not_used():
         ),
     ]
     general = chat.method_facts(BOOK, "HOLE", "H-3", facts(it=12))
-    assert general[1] == "It is the general method for this kind of feature (it has no conditions)."
+    assert general[1] == (
+        "It is the general method for this kind of feature: it is used because the conditions "
+        "of the methods below are not met."
+    )
     assert len(general) == 4  # both earlier methods, each with what it needs
+
+
+# F3 review (25 Dec 2026): the general method's sentence says why it is used, true whether the
+# earlier methods' conditions are not met or cannot be checked for a value not known
+TAPS = RuleBook(
+    rules=[
+        Rule("T-1", "THREADED_HOLE", 10, {"iso_groups": ["H"]}, "Hardened: thread mill"),
+        Rule("T-2", "THREADED_HOLE", 20, {"through": True}, "Through: spiral-point tap"),
+        Rule("T-3", "THREADED_HOLE", 30, {"through": False}, "Blind: spiral-flute tap"),
+        Rule("T-4", "THREADED_HOLE", 40, {}, "Through or blind unknown: spiral-flute tap"),
+    ],
+    steps=[],
+    operation_types=[],
+    threads=[],
+)
+
+
+def test_general_method_when_a_value_is_not_known_names_it():
+    only_unknown = RuleBook(rules=[r for r in TAPS.rules_for("THREADED_HOLE") if r.rule_id != "T-1"],
+                            steps=[], operation_types=[], threads=[])  # fmt: skip
+    lines = chat.method_facts(only_unknown, "THREADED_HOLE", "T-4", facts(through=None))
+    assert lines[1] == (
+        "It is the general method for this kind of feature: it is used because the conditions "
+        "of the methods below cannot be checked because whether the hole is through or blind "
+        "is not known."
+    )
+    assert lines[2] == (
+        "Not used: “Through: spiral-point tap”: it needs a through hole (this feature: through "
+        "or blind not known)."
+    )
+
+
+def test_general_method_when_some_are_not_met_and_some_cannot_be_checked():
+    lines = chat.method_facts(TAPS, "THREADED_HOLE", "T-4", facts(through=None, group="N"))
+    assert lines[1] == (
+        "It is the general method for this kind of feature: it is used because the conditions "
+        "of the methods below are not met, or cannot be checked because whether the hole is "
+        "through or blind is not known."
+    )
+    # an unknown diameter, with another method not met
+    lines = chat.method_facts(BOOK, "HOLE", "H-3", facts(D=None, it=7))
+    assert lines[1].endswith("are not met, or cannot be checked because the diameter is not known.")
+
+
+def test_general_method_with_no_method_before_it_or_one_that_applies_now():
+    first = RuleBook(rules=[Rule("G", "HOLE", 10, {}, "General hole: drill")], steps=[],
+                     operation_types=[], threads=[])  # fmt: skip
+    assert chat.method_facts(first, "HOLE", "G", facts())[1] == (
+        "It is the general method for this kind of feature: no other method in the tooling "
+        "data comes before it."
+    )
+    # saved with H-3, but H-2 applies now: no reason is claimed (the change is said below)
+    assert chat.method_facts(BOOK, "HOLE", "H-3", facts(it=7))[1] == (
+        "It is the general method for this kind of feature."
+    )
 
 
 def test_a_method_the_data_would_now_change_is_said_and_no_method_is_said():

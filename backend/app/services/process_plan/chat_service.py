@@ -39,7 +39,7 @@ from app.schemas.process_plan_chat import (
     ChatUnderstood,
     StepNote,
 )
-from app.services.process_plan import chat, chat_reading
+from app.services.process_plan import chat, chat_reading, chat_wording
 from app.services.process_plan.editing import find_step, is_size_not_checked
 from app.services.process_plan.inputs import feature_inputs
 from app.services.process_plan.labels import feature_labels
@@ -107,9 +107,11 @@ def _label(ask: ChatAsk) -> str:
 
 
 class PlanChatService:
-    def __init__(self, plans: ProcessPlanService) -> None:
+    def __init__(self, plans: ProcessPlanService, word: chat_wording.Worder | None = None) -> None:
+        """word: the wording model (Phase F3); None: answers are not worded."""
         self.plans = plans
         self.repo = plans.repo
+        self.word = word
 
     # ── reading the plan ─────────────────────────────────────────────────────
     async def _plan(self, drawing_id: uuid.UUID, version: int) -> _Plan:
@@ -227,7 +229,7 @@ class PlanChatService:
         return [p.locked] if p.locked else []
 
     # ── questions ────────────────────────────────────────────────────────────
-    async def ask(self, drawing_id: uuid.UUID, ask: ChatAsk) -> ChatAnswer:
+    async def ask(self, drawing_id: uuid.UUID, ask: ChatAsk, word: bool = True) -> ChatAnswer:
         """One question, within CHAT_TIME_LIMIT_S (504 CHAT_TIMEOUT), logged with its time and
         how many searches and dry-run checks it made."""
         started = time.monotonic()
@@ -259,7 +261,37 @@ class PlanChatService:
                 "duration_ms": round((time.monotonic() - started) * 1000),
             },
         )
+        if word and self.word is not None:
+            answer = await self._word(drawing_id, ask, answer)
         return answer
+
+    async def _word(self, drawing_id: uuid.UUID, ask: ChatAsk, answer: ChatAnswer) -> ChatAnswer:
+        """Phase F3: the model's checked wording, alongside the code's answer (8 s, no
+        retry). Logged with the checks that failed (their kind and the code, number or word
+        that failed them) or the error's type and status code; never a text."""
+        started = time.monotonic()
+        w = await chat_wording.word(self.word, _label(ask), answer)
+        logger.info(
+            "plan chat worded",
+            extra={
+                "drawing_id": str(drawing_id),
+                "version": ask.version,
+                "question": ask.question,
+                "status": w.status,
+                "problems": [{"kind": x.kind, "token": x.token} for x in w.problems],
+                **(w.failure.log() if w.failure else {}),
+                "model": chat_reading.reading_model(),
+                "prompt_version": chat_wording.PROMPT_VERSION,
+                "duration_ms": round((time.monotonic() - started) * 1000),
+            },
+        )
+        return answer.model_copy(
+            update={
+                "wording": w.text,
+                "wording_status": w.status,
+                "wording_note": chat_wording.WORDING_NOTES.get(w.status),
+            }
+        )
 
     async def understand(
         self, drawing_id: uuid.UUID, request: ChatUnderstand, interpret: chat_reading.Interpreter
@@ -272,8 +304,8 @@ class PlanChatService:
         briefs = chat_reading.step_briefs(p.doc.steps, p.labels, p.status_now)
         reading, failure = await chat_reading.read(interpret, request.message, briefs)
         if reading is None:
-            checked = chat_reading.Checked(None, chat_reading.clarify("not_read"), False,
-                                           "not_read")  # fmt: skip
+            checked = chat_reading.Checked(None, chat_reading.clarify(failure.reason), False,
+                                           failure.reason)  # fmt: skip
         else:
             checked = chat_reading.check(reading, request.version, p.doc.steps, p.labels)
         ask = checked.ask
@@ -289,7 +321,7 @@ class PlanChatService:
                 "topic": ask.topic if ask else None,
                 "steps": len(ask.step_keys or []) if ask else None,
                 "more_requests": checked.more_requests,
-                "failure": failure,
+                **(failure.log() if failure else {}),
                 "model": chat_reading.reading_model(),
                 "prompt_version": chat_reading.PROMPT_VERSION,
                 "duration_ms": round((time.monotonic() - started) * 1000),
@@ -745,7 +777,7 @@ class PlanChatService:
                 f"Question {ask.question} makes no proposal",
                 {"question": ask.question},
             )
-        answer = await self.ask(drawing_id, ask)
+        answer = await self.ask(drawing_id, ask, word=False)  # accepting is never worded
         proposal = answer.proposal
         if proposal is None or proposal.proposal_id != request.proposal_id:
             raise AppError(

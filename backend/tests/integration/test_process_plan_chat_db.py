@@ -22,6 +22,25 @@ from tests.integration.test_process_plan_versions_db import (  # noqa: F401 (fix
     client,
 )
 
+
+@pytest.fixture(autouse=True)
+def wording():
+    """Phase F3: no test reaches the wording model. The stand-in words every answer the same
+    way and records what it was sent."""
+    from app.main import app
+    from app.services.process_plan.chat_wording import NOTHING_CHANGED, get_plan_chat_wording
+
+    state = SimpleNamespace(seen=[])
+
+    async def word(src):
+        state.seen.append(src)
+        return NOTHING_CHANGED
+
+    app.dependency_overrides[get_plan_chat_wording] = lambda: word
+    yield state
+    app.dependency_overrides.pop(get_plan_chat_wording, None)
+
+
 HONED = {
     **PART,
     "features": [
@@ -216,8 +235,8 @@ def test_a_proposal_with_several_edits_is_accepted_all_or_none(
     before = ok(client.get(url(drawing)))
     real = PlanChatService.ask
 
-    async def second_edit_fails(self, drawing_id, request):
-        got = await real(self, drawing_id, request)
+    async def second_edit_fails(self, drawing_id, request, word=True):
+        got = await real(self, drawing_id, request, word)
         p = got.proposal
         bad = ChangeToolEdit(op="change_tool", step=p.edits[1].step, tool_code="NO-SUCH-TOOL")
         return got.model_copy(
@@ -523,3 +542,26 @@ def test_a_message_that_cannot_be_read_asks_back_and_changes_nothing(
     assert r.status_code == 422
     r = client.post(url(drawing, "/chat/understand"), json={"version": 9, "message": "hi"})
     assert r.status_code == 404
+
+
+def test_the_wording_comes_next_to_the_answer_and_accepting_is_never_worded(
+    client, drawing, db, shop, wording
+):
+    """Phase F3 through the API: the wording is checked and shown with the code's answer
+    (which is unchanged); an answer with no proposal cannot say "changed"; Accept calls no
+    model."""
+    from app.services.process_plan.chat_wording import NOTHING_CHANGED
+
+    create(client, drawing, shop)
+    drills = [o["tool"]["tool_code"] for o in options(client, drawing, 1, "F1.2")]
+    own(db, shop, drills[1], 1, 1)
+    answer = ask(client, drawing, 1, "avoid_outsourcing")
+    assert (answer["wording"], answer["wording_status"]) == (NOTHING_CHANGED, "worded")
+    assert answer["answer"] and answer["proposal"]["rows"]
+    faster = ask(client, drawing, 1, "faster")  # no proposal: "changed" is not allowed
+    assert (faster["wording"], faster["wording_status"]) == (None, "checks_failed")
+    assert "did not pass the checks" in faster["wording_note"]
+    assert faster["answer"]
+    sent = len(wording.seen)
+    ok(accept(client, drawing, answer))
+    assert len(wording.seen) == sent

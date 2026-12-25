@@ -5170,6 +5170,44 @@
             },
             "type": "array",
             "title": "Suggested Questions"
+          },
+          "wording": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wording",
+            "description": "The answer in the model's plain words, checked against what it was sent (tool codes, numbers, forbidden words); show it with `answer`, not instead of it"
+          },
+          "wording_status": {
+            "type": "string",
+            "enum": [
+              "off",
+              "worded",
+              "checks_failed",
+              "not_read",
+              "model_busy",
+              "model_unavailable"
+            ],
+            "title": "Wording Status",
+            "description": "worded, or why there is no wording",
+            "default": "off"
+          },
+          "wording_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wording Note",
+            "description": "Why there is no wording (built by code)"
           }
         },
         "type": "object",
@@ -5280,7 +5318,9 @@
               "unclear_step",
               "no_such_step",
               "not_understood",
-              "not_read"
+              "not_read",
+              "model_busy",
+              "model_unavailable"
             ],
             "title": "Reason"
           },

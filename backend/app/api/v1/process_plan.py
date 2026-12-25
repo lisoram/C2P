@@ -23,6 +23,8 @@ POST  .../process-plan/chat/accept     accept that proposal: all its edits or no
 POST  .../process-plan/chat/understand a message in the user's words (Phase F2): read by one
                                        model call as one fixed question, checked by code, and
                                        answered as that question; or a clarification
+Both chat questions also return the model's checked wording of the answer (Phase F3), next to
+the code's answer.
 """
 
 import uuid
@@ -49,6 +51,7 @@ from app.schemas.process_plan_chat import (
 )
 from app.services.process_plan.chat_reading import Interpreter, get_plan_chat_interpreter
 from app.services.process_plan.chat_service import PlanChatService
+from app.services.process_plan.chat_wording import Worder, get_plan_chat_wording
 from app.services.process_plan.plans import ProcessPlanService
 from app.services.process_plan.repository import (
     ProcessPlanRepository,
@@ -201,8 +204,9 @@ async def discard_process_plan(
 
 def get_plan_chat_service(
     service: ProcessPlanService = Depends(get_process_plan_service),
+    word: Worder = Depends(get_plan_chat_wording),
 ) -> PlanChatService:
-    return PlanChatService(service)
+    return PlanChatService(service, word)
 
 
 @router.post(

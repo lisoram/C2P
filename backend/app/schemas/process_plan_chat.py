@@ -133,6 +133,11 @@ class ChatProposal(BaseModel):
     distinct_tools_after: int | None = None
 
 
+WordingStatus = Literal[
+    "off", "worded", "checks_failed", "not_read", "model_busy", "model_unavailable"
+]
+
+
 class StepNote(BaseModel):
     """A step the question is about that no proposal changes, and why."""
 
@@ -157,6 +162,14 @@ class ChatAnswer(BaseModel):
     step_notes: list[StepNote] = Field(default_factory=list)
     proposal: ChatProposal | None = None
     suggested_questions: list[Question] = Field(default_factory=list)
+    # Phase F3: the model's wording, shown alongside `answer` (never in place of it)
+    wording: str | None = Field(
+        None,
+        description="The answer in the model's plain words, checked against what it was sent "
+        "(tool codes, numbers, forbidden words); show it with `answer`, not instead of it",
+    )
+    wording_status: WordingStatus = Field("off", description="worded, or why there is no wording")
+    wording_note: str | None = Field(None, description="Why there is no wording (built by code)")
 
 
 class ChatAccepted(BaseModel):
@@ -211,7 +224,17 @@ class StepChoice(BaseModel):
     text: str = Field(description="The step, as the plan names it")
 
 
-ClarifyReason = Literal["unclear_step", "no_such_step", "not_understood", "not_read"]
+# not_read: the model's reply could not be used; model_busy: rate limited or overloaded (429,
+# 503); model_unavailable:
+# any other model error, or no reply in time (F3 review, 25 Dec 2026: say which)
+ClarifyReason = Literal[
+    "unclear_step",
+    "no_such_step",
+    "not_understood",
+    "not_read",
+    "model_busy",
+    "model_unavailable",
+]
 
 
 class ChatClarification(BaseModel):

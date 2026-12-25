@@ -1113,7 +1113,8 @@ life, machining time, speed or feed is ever given: there is no such data.
 Build order: **F1** the questions and proposals by code, with fixed questions and no model
 (built, below); **F2** the model reads a typed request into one of the fixed questions (built,
 below); **F3**
-the model words the answer from the computed facts, checked, with the template as fallback;
+the model words the answer from the computed facts, checked, with the template as fallback
+(built, below);
 **F4** the screen.
 
 Decisions (25 Dec 2026):
@@ -1341,3 +1342,78 @@ a change it should not.
   error was not recorded (the script had switched logging off). Most likely a per-minute rate
   limit; that is not confirmed. The model never read those 26, so they were sent again 5 s
   apart, and all were read. About 70 requests in all reached the API for the 42 readings.
+
+### F3 — the model words the answer (built)
+
+Agreed 25 Dec 2026 (all six recommendations and five additions): English only; on both chat
+endpoints; the user's message is never sent to the wording model; a forbidden word passes only
+in a sentence copied word for word; on a rate limit the code's answer is shown; about 30 live
+calls. Additions: the code's answer stays visible next to the wording (the checks cannot catch
+a reversed meaning or a fact on the wrong step); every live wording read against its facts;
+an 8 s limit; a failed model call (F2's too) logs its error type and status code, never a
+text, and says the model was busy or unavailable instead of suggesting the question was
+unclear; the live call limit is hard, retries included.
+
+How it works (`app/services/process_plan/chat_wording.py`, `prompts/chat_wording.md`,
+version 2):
+- After the code's answer, one call (`PLAN_CHAT_GEMINI_MODEL`, temperature 0, no retry) gets
+  only what the code answered: the question's label, the answer, the facts, what the chat
+  cannot answer, the step notes and the proposal's rows in words (step, the tool now and the
+  one proposed, each status, the warnings, and "Nothing is changed until you accept the
+  proposal."). The reply is `{text}`.
+- The wording is checked: every tool code and number in it must be in what it was sent (0.40
+  and 0.4 are the same; a number word must be a number or a word it was sent); no word of
+  cost, price, time, speed, feed, tool life, cheaper, faster, or saved / applied / approved /
+  changed, unless in a sentence copied word for word; English letters and the signs it was
+  sent; at most 6 sentences and 900 characters.
+- `ChatAnswer` gets `wording`, `wording_status` (worded, checks_failed, not_read, model_busy,
+  model_unavailable, off) and `wording_note` (built by code: why there is none). `answer`,
+  the facts and the proposal's table are never replaced; the screen (F4) shows both.
+- Accepting never words (it builds the proposal again without the model).
+- 8 s: `word()` cancels the call at 8 s. The deadline sent to Google is 10 s: with an 8 s
+  deadline every request of the first live run got HTTP 400 (F2's 15 s calls worked; the
+  error message was not kept, so the cause is inferred, and a 10 s call then worked).
+- Failures: 429 and 503 ("high demand") are `model_busy`, any other API error, a network
+  error or a time-out `model_unavailable`, a reply outside the schema `not_read`. The same
+  for F2's reading, whose clarification now says the model was busy or could not be reached.
+- Logged as "plan chat worded": status, the failed checks (their kind and the code, number
+  or word that failed, never the text), the error type and status code, model, prompt
+  version, time.
+
+The general method's sentence (F1's explanation) was changed after the first live check: the
+model made "it is the general method (it has no conditions)" into a reason ("as this feature
+has no conditions"). It now says the reason, true in each case: "…: it is used because the
+conditions of the methods below are not met." / "… cannot be checked because whether the hole
+is through or blind is not known." (the value not known is named) / both together; "no other
+method in the tooling data comes before it"; and no reason when a method before it applies
+now. The prompt also says never to give a reason the JSON does not give.
+
+Tests (no model call): `tests/unit/test_process_plan_chat_wording.py` (31): each check, a
+copied sentence or sign passing, number words, what the model is sent, each failure and the
+time limit, the wording next to the unchanged answer, the log (kind and token, error type and
+status code, never the text), the message never sent, Accept never worded, one call with a 10
+s deadline and no retry. `test_process_plan_chat.py` (+3): the general method's sentence in
+each case. `test_process_plan_chat_reading.py`: the F2 failures by kind. The API tests use a
+stand-in wording model (+1 test).
+
+Live checks (25 Dec 2026, on the copy `c2p_db_m4f`; 30 fixed questions on the three plans:
+explanations, proposals with rows, notes, refusals). 91 requests in all:
+1. 30 requests, all HTTP 400 (the 8 s deadline). No wording; each answer showed the code's
+   answer with "unavailable".
+2. After the 10 s deadline: 1 test call (worded), then 30: 21 worded, 8 turned down by the
+   checks, 1 HTTP 503. Read against their facts, 3 that passed were wrong, all the same
+   mistake: "it has no conditions" made into a reason (#3 "as this feature has no
+   conditions", which also dropped that through or blind is not known; #16, #25 "because it
+   has no conditions"). One turned down (#17, broken characters) also reversed it. False
+   alarms: a copied "·", "not one that says uncoated", 7 to 8 sentences.
+3. After the fixes (the sentence, the prompt rule, copied signs and number words, 503 as
+   busy), the same 30: 16 worded, 10 turned down, 4 HTTP 503 (shown as busy). **All 16 read
+   correctly** (negations, step numbers, old and new tool, statuses). Weaker but not wrong:
+   #2, #24 leave out lines (the "not used" methods; the step notes); #19 leaves out the tool
+   now and the "size not checked" warning (the table shows both); #28 drops the "Coated:" of
+   the definition. Turned down with correct content: 7 to 10 sentences (6); "5 times
+   diameter" for "5 × diameter" and "These are counts, not times, and …" (forbidden word in
+   a joined sentence; the rule is kept); "HM-UNCOATED." read as a tool code with its full
+   stop; broken characters for Ø and µ. Not worded live after the fix, as both got 503: the
+   tapping explanation (#3, the "not known" case) and the grooving one (#25).
+

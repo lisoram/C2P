@@ -241,17 +241,41 @@ def test_text_that_tries_to_instruct_the_model_cannot_make_an_edit():
         assert out.clarification.reason == "not_understood"
 
 
+def api_error(code):
+    from google.genai import errors as genai_errors
+
+    cls = genai_errors.ClientError if code < 500 else genai_errors.ServerError
+    return cls(code, {"error": {"code": code, "message": "quota or overload", "status": "X"}})
+
+
 @pytest.mark.parametrize(
-    "error",
-    [ModelError("Gemini API error 503 (m): overloaded"),
-     chat_reading.ReadingFailed("reply fails the schema (1 errors)"),
-     RuntimeError("network")],
-)  # fmt: skip
-def test_a_model_error_gives_a_clarification_and_nothing_is_asked(error):
+    ("error", "reason", "error_type", "status_code"),
+    [
+        (api_error(429), "model_busy", "ClientError", 429),
+        (api_error(503), "model_busy", "ServerError", 503),  # overloaded: busy
+        (api_error(500), "model_unavailable", "ServerError", 500),
+        (api_error(400), "model_unavailable", "ClientError", 400),
+        (ModelError("Gemini time budget used up"), "model_unavailable", "ModelError", None),
+        (RuntimeError("network"), "model_unavailable", "RuntimeError", None),
+        (chat_reading.ReadingFailed("reply fails the schema"), "not_read", "ReadingFailed", None),
+    ],
+)
+def test_a_model_error_says_which_and_nothing_is_asked(
+    error, reason, error_type, status_code, caplog
+):
+    """F3 review: a rate limit says the model is busy, any other failure that it could not be
+    reached; neither suggests the message was unclear. The log has the error's type and
+    status code only."""
+    caplog.set_level(logging.INFO)
     out = understand(stub(error))
     assert out.ask is None and out.answer is None
-    assert out.clarification.reason == "not_read"
+    assert out.clarification.reason == reason
+    assert out.clarification.text == chat_reading.CLARIFY_TEXT[reason]
+    assert "could not match" not in out.clarification.text  # not "unclear"
     assert out.clarification.questions == list(chat_reading.FIXED_QUESTIONS)
+    (r,) = [r for r in caplog.records if r.getMessage() == "plan chat read"]
+    assert (r.outcome, r.error_type, r.status_code) == (reason, error_type, status_code)
+    assert not hasattr(r, "failure")
 
 
 def test_a_model_that_takes_too_long_gives_a_clarification(monkeypatch):
@@ -262,7 +286,7 @@ def test_a_model_that_takes_too_long_gives_a_clarification(monkeypatch):
         await asyncio.sleep(5)
 
     out = understand(slow)
-    assert out.clarification.reason == "not_read" and out.answer is None
+    assert out.clarification.reason == "model_unavailable" and out.answer is None
 
 
 def test_the_message_is_never_logged(caplog):
@@ -271,7 +295,7 @@ def test_the_message_is_never_logged(caplog):
     understand(stub(reading(question="not_answerable", topic="cost")), secret)
     understand(stub(RuntimeError("down")), secret)
     read = [r for r in caplog.records if r.getMessage() == "plan chat read"]
-    assert [r.outcome for r in read] == ["asked", "not_read"]
+    assert [r.outcome for r in read] == ["asked", "model_unavailable"]
     assert read[0].message_length == len(secret) and read[0].topic == "cost"
     for r in caplog.records:
         assert "Ramesh" not in r.getMessage()
