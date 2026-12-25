@@ -28,7 +28,7 @@
 
 Unclassified items have no priority. They are shown to the user for review.
 
-## Checks (rules_version "3")
+## Checks (rules_version "4")
 
 | # | Flag code | When | Priority |
 |---|---|---|---|
@@ -50,6 +50,8 @@ Unclassified items have no priority. They are shown to the user for review.
 | 15 | GDT_FORM_WITH_DATUM (v3) | A gdt frame whose symbol is a form tolerance (flatness, straightness, circularity, cylindricity) lists a datum. Form tolerances take no datum: the drawing is wrong or the symbol was misread. When the GD&T re-check ran, a frame is judged on its re-checked symbol ("unknown" does not count), otherwise on the first-pass symbol, so a corrected misread raises no false alarm. | P1 |
 | 16 | TEXT_CORRUPTED (v3) | Any text in an item contains control characters (Gemini lost a symbol such as Ø, ± or µ). Nothing is guessed or edited. | P1 |
 | 17 | GDT_DUPLICATE_FRAME (v3) | Two frames with the same symbol, value, diameter zone, modifier and datums AND overlapping boxes: probably one frame listed twice. Identical callouts in different views (no overlap) are real and not flagged. Nothing is removed. A phantom frame placed elsewhere is not caught. | P1 |
+| 18 | VALUE_NOT_IN_TEXT (v4) | A stored number that its own `raw_text` does not show: a dimension's `value` / `secondary_value`, a surface finish's `value`, a GD&T frame's `value`. A converted value still matches: inch ↔ mm (× / ÷ 25.4, rounded, at most 0.5 % off), a fraction or mixed number (`3/8` = 0.375, `2-7/8` = 2.875, `1 1/2` = 1.5), µin ↔ µm (the standard Ra series, 63 µin = 1.6 µm, or × 0.0254 rounded), an N grade (`N8` = Ra 3.2 µm = 125 µin). Numbers are also read without a leading zero (`.38`) and with a decimal comma (`0,5`). A decimal as written is never rounded (3.0 does not match "2.766"); angles are compared as written. Skipped when the text has no number. Catches a value edited in review whose text was left as read (sample 5.jpeg: d3 read 2.766, its value edited to 3.0). Nothing is edited. | the item's own |
+| 19 | VALUE_OUTSIDE_TOLERANCE (v4) | A dimension's `value` is outside the limits of the `limits` tolerance linked to it (`dimension_ref`), also allowing the value in the other unit (inch ↔ mm, rounded). Limits that look like deviations (a limit at or below zero, or both under 10 % of the size) are skipped: Module 2.5 flags those (TOLERANCE_TYPE_SUSPECT). | the item's own |
 
 Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have none). Missing material and dimensions are caught by checks 1 and 3; missing tolerances by checks 4 and 14.
 
@@ -58,6 +60,7 @@ Note: `not_present` in `p1_check` is fine for threads and gdt (many parts have n
 - **"2"** (30 Nov 2026): check 14 added; check 2 also treats a family word as a missing grade. Found on sample 5.jpeg, where Gemini dropped six limit tolerances (`Ø3.524-3.525` and so on) without any flag because a general tolerance existed, and stored "STEEL" as the grade. Extractions stored earlier keep `rules_version: "1"` in their `checks_json`.
 
 - **"3"** (1-2 Dec 2026): checks 15 (GDT_FORM_WITH_DATUM), 16 (TEXT_CORRUPTED) and 17 (GDT_DUPLICATE_FRAME) added. Results may also carry the re-check flags `GDT_SYMBOL_MISMATCH`, `GDT_BOX_INVALID` and `GDT_RECHECK_FAILED` and a `gdt_recheck` block. Extractions stored earlier keep their old `rules_version`.
+- **"4"** (24 Dec 2026): checks 18 (VALUE_NOT_IN_TEXT) and 19 (VALUE_OUTSIDE_TOLERANCE) added; both block confirmation in Module 2. Found on sample 5.jpeg, where a bore read as 2.766 in (limits 2.766-2.770) had its value edited to 3.0 in review with the text and the tolerance left as read; Module 2.5 then built a Ø76.2 bore that is not on the drawing. Their flags take the item's own priority (a chamfer's angle: P2). The unit tables (inch, µin, Ra series, N grades) are shared with Module 2.5 in `app/core/units.py`. Extractions stored earlier keep their old `rules_version`.
 
 ## GD&T symbol re-check (experimental, 1 Dec 2026)
 Branch `feature/m1-gdt-recheck`. Off unless `GDT_RECHECK_ENABLED=true`. Which read wins (first pass or re-check) is **not decided**: it will be decided after measuring on real drawings.

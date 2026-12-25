@@ -5,16 +5,25 @@ verification snapshot into features; this module checks everything it returns.
     original file + verified facts --Gemini--> features, bounding box
     material: from the verified material section (material.py), not from Gemini
 
-Checks on Gemini's output (a failing feature is NOT stored; it is returned in
-`rejected_features` with the reasons, and logged):
-- every source_ref exists in the verified facts (spec);
-- every number in the feature's params and thread size is a number of the verified facts -
-  so no value is invented. A number that is in no fact the feature cites but in another
-  verified fact (Gemini took it from the wrong fact: the overall length as a bore depth) does
-  not reject the feature: that param is cleared, the confidence set to low and the note names
-  the fact that has it (the confirm gate asks for a required param). Only a number in no
-  verified fact at all rejects;
-- the feature is valid against the Feature model (type, face, ranges...).
+Checks on Gemini's output. A feature is kept whenever it can be: what fails a check is
+cleared, the feature's confidence set to low and a generation note says why (the confirm
+gate then asks for a cleared required param). Only a feature with no valid source_ref, or
+one that is not a feature at all (not an object, unknown type, a field that cannot be
+cleared), is NOT stored: it is returned in `rejected_features` with the reasons, and logged;
+its facts become unassigned (and block confirmation when required: see gate.py).
+- every source_ref exists in the verified facts (spec): a ref that does not is dropped
+  (confidence low), a ref listed twice is kept once; with no valid ref left: rejected;
+- every number in the feature's params and thread size is a number of the facts it cites -
+  so no value is invented. A number in another verified fact (Gemini took it from the wrong
+  fact: the overall length as a bore depth), a number as written in inch, or a number in no
+  verified fact at all: that param is cleared, and the note names where the number is;
+- a param whose number is a cited fact's value that its own raw text or its linked limits
+  tolerance contradicts (Module 1's checks 18 / 19 on the snapshot: a value edited in review
+  whose text was left as read) is cleared, the note names the fact;
+- the feature is valid against the Feature model (ranges...): the params / location fields
+  an error names are cleared and the feature validated once more. A tolerance or finish fact
+  that does not make a valid entry is left out of `tolerances` / `surface_finishes` (a note);
+  the ref stays in source_refs.
 A feature's tolerances and surface finishes are not written by Gemini: they are built here
 from the tolerance / finish facts it references, numbers in mm (µm for roughness) and the
 drawing's text kept with its unit (`text_unit`), so no number has an unclear unit.
@@ -23,7 +32,9 @@ the confirm gate asks the user for it. Each side is then set to the largest size
 tolerance allows (8.54-8.56 -> 8.56; Ø51 +0.1 -> 51.1), so the stock holds every accepted part.
 
 `unassigned_facts` is computed, not taken from Gemini: every verified fact that is not used
-by the material, the bounding box or a kept feature. So nothing silently disappears.
+by the material, the bounding box or a kept feature. So nothing silently disappears. The
+required ones among them (`unassigned_required`: facts.required_refs, Module 1's P1 items)
+block confirmation until each is assigned to a feature or set aside with a reason.
 
 A location note or an axial position with a number that is not in the facts (e.g. the
 drawing's inch text "2.75 [69.9]" in a note) does not reject the feature: that field is
@@ -48,8 +59,12 @@ change is a generation note:
   feature cut into an edge of that view's outline): no view caps the confidence at medium, a
   face that does not match sets it to low. The face is not changed. `face_view` and
   `face_view_edge` are required (nullable) in the schema, so Gemini answers them every time;
+- turned features placed from what the verified dimensions span (axis.place_from_spans,
+  Phase C): the worked-out position (basis 'dimensions') and length / depth replace
+  Gemini's, with a note giving both; the dimensions used become position_refs;
 - impossible geometry (two outside diameters over one axial zone, a bore not smaller than
   its OD, a feature longer or larger than the part): confidence low + a note, not a block.
+- recesses (axis.recesses) are computed from the placed features.
 `position_refs` are the dimensions that locate the feature; they may trace its location
 note, never its params. They count as used, so they are not unassigned.
 
@@ -90,9 +105,10 @@ from app.schemas.part_model import (
     PartFeatures,
     RejectedFeature,
 )
-from app.services.extraction import gemini_extractor
+from app.services.extraction import checks, gemini_extractor
 from app.services.extraction.errors import ModelError
 from app.services.part_model import enrich, facts
+from app.services.part_model.axis import place_from_spans, recesses
 from app.services.part_model.failures import GenerationFailed, classify, failed
 from app.services.part_model.gate import DEVIATION_SHARE
 from app.services.part_model.material import MaterialLookup, resolve_material
@@ -221,6 +237,7 @@ def build_contents(file_contents: list, verified: dict) -> list:
 
 # ── checking Gemini's answer ─────────────────────────────────────────────────
 def _ref_problems(verified: dict, refs: list) -> list[str]:
+    """The bounding box's refs: each must exist, once."""
     problems = []
     if not refs:
         problems.append("it has no source_refs")
@@ -232,6 +249,30 @@ def _ref_problems(verified: dict, refs: list) -> list[str]:
         if facts.fact_at(verified, ref) is None:
             problems.append(f"source_ref {ref!r} does not exist in the verified data")
     return problems
+
+
+def _clean_refs(verified: dict, refs: list) -> tuple[list[str], list["_Cleared"], list[str]]:
+    """The source refs that exist, each once; the refs that do not exist (cleared: the feature
+    is kept at confidence low when one ref is left) and the refs listed twice (kept once)."""
+    valid, missing, twice = [], [], []
+    for ref in refs:
+        if ref in valid or ref in missing:
+            twice.append(ref)
+        elif facts.fact_at(verified, ref) is None:
+            missing.append(ref)
+        else:
+            valid.append(ref)
+    cleared = [
+        _Cleared(
+            "source_refs",
+            f"source_ref {ref!r}",
+            "it does not exist in the verified data",
+            repr(ref),
+            "Check the feature's facts.",
+        )
+        for ref in missing
+    ]
+    return valid, cleared, twice
 
 
 def _untraceable(what: str, values: set[float], allowed: set[float]) -> list[str]:
@@ -288,34 +329,107 @@ def _holders(verified: dict, original: dict, numbers: set[float], text_param: bo
     return sorted(out, key=lambda r: order.get(r.split("[")[0], len(order)))
 
 
-def _sort_untraced(
-    verified: dict, original: dict, g: GeminiFeature
-) -> tuple[list[str], list["_Cleared"]]:
-    """A param number in no cited fact: if another verified fact of the drawing states it,
-    Gemini took it from the wrong fact - the param is cleared (the confirm gate asks the user
-    when it is required) and the feature kept at confidence low; the note names that fact. A
-    number in no verified fact at all is invented: the feature is rejected (the reasons)."""
-    reasons, cleared = [], []
+def _was(g: GeminiFeature, name: str) -> str:
+    return f"{v:g}" if isinstance(v := getattr(g.params, name), float) else str(v)
+
+
+def _ask(g: GeminiFeature, name: str) -> str:
+    return f"Enter the {name}." if name in REQUIRED_PARAMS[g.type] else "Check it."
+
+
+def _shown(original: dict, refs: list[str]) -> str:
+    """The first refs with their text, for a note."""
+    shown = ", ".join(
+        f"{r} ({str((facts.fact_at(original, r) or {}).get('raw_text') or '')[:40]!r})"
+        for r in refs[:_HOLDERS_SHOWN]
+    )
+    more = len(refs) - _HOLDERS_SHOWN
+    return shown + (f" and {more} more" if more > 0 else "")
+
+
+def _sort_untraced(verified: dict, original: dict, g: GeminiFeature) -> list["_Cleared"]:
+    """A param number in no cited fact is cleared (the confirm gate asks the user when it is
+    required) and the feature kept at confidence low. If another verified fact of the drawing
+    states it, Gemini took it from the wrong fact: the note names that fact. A number in no
+    verified fact at all is invented: the note says so. The feature is never rejected for it."""
+    cleared = []
     for name, missing in _untraced_params(verified, original, g).items():
         numbers = ", ".join(f"{v:g}" for v in sorted(missing))
         holders = _holders(verified, original, missing, name in _TEXT_PARAMS)
-        if not holders:
-            reasons.append(f"params.{name}: {numbers} not in any verified fact")
-            continue
-        shown = ", ".join(
-            f"{r} ({str((facts.fact_at(original, r) or {}).get('raw_text') or '')[:40]!r})"
-            for r in holders[:_HOLDERS_SHOWN]
-        ) + (f" and {len(holders) - _HOLDERS_SHOWN} more" if len(holders) > _HOLDERS_SHOWN else "")
-        cleared.append(
-            _Cleared(
-                f"params.{name}",
-                f"param {name}",
-                f"{numbers} is not in the facts it cites but in {shown}, which it does not cite",
-                f"{v:g}" if isinstance(v := getattr(g.params, name), float) else str(v),
-                f"Enter the {name}." if name in REQUIRED_PARAMS[g.type] else "Check it.",
+        as_written = [] if holders else _holders(original, original, missing, False)
+        if holders:
+            problem = (
+                f"{numbers} is not in the facts it cites but in {_shown(original, holders)}, "
+                "which it does not cite"
             )
+        elif as_written:
+            problem = (
+                f"{numbers} is a number as written (in inch) in {_shown(original, as_written)}, "
+                "not in mm: params are in mm"
+            )
+        else:
+            problem = f"{numbers} is not in any verified fact (not on the drawing)"
+        cleared.append(
+            _Cleared(f"params.{name}", f"param {name}", problem, _was(g, name), _ask(g, name))
         )
-    return reasons, cleared
+    return cleared
+
+
+@dataclass
+class _Contradiction:
+    field: str  # the fact's field whose number is wrong ("value")
+    number: float  # that number in mm (number_key), as a param would hold it
+    problem: str
+
+
+def _contradictions(original: dict, mm: dict) -> dict[str, list[_Contradiction]]:
+    """Per fact ref: numbers the fact states that its own raw text or its linked limits
+    tolerance contradict (Module 1's checks 18 and 19, run on the verified snapshot). A
+    snapshot confirmed before those checks blocked confirmation may still hold one."""
+    excluded = {
+        d.get("id") for d in original.get("dimensions") or [] if d.get("source") == "title_block"
+    }
+    out: dict[str, list[_Contradiction]] = {}
+
+    def add(item: dict, name: str, problem: str) -> None:
+        ref = facts.ref_of_id(original, item.get("id"))
+        number = (facts.fact_at(mm, ref) or {}).get(name) if ref else None
+        if isinstance(number, int | float) and not isinstance(number, bool):
+            out.setdefault(ref, []).append(
+                _Contradiction(name, facts.number_key(number), f"{ref} ({problem})")
+            )
+
+    for item, name, number in checks.value_text_mismatches(original, excluded):
+        text = str(item.get("raw_text") or "")[:40]
+        add(item, name, f"its {name} {number:g} is not in its own text {text!r}")
+    for d, t in checks.values_outside_tolerance(original, excluded):
+        lo, hi = checks.tolerance_limits(t)
+        add(d, "value", f"its value {d['value']:g} is outside its tolerance {lo:g} to {hi:g}")
+    return out
+
+
+def _contradicted_params(
+    verified: dict, g: GeminiFeature, contradictions: dict[str, list[_Contradiction]]
+) -> list["_Cleared"]:
+    """A param whose number comes only from a cited fact's contradicted value is cleared: the
+    value may be a wrong edit (5.jpeg: a bore read 2.766 in, its value edited to 3.0)."""
+    cleared = []
+    for name in _NUMERIC_PARAMS:
+        value = getattr(g.params, name)
+        if value is None:
+            continue
+        key = facts.number_key(value)
+        bad = [c for ref in g.source_refs for c in contradictions.get(ref, []) if c.number == key]
+        if not bad:
+            continue
+        sound = [r for r in g.source_refs if r not in contradictions]
+        if key in facts.numbers_of(verified, sound):
+            continue  # another cited fact states the number too
+        problem = f"{value:g} comes from {bad[0].problem}"
+        cleared.append(
+            _Cleared(f"params.{name}", f"param {name}", problem, _was(g, name), _ask(g, name))
+        )
+    return cleared
 
 
 def _clear(g: GeminiFeature, cleared: list["_Cleared"]) -> GeminiFeature:
@@ -417,15 +531,28 @@ def _nominal(mm: dict, tolerance: dict) -> float | None:
     return float(value) if isinstance(value, int | float) and value > 0 else None
 
 
-def _tolerances(refs: list[str], mm: dict, original: dict) -> list[FeatureTolerance]:
+def _built(make: Callable[[], Any], ref: str, problems: list[str] | None) -> list:
+    """One tolerance / finish built from its fact; a fact that does not make a valid entry is
+    left out (the reason in `problems`) - the feature itself is kept."""
+    try:
+        return [make()]
+    except ValidationError as exc:
+        if problems is not None:
+            problems.append(f"{ref}: {'; '.join(_validation_reasons(exc))}")
+        return []
+
+
+def _tolerances(
+    refs: list[str], mm: dict, original: dict, problems: list[str] | None = None
+) -> list[FeatureTolerance]:
     """From the referenced tolerance facts: numbers in mm, the text as written + its unit."""
     out = []
     for ref in refs:
         if not ref.startswith("tolerances["):
             continue
         fact, raw = facts.fact_at(mm, ref), facts.fact_at(original, ref)
-        out.append(
-            FeatureTolerance(
+        out += _built(
+            lambda fact=fact, raw=raw, ref=ref: FeatureTolerance(
                 source_ref=ref,
                 tol_type=fact.get("tol_type"),
                 fit_code=fact.get("fit_code"),
@@ -439,12 +566,16 @@ def _tolerances(refs: list[str], mm: dict, original: dict) -> list[FeatureTolera
                 else "inch"
                 if fact.get("converted_from") == "inch"
                 else "mm",
-            )
+            ),
+            ref,
+            problems,
         )
     return out
 
 
-def _finishes(refs: list[str], mm: dict, original: dict) -> list[FeatureFinish]:
+def _finishes(
+    refs: list[str], mm: dict, original: dict, problems: list[str] | None = None
+) -> list[FeatureFinish]:
     out = []
     for ref in refs:
         if not ref.startswith("surface_finish["):
@@ -452,8 +583,8 @@ def _finishes(refs: list[str], mm: dict, original: dict) -> list[FeatureFinish]:
         fact, raw = facts.fact_at(mm, ref), facts.fact_at(original, ref)
         parameter = fact.get("parameter")
         value = fact.get("value") or None
-        out.append(
-            FeatureFinish(
+        out += _built(
+            lambda fact=fact, raw=raw, ref=ref, parameter=parameter, value=value: FeatureFinish(
                 source_ref=ref,
                 parameter=parameter,
                 value=value,
@@ -461,15 +592,62 @@ def _finishes(refs: list[str], mm: dict, original: dict) -> list[FeatureFinish]:
                 text=(raw.get("raw_text") or None) and raw["raw_text"][:200],
                 # an N grade's text ("N8") is a grade number, not a value in a unit
                 text_unit=None if fact.get("converted_from") == "N_grade" else raw.get("unit"),
-            )
+            ),
+            ref,
+            problems,
         )
     return out
 
 
-def _to_feature(g: GeminiFeature, feature_id: str, mm: dict, original: dict) -> Feature:
-    return Feature.model_validate(
-        _feature_data(g, feature_id, mm, original), context=CHECK_PARAMS_OF_TYPE
+def rebuild_from_facts(feature: Feature, original: dict, mm: dict | None = None) -> Feature:
+    """The feature's tolerances and surface finishes built again from its source_refs (as at
+    generation), so they always match the facts it cites - also after an edit of its refs or
+    for a feature added by hand. A fact that does not make a valid entry is left out."""
+    mm = facts.in_mm(original) if mm is None else mm
+    return feature.model_copy(
+        update={
+            "tolerances": _tolerances(feature.source_refs, mm, original),
+            "surface_finishes": _finishes(feature.source_refs, mm, original),
+        }
     )
+
+
+def _to_feature(
+    g: GeminiFeature, feature_id: str, mm: dict, original: dict, problems: list[str] | None = None
+) -> Feature:
+    return Feature.model_validate(
+        _feature_data(g, feature_id, mm, original, problems), context=CHECK_PARAMS_OF_TYPE
+    )
+
+
+# A Feature validation error at one of these fields is cleared (and validation tried once
+# more); an error anywhere else (type, face...) rejects the feature.
+_CLEARABLE_LOCATION = {
+    "axial_position": ("axial_position", "axial position", "Enter the axial position."),
+    "note": ("location_note", "location note", "Check where the feature is."),
+    "view": ("face_view", "face view", "Check the face."),
+    "view_edge": ("face_view_edge", "face view edge", "Check the face."),
+}
+
+
+def _clearable(g: GeminiFeature, exc: ValidationError) -> list[_Cleared] | None:
+    """The fields named by a Feature validation error, to clear; None if one is not clearable."""
+    out: dict[str, _Cleared] = {}
+    for e in exc.errors():
+        loc = [str(x) for x in e["loc"]]
+        if len(loc) >= 2 and loc[0] == "params" and loc[1] in PARAM_NAMES:
+            name = loc[1]
+            out.setdefault(
+                f"params.{name}",
+                _Cleared(f"params.{name}", f"param {name}", e["msg"], _was(g, name), _ask(g, name)),
+            )
+        elif len(loc) >= 2 and loc[0] == "location" and loc[1] in _CLEARABLE_LOCATION:
+            field_name, what, ask = _CLEARABLE_LOCATION[loc[1]]
+            was = getattr(g, field_name)
+            out.setdefault(field_name, _Cleared(field_name, what, e["msg"], repr(was)[:120], ask))
+        else:
+            return None
+    return list(out.values()) or None
 
 
 def _drop_params_not_of_type(g: GeminiFeature) -> tuple[GeminiFeature, list[str]]:
@@ -484,13 +662,15 @@ def _drop_params_not_of_type(g: GeminiFeature) -> tuple[GeminiFeature, list[str]
     return g.model_copy(update={"params": params}), [f"{p}={v}" for p, v in off.items()]
 
 
-def _feature_data(g: GeminiFeature, feature_id: str, mm: dict, original: dict) -> dict:
+def _feature_data(
+    g: GeminiFeature, feature_id: str, mm: dict, original: dict, problems: list[str] | None = None
+) -> dict:
     return {
         "id": feature_id,
         "type": g.type,
         "params": g.params.model_dump(exclude_none=True),
-        "tolerances": _tolerances(g.source_refs, mm, original),
-        "surface_finishes": _finishes(g.source_refs, mm, original),
+        "tolerances": _tolerances(g.source_refs, mm, original, problems),
+        "surface_finishes": _finishes(g.source_refs, mm, original, problems),
         "location": {
             "face": g.face,
             "note": (g.location_note or "")[:200],
@@ -568,11 +748,14 @@ def check_output(
         raise ModelError("Gemini part-model output is not an object with a features list")
     original, verified = verified, facts.in_mm(verified)  # values are checked in mm
     projection = facts.projection(original)
+    contradictions = _contradictions(original, verified)
+    contradicted_numbers = {r: {c.number for c in cs} for r, cs in contradictions.items()}
 
     rejected: list[RejectedFeature] = []
     notes: list[str] = []
     # pass 1: every check on Gemini's own answer
     accepted: list[tuple[Any, GeminiFeature, list[_Cleared], list[str]]] = []
+    listed_twice: dict[int, list[str]] = {}  # id(raw answer) -> source refs it listed twice
     for raw in output.get("features") or []:
         try:
             g = GeminiFeature.model_validate(
@@ -583,20 +766,29 @@ def check_output(
                 RejectedFeature(feature=_as_dict(raw), reasons=_validation_reasons(exc))
             )
             continue
-        reasons = _ref_problems(verified, g.source_refs)
-        cleared: list[_Cleared] = []
-        if not reasons:
-            reasons, cleared = _sort_untraced(verified, original, g)
-        if reasons:
+        refs, ref_cleared, twice = _clean_refs(verified, g.source_refs)
+        if not refs:
+            reasons = [
+                f"source_ref {r!r} does not exist in the verified data" for r in g.source_refs
+            ] or ["it has no source_refs"]
             rejected.append(RejectedFeature(feature=_as_dict(raw), reasons=reasons))
             continue
+        g = g.model_copy(update={"source_refs": refs})
+        if ref_cleared:
+            g = g.model_copy(update={"confidence": "low"})
+        if twice:
+            listed_twice[id(raw)] = list(dict.fromkeys(twice))
+        cleared = _contradicted_params(verified, g, contradictions)
         if cleared:
             g = _clear(g, cleared)
+        untraced = _sort_untraced(verified, original, g)
+        if untraced:
+            g = _clear(g, untraced)
         g, dropped = _clean_position_refs(verified, original, g)
         location = _location_problems(verified, g)
         if location:
             g = _clear(g, location)
-        accepted.append((raw, g, cleared + location, dropped))
+        accepted.append((raw, g, ref_cleared + cleared + untraced + location, dropped))
 
     # pass 2: tap drills into their thread, facts linked in the verified data, build, enrich
     accepted, merged = _merge_tap_drills(verified, accepted)
@@ -612,14 +804,31 @@ def check_output(
         if linked:
             g = g.model_copy(update={"source_refs": [*g.source_refs, *linked]})
         g, off_type = _drop_params_not_of_type(g)
+        problems: list[str] = []
         try:
-            feature = _to_feature(g, f"F{len(kept) + 1}", verified, original)
+            feature = _to_feature(g, f"F{len(kept) + 1}", verified, original, problems)
         except ValidationError as exc:
-            rejected.append(
-                RejectedFeature(feature=_as_dict(raw), reasons=_validation_reasons(exc))
-            )
-            continue
+            invalid = _clearable(g, exc)
+            feature = None
+            if invalid:
+                g = _clear(g, invalid)
+                problems = []
+                try:
+                    feature = _to_feature(g, f"F{len(kept) + 1}", verified, original, problems)
+                    cleared = [*cleared, *invalid]
+                except ValidationError as again:
+                    exc = again
+            if feature is None:
+                rejected.append(
+                    RejectedFeature(feature=_as_dict(raw), reasons=_validation_reasons(exc))
+                )
+                continue
         label = f"{feature.id} ({feature.type})"
+        notes += [
+            f"{label}: {p} - left out of its tolerances / surface finishes; the fact stays in "
+            "its source refs. Check it."
+            for p in problems
+        ]
         notes += [
             f"{label}: {c.what} cleared and confidence set to low - {c.problem} "
             f"(it was: {c.was}). {c.ask}"
@@ -628,6 +837,10 @@ def check_output(
         if dropped:
             notes.append(
                 f"{label}: position refs not in the verified data dropped: {', '.join(dropped)}."
+            )
+        if id(raw) in listed_twice:
+            notes.append(
+                f"{label}: source refs listed twice, kept once: {', '.join(listed_twice[id(raw)])}."
             )
         if linked:
             notes.append(
@@ -646,13 +859,14 @@ def check_output(
                 "of its own; its facts are kept as this feature's source refs (the tooling has "
                 "no tap-drill param)."
             )
-        feature = enrich.fill_depth(feature, verified, notes)
+        feature = enrich.fill_depth(feature, verified, notes, contradicted_numbers)
         feature = enrich.quantity(feature, verified, notes)
         feature = enrich.check_face(feature, notes, projection)
         kept.append(feature)
 
     bbox = _bounding_box(output.get("bounding_box"), verified, notes)
     kept = enrich.check_turned_types(kept, bbox, notes)
+    kept = place_from_spans(kept, original, verified, notes)
     kept = enrich.check_geometry(kept, bbox, notes)
     material = resolve_material(original, aliases, notes)
     if material.material_code is None and not material.candidates:
@@ -671,6 +885,9 @@ def check_output(
     part = PartFeatures(material=material, bounding_box=bbox, features=kept)
     used = part.used_refs()
     part.unassigned_facts = [r for r in facts.all_refs(verified) if r not in used]
+    required = facts.required_refs(original)
+    part.unassigned_required = [r for r in part.unassigned_facts if r in required]
+    part.recesses = recesses(part)
     for r in rejected:
         logger.warning(
             "Part-model feature rejected",

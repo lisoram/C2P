@@ -17,7 +17,9 @@ import re
 from collections.abc import Iterable
 from typing import Literal
 
+from app.core.units import MM_PER_INCH, N_GRADE_RA_UM, RA_SERIES_UIN_TO_UM, UM_PER_UIN
 from app.schemas.part_model import FACT_SECTIONS
+from app.services.extraction.checks import assign_priorities, is_general_tolerance
 
 _REF = re.compile(rf"^({'|'.join(FACT_SECTIONS)})\[(0|[1-9]\d*)\]$")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
@@ -26,40 +28,8 @@ _HIDDEN = ("id", "box_2d", "source")  # ids are replaced by refs; boxes/source a
 _PRECISION = 6
 
 
-MM_PER_INCH = 25.4
-UM_PER_UIN = 0.0254
 # 4 decimals: an inch value with 3 decimals converts exactly (0.001" = 0.0254 mm)
 _MM_DECIMALS = 4
-# Roughness: the standard Ra series (µin -> µm) as drawings use it; 63 µin is 1.6 µm, not 1.6002
-RA_SERIES_UIN_TO_UM = {
-    1: 0.025,
-    2: 0.05,
-    4: 0.1,
-    8: 0.2,
-    16: 0.4,
-    32: 0.8,
-    63: 1.6,
-    125: 3.2,
-    250: 6.3,
-    500: 12.5,
-    1000: 25.0,
-    2000: 50.0,
-}
-# ISO 1302 roughness grades: N1..N12 -> Ra in µm. A lookup, not a unit: N8 is Ra 3.2 µm, not 8.
-N_GRADE_RA_UM = {
-    1: 0.025,
-    2: 0.05,
-    3: 0.1,
-    4: 0.2,
-    5: 0.4,
-    6: 0.8,
-    7: 1.6,
-    8: 3.2,
-    9: 6.3,
-    10: 12.5,
-    11: 25.0,
-    12: 50.0,
-}
 _N_GRADE_TEXT = re.compile(r"^\s*N\s*(\d{1,2})\s*$", re.IGNORECASE)
 
 
@@ -160,6 +130,43 @@ def all_refs(verified: dict) -> list[str]:
         for section in FACT_SECTIONS
         for i in range(len(verified.get(section) or []))
     ]
+
+
+# Never required in a feature: the material is always used (PartFeatures.material) and a note
+# is read by the planner as text; a general tolerance applies to the whole part.
+_NOT_REQUIRED_SECTIONS = ("material", "notes")
+
+
+def required_refs(verified: dict) -> set[str]:
+    """The facts every part model must use or set aside: the P1 items of Module 1's priority
+    table (checks.assign_priorities: features, dimensions except chamfer / radius / angle /
+    location and title-block ones, tolerances, threads, GD&T), minus the material, notes,
+    general tolerances (also a general table row typed plus_minus: checks.is_general_tolerance)
+    and GD&T datum markers (kind "datum": not required until Phase D can
+    store datums; GD&T frames are required). Surface finishes are P2 there, so not required."""
+    excluded = {
+        d.get("id")
+        for d in verified.get("dimensions") or []
+        if isinstance(d, dict) and d.get("source") == "title_block"
+    }
+    with_ids = {
+        k: [x for x in v if isinstance(x, dict) and x.get("id")] if isinstance(v, list) else v
+        for k, v in verified.items()
+    }
+    priorities = assign_priorities(with_ids, excluded)
+    out = set()
+    for section in FACT_SECTIONS:
+        if section in _NOT_REQUIRED_SECTIONS:
+            continue
+        for i, item in enumerate(verified.get(section) or []):
+            if not isinstance(item, dict) or priorities.get(item.get("id")) != "P1":
+                continue
+            if section == "tolerances" and is_general_tolerance(item):
+                continue
+            if section == "gdt" and item.get("kind") == "datum":
+                continue  # a datum marker: not required until Phase D can store datums
+            out.add(f"{section}[{i}]")
+    return out
 
 
 def fact_at(verified: dict, ref: str) -> dict | None:

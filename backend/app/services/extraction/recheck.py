@@ -1,5 +1,5 @@
 """
-GD&T symbol re-check (experimental, off unless GDT_RECHECK_ENABLED=true).
+GD&T symbol re-check (on unless GDT_RECHECK_ENABLED=false; off before Module 2.5 Phase B).
 
 Why: Gemini reads numbers and datum letters reliably but misreads GD&T symbols
 (◎ and ↗ as ⊥, cylindricity as circularity, symmetry as parallelism). After the first

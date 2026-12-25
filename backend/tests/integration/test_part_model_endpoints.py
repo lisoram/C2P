@@ -670,7 +670,16 @@ def test_an_unclear_turning_axis_is_picked_by_the_user(client, drawing, fake):
     picked = resp.json()
     # diameter 20.01 (the larger of x / y) + 3 per side = 26.01 -> the 40 mm bar, not 25
     assert picked["stock_json"]["dimensions"] == {"diameter": 40, "length": 150, "unit": "mm"}
-    assert picked["missing_fields"] == [] and picked["can_confirm"] is True
+    # this made-up part cites few facts: the required ones it leaves out block until each is
+    # assigned or set aside (computed on the first edit; the fake skips generation's checks)
+    left = [i["source_ref"] for i in picked["missing_fields"]]
+    assert {i["code"] for i in picked["missing_fields"]} == {"UNASSIGNED_FACT"} and left
+    aside = [
+        {"op": "add", "path": "/set_aside/-", "value": {"ref": r, "reason": "test: not used"}}
+        for r in left
+    ]
+    done = patch(client, drawing, picked["revision"], *aside)
+    assert done["missing_fields"] == [] and done["can_confirm"] is True
 
 
 # ── GET /stock ───────────────────────────────────────────────────────────────

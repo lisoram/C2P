@@ -3,7 +3,8 @@ Module 2.5: part model (features + stock). Request/response models for
 /api/v1/drawings/{id}/part-model and /api/v1/stock.
 
 Shape of the stored data:
-    part_models.features_json  = PartFeatures  (material, bounding_box, features, unassigned_facts)
+    part_models.features_json  = PartFeatures  (material, bounding_box, features, unassigned_facts,
+                                                unassigned_required, set_aside)
     part_models.stock_json     = Stock
 
 - Feature types are the tooling DB's `feature_types` codes, and `params` uses that table's
@@ -244,6 +245,23 @@ class AxialPosition(_Strict):
 
     from_end: Literal["left", "right"]
     distance_mm: float = Field(ge=0, le=10_000)
+    basis: Literal["dimensions", "reviewer", "model"] = Field(
+        "model",
+        description="Where the position comes from (set by the server, never by the client): "
+        "'dimensions' = worked out from what the drawing's dimensions span; 'reviewer' = "
+        "entered in review; 'model' = Gemini's reading (or stored before this was recorded). "
+        "Only 'dimensions' and 'reviewer' positions can block confirmation (AXIAL_OVERLAP)",
+    )
+    formula: ShortText | None = Field(
+        None,
+        description="basis 'dimensions': how the distance was worked out, in the drawing's own "
+        "numbers (e.g. '8.55 - .63 - 1.73 in = 156.2 mm')",
+    )
+    extent_formula: ShortText | None = Field(
+        None,
+        description="basis 'dimensions': how the feature's length / depth / width was worked "
+        "out, when the dimensions gave it",
+    )
 
 
 class FeatureLocation(_Strict):
@@ -414,6 +432,36 @@ class BoundingBox(_Strict):
     )
 
 
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class SetAsideFact(_Strict):
+    """A verified fact the user chose not to use in any feature, and why (e.g. "reference
+    dimension, not machined"). Removed automatically once the fact is assigned."""
+
+    ref: SourceRef
+    reason: Reason
+
+
+class RecessSide(_Strict):
+    feature_id: FeatureId = Field(description="The feature next to the recess on this side")
+    opening_mm: float = Field(
+        description="The diameter a tool passes through there: a bore's diameter; for an "
+        "internal thread, the bore it is cut in, else its nominal size"
+    )
+
+
+class Recess(_Strict):
+    """Computed (generation and every edit, never edited): an internal feature wider than the
+    internal features on both sides of it, so it is reached through a smaller opening. Only
+    features whose positions come from the drawing's dimensions or the reviewer are used."""
+
+    feature_id: FeatureId
+    diameter_mm: float
+    left: RecessSide
+    right: RecessSide
+
+
 class PartFeatures(_Strict):
     """part_models.features_json"""
 
@@ -423,11 +471,27 @@ class PartFeatures(_Strict):
     unassigned_facts: list[SourceRef] = Field(
         default_factory=list, description="Verified facts not used anywhere above"
     )
+    unassigned_required: list[SourceRef] = Field(
+        default_factory=list,
+        description="Computed: unassigned facts the confirm gate requires (P1 in Module 1's "
+        "priority table: features, size dimensions, tolerances other than general, threads, "
+        "GD&T frames - not datum markers), minus those set aside. Each blocks confirmation (UNASSIGNED_FACT)",
+    )
+    set_aside: list[SetAsideFact] = Field(
+        default_factory=list,
+        description="Unassigned facts the user set aside on purpose, each with a reason",
+    )
+    recesses: list[Recess] = Field(
+        default_factory=list,
+        description="Computed at generation and on every edit (axis.recesses); empty in rows "
+        "stored before Phase C until their next edit",
+    )
 
     @model_validator(mode="after")
     def _consistent(self):
         _unique([f.id for f in self.features], "feature id")
         _unique(self.unassigned_facts, "unassigned fact")
+        _unique([a.ref for a in self.set_aside], "set-aside fact")
         used = self.used_refs()
         both = [r for r in self.unassigned_facts if r in used]
         if both:
@@ -435,6 +499,16 @@ class PartFeatures(_Strict):
                 "assigned_and_unassigned",
                 "used and also listed as unassigned: {refs}",
                 {"refs": ", ".join(both)},
+            )
+        unassigned = set(self.unassigned_facts)
+        aside = {a.ref for a in self.set_aside}
+        wrong = [r for r in [*self.unassigned_required, *aside] if r not in unassigned]
+        wrong += [r for r in self.unassigned_required if r in aside]
+        if wrong:
+            raise PydanticCustomError(
+                "unassigned_lists",
+                "required / set-aside facts must be unassigned, and not both: {refs}",
+                {"refs": ", ".join(dict.fromkeys(wrong))},
             )
         return self
 
@@ -565,6 +639,9 @@ GateCode = Literal[
     "PARAM_NOT_ALLOWED",
     "TOLERANCE_TYPE_SUSPECT",
     "STOCK_SHAPE_MISMATCH",
+    "UNASSIGNED_FACT",
+    "AXIAL_OVERLAP",
+    "AXIAL_OVERLAP_UNCERTAIN",  # a warning only (PartModelOut.warnings)
 ]
 
 
@@ -573,6 +650,7 @@ class GateIssue(BaseModel):
     feature_id: str | None = Field(None, description="Set for per-feature issues")
     feature_type: str | None = None
     param: str | None = Field(None, description="PARAM_MISSING: the missing param")
+    source_ref: str | None = Field(None, description="UNASSIGNED_FACT: the fact")
     message: str
 
 
@@ -639,6 +717,10 @@ class PartModelOut(BaseModel):
     stock_json: Stock | None = None
     missing_fields: list[GateIssue] = Field(
         description="What stops confirming; empty when it can be confirmed"
+    )
+    warnings: list[GateIssue] = Field(
+        default_factory=list,
+        description="Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)",
     )
     can_confirm: bool
     rejected_features: list[RejectedFeature] = Field(

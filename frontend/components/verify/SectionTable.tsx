@@ -18,6 +18,41 @@ interface Props {
   onPatch: (operations: PatchOperation[]) => Promise<boolean>;
 }
 
+/** A GD&T frame the re-check read differently: take the re-check's read, or keep the symbol
+ * as checked on the drawing (stored as symbol_checked; it counts only for that symbol). A
+ * read "unknown" offers only the check. */
+function SymbolChoice({ item, index, onPatch }: {
+  item: Item;
+  index: number;
+  onPatch: (operations: PatchOperation[]) => Promise<boolean>;
+}) {
+  // "unknown": the re-check could not read it, so there is no read to take
+  const again =
+    typeof item.recheck_symbol === "string" && item.recheck_symbol !== "unknown" ? item.recheck_symbol : null;
+  const now = typeof item.symbol === "string" ? item.symbol : null;
+  const op = (field: string): "add" | "replace" => (field in item ? "replace" : "add");
+  return (
+    <span className="ml-2 whitespace-nowrap">
+      {again && (
+        <button
+          onClick={() => onPatch([{ op: op("symbol"), path: `/gdt/${index}/symbol`, value: again }])}
+          className="text-blue-700 hover:underline"
+        >
+          Use {again.replace(/_/g, " ")}
+        </button>
+      )}
+      {now && (
+        <button
+          onClick={() => onPatch([{ op: op("symbol_checked"), path: `/gdt/${index}/symbol_checked`, value: now }])}
+          className="ml-3 text-blue-700 hover:underline"
+        >
+          Keep {now.replace(/_/g, " ")} (checked on the drawing)
+        </button>
+      )}
+    </span>
+  );
+}
+
 export default function SectionTable({ section, items, flags, highlight, readOnly, onPatch }: Props) {
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const withIds = hasIds(section);
@@ -111,6 +146,9 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
                           {itemFlags.map((f, i) => (
                             <div key={i} className={f.blocking ? "text-red-700" : "text-amber-800"}>
                               {f.blocking ? "Must fix: " : "Check: "}{f.message}
+                              {f.code === "GDT_SYMBOL_MISMATCH" && !readOnly && editing === null && (
+                                <SymbolChoice item={item} index={index} onPatch={onPatch} />
+                              )}
                             </div>
                           ))}
                         </td>

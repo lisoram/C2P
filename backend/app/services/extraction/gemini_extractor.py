@@ -43,8 +43,11 @@ PROMPT_PATH = Path(__file__).parent / "prompts" / "system_prompt.md"
 #   "3" 30 Nov material/quantity/bracket/no-conversion/feature rules ·
 #   "4" 1 Dec box_2d around each GD&T frame (for the optional symbol re-check) ·
 #   "5" 1 Dec GD&T table rows are not frames (they go to unclassified) ·
-#   "6" 2 Dec list repeated frames in every view; write Ø ± µ ° as characters
-PROMPT_VERSION = "6"
+#   "6" 2 Dec list repeated frames in every view; write Ø ± µ ° as characters ·
+#   "7" 25 Dec counterbores (both depths, hole_part); every finish symbol, a link only
+#       when clear, a note defining a symbol is no general finish ·
+#   "8" 25 Dec a counterbore is wider and shallower than its hole
+PROMPT_VERSION = "8"
 
 # Must stay below the 8-min EXTRACTION_TIMEOUT_S in service.py.
 TOTAL_BUDGET_S = 420

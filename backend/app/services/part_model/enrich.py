@@ -27,7 +27,7 @@ deterministic, never from Gemini. Each change is recorded as a generation note.
 
 import itertools
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from app.schemas.part_model import (
     OPTIONAL_PARAMS,
@@ -37,6 +37,7 @@ from app.schemas.part_model import (
     Feature,
 )
 from app.services.part_model import facts, stock
+from app.services.part_model.axis import EXTENT_PARAM
 
 _THREAD_DEPTH_TYPES = ("THREADED_HOLE", "THREAD_ID")
 _THREAD_TYPES = ("THREADED_HOLE", "THREAD_ID")
@@ -151,13 +152,22 @@ def _depth_candidates(f: Feature, mm: dict) -> list[tuple[float, str, str]]:
     return found
 
 
-def fill_depth(f: Feature, mm: dict, notes: list[str]) -> Feature:
+def fill_depth(
+    f: Feature, mm: dict, notes: list[str], contradicted: Mapping[str, set[float]] | None = None
+) -> Feature:
+    """`contradicted`: per ref, numbers its own text or tolerance contradicts (a value edited in
+    review whose text was left as read) - never used to fill a depth."""
     if (
         f.params.depth is not None
         or "depth" not in REQUIRED_PARAMS[f.type] + OPTIONAL_PARAMS[f.type]
     ):
         return f
-    found = _depth_candidates(f, mm)
+    bad = contradicted or {}
+    found = [
+        (v, ref, text)
+        for v, ref, text in _depth_candidates(f, mm)
+        if facts.number_key(v) not in bad.get(ref, set())
+    ]
     values = sorted({facts.number_key(v) for v, _, _ in found})
     if len(values) == 1 and values[0] > 0:
         value, ref, text = found[0]
@@ -390,15 +400,7 @@ def tap_drill_of(mm: dict, holes: dict[int, tuple], threads: dict[int, tuple]) -
 
 # ── impossible geometry ──────────────────────────────────────────────────────
 # the param that gives a turned feature's extent along the axis, from its axial position
-_EXTENT = {
-    "OD_CYLINDER": "length",
-    "ID_BORE": "depth",
-    "AXIAL_HOLE": "depth",
-    "THREAD_OD": "depth",
-    "THREAD_ID": "depth",
-    "GROOVE_OD": "width",
-    "GROOVE_ID": "width",
-}
+_EXTENT = EXTENT_PARAM  # an external thread's extent is its length (it was read from depth)
 _OUTSIDE_DIAMETER = ("OD_CYLINDER",)  # one per axial zone; a groove or thread sits in it
 _INSIDE_DIAMETER = ("ID_BORE", "AXIAL_HOLE", "GROOVE_ID")  # must be smaller than the OD around
 _LENGTHS = ("length", "depth", "width")

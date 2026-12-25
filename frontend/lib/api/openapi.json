@@ -4634,6 +4634,43 @@
             "maximum": 10000.0,
             "minimum": 0.0,
             "title": "Distance Mm"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "dimensions",
+              "reviewer",
+              "model"
+            ],
+            "title": "Basis",
+            "description": "Where the position comes from (set by the server, never by the client): 'dimensions' = worked out from what the drawing's dimensions span; 'reviewer' = entered in review; 'model' = Gemini's reading (or stored before this was recorded). Only 'dimensions' and 'reviewer' positions can block confirmation (AXIAL_OVERLAP)",
+            "default": "model"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula",
+            "description": "basis 'dimensions': how the distance was worked out, in the drawing's own numbers (e.g. '8.55 - .63 - 1.73 in = 156.2 mm')"
+          },
+          "extent_formula": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extent Formula",
+            "description": "basis 'dimensions': how the feature's length / depth / width was worked out, when the dimensions gave it"
           }
         },
         "additionalProperties": false,
@@ -6097,6 +6134,24 @@
             "default": null,
             "title": "Feature Ref"
           },
+          "hole_part": {
+            "anyOf": [
+              {
+                "enum": [
+                  "counterbore",
+                  "countersink",
+                  "hole"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only for a diameter or depth of a counterbored or countersunk hole: which part it sizes (the counterbore / countersink, or the hole itself)",
+            "title": "Hole Part"
+          },
           "raw_text": {
             "title": "Raw Text",
             "type": "string"
@@ -7269,7 +7324,10 @@
               "STOCK_TOO_SMALL",
               "PARAM_NOT_ALLOWED",
               "TOLERANCE_TYPE_SUSPECT",
-              "STOCK_SHAPE_MISMATCH"
+              "STOCK_SHAPE_MISMATCH",
+              "UNASSIGNED_FACT",
+              "AXIAL_OVERLAP",
+              "AXIAL_OVERLAP_UNCERTAIN"
             ],
             "title": "Code"
           },
@@ -7307,6 +7365,18 @@
             ],
             "title": "Param",
             "description": "PARAM_MISSING: the missing param"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref",
+            "description": "UNASSIGNED_FACT: the fact"
           },
           "message": {
             "type": "string",
@@ -9486,6 +9556,31 @@
             "type": "array",
             "title": "Unassigned Facts",
             "description": "Verified facts not used anywhere above"
+          },
+          "unassigned_required": {
+            "items": {
+              "type": "string",
+              "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+            },
+            "type": "array",
+            "title": "Unassigned Required",
+            "description": "Computed: unassigned facts the confirm gate requires (P1 in Module 1's priority table: features, size dimensions, tolerances other than general, threads, GD&T frames - not datum markers), minus those set aside. Each blocks confirmation (UNASSIGNED_FACT)"
+          },
+          "set_aside": {
+            "items": {
+              "$ref": "#/components/schemas/SetAsideFact"
+            },
+            "type": "array",
+            "title": "Set Aside",
+            "description": "Unassigned facts the user set aside on purpose, each with a reason"
+          },
+          "recesses": {
+            "items": {
+              "$ref": "#/components/schemas/Recess"
+            },
+            "type": "array",
+            "title": "Recesses",
+            "description": "Computed at generation and on every edit (axis.recesses); empty in rows stored before Phase C until their next edit"
           }
         },
         "additionalProperties": false,
@@ -9634,6 +9729,14 @@
             "type": "array",
             "title": "Missing Fields",
             "description": "What stops confirming; empty when it can be confirmed"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)"
           },
           "can_confirm": {
             "type": "boolean",
@@ -9802,6 +9905,14 @@
             "type": "array",
             "title": "Missing Fields",
             "description": "What stops confirming; empty when it can be confirmed"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)"
           },
           "can_confirm": {
             "type": "boolean",
@@ -10044,6 +10155,14 @@
             "type": "array",
             "title": "Missing Fields",
             "description": "What stops confirming; empty when it can be confirmed"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)"
           },
           "can_confirm": {
             "type": "boolean",
@@ -11277,6 +11396,57 @@
         "title": "ProposalRow",
         "description": "One step of a proposal, built by code from a dry run of the edits."
       },
+      "Recess": {
+        "properties": {
+          "feature_id": {
+            "type": "string",
+            "pattern": "^F[1-9]\\d*$",
+            "title": "Feature Id"
+          },
+          "diameter_mm": {
+            "type": "number",
+            "title": "Diameter Mm"
+          },
+          "left": {
+            "$ref": "#/components/schemas/RecessSide"
+          },
+          "right": {
+            "$ref": "#/components/schemas/RecessSide"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "feature_id",
+          "diameter_mm",
+          "left",
+          "right"
+        ],
+        "title": "Recess",
+        "description": "Computed (generation and every edit, never edited): an internal feature wider than the\ninternal features on both sides of it, so it is reached through a smaller opening. Only\nfeatures whose positions come from the drawing's dimensions or the reviewer are used."
+      },
+      "RecessSide": {
+        "properties": {
+          "feature_id": {
+            "type": "string",
+            "pattern": "^F[1-9]\\d*$",
+            "title": "Feature Id",
+            "description": "The feature next to the recess on this side"
+          },
+          "opening_mm": {
+            "type": "number",
+            "title": "Opening Mm",
+            "description": "The diameter a tool passes through there: a bore's diameter; for an internal thread, the bore it is cut in, else its nominal size"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "feature_id",
+          "opening_mm"
+        ],
+        "title": "RecessSide"
+      },
       "RejectedFeature": {
         "properties": {
           "feature": {
@@ -11589,6 +11759,29 @@
           "gemini"
         ],
         "title": "ServiceStatuses"
+      },
+      "SetAsideFact": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$",
+            "title": "Ref"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "reason"
+        ],
+        "title": "SetAsideFact",
+        "description": "A verified fact the user chose not to use in any feature, and why (e.g. \"reference\ndimension, not machined\"). Removed automatically once the fact is assigned."
       },
       "Setup": {
         "properties": {

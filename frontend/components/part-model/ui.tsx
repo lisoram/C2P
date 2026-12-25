@@ -46,14 +46,14 @@ export function Panel({
   );
 }
 
-/** Gate issues shown next to the thing they are about. */
-export function IssueList({ issues }: { issues: GateIssue[] }) {
+/** Gate issues shown next to the thing they are about; warnings (they do not block) in amber. */
+export function IssueList({ issues, warning = false }: { issues: GateIssue[]; warning?: boolean }) {
   if (issues.length === 0) return null;
   return (
     <ul className="mb-2 space-y-0.5">
       {issues.map((i, n) => (
-        <li key={n} className="flex gap-1.5 text-xs text-red-700">
-          <span aria-hidden>⛔</span>
+        <li key={n} className={`flex gap-1.5 text-xs ${warning ? "text-amber-800" : "text-red-700"}`}>
+          <span aria-hidden>{warning ? "⚠" : "⛔"}</span>
           <span>{i.message}</span>
         </li>
       ))}

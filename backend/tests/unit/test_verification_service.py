@@ -91,3 +91,27 @@ async def test_get_stores_status_after_required_fields_change(env):
         out = await service.get(drawing.id)
     assert out.status == "blocked_missing_fields" and out.revision == 1
     assert rows.rows[drawing.id].status == "blocked_missing_fields"
+
+
+# ── GD&T re-check reads: copied into a new draft; a disagreement blocks confirm ──
+async def test_a_re_check_disagreement_blocks_confirm_until_checked(env):
+    service, drawings, _, _ = env
+    drawing = add_extracted(drawings)
+    drawings.extractions[-1].checks_json["gdt_recheck"] = {"results": [
+        {"frame_id": "g1", "first_read": "position", "recheck": "concentricity", "agree": False}]}
+    draft = await service.get(drawing.id)
+    assert draft.verified_json["gdt"][0]["recheck_symbol"] == "concentricity"
+    assert "recheck_symbol" not in drawings.extractions[-1].raw_json["gdt"][0]
+    assert draft.status == "blocked_missing_fields" and draft.can_confirm is False
+    assert [c.code for c in draft.checks if c.blocking] == ["GDT_SYMBOL_MISMATCH"]
+    kb = FakeKnowledgeBase()
+    with pytest.raises(AppError) as caught:
+        await service.confirm(drawing.id, None, kb)
+    assert caught.value.code == "P1_DATA_MISSING" and kb.calls == 0
+    assert [c["code"] for c in caught.value.details["checks"]] == ["GDT_SYMBOL_MISMATCH"]
+    # the reviewer checks the first read on the drawing: no longer blocked
+    out = await service.patch(drawing.id, PatchRequest(expected_revision=1, operations=[
+        PatchOperation(op="add", path="/gdt/0/symbol_checked", value="position")]))
+    assert out.status == "pending" and out.can_confirm is True
+    confirmed = await service.confirm(drawing.id, None, kb)
+    assert confirmed.status == "confirmed" and kb.calls == 1
