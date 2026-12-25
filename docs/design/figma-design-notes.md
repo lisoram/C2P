@@ -308,3 +308,48 @@ Differences:
 - Confidence is a small badge ("⚠ low" in red, "medium" in amber, "high" in green) instead
   of plain text, so low confidence stands out.
 
+### Verify (`5:357`)
+
+Matches: title "Verify drawing" with "Check what was read from the drawing, fix mistakes,
+then confirm.", "Confirm drawing" in the title row, the "Must fix" box, section chips with
+counts, one card per section (15 px heading, "+ Add", 11 px header row, 13 px rows, "Edit"
+and "Delete" in semibold), the Assistant card on the right (your messages in a grey
+bubble, proposed changes in a bordered box with red "Accept" and grey "Reject", the
+"Describe a correction…" box with "Send").
+
+Differences:
+
+- "Confirm drawing" is red when it can be used and faded when it can't (the design shows
+  only the faded state). Confirmed drawings show "✎ Edit verified data"; while editing
+  verified data there is also "Discard changes".
+- The "Must fix" box is in the error colour (light pink) with an icon and the words
+  "Must fix:", not the design's brand light red with a square, so it does not look like
+  the brand or a button.
+- Section chips that hold problems get an icon and a coloured border (red ⊗ if something
+  blocks confirming, amber ⚠ otherwise); the design marks the chosen chip in red. Chips are
+  links that jump to the section.
+- Columns are the extractor's own fields (for example "key", "raw text", "source"), so
+  they differ from the design's example columns (ID, Type, Value, Unit, On the drawing).
+- Extra, in the same style: file name, id and status under the title; a status card
+  (version, revision, what blocks confirming); the "Worth checking" and "References to
+  check" boxes; flags and messages under rows; rows the assistant's proposal touches in
+  blue; the row editor; "Verified versions"; "Extractor's own check".
+
+### Upload (`5:321`)
+
+Matches: title and subtitle, the dashed red drop zone (surface, radius 16) with "Drop your
+drawing here", the formats line and "Choose a file", then "Upload and read" (red) with
+"Reading usually takes under a minute."
+
+Differences:
+
+- The formats line is built from the server's list, so it reads "JPEG, JPG, PNG, PDF, DXF,
+  DWG, DWT, STEP or STP. Up to 25 MB." (the design leaves out JPEG and STP).
+- A dropped file is accepted (the design says "Drop"); the zone turns darker red while a
+  file is held over it. The chosen file's name and size show under the button.
+- Extra, in the same style: the upload's status card (reading, failed, "Verify the
+  extraction →") and "Open a drawing" (by ID, and the drawings uploaded from this
+  browser).
+- The drop zone has less padding than the design (48 px instead of 64 px on laptops) so
+  the button stays on the first screen.
+

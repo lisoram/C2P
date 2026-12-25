@@ -3,6 +3,10 @@
 /**
  * Upload a drawing, wait for extraction, then go to its verification page.
  * Extraction runs in the background on the server; this page polls the status.
+ *
+ * Dark Figma design ("Upload" frame): title row, a drop zone with "Choose a file", then
+ * "Upload and read". Below it, kept from before in the same style: the upload's status and
+ * "Open a drawing" (by ID, and the drawings uploaded from this browser).
  */
 
 import Link from "next/link";
@@ -10,6 +14,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import StatusBadge from "@/components/StatusBadge";
+import Callout from "@/components/ui/Callout";
+import { ui } from "@/components/ui/design";
 import {
   ApiError,
   getDrawing,
@@ -32,6 +38,7 @@ export default function UploadPage() {
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [recent, setRecent] = useState<RecentDrawing[]>([]);
   const [openId, setOpenId] = useState("");
+  const [dragging, setDragging] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -104,98 +111,132 @@ export default function UploadPage() {
     router.push(`/drawings/${id}`);
   }
 
+  const formats = config
+    ? config.accepted_extensions.map((x) => x.replace(/^\./, "").toUpperCase())
+    : [];
+  const formatText = formats.length
+    ? `${formats.slice(0, -1).join(", ")}${formats.length > 1 ? " or " : ""}${formats[formats.length - 1]}. Up to ${config?.max_upload_mb} MB.`
+    : "";
+
   return (
-    <main className="mx-auto max-w-2xl space-y-6 p-6">
-      <h1 className="text-2xl font-bold text-slate-900">Upload a drawing</h1>
-
-      <form onSubmit={submit} className="space-y-4 rounded-xl border bg-white p-5 shadow-sm">
-        <input
-          type="file"
-          accept={config?.accepted_extensions.join(",")}
-          onChange={(e) => pick(e.target.files?.[0] ?? null)}
-          className="block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-white hover:file:bg-slate-700"
-        />
-        {config && (
-          <p className="text-xs text-slate-500">
-            Accepted: {config.accepted_extensions.join(", ")} · up to {config.max_upload_mb} MB
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={!file || busy || drawing?.status === "uploaded"}
-          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {busy ? "Uploading…" : "Upload and extract"}
-        </button>
-      </form>
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
-      )}
-
-      {drawing && (
-        <div className="space-y-2 rounded-xl border bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="font-medium">{drawing.file_name}</span>
-            <StatusBadge status={drawing.status} />
-          </div>
-          {drawing.status === "uploaded" && (
-            <p className="text-sm text-slate-500">
-              Gemini is reading the drawing. This usually takes under a minute, sometimes a few.
-            </p>
-          )}
-          {drawing.status === "failed" && (
-            <p className="text-sm text-red-700">
-              {drawing.error_code}: {drawing.error_detail}
-            </p>
-          )}
-          {(drawing.status === "extracted" || drawing.status === "verified") && (
-            <Link
-              href={`/drawings/${drawing.drawing_id}`}
-              className="inline-block rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-            >
-              Verify the extraction →
-            </Link>
-          )}
+    <div className={ui.page}>
+      <main className={ui.content}>
+        <div className="space-y-1.5">
+          <h1 className={ui.title}>Upload a drawing</h1>
+          <p className={ui.subtitle}>It is read automatically. You check the result before anything is planned.</p>
         </div>
-      )}
 
-      <section className="space-y-3 rounded-xl border bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-slate-900">Open a drawing</h2>
-        <form onSubmit={openById} className="flex gap-2">
-          <input
-            value={openId}
-            onChange={(e) => setOpenId(e.target.value)}
-            placeholder="Drawing ID"
-            className="flex-1 rounded-md border px-3 py-1.5 font-mono text-sm"
-          />
-          <button className="rounded-md border px-3 py-1.5 text-sm hover:bg-slate-50">Open</button>
+        <form onSubmit={submit} className="space-y-5">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              pick(e.dataTransfer.files?.[0] ?? null);
+            }}
+            className={`flex flex-col items-center justify-center gap-3.5 rounded-2xl border border-dashed bg-surface px-6 py-12 text-center transition-colors duration-200 ease-out md:py-16 ${
+              dragging ? "border-accent-light bg-rail-active" : "border-accent"
+            }`}
+          >
+            <p className="font-display text-[22px] font-bold text-ink">Drop your drawing here</p>
+            {formatText && <p className="text-sm text-muted">{formatText}</p>}
+            <label className={`${ui.secondary} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-light`}>
+              Choose a file
+              <input
+                type="file"
+                accept={config?.accepted_extensions.join(",")}
+                onChange={(e) => pick(e.target.files?.[0] ?? null)}
+                className="sr-only"
+              />
+            </label>
+            {file && (
+              <p className="text-[13px] text-ink">
+                Chosen: <span className="font-semibold">{file.name}</span>{" "}
+                <span className="text-muted">({(file.size / (1024 * 1024)).toFixed(1)} MB)</span>
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" disabled={!file || busy || drawing?.status === "uploaded"} className={ui.primary}>
+              {busy ? "Uploading…" : "Upload and read"}
+            </button>
+            <p className="text-[13px] text-muted">Reading usually takes under a minute.</p>
+          </div>
         </form>
-        {recent.length > 0 && (
-          <ul className="divide-y text-sm">
-            {recent.map((d) => (
-              <li key={d.drawing_id} className="flex items-center justify-between py-2">
-                <Link href={`/drawings/${d.drawing_id}`} className="text-blue-700 hover:underline">
-                  {d.file_name}
-                </Link>
-                <span className="flex items-center gap-3 text-xs text-slate-400">
-                  {new Date(d.uploaded_at).toLocaleString("en-IN")}
-                  <button
-                    onClick={() => setRecent(forgetDrawing(d.drawing_id))}
-                    className="hover:text-red-600"
-                    title="Remove from this list (does not delete the drawing)"
-                  >
-                    ✕
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
+
+        {error && <Callout tone="error">{error}</Callout>}
+
+        {drawing && (
+          <div className={`${ui.card} space-y-2 p-5 animate-fade-in`}>
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-semibold text-ink">{drawing.file_name}</span>
+              <StatusBadge status={drawing.status} dark />
+            </div>
+            {drawing.status === "uploaded" && (
+              <p className="text-sm text-muted">
+                Gemini is reading the drawing. This usually takes under a minute, sometimes a few.
+              </p>
+            )}
+            {drawing.status === "failed" && (
+              <p className="text-sm text-error">
+                {drawing.error_code}: {drawing.error_detail}
+              </p>
+            )}
+            {(drawing.status === "extracted" || drawing.status === "verified") && (
+              <Link href={`/drawings/${drawing.drawing_id}`} className={ui.primary}>
+                Verify the extraction →
+              </Link>
+            )}
+          </div>
         )}
-        {recent.length === 0 && (
-          <p className="text-xs text-slate-400">Drawings you upload from this browser are listed here.</p>
-        )}
-      </section>
-    </main>
+
+        <section className={`${ui.card} overflow-hidden`}>
+          <div className={ui.cardHead}>
+            <h2 className={ui.cardTitle}>Open a drawing</h2>
+          </div>
+          <div className="space-y-3 p-4">
+            <form onSubmit={openById} className="flex gap-2">
+              <input
+                value={openId}
+                onChange={(e) => setOpenId(e.target.value)}
+                placeholder="Drawing ID"
+                aria-label="Drawing ID"
+                className={`min-w-0 flex-1 font-mono ${ui.input}`}
+              />
+              <button className={ui.secondary}>Open</button>
+            </form>
+            {recent.length > 0 && (
+              <ul className="divide-y divide-line text-sm">
+                {recent.map((d) => (
+                  <li key={d.drawing_id} className="flex items-center justify-between py-2">
+                    <Link href={`/drawings/${d.drawing_id}`} className={ui.link}>
+                      {d.file_name}
+                    </Link>
+                    <span className="flex items-center gap-3 text-xs text-muted">
+                      {new Date(d.uploaded_at).toLocaleString("en-IN")}
+                      <button
+                        onClick={() => setRecent(forgetDrawing(d.drawing_id))}
+                        className="transition-colors duration-200 ease-out hover:text-error"
+                        title="Remove from this list (does not delete the drawing)"
+                        aria-label={`Remove ${d.file_name} from this list`}
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {recent.length === 0 && (
+              <p className="text-xs text-muted">Drawings you upload from this browser are listed here.</p>
+            )}
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }
