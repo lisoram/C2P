@@ -322,7 +322,8 @@ export default function PartModelPage() {
           {confirmed ? (
             <p className="text-green-700">
               Confirmed{model.confirmed_at ? ` on ${when(model.confirmed_at)}` : ""}
-              {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.
+              {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.{" "}
+              <Link href={`/drawings/${id}/process-plan`} className="font-medium underline">Process plan →</Link>
             </p>
           ) : issues.length > 0 ? (
             <p className="text-red-700">{issues.length} problem(s) block confirming; each is shown in red next to its feature or field.</p>

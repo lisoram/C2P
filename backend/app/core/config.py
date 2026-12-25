@@ -91,6 +91,16 @@ class Settings(BaseSettings):
     def _part_model_empty_is_none(cls, v):
         return v or None
 
+    # ── Module 4: process plan ───────────────────────────
+    # Gemini model that reads a chat message as one of the fixed questions (Phase F2).
+    # Empty = GEMINI_MODEL.
+    PLAN_CHAT_GEMINI_MODEL: str | None = "gemini-3.5-flash-lite"
+
+    @field_validator("PLAN_CHAT_GEMINI_MODEL", mode="before")
+    @classmethod
+    def _plan_chat_empty_is_none(cls, v):
+        return v or None
+
     @field_validator("REQUIRED_FIELDS", "CORS_ORIGINS", mode="before")
     @classmethod
     def _split_list(cls, v):

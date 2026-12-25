@@ -17,6 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/upload" className="text-slate-600 hover:text-slate-900">Upload</Link>
             <Link href="/verified" className="text-slate-600 hover:text-slate-900">Verified drawings</Link>
             <Link href="/part-models" className="text-slate-600 hover:text-slate-900">Part models</Link>
+            <Link href="/process-plans" className="text-slate-600 hover:text-slate-900">Process plans</Link>
             <Link href="/shop" className="text-slate-600 hover:text-slate-900">Shop setup</Link>
             <Link href="/" className="text-slate-600 hover:text-slate-900">System status</Link>
           </nav>

@@ -9,6 +9,7 @@ from app.api.v1 import (
     drawings,
     health,
     part_model,
+    process_plan,
     shops,
     upload_config,
     verification,
@@ -28,3 +29,4 @@ router.include_router(shops.router, responses=error_responses(422))
 router.include_router(part_model.router, responses=error_responses(422))
 router.include_router(part_model.stock_router, responses=error_responses(422))
 router.include_router(part_model.vocabulary_router)
+router.include_router(process_plan.router, responses=error_responses(422))
