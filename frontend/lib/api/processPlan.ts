@@ -24,6 +24,15 @@ export type VersionSummary = S["PlanVersionSummary"];
 export type ToolOptions = S["ToolOptions"];
 export type ToolOption = S["ToolOption"];
 export type PlanEdit = S["ChangeToolEdit"] | S["MoveEdit"] | S["DeleteEdit"];
+export type ChatAsk = S["ChatAsk"];
+export type ChatQuestion = ChatAsk["question"];
+export type ChatPreference = NonNullable<ChatAsk["prefer"]>;
+export type ChatAnswer = S["ChatAnswer"];
+export type ChatProposal = S["ChatProposal"];
+export type ProposalRow = S["ProposalRow"];
+export type ChatClarification = S["ChatClarification"];
+export type ChatUnderstood = S["ChatUnderstood"];
+export type ChatAccepted = S["ChatAccepted"];
 
 export { ApiError };
 
@@ -127,4 +136,39 @@ export function getToolOptions(id: string, version: number, stepKey: string): Pr
 /** The process sheet of an approved version: a link the browser downloads. */
 export function sheetUrl(id: string, version: number): string {
   return `${API}${base(id)}/versions/${version}/pdf`;
+}
+
+// ── constraints chat (Phase F) ───────────────────────────────────────────
+
+/** One fixed question about one plan version. Nothing is changed. */
+export function askChat(id: string, ask: ChatAsk): Promise<ChatAnswer> {
+  return request(`${base(id)}/chat`, json("POST", ask));
+}
+
+/** A message in the user's own words (at most 300 characters): read as one fixed question and
+ * answered, or a clarification. Nothing is changed. */
+export function understandChat(id: string, version: number, message: string): Promise<ChatUnderstood> {
+  return request(`${base(id)}/chat/understand`, json("POST", { version, message }));
+}
+
+/** Saves a proposal's edits together. 409 PROPOSAL_CHANGED / STALE_REVISION: the plan or the
+ * shop changed since the proposal was made; nothing was saved. */
+export function acceptChat(
+  id: string,
+  ask: ChatAsk,
+  proposal: ChatProposal,
+  editedBy?: string,
+  requestText?: string,
+): Promise<ChatAccepted> {
+  return request(
+    `${base(id)}/chat/accept`,
+    json("POST", {
+      ...ask,
+      version: proposal.version,
+      expected_revision: proposal.revision,
+      proposal_id: proposal.proposal_id,
+      ...(editedBy ? { edited_by: editedBy } : {}),
+      ...(requestText ? { request_text: requestText } : {}),
+    }),
+  );
 }

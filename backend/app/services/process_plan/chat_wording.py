@@ -39,7 +39,7 @@ from app.services.process_plan.chat_reading import (
 logger = get_logger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "chat_wording.md"
-PROMPT_VERSION = "2"  # 2: no reason the JSON does not give (25 Dec 2026). Bump whenever prompts/chat_wording.md changes; logged with each wording
+PROMPT_VERSION = "3"  # 2: no reason the JSON does not give; 3: 2 to 4 sentences, main point only, a glossary (25 Dec 2026). Bump whenever prompts/chat_wording.md changes; logged with each wording
 WORDING_TIME_LIMIT_S = 8
 WORDING_GUARD_S = 0  # word() stops the call at WORDING_TIME_LIMIT_S, on our side
 # The deadline sent to Google with the request (the SDK's X-Server-Timeout header). Not 8 s:
@@ -119,7 +119,12 @@ def source_lines(src: dict) -> list[str]:
 # ── the checks ───────────────────────────────────────────────────────────────
 # A tool code: capitals and digits in parts joined by "-" (and "." inside a part), with at
 # least one letter and one "-" (INS-CNMG120412-R-P25, EM-HM-2F-08.00, TAP-SF-M6).
-CODE = re.compile(r"(?<![\w.-])(?=[A-Z0-9.]*[A-Z])[A-Z0-9]+(?:\.[A-Z0-9]+)*(?:-[A-Z0-9.]+)+")
+# A "." belongs to a code only between letters or digits (08.00), never at its end: a full
+# stop after a code is the sentence's (F4 review, 25 Dec 2026: "HM-UNCOATED." was read as an
+# unknown code).
+CODE = re.compile(
+    r"(?<![\w.-])(?=[A-Z0-9.]*[A-Z])[A-Z0-9]+(?:\.[A-Z0-9]+)*(?:-[A-Z0-9]+(?:\.[A-Z0-9]+)*)+"
+)
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 NUMBER_WORDS = {
     "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6",

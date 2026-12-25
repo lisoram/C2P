@@ -10,6 +10,10 @@
  *
  * Edits (when the version can be edited): ↑ / ↓ move a step past its neighbour, "setup"
  * moves it to the end of another setup, "Tool" opens the tool picker, ✕ deletes it.
+ *
+ * The chat (Phase F): a step the chat's shown proposal would change is outlined ("proposed"),
+ * and a step a proposal accepted from the chat changed is marked "changed from chat"
+ * (chatStyle.rowMark).
  */
 
 import { Fragment, useState } from "react";
@@ -26,6 +30,7 @@ import {
   toCheck,
   withArticle,
 } from "./parts";
+import { rowMark } from "./chatStyle";
 import ToolPicker from "./ToolPicker";
 
 export default function StepTable({
@@ -35,6 +40,8 @@ export default function StepTable({
   editable,
   busy,
   onEdit,
+  proposed,
+  changed,
 }: {
   drawingId: string;
   plan: ProcessPlan;
@@ -42,6 +49,10 @@ export default function StepTable({
   editable: boolean;
   busy: boolean;
   onEdit: (edit: PlanEdit, describe: string) => void;
+  /** Steps the chat's shown proposal would change. */
+  proposed?: Set<string>;
+  /** Steps a proposal accepted from the chat changed. */
+  changed?: Set<string>;
 }) {
   const [picking, setPicking] = useState<string | null>(null);
   const steps = plan.plan.steps;
@@ -126,12 +137,14 @@ export default function StepTable({
                   const live = plan.live_statuses?.[s.step_key];
                   const ids = [`step-${s.step_key}`];
                   const featureAnchor = firstOfFeature.has(s.step_key) ? `feature-${s.feature_ids[0]}` : null;
+                  const isProposed = proposed?.has(s.step_key) ?? false;
+                  const isChanged = !isProposed && (changed?.has(s.step_key) ?? false);
                   return (
                     <Fragment key={s.step_key}>
                       <tr
                         id={ids[0]}
                         className={`border-t align-top ${flagged ? "border-l-4 border-l-red-500" : ""} ${
-                          s.status === "needs_review" ? "bg-red-50" : ""
+                          isProposed ? rowMark.proposed : isChanged ? rowMark.changed : s.status === "needs_review" ? "bg-red-50" : ""
                         }`}
                       >
                         <td className="whitespace-nowrap px-2 py-1.5 font-mono">
@@ -142,6 +155,8 @@ export default function StepTable({
                               ▲{its.length > 0 ? ` ${toCheck(its.length)}` : ""}
                             </span>
                           )}
+                          {isProposed && <div className={rowMark.proposedTag}>proposed</div>}
+                          {isChanged && <div className={rowMark.changedTag}>changed from chat</div>}
                         </td>
                         <td className="px-2 py-1.5">{featureText(s, plan)}</td>
                         <td className="px-2 py-1.5">{s.operation_name}</td>

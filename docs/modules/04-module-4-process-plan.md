@@ -1417,3 +1417,77 @@ explanations, proposals with rows, notes, refusals). 91 requests in all:
    stop; broken characters for Ø and µ. Not worded live after the fix, as both got 503: the
    tapping explanation (#3, the "not known" case) and the grooving one (#25).
 
+
+### F4 — the chat on the plan screen (built, not committed yet)
+
+First version agreed 25 Dec 2026 (a side panel closed by default that never narrows the step
+table; the wording labelled "AI summary"; a full stop after a tool code not part of it; the
+chat components self-contained and plainly styled, to be restyled from the Figma design). It
+had fixed-question buttons, a Prefer list and explain links on the step rows. After trying it,
+the same day: **much simpler, typing only** (below).
+
+Screen (`frontend/components/process-plan/`):
+- `ChatPanel.tsx`: folded away, a small assistant icon at the bottom right. Open, a panel down
+  the right side (480 px; the full width on a narrow window; on a window of 1780 px or more
+  the page moves left to make room, so the step table keeps its width): the messages, one text
+  box (300 characters; Enter sends, Shift+Enter a new line), Send and Close. Every message
+  goes to `chat/understand`, about the version on screen. Empty: one line with three example
+  questions using the plan's step numbers. History is page state only (kept while folded).
+- One answer per message: the grey "I read this as …" line, then the AI summary when it passed
+  the checks, otherwise a short form of the code's answer (its first 4 lines without the "Not
+  used: …" methods and the tool's place in the search). "Show details" opens the full code's
+  answer, the steps not changed, what cannot be answered and why there is no summary. A message
+  asking more than one thing gets one sentence saying only the first was answered.
+- An unclear message gets a plain reply with a complete example to type, built on the screen
+  (the backend's clarification texts point to buttons): which step is meant (the candidate
+  steps with their numbers, e.g. "explain step 30"), the plan's step range for no such step,
+  what the chat can do for a message not understood, "busy, try again in a minute" when the
+  model is busy or cannot be reached.
+- A proposal: the table (`ProposalTable.tsx`) with Accept; `AcceptDialog.tsx` lists every row
+  and "Edited by" (the NamePrompt name, may be left empty as for other edits); on an approved
+  version "vN is approved and stays as it is. Accepting creates version M as a draft". The
+  typed message is sent as `request_text` (the edit-log note). 409 PROPOSAL_CHANGED /
+  STALE_REVISION: "nothing was saved", with "Ask again" (the same question, not read again),
+  and the plan is reloaded; an answer from a newer revision of the version on screen reloads
+  the plan too. A read-only version shows no Accept.
+- Errors in plain words (server not reachable; a bare 404 "Not Found", i.e. a server without
+  the chat, "may be running an older version"; a missing plan version; 5xx "nothing was
+  changed"); the code and message behind "Show details".
+- `StepTable.tsx`: no chat links. While the panel is open the rows of the latest current
+  proposal are outlined ("proposed"); rows changed by an accepted proposal are marked "changed
+  from chat" until the next edit or version change.
+- `chatStyle.ts`: every class name the chat uses, in one place.
+- `lib/api/processPlan.ts`: `askChat`, `understandChat`, `acceptChat` and the chat types.
+
+Backend:
+- The tool-code pattern (`chat_wording.CODE`): a "." belongs to a code only between letters or
+  digits, so "HM-UNCOATED." is HM-UNCOATED (+1 test, 32).
+- The wording instructions (prompt version 3; every check unchanged): 2 to 4 short, simple
+  sentences; for a step, what it does, which tool and the main reason, without the methods not
+  used, the conditions list or the search rank; for a proposal, how many steps and the main
+  change; terms explained only with these meanings and no numbers of their own: IT grade (how
+  exact a size must be; a lower number is tighter, a higher one looser), Ra (surface
+  roughness; lower is smoother), H7 (a common tight size limit for holes; the hole may be
+  slightly larger than the stated size, never smaller), "× diameter" (the hole's depth
+  compared to its width), material group N (aluminium, copper and other non-ferrous metals).
+
+Checks: tsc, `next build`, the backend suite. Live on the copy (`c2p_db_m4f`):
+- First version: 10 requests (one the health page's Gemini probe, opened by mistake), the
+  typed Hinglish request read right, one Accept (steps 50 and 110 to coated tools, note "from
+  chat: kya hum coated tools prefer kar sakte hai?"), the clarification, a two-part message,
+  the busy messages (a 429 simulated locally after the limit), a 409 (nothing saved). All 5
+  wordings read correctly. 4 step moves by "f4-test (… check)" were added to v7 and the order
+  put back.
+- Simplified version, prompt 3: 15 requests (hard limit). 10 by script (fixed questions): 7
+  worded, 3 HTTP 503, none turned down; every wording 2 to 4 sentences. No reversed negation,
+  wrong step, swapped tool or status, or invented number. One mistake: J5 step 50 (grooving)
+  "It uses tool SV-C2I-…, because it is the general method …" puts the method's reason on the
+  tool, leaves out that the tool is not owned (outsource) and that the holder must be chosen
+  by hand, and explains Ra though it does not mention it. Weak, from copying a sentence out of
+  its context: "the methods below" (nothing is below), "It applies" (the method not named),
+  "all 2 of them", "rates the tool first choice" (a definition read as one tool); J2 step 30's
+  method explained without a method or reason. Material group N explained correctly; the IT
+  and H7 explanations not worded live (those questions got 503). 5 on the screen: "explain
+  step 30" (worded, correct; IT11 not explained), "explain the drilling step" (the plain reply
+  with steps 30, 80, 90 and an example), "can we use tools rated first choice?" (4 rows
+  outlined, Accept offered, not accepted).

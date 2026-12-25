@@ -92,6 +92,17 @@ def test_a_sign_or_number_word_copied_from_what_it_was_sent_passes():
     )
 
 
+def test_a_full_stop_after_a_tool_code_is_not_part_of_it():
+    """F4 review: "HM-UNCOATED." at the end of a sentence was read as an unknown code."""
+    found = chat_wording.CODE.findall
+    assert found("listing HM or HM-UNCOATED.") == ["HM-UNCOATED"]
+    assert found("use TAP-SF-M6. Then REAM-HM-H7-10.00.") == ["TAP-SF-M6", "REAM-HM-H7-10.00"]
+    assert found("EM-HM-2F-08.00 is ready") == ["EM-HM-2F-08.00"]  # a dot inside stays
+    lines = ["Carbide: substrate HM or HM-UNCOATED.", "Tool: TAP-SF-M6."]
+    assert check("The catalogue lists HM or HM-UNCOATED. The tool is TAP-SF-M6.", lines) == []
+    assert Problem("tool_code", "TAP-SF-M8") in check("The tool is TAP-SF-M8.", lines)
+
+
 def test_a_wording_that_is_too_long_is_turned_down():
     text = " ".join(["Step 10 is OD rough turning."] * 7)
     assert Problem("too_long", "7") in check(text, LINES)
