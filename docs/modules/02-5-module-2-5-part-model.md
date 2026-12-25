@@ -614,7 +614,7 @@ field already in the schema). After: prompt v7 (2 runs per drawing), then v8 (2 
 | Mounting block finishes | 3 of 3 right | 3 of 3 right | Same |
 | 2.jpeg N8 | typed surface, not general (2 runs) | the same (2 runs), now warned as unlinked | Same |
 | GD&T first read | 5.jpeg 0-1 of 4 right; mounting block 2 of 2 | the same (the GD&T rules did not change) | Same |
-| GD&T re-check | 5.jpeg: total runout and perpendicularity right in every run, thread runout right or "unknown", the OD runout "unknown" in every run. Mounting block: position right in 5 of 6 runs (once perpendicularity), flatness "unknown" in every run | – | New: the disagreements now block confirm; an "unknown" read never blocks, so 5.jpeg's misread OD frame is not caught |
+| GD&T re-check | 5.jpeg: total runout and perpendicularity right in every run, thread runout right or "unknown", the OD runout "unknown" in every run. Mounting block: position right in 5 of 6 runs (once perpendicularity), flatness "unknown" in every run | – | New: a disagreement or an "unknown" read now blocks confirm until the frame is changed or marked checked (see the replay below); a failed or skipped re-check only warns |
 | 5.jpeg general tolerance table | a general item in both runs (and in the stored answer) | in 3 of 4 runs the rows are typed `plus_minus` with no dimension, not `general`: about 20 `TOLERANCE_MISSING` blocks each | Probably worse (3 of 4 against 0 of 3); fixed in code, see the replay |
 | Other counts | 5.jpeg dimensions 15 / 26 between the two baseline runs | 22-25 | Runs differ too much to compare |
 
