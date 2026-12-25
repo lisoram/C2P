@@ -21,6 +21,7 @@ Every write locks the drawing row (SELECT ... FOR UPDATE), so versions are compu
 """
 
 import uuid
+from dataclasses import dataclass
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -64,12 +65,22 @@ from app.services.process_plan.editing import (
 from app.services.process_plan.inputs import feature_inputs
 from app.services.process_plan.labels import feature_labels
 from app.services.process_plan.repository import ProcessPlanRepository
+from app.services.process_plan.rulebook import MaterialGroup, RuleBook
 from app.services.process_plan.sequencing import setup_place, step_reach
 from app.services.process_plan.service import plan_with_part
 from app.services.process_plan.sheet import process_sheet_pdf
 from app.services.process_plan.tooling import saved_hole, step_options, worse
 
 TOOL_OPTIONS_LIMIT = 30
+
+
+@dataclass(frozen=True)
+class EditInputs:
+    baseline: PlanDocument
+    part: PartFeatures
+    places: dict
+    book: RuleBook
+    material: MaterialGroup | None
 
 
 def _not_found(drawing_id: uuid.UUID) -> AppError:
@@ -264,6 +275,12 @@ class ProcessPlanService:
         part = PartFeatures.model_validate(pm.features_json)
         book = await self.repo.rulebook()
         material = await self.repo.material(doc.material_code)
+        return await self.step_tool_options(doc, part, book, material, step, TOOL_OPTIONS_LIMIT)
+
+    async def step_tool_options(
+        self, doc: PlanDocument, part: PartFeatures, book, material, step, limit: int
+    ) -> ToolOptions:
+        """The tool picker's search for one step of a plan document (also Phase F's chat)."""
         fid = step.feature_ids[0]
         feature = next(f for f in part.features if f.id == fid)
         has_deep = any(
@@ -289,7 +306,7 @@ class ProcessPlanService:
             feature_inputs(feature, book.threads, material),
             has_deep,
             setup_kind,
-            TOOL_OPTIONS_LIMIT,
+            limit,
             turn,
             hole,
         )
@@ -356,7 +373,11 @@ class ProcessPlanService:
         return await self._out(row)
 
     # ── edit ─────────────────────────────────────────────────────────────────
-    async def edit(self, drawing_id: uuid.UUID, request: PlanEditRequest) -> ProcessPlanOut:
+    async def edit(
+        self, drawing_id: uuid.UUID, request: PlanEditRequest, note: str | None = None
+    ) -> ProcessPlanOut:
+        """note (Phase F): put on every edit-log entry of the request (an accepted chat
+        proposal)."""
         async with self.repo.sessions() as session, session.begin():
             await self._drawing(session, drawing_id, lock=True)
             row, rows = await self._version(session, drawing_id, request.version)
@@ -404,27 +425,56 @@ class ProcessPlanService:
                 OperationsResult.model_validate(target.generated_json),
                 request,
                 now,
+                note,
             )
             target.plan_json = doc.model_dump(mode="json")
-            target.edit_log = [*target.edit_log, *(e.model_dump(mode="json") for e in log)]
+            target.edit_log = [
+                *target.edit_log,
+                *(e.model_dump(mode="json", exclude=None if e.note else {"note"}) for e in log),
+            ]
             target.revision += 1
             target.updated_at = now
             if target is not row:
                 session.add(target)
         return await self._out(target)
 
-    async def _apply(
-        self, doc: PlanDocument, generated: OperationsResult, request: PlanEditRequest, now
-    ) -> tuple[PlanDocument, list[EditLogEntry]]:
-        """Every edit in order on a copy; an error anywhere raises before anything is saved."""
+    async def edit_inputs(self, doc: PlanDocument, generated: OperationsResult) -> "EditInputs":
+        """What `_apply` reads besides the edits (Phase F reads it once for many dry runs)."""
         baseline = build_document(generated)
         pm = await self.repo.part_model(doc.part_model_id)
         part = PartFeatures.model_validate(pm.features_json)
-        places = places_of(baseline, part)
-        book = material = None
-        if any(isinstance(e, ChangeToolEdit) for e in request.edits):
-            book = await self.repo.rulebook()
-            material = await self.repo.material(doc.material_code)
+        return EditInputs(
+            baseline=baseline,
+            part=part,
+            places=places_of(baseline, part),
+            book=await self.repo.rulebook(),
+            material=await self.repo.material(doc.material_code),
+        )
+
+    async def _apply(
+        self,
+        doc: PlanDocument,
+        generated: OperationsResult,
+        request: PlanEditRequest,
+        now,
+        note: str | None = None,
+        inputs: "EditInputs | None" = None,
+    ) -> tuple[PlanDocument, list[EditLogEntry]]:
+        """Every edit in order on a copy; an error anywhere raises before anything is saved.
+        Nothing is written here: Phase F's chat dry-runs a proposal through it (inputs: read
+        once by `edit_inputs` for the same plan)."""
+        if inputs is None:
+            baseline = build_document(generated)
+            pm = await self.repo.part_model(doc.part_model_id)
+            part = PartFeatures.model_validate(pm.features_json)
+            places = places_of(baseline, part)
+            book = material = None
+            if any(isinstance(e, ChangeToolEdit) for e in request.edits):
+                book = await self.repo.rulebook()
+                material = await self.repo.material(doc.material_code)
+        else:
+            baseline, part, places = inputs.baseline, inputs.part, inputs.places
+            book, material = inputs.book, inputs.material
         source = self.repo.shop_tools(doc.shop_code)
         log: list[EditLogEntry] = []
         risks_before = edit_risks(doc, baseline, places)
@@ -478,6 +528,7 @@ class ProcessPlanService:
                     step=edit.step,
                     details=edit.model_dump(exclude={"op", "step"}, exclude_none=True),
                     warnings_raised=raised,
+                    note=note,
                 )
             )
         return doc, log

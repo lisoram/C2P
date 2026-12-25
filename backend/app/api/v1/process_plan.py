@@ -15,6 +15,11 @@ PATCH .../process-plan                 edit (change a tool, move or delete a ste
                                        latest approved version this creates the next draft
 POST  .../process-plan/approve         approve a draft (every review item acknowledged)
 POST  .../process-plan/discard         discard the draft (the row and its number stay)
+POST  .../process-plan/chat            a fixed question about a version (Phase F1): the
+                                       answer, the facts, what it cannot answer, and a
+                                       proposal (a table of tool changes) where it has one
+POST  .../process-plan/chat/accept     accept that proposal: all its edits or none, as one
+                                       PATCH (an approved version: creates the next draft)
 """
 
 import uuid
@@ -31,6 +36,8 @@ from app.schemas.process_plan import (
     ProcessPlanOut,
     ToolOptions,
 )
+from app.schemas.process_plan_chat import ChatAccept, ChatAccepted, ChatAnswer, ChatAsk
+from app.services.process_plan.chat_service import PlanChatService
 from app.services.process_plan.plans import ProcessPlanService
 from app.services.process_plan.repository import (
     ProcessPlanRepository,
@@ -179,3 +186,37 @@ async def discard_process_plan(
     service: ProcessPlanService = Depends(get_process_plan_service),
 ) -> ProcessPlanOut:
     return await service.discard(drawing_id, request)
+
+
+def get_plan_chat_service(
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> PlanChatService:
+    return PlanChatService(service)
+
+
+@router.post(
+    "/chat",
+    response_model=ChatAnswer,
+    responses=error_responses(404),
+    summary="Ask a fixed question about a plan version (no change is made)",
+)
+async def ask_plan_chat(
+    drawing_id: uuid.UUID,
+    request: ChatAsk,
+    service: PlanChatService = Depends(get_plan_chat_service),
+) -> ChatAnswer:
+    return await service.ask(drawing_id, request)
+
+
+@router.post(
+    "/chat/accept",
+    response_model=ChatAccepted,
+    responses=error_responses(404, 409),
+    summary="Accept a chat proposal: every edit or none",
+)
+async def accept_plan_chat(
+    drawing_id: uuid.UUID,
+    request: ChatAccept,
+    service: PlanChatService = Depends(get_plan_chat_service),
+) -> ChatAccepted:
+    return await service.accept(drawing_id, request)

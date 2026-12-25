@@ -1101,3 +1101,149 @@ them went to the lower tool code, the cermet one.
   be chosen (larger than the catalogue's Ø40): the locknut's rough boring of F3, F4, F5 and F9
   (one item, BB-S25T, minimum bore Ø32) and the bush's F3 rough boring (BB-S20R, Ø25). Every
   finish boring starts from its rough pass, which the bar enters.
+
+## Phase F — constraints chat
+
+Plan agreed 25 Dec 2026, with all eight recommendations and two additions: the proposed changes
+are always a table built by code (step, old tool, new tool, status, warnings), and accepting a
+proposal of several edits applies all of them or none. The rules and the tooling database
+decide; the model (from F2) only reads the request and words the answer. No cost, price, tool
+life, machining time, speed or feed is ever given: there is no such data.
+
+Build order: **F1** the questions and proposals by code, with fixed questions and no model
+(built, below); **F2** the model reads a typed request into one of the fixed questions; **F3**
+the model words the answer from the computed facts, checked, with the template as fallback;
+**F4** the screen.
+
+Decisions (25 Dec 2026):
+1. Model `gemini-3.5-flash-lite` with the existing `GEMINI_API_KEY` (backend/.env, server
+   only), temperature 0, its own setting `PLAN_CHAT_GEMINI_MODEL` (F2).
+2. Speeds and feeds are refused, even though `cutting_data` exists.
+3. "Make it faster": counts (setups, steps, different tools), saying plainly they are not
+   times.
+4. "Cheaper tools": offers tools the shop already owns, never calling them cheaper.
+5. The model words the explanation, with a template fallback (F3).
+6. No chat history table. An accepted edit's log entry gets the note
+   "from chat: <request>". No migration.
+7. A method change (e.g. no grinding) is explained only.
+8. F1 to F4 on `feature/m4-process-plan`.
+
+Changes after the F1 review (25 Dec 2026):
+- A tool whose check raises any warning is never proposed; the one warning allowed is that
+  the tool (or its partner) is owned but busy. If nothing is left, the step's note says why,
+  naming the tools turned down and their first warning.
+- The holder keeps its hand: a step whose holder is right-hand only gets right-hand holders.
+- "Prefer" proposes only tools the shop owns (ready, or busy where the step is not ready).
+- A proposal obeys every rule the planner uses. The check of a hand-picked tool
+  (`editing.check_tool`) warns on each, so the first change covers them: a finishing (F) or
+  cermet insert on a roughing step, a boring bar that does not reach, a bar that does not
+  enter the hole the step starts from (minimum bore), a chamfer the insert and holder cannot
+  cut either way it faces. The cermet proposal of the F1 review (2.jpeg F3.3, a finish boring
+  step: INS-DCMT11T304-F-P10-CERMET + BB-S25T-SDUCR11) broke none of them: not a roughing
+  step; the bar reaches 100 mm against the Ø51 bore's 76 mm; it enters Ø32 and up, and the
+  rough boring leaves more; right-hand like the old bar. It is the planner's own finish
+  boring choice for the bush. It is no longer proposed because its check says "size not
+  checked" (below).
+- What the first change means today: the size of a turning insert cannot be checked against a
+  finishing step's diameter (OD or ID finish turning), so every hand-picked insert on such a
+  step warns "size … cannot be checked", and the chat proposes no change there. Rough
+  turning, drilling, tapping and milling steps are not affected.
+
+### F1 — questions, proposals and accept (built)
+
+Files: `app/schemas/process_plan_chat.py`, `app/services/process_plan/chat.py` (the rules,
+pure), `app/services/process_plan/chat_service.py` (reads the plan and the database),
+`app/api/v1/process_plan.py` (two routes). Changed: `plans.py` (the tool picker's search is a
+method the chat reuses; `_apply` takes inputs read once and an edit-log note; it still writes
+nothing), `repository.py` (tool attributes: substrate, coating, hand; process capability),
+`editing.py` (the "owned but busy" text in one place), `EditLogEntry.note`.
+
+`POST .../process-plan/chat` {version, question, step_keys?, prefer?, topic?} answers; it never
+changes anything:
+
+| Question | Answer |
+|---|---|
+| `explain_step` (one step) | the method and its conditions with the feature's values, why each earlier method was not used, the tool (origin, rating, in place of what), its status now, its place in the search, the review reasons and tolerances |
+| `explain_method` (one step) | what the feature needs, the method, and the process capability of its operations and the other methods' (tooling data); changing the method is not in this version |
+| `avoid_outsourcing` | steps whose tool the shop does not own: an owned tool, free now first, else busy, from every tool type the operation allows (the tool picker's search, Phase B's size and material checks); nothing owned fits: "Outsource it, or send a tool request"; a step outsourced by its method says so |
+| `avoid_waiting` | steps whose tool is busy: a tool free now |
+| `prefer` (generic, vendor, carbide, coated, first_choice) | as the catalogue lists it (carbide: substrate HM or HM-UNCOATED; coated: a coating listed that does not say uncoated); only the step's tool, not its holder or insert |
+| `fewer_tools` | the count of different tools (holders and inserts too), and steps that can take a tool another step already uses; "a count, not a time or cost estimate" |
+| `faster` | the counts, "not times"; suggests `fewer_tools` |
+| `cheaper` | no cost data; offers tools the shop already owns, "that does not mean they cost less" |
+| `not_answerable` (cost, tool_life, machining_time, speed_feed, machine, tool_not_in_db, part_model, approval) | what is missing, with no number |
+
+Proposals:
+- Only `change_tool` edits to tools the step's search finds, never with a worse status than
+  the step has now. Each candidate is dry-run on its own, through the same edit code as
+  accepting (`_apply`), and turned down for any warning but owned and busy, or a holder of
+  another hand; at most 10 candidates are checked per step.
+- The chosen edits are then dry-run together; one that warns only together with the others is
+  dropped with a note, and the rest are run again.
+- The table (`rows`: step, old tool and partner, its status now, new tool and partner, the
+  status it gets, the warnings the edit raises) is built from that dry run, so it shows what
+  accepting saves. `proposal_id` is a hash of the drawing, version, revision, question and
+  rows.
+- A version that cannot be changed (discarded; approved with a draft; not the latest
+  approved) gives no proposal, and says why.
+
+`POST .../process-plan/chat/accept` {the question again, expected_revision, proposal_id,
+edited_by?, request_text?}: the proposal is built again from the plan and shop as they are now.
+If its id differs, the answer is 409 `PROPOSAL_CHANGED` (the plan, the shop or the id changed)
+and nothing is saved. Otherwise every edit goes in one PATCH (`ProcessPlanService.edit`, one
+transaction, `expected_revision`); an approved version gives the next draft, and the approved
+row never changes. Every log entry gets `note`: "from chat: <request_text or the question's
+label>". 422 `NOTHING_TO_ACCEPT` for a question that makes no proposal.
+
+Time limit and logging: a question gets 30 s and accepting 60 s (building again, then saving,
+which waits for the drawing's row lock), else 504 `CHAT_TIMEOUT` and nothing is saved. Every
+answer is logged with its time and how many searches and dry-run checks it made; a time-out
+is logged as a warning.
+
+The 10-minute wait seen once in the F1 review: the run that hung was a shell loop that piped
+`uv run python` into a second Python. It could not be made to happen again: 96 runs of the
+same pipeline after it took 2 to 3 s each, and the question itself took 1 to 2 s. What was
+looked for:
+- loops: the only one is `chat.fewer_tools`. Each round that changes anything leaves one tool
+  fewer, so it ends; it now also stops after as many rounds as there are tools (a time limit
+  cannot stop a loop that never awaits);
+- database waits: the questions only read (plain SELECTs, no row locks), so they wait only
+  behind a table lock such as a migration or `ALTER TABLE` (none ran on the copy then), and
+  `pg_stat_activity` showed no session left on the copy afterwards. Accepting takes the
+  drawing's row lock (`SELECT … FOR UPDATE`), as every plan write does.
+
+Not found, so not fixed. The most likely cause is the test script, not the chat: it did not
+close the database engine before the process ended. The time limit and the logging now show
+any long question.
+
+Tests:
+- `tests/unit/test_process_plan_chat.py` (31): statuses now, counts, the method and its
+  conditions, process capability text, ready before busy, preferences as listed, fewer tools
+  (all steps of a tool or none, never a worse status, never a new tool, the most used, always
+  ends), the table built from the edits and the dry run (not from any text), the proposal id,
+  the refusals (no number), the request checks, the warning filter, the hand.
+- `tests/unit/test_process_plan_chat_rules.py` (10): each planner rule, with the real check on
+  an in-memory shop: a finishing or cermet insert on roughing turned down and a tough one
+  chosen; a finishing insert not turned down for being soft on a finishing step, but for the
+  size (as above); a right-hand holder kept over a free left-hand one; a bar that does not
+  reach and one that does not enter turned down; finish boring gets no proposal; a chamfer
+  the tool cannot cut either way turned down; nothing left says why; an edit that warns only
+  with the others dropped; a question over the time limit is stopped (504) and logged.
+- `tests/integration/test_process_plan_chat_db.py` (19, on the migrated + seeded test
+  database, through the API): avoid outsourcing puts a free tool before a busy one and Accept
+  saves exactly the table (tool, status, warnings, note); avoid waiting; several edits all or
+  none (the second fails: nothing saved); Accept on an approved version makes the next draft
+  and the approved row stays byte-identical; a made-up or stale proposal refused; discarded
+  and superseded versions; explanations; each refusal; faster and cheaper; bad requests; no
+  proposal row on the seeded catalogue raises a warning but owned and busy.
+
+On a copy of the dev database (`c2p_db_m4f`, made from `c2p_db` on 25 Dec 2026; `c2p_db` not
+touched):
+- Mounting block, approved v6: Accept of the first F1's `fewer_tools` (3 edits) made draft v7;
+  v6's row had the same md5 before and after.
+- 2.jpeg, with one holder made busy and one bar removed on the copy: Accept of `avoid_waiting`
+  (3 edits) and of `avoid_outsourcing` (1 edit). The saved steps matched the table.
+- Asked again after the changes (nothing saved): the mounting block v7's `fewer_tools` no
+  longer proposes the countersink → spot drill change (size not checked) and proposes
+  nothing; the 5.jpeg plan's `avoid_outsourcing` turns down the owned cermet insert on its
+  three finish boring steps (Ø76.2, Ø73.48 and Ø73.66: size not checked) and says so for each.

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import AsyncSessionLocal
 from app.models.part_model import PartModel
+from app.services.process_plan.chat import Capability, ToolAttrs
 from app.services.process_plan.rulebook import (
     FastenerHole,
     MaterialGroup,
@@ -242,6 +243,44 @@ class ProcessPlanRepository:
 
     def shop_tools(self, shop_code: str) -> "ShopTools":
         return ShopTools(self.sessions, shop_code)
+
+    # ── Phase F: the constraints chat ────────────────────────────────────────
+    async def tool_attributes(self, tool_codes: list[str]) -> dict[str, ToolAttrs]:
+        """Substrate, coating and hand of each catalogue tool, as listed."""
+        if not tool_codes:
+            return {}
+        async with self.sessions() as session:
+            rows = (
+                await session.execute(
+                    text(
+                        "SELECT tool_code, substrate_code, coating, hand FROM tools "
+                        "WHERE tool_code = ANY(:codes)"
+                    ),
+                    {"codes": list(tool_codes)},
+                )
+            ).all()
+        return {r.tool_code: ToolAttrs(r.substrate_code, r.coating, r.hand) for r in rows}
+
+    async def capabilities(self, operations: list[str]) -> dict[str, Capability]:
+        """process_capability rows of the operations (the IT grade and Ra each can hold)."""
+        if not operations:
+            return {}
+        async with self.sessions() as session:
+            rows = (
+                await session.execute(
+                    text(
+                        "SELECT operation, it_best, it_typical, ra_best_um, ra_typical_um "
+                        "FROM process_capability WHERE operation = ANY(:ops)"
+                    ),
+                    {"ops": list(operations)},
+                )
+            ).all()
+        return {
+            r.operation: Capability(
+                r.operation, r.it_best, r.it_typical, _float(r.ra_best_um), _float(r.ra_typical_um)
+            )
+            for r in rows
+        }
 
 
 _TOOL_COLUMNS = (

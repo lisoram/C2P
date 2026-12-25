@@ -4111,6 +4111,162 @@
           }
         }
       }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/chat": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Ask a fixed question about a plan version (no change is made)",
+        "operationId": "ask_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatAsk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/chat/accept": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Accept a chat proposal: every edit or none",
+        "operationId": "accept_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_accept_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatAccept"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4693,6 +4849,432 @@
         ],
         "title": "ChangeToolEdit"
       },
+      "ChatAccept": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "question": {
+            "type": "string",
+            "enum": [
+              "explain_step",
+              "explain_method",
+              "avoid_outsourcing",
+              "avoid_waiting",
+              "prefer",
+              "fewer_tools",
+              "faster",
+              "cheaper",
+              "not_answerable"
+            ],
+            "title": "Question"
+          },
+          "step_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Keys",
+            "description": "explain_step / explain_method: exactly one step. The questions that propose changes: only these steps (default: every step)"
+          },
+          "prefer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "generic",
+                  "vendor",
+                  "carbide",
+                  "coated",
+                  "first_choice"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefer",
+            "description": "Required for question 'prefer'"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cost",
+                  "tool_life",
+                  "machining_time",
+                  "speed_feed",
+                  "machine",
+                  "tool_not_in_db",
+                  "part_model",
+                  "approval"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic",
+            "description": "Required for question 'not_answerable'"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "title": "Expected Revision"
+          },
+          "proposal_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Proposal Id"
+          },
+          "edited_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited By"
+          },
+          "request_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Text",
+            "description": "The user's request in their words, for the edit-log note; default: the question's label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "question",
+          "expected_revision",
+          "proposal_id"
+        ],
+        "title": "ChatAccept",
+        "description": "Accept the proposal the same question gave. The server builds it again and refuses\n(409 PROPOSAL_CHANGED) when it is no longer the one shown (proposal_id)."
+      },
+      "ChatAccepted": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/ProcessPlanOut",
+            "description": "The version the edits were saved in"
+          },
+          "edits_applied": {
+            "type": "integer",
+            "title": "Edits Applied"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalRow"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "The accepted proposal's rows"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "The note added to each edit-log entry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "edits_applied",
+          "rows",
+          "note"
+        ],
+        "title": "ChatAccepted"
+      },
+      "ChatAnswer": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "enum": [
+              "explain_step",
+              "explain_method",
+              "avoid_outsourcing",
+              "avoid_waiting",
+              "prefer",
+              "fewer_tools",
+              "faster",
+              "cheaper",
+              "not_answerable"
+            ],
+            "title": "Question"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "plan_status": {
+            "type": "string",
+            "title": "Plan Status"
+          },
+          "answer": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Answer",
+            "description": "The answer in plain words (code templates)"
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts",
+            "description": "The facts the answer is built from, from the plan and the database"
+          },
+          "cannot_answer": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cannot Answer",
+            "description": "What the chat cannot answer, and why"
+          },
+          "step_notes": {
+            "items": {
+              "$ref": "#/components/schemas/StepNote"
+            },
+            "type": "array",
+            "title": "Step Notes"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_questions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "explain_step",
+                "explain_method",
+                "avoid_outsourcing",
+                "avoid_waiting",
+                "prefer",
+                "fewer_tools",
+                "faster",
+                "cheaper",
+                "not_answerable"
+              ]
+            },
+            "type": "array",
+            "title": "Suggested Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "version",
+          "revision",
+          "plan_status",
+          "answer"
+        ],
+        "title": "ChatAnswer"
+      },
+      "ChatAsk": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "question": {
+            "type": "string",
+            "enum": [
+              "explain_step",
+              "explain_method",
+              "avoid_outsourcing",
+              "avoid_waiting",
+              "prefer",
+              "fewer_tools",
+              "faster",
+              "cheaper",
+              "not_answerable"
+            ],
+            "title": "Question"
+          },
+          "step_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Keys",
+            "description": "explain_step / explain_method: exactly one step. The questions that propose changes: only these steps (default: every step)"
+          },
+          "prefer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "generic",
+                  "vendor",
+                  "carbide",
+                  "coated",
+                  "first_choice"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefer",
+            "description": "Required for question 'prefer'"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cost",
+                  "tool_life",
+                  "machining_time",
+                  "speed_feed",
+                  "machine",
+                  "tool_not_in_db",
+                  "part_model",
+                  "approval"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic",
+            "description": "Required for question 'not_answerable'"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "question"
+        ],
+        "title": "ChatAsk",
+        "description": "One fixed question about one plan version."
+      },
+      "ChatProposal": {
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "title": "Proposal Id",
+            "description": "Hash of the plan revision, the question and the rows"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version the proposal is for"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "creates_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creates Version",
+            "description": "The version is approved: accepting creates this new draft version and leaves the approved one unchanged"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeToolEdit"
+            },
+            "type": "array",
+            "title": "Edits",
+            "description": "Applied together or not at all"
+          },
+          "distinct_tools_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distinct Tools Before"
+          },
+          "distinct_tools_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distinct Tools After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proposal_id",
+          "version",
+          "revision",
+          "rows",
+          "edits"
+        ],
+        "title": "ChatProposal"
+      },
       "ConfirmRequest": {
         "properties": {
           "expected_revision": {
@@ -5082,6 +5664,18 @@
             },
             "type": "array",
             "title": "Warnings Raised"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Phase F: 'from chat: <request>' for an edit accepted from the chat"
           }
         },
         "type": "object",
@@ -9995,6 +10589,122 @@
         ],
         "title": "ProcessPlanOut"
       },
+      "ProposalRow": {
+        "properties": {
+          "step_no": {
+            "type": "integer",
+            "title": "Step No"
+          },
+          "step_key": {
+            "type": "string",
+            "title": "Step Key"
+          },
+          "operation_name": {
+            "type": "string",
+            "title": "Operation Name"
+          },
+          "feature_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feature Label"
+          },
+          "old_tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Tool",
+            "description": "Tool code now on the step"
+          },
+          "old_tool_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Tool Name"
+          },
+          "old_partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Partner"
+          },
+          "old_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Status",
+            "description": "The step's status now in the shop (live), as the plan would read it"
+          },
+          "new_tool": {
+            "type": "string",
+            "title": "New Tool"
+          },
+          "new_tool_name": {
+            "type": "string",
+            "title": "New Tool Name"
+          },
+          "new_partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Partner"
+          },
+          "new_status": {
+            "type": "string",
+            "title": "New Status",
+            "description": "The status the step gets when the proposal is accepted"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Every warning the edit raises when accepted (the hand-picked tool check and new risky-edit warnings)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_no",
+          "step_key",
+          "operation_name",
+          "new_tool",
+          "new_tool_name",
+          "new_status"
+        ],
+        "title": "ProposalRow",
+        "description": "One step of a proposal, built by code from a dry run of the edits."
+      },
       "RejectedFeature": {
         "properties": {
           "feature": {
@@ -10701,6 +11411,30 @@
           "qty"
         ],
         "title": "StarterKitTool"
+      },
+      "StepNote": {
+        "properties": {
+          "step_no": {
+            "type": "integer",
+            "title": "Step No"
+          },
+          "step_key": {
+            "type": "string",
+            "title": "Step Key"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_no",
+          "step_key",
+          "text"
+        ],
+        "title": "StepNote",
+        "description": "A step the question is about that no proposal changes, and why."
       },
       "Stock": {
         "properties": {

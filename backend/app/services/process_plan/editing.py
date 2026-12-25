@@ -654,9 +654,15 @@ async def _tool(source, code: str, iso: str | None) -> ToolRow:
     return found[0]
 
 
+def waiting_text(code: str, shop: str) -> str:
+    """The warning on a tool that is owned but busy (Phase F: the only warning a chat
+    proposal may raise)."""
+    return f"{code} is owned in shop {shop}, but none is free now (waiting)."
+
+
 def _own_status(row: ToolRow, shop: str) -> str | None:
     if row.status == "waiting":
-        return f"{row.tool_code} is owned in shop {shop}, but none is free now (waiting)."
+        return waiting_text(row.tool_code, shop)
     if row.status == "outsource":
         return f"{row.tool_code} is not owned in shop {shop} (outsource)."
     return None

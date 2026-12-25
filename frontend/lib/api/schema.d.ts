@@ -796,6 +796,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/process-plan/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask a fixed question about a plan version (no change is made) */
+        post: operations["ask_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drawings/{drawing_id}/process-plan/chat/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a chat proposal: every edit or none */
+        post: operations["accept_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1033,6 +1067,156 @@ export interface components {
              */
             partner_code?: string | null;
         };
+        /**
+         * ChatAccept
+         * @description Accept the proposal the same question gave. The server builds it again and refuses
+         *     (409 PROPOSAL_CHANGED) when it is no longer the one shown (proposal_id).
+         */
+        ChatAccept: {
+            /** Version */
+            version: number;
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable";
+            /**
+             * Step Keys
+             * @description explain_step / explain_method: exactly one step. The questions that propose changes: only these steps (default: every step)
+             */
+            step_keys?: string[] | null;
+            /**
+             * Prefer
+             * @description Required for question 'prefer'
+             */
+            prefer?: ("generic" | "vendor" | "carbide" | "coated" | "first_choice") | null;
+            /**
+             * Topic
+             * @description Required for question 'not_answerable'
+             */
+            topic?: ("cost" | "tool_life" | "machining_time" | "speed_feed" | "machine" | "tool_not_in_db" | "part_model" | "approval") | null;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Proposal Id */
+            proposal_id: string;
+            /** Edited By */
+            edited_by?: string | null;
+            /**
+             * Request Text
+             * @description The user's request in their words, for the edit-log note; default: the question's label
+             */
+            request_text?: string | null;
+        };
+        /** ChatAccepted */
+        ChatAccepted: {
+            /** @description The version the edits were saved in */
+            plan: components["schemas"]["ProcessPlanOut"];
+            /** Edits Applied */
+            edits_applied: number;
+            /**
+             * Rows
+             * @description The accepted proposal's rows
+             */
+            rows: components["schemas"]["ProposalRow"][];
+            /**
+             * Note
+             * @description The note added to each edit-log entry
+             */
+            note: string;
+        };
+        /** ChatAnswer */
+        ChatAnswer: {
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable";
+            /** Version */
+            version: number;
+            /** Revision */
+            revision: number;
+            /** Plan Status */
+            plan_status: string;
+            /**
+             * Answer
+             * @description The answer in plain words (code templates)
+             */
+            answer: string[];
+            /**
+             * Facts
+             * @description The facts the answer is built from, from the plan and the database
+             */
+            facts?: string[];
+            /**
+             * Cannot Answer
+             * @description What the chat cannot answer, and why
+             */
+            cannot_answer?: string[];
+            /** Step Notes */
+            step_notes?: components["schemas"]["StepNote"][];
+            proposal?: components["schemas"]["ChatProposal"] | null;
+            /** Suggested Questions */
+            suggested_questions?: ("explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable")[];
+        };
+        /**
+         * ChatAsk
+         * @description One fixed question about one plan version.
+         */
+        ChatAsk: {
+            /** Version */
+            version: number;
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable";
+            /**
+             * Step Keys
+             * @description explain_step / explain_method: exactly one step. The questions that propose changes: only these steps (default: every step)
+             */
+            step_keys?: string[] | null;
+            /**
+             * Prefer
+             * @description Required for question 'prefer'
+             */
+            prefer?: ("generic" | "vendor" | "carbide" | "coated" | "first_choice") | null;
+            /**
+             * Topic
+             * @description Required for question 'not_answerable'
+             */
+            topic?: ("cost" | "tool_life" | "machining_time" | "speed_feed" | "machine" | "tool_not_in_db" | "part_model" | "approval") | null;
+        };
+        /** ChatProposal */
+        ChatProposal: {
+            /**
+             * Proposal Id
+             * @description Hash of the plan revision, the question and the rows
+             */
+            proposal_id: string;
+            /**
+             * Version
+             * @description The version the proposal is for
+             */
+            version: number;
+            /** Revision */
+            revision: number;
+            /**
+             * Creates Version
+             * @description The version is approved: accepting creates this new draft version and leaves the approved one unchanged
+             */
+            creates_version?: number | null;
+            /** Rows */
+            rows: components["schemas"]["ProposalRow"][];
+            /**
+             * Edits
+             * @description Applied together or not at all
+             */
+            edits: components["schemas"]["ChangeToolEdit"][];
+            /** Distinct Tools Before */
+            distinct_tools_before?: number | null;
+            /** Distinct Tools After */
+            distinct_tools_after?: number | null;
+        };
         /** ConfirmRequest */
         ConfirmRequest: {
             /**
@@ -1188,6 +1372,11 @@ export interface components {
             };
             /** Warnings Raised */
             warnings_raised?: string[];
+            /**
+             * Note
+             * @description Phase F: 'from chat: <request>' for an edit accepted from the chat
+             */
+            note?: string | null;
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -2844,6 +3033,50 @@ export interface components {
             };
         };
         /**
+         * ProposalRow
+         * @description One step of a proposal, built by code from a dry run of the edits.
+         */
+        ProposalRow: {
+            /** Step No */
+            step_no: number;
+            /** Step Key */
+            step_key: string;
+            /** Operation Name */
+            operation_name: string;
+            /** Feature Label */
+            feature_label?: string | null;
+            /**
+             * Old Tool
+             * @description Tool code now on the step
+             */
+            old_tool?: string | null;
+            /** Old Tool Name */
+            old_tool_name?: string | null;
+            /** Old Partner */
+            old_partner?: string | null;
+            /**
+             * Old Status
+             * @description The step's status now in the shop (live), as the plan would read it
+             */
+            old_status?: string | null;
+            /** New Tool */
+            new_tool: string;
+            /** New Tool Name */
+            new_tool_name: string;
+            /** New Partner */
+            new_partner?: string | null;
+            /**
+             * New Status
+             * @description The status the step gets when the proposal is accepted
+             */
+            new_status: string;
+            /**
+             * Warnings
+             * @description Every warning the edit raises when accepted (the hand-picked tool check and new risky-edit warnings)
+             */
+            warnings?: string[];
+        };
+        /**
          * RejectedFeature
          * @description A feature from generation that was not stored (e.g. a source_ref that does not
          *     exist in the verified data).
@@ -3135,6 +3368,18 @@ export interface components {
             category: string;
             /** Qty */
             qty: number;
+        };
+        /**
+         * StepNote
+         * @description A step the question is about that no proposal changes, and why.
+         */
+        StepNote: {
+            /** Step No */
+            step_no: number;
+            /** Step Key */
+            step_key: string;
+            /** Text */
+            text: string;
         };
         /**
          * Stock
@@ -6687,6 +6932,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProcessPlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ask_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAnswer"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    accept_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAccepted"];
                 };
             };
             /** @description Not Found */

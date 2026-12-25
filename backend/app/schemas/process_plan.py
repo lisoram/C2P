@@ -328,6 +328,9 @@ class EditLogEntry(BaseModel):
     step: str
     details: dict = Field(default_factory=dict)
     warnings_raised: list[str] = Field(default_factory=list)
+    note: str | None = Field(
+        None, description="Phase F: 'from chat: <request>' for an edit accepted from the chat"
+    )
 
 
 class PartModelRef(BaseModel):
