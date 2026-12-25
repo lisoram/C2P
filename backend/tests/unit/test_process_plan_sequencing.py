@@ -454,3 +454,22 @@ def test_bar_stock_warning_names_what_the_part_model_lacks(extra, expected):
         if expected
         else []
     )
+
+
+def test_an_external_threads_span_and_reach_come_from_its_length():
+    # merged with Module 2.5 Phase C: an external thread's extent is its length (it was read
+    # from depth, which THREAD_OD does not have, so its span and reach were never known)
+    from app.services.process_plan.sequencing import axial_span, reach_from_end
+
+    thread = Feature(
+        id="F1",
+        type="THREAD_OD",
+        params=FeatureParams(thread_designation="M20x1.5", length=25),
+        location=FeatureLocation(
+            face="unknown", axial_position=AxialPosition(from_end="right", distance_mm=0)
+        ),
+        confidence="high",
+        origin="user",
+    )
+    assert axial_span(thread, 100) == (75, 100)
+    assert reach_from_end(thread, "right", 100) == 25

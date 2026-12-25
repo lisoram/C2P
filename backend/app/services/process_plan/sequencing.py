@@ -75,13 +75,15 @@ STAGE: dict[str, int] = {
 }  # fmt: skip
 UNKNOWN_STAGE = 55  # an operation not in the table: between finishing and hole finishing
 FACE_ORDER = ("top", "bottom", "front", "back", "left", "right", "unknown")
-# the param that gives a turned feature's extent along the axis (as Module 2.5's enrich._EXTENT)
+# the param that gives a turned feature's extent along the axis (as Module 2.5's
+# axis.EXTENT_PARAM; an external thread's is its length - it was read from depth, which that
+# type does not have)
 EXTENT = {
     "OD_CYLINDER": "length",
     "OD_PROFILE": "length",
     "ID_BORE": "depth",
     "AXIAL_HOLE": "depth",
-    "THREAD_OD": "depth",
+    "THREAD_OD": "length",
     "THREAD_ID": "depth",
     "GROOVE_OD": "width",
     "GROOVE_ID": "width",
