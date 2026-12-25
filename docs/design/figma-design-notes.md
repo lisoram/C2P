@@ -5,8 +5,8 @@ Source: Figma file "C2P-Design", key `BXo2GVkChoEwOEaf5SJCPa`
 Everything here was read from that file. Values marked *(frame X)* were
 measured on that frame only. Check the other frames before relying on them.
 
-The design uses the brand name **Rocetri**; the app is currently called **C2P**.
-Which name to use is an open decision.
+The design uses the brand name **Rocetri**. Decided: the app shows **Rocetri** to users;
+the code, repository and docs keep the name C2P.
 
 ## Colours
 

@@ -1,0 +1,221 @@
+# Handover: Rocetri (C2P) frontend redesign and the next tasks
+
+For the next developer and their AI assistant, starting with no earlier context. Read this
+file, then `C2P_AI_Assistant_Context.md` (repository root: the team's working rules for AI
+assistants), then the doc for whatever you are about to change.
+
+## 1. The project in two lines
+
+C2P (Computer-Aided Process Planning) turns an engineering drawing into a machining process
+plan, with a person checking every step: upload → AI extraction → human verification → part
+model (features + stock) → shop setup (tools and machines) → process plan → report (PDF).
+The app shows the name **Rocetri** to users; the code, repository and docs still say C2P.
+
+- Backend: FastAPI, Python 3.12, `backend/` (Postgres, MongoDB, Qdrant, Gemini).
+- Frontend: Next.js 15 (App Router, 15.5 installed), React 19, Tailwind 3.4, TypeScript,
+  `frontend/`.
+- Repository: GitHub `lisoram/C2P`.
+
+## 2. Branch to use
+
+- **`feature/frontend-redesign`** holds all the work described here. It was cut from `dev`
+  at `7e0dc52`; since then `dev` only gained the merge commit of PR #6
+  (`feature/m4-m2.5-integration`), with no file changes, so this branch has everything that
+  is in `dev`.
+- It has not been reviewed or merged yet, and no pull request is open for it.
+- Start each new task on a **new branch**. Until this branch is merged into `dev`, cut new
+  branches from `feature/frontend-redesign` (so the redesign is there); after the merge, cut
+  them from `dev`.
+- Flow: feature branch → pull request into `dev` (reviewed) → the team lead promotes `dev`
+  to `main`. Never push to `main` or `dev` directly.
+
+## 3. How to run it
+
+Full guide: `docs/runbooks/local-dev-setup.md`. Updating an older copy:
+`docs/runbooks/upgrade-to-m4-m2.5.md`. In short:
+
+```bash
+# once
+cp backend/.env.example backend/.env              # put your own GEMINI_API_KEY in it
+cp frontend/.env.local.example frontend/.env.local
+
+docker compose up -d                               # Postgres 16 (5433), MongoDB 7 (27018), Qdrant (6333)
+
+cd backend
+uv sync --extra dev
+uv run alembic upgrade head
+uv run python scripts/tooling_db.py load           # tooling catalogue, once per database
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+cd frontend                                        # second terminal
+npm install
+npm run dev                                        # http://localhost:3000
+```
+
+Things to know:
+
+- `frontend/.env.local` sets `NEXT_PUBLIC_API_URL` (the example: `http://127.0.0.1:8000`).
+  For `npm run build` / `next start` it is fixed into the build, so rebuild after changing it.
+- The backend only accepts browser calls from the origins in `CORS_ORIGINS`
+  (`backend/.env`, default `http://localhost:3000`). Add your frontend's origin if you run it
+  on another port.
+- Checks: backend `uv run pytest -v` (external clients are mocked); frontend
+  `npm run type-check` and `npm run build`. Building may rewrite `frontend/tsconfig.tsbuildinfo`;
+  don't commit that change (`git checkout -- frontend/tsconfig.tsbuildinfo`).
+- **Opening System status (`/`) costs one Gemini call** each time: the backend's
+  `GET /api/v1/health` sends a short prompt to prove the key works
+  (`backend/app/core/gemini.py`).
+- **Which steps call a model:** extraction (upload, plus the GD&T re-check), the verification
+  bot, confirming a verification (one embedding for the knowledge base), part model
+  generation, the plan chat and the health check. Creating, editing and approving a plan, the
+  shop and the PDF make no model calls.
+
+### Testing on a copy of the data
+
+Test on copies, never on the shared databases. The backend reads the names from its
+environment (`backend/app/core/config.py`): `POSTGRES_DB`, `MONGODB_DB`, `QDRANT_COLLECTION`.
+Run a second backend with those three pointed at copies (and its own port and
+`CORS_ORIGINS`), for example `POSTGRES_DB=c2p_db_copy MONGODB_DB=c2p_db_copy
+QDRANT_COLLECTION=drawings_copy`.
+
+- Postgres copy: `CREATE DATABASE c2p_db_copy TEMPLATE c2p_db;` (nothing may be connected to
+  `c2p_db` while it runs).
+- MongoDB copy: `mongodump` / `mongorestore` with `--nsFrom 'c2p_db.*' --nsTo 'c2p_db_copy.*'`.
+- Qdrant: a new collection name is enough; the backend creates it on first use. Confirming a
+  verification writes that drawing into the Qdrant collection, the shared knowledge base
+  (`backend/app/services/verification/knowledge_base.py`), so a copy must never use the
+  shared collection name.
+
+## 4. What is done
+
+### Backend (modules; each has a doc in `docs/modules/`)
+
+| Module | What it does | Doc |
+|---|---|---|
+| 0 | Skeleton, health check | `00-module-0-skeleton.md` |
+| 1 | Upload and Gemini extraction (images, PDF, DXF/DWG, STEP), GD&T re-check | `01-module-1-extraction.md` |
+| 2 | Verification: draft, edits, gate, versions, LangGraph bot, Qdrant knowledge base | `02-module-2-verification.md` |
+| 2.5 | Part model: features + stock, confirm gate; Phases A, B and C built | `02-5-module-2-5-part-model.md` |
+| 3 | Tooling database, shop: owned tools and machines, what is free now | `03-module-3-shop-setup.md`, `module3/README.md` |
+| 4 | Process plan: operations, tools, setups, saved versions, approval, PDF, constraints chat (F1–F4, F5a–F5c) | `04-module-4-process-plan.md` |
+
+### Frontend: every page is on the dark Figma design
+
+| Page | Route | File | Figma |
+|---|---|---|---|
+| App header and left icon bar | all pages | `frontend/components/shell/AppShell.tsx`, `steps.ts` | `5:63`, app rail |
+| Upload | `/upload` | `frontend/app/upload/page.tsx` | `5:321` |
+| Verify | `/drawings/[id]` | `frontend/app/drawings/[id]/page.tsx` | `5:357` |
+| Part model | `/drawings/[id]/part-model` | `frontend/app/drawings/[id]/part-model/page.tsx` | `5:496` |
+| Shop setup | `/shop` (`?drawing=` when opened from a drawing) | `frontend/app/shop/page.tsx` | `5:572` |
+| Process plan | `/drawings/[id]/process-plan` (`?version=N` opens one version) | `frontend/app/drawings/[id]/process-plan/page.tsx` | `5:670` |
+| Report history | `/drawings/[id]/report`; `/reports` with no drawing | `frontend/app/drawings/[id]/report/page.tsx`, `frontend/app/reports/page.tsx` | `5:757` |
+| Verified drawings, Part models, Process plans | `/verified`, `/part-models`, `/process-plans` | `frontend/app/<route>/page.tsx` | none (styled like `5:255`) |
+| System status | `/` | `frontend/app/page.tsx` | none |
+
+The icon bar's six steps open that step's page for the drawing on screen, or its list page
+when no drawing is chosen (`steps.ts`). The design's Profile button is replaced by a System
+status link, as there are no profiles yet. Every difference from the design, page by page,
+is listed in `docs/design/figma-design-notes.md`.
+
+## 5. What is not done
+
+- **No logins.** There are no users in the database. The frontend asks "Your name?" once,
+  keeps it in the browser (`localStorage`, `frontend/components/shop/NamePrompt.tsx`) and
+  sends it with changes, so logs say who did what.
+- **All data is shared.** Drawings, verifications, part models and plans have no owner
+  column. Everyone works on one shop, `DEV-SHARED` (`shops.is_default`, created empty; see
+  `backend/app/db/sql/001_tooling_reference.sql`).
+- **Figma screens not built:** Home (landing, `2:37`), Log in (`5:150`), Sign up (`5:172`),
+  Projects (`5:198`), New project (`5:230`), Project · drawings (`5:255`), Project · empty
+  (`48:1285`), Profile (`5:817`).
+- **Named reports:** the design names each report ("Report 3 · Fewer setups"); plan versions
+  have no name, so the Report page shows "Version N". Needs backend work (see the design
+  notes, "Needs backend work").
+- **Part model page has no assistant**; the verification page has the LangGraph bot
+  (`backend/app/agents/verification_bot/`, panel `frontend/components/verify/BotPanel.tsx`).
+
+## 6. Where the design lives
+
+- **Figma:** file "C2P-Design", https://www.figma.com/design/BXo2GVkChoEwOEaf5SJCPa/C2P-Design
+  (key `BXo2GVkChoEwOEaf5SJCPa`). Screen node ids are in the design notes.
+- **Design notes:** `docs/design/figma-design-notes.md`: colours, fonts, spacing,
+  components, what each page matches and where it differs, and the backend items the design
+  needs.
+- **Colours:** `frontend/tailwind.config.js` (`canvas`, `surface`, `line`, `ink`, `muted`,
+  `accent` / `accent-light`, `rail-*`; and the state colours not in the design: `caution`,
+  `info`, `ok`, `error`). Use these names, never raw hex values in pages.
+- **Fonts:** Inter (`font-sans`) and Space Grotesk Bold (`font-display`), stored in
+  `frontend/app/fonts/` and declared in `frontend/app/globals.css`; no network needed.
+- **Shared building blocks** (`frontend/components/ui/`):
+  - `design.ts`: class names for page, content, title, buttons (`primary`, `secondary`,
+    `small`), inputs, cards, dialogs, tables, list tables, pills, chips;
+  - `Callout.tsx`: message boxes (warning, note, done, error), always icon + word;
+  - `icons.tsx`: the state icons.
+  - Also `frontend/components/StatusBadge.tsx` (status pills).
+- **Animation:** page and panel fade (0.25 s) and hover (0.2 s) in `tailwind.config.js`;
+  turned off for reduced motion in `globals.css`.
+- **States are never shown by colour alone:** always an icon and a word.
+
+## 7. Remaining tasks, in order
+
+Each needs a plan approved before building (see the working rules).
+
+1. **Login and sign-up with a database.** Sign up with name, email and password (longer than
+   6 characters), with a proper email check; log in with email and password. Google sign-in
+   later. Figma: Log in `5:150`, Sign up `5:172`. Nothing exists yet (section 5).
+2. **Separate data per user.** A new user starts empty, including their tools and machines.
+   Today nothing has an owner and everyone shares the `DEV-SHARED` shop; the Module 3 shop
+   tables already key everything on `shop_code`, so a shop per user is one possible route.
+   Changes to the schema go through Alembic (`backend/alembic/versions/`, latest `0009`).
+3. **Projects, named reports, landing page.** A project is a folder of several drawings
+   (Figma: Projects `5:198`, New project `5:230`, Project · drawings `5:255`, Project ·
+   empty `48:1285`). Named reports: see the design notes, "Needs backend work". Landing page:
+   Home `2:37` (its hero is the only light part of the design).
+4. **One assistant shared by the verification and part model pages.** It explains, edits and
+   fixes features; nothing changes until the user accepts; a large side panel; typing only;
+   the drawing shown beside it, with zoom. Reuse `backend/app/services/assistant/`: the core
+   written for the plan chat and meant for these two assistants (at most 3 model calls per
+   message and 4 lookups per call, replies checked against the lookups' facts, proposals
+   never applied without Accept; see `04-module-4-process-plan.md`, "F5"). The process-plan
+   version is `backend/app/services/process_plan/assistant.py`. Today's verification bot is
+   separate (LangGraph, `backend/app/agents/verification_bot/`).
+5. **Smaller items:**
+   - **Module 2.5 Phase D:** give `COUNTERBORED_HOLE` a field for the hole's own depth (it
+     has `cbore_diameter`, `cbore_depth`, `hole_diameter` only; e.g. 5.jpeg's Ø.25 to .19
+     deep). Its params come from Module 3's `feature_types`, so it is a Module 3 data change
+     through Alembic. The doc planned it for after Module 4 reached `dev`, which it has.
+     Storing GD&T datums is also listed for Phase D.
+   - **F5d, the chat accuracy test:** about 40 live conversations on a copy, with its own
+     approval (it costs model calls).
+   - **Automatic spans:** two prompt attempts (v9, v10) failed, so the prompt stays at v8 and
+     reviewers type spans by hand. Next to try: a separate second read only for spans, like
+     the GD&T re-check (`02-5-module-2-5-part-model.md`, "Automatic spans did not work").
+   - **More frontend transitions** (the design's prototype animations), with the existing
+     reduced-motion rule.
+   - **Known issues into the docs:** they are spread over several files today. Gather them in
+     one place:
+     - `04-module-4-process-plan.md`: "Open items", "Later items", "Module 2.5 errors seen on
+       the two drawings";
+     - `02-5-module-2-5-part-model.md`: finish linking (open), "Automatic spans did not
+       work";
+     - `module3/README.md`: "Known limitations";
+     - `module-1-extraction-findings.md`: "Suggested Module 1 fixes (not done)";
+     - out of date: `01-module-1-extraction.md` still lists "a frontend upload page" as not
+       done, and `README.md` links `docs/C2P_AI_Assistant_Context.md`, but the file is at the
+       repository root.
+
+## 8. Working rules
+
+- **Plan first and wait for approval** before building anything.
+- **A new branch for new work.** No merge into `dev` without review.
+- **Don't invent data.** Every fact in code, docs or answers must be checked.
+- **No fixes hardcoded to the test drawings** (5.jpeg, 2.jpeg, the mounting block, ...).
+- **Test on copy databases** (section 3), never on the shared ones.
+- **Don't confirm test verifications into the shared knowledge base** (the Qdrant
+  collection).
+- **No keys in the repository:** only `.env.example` files with placeholders are committed;
+  `backend/.env` and `frontend/.env.local` are ignored by git.
+- The full rules for AI assistants are in `C2P_AI_Assistant_Context.md` (ask before
+  decisions, with 2-3 options and a recommendation; schema changes only through Alembic; no
+  force push, `reset --hard` or branch deletion unless asked).
