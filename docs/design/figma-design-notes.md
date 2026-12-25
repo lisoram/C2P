@@ -233,9 +233,9 @@ From the design ("App header" `5:63`, "App rail" `71:1489`, "Step bar" `86:2430`
   closes it.
 
 Where the icons lead (`steps.ts`): on a drawing, that drawing's pages (Verify = the
-drawing page, Part model, Shop setup with `?drawing=`, Process plan; Report = the
-process plan's versions, `#plan-versions`, until there is a Report page). With no drawing,
-the list pages (Upload, Verified drawings, Part models, Shop setup, Process plans). Empty
+drawing page, Part model, Shop setup with `?drawing=`, Process plan, Report history at
+`/drawings/[id]/report`). With no drawing, the list pages (Upload, Verified drawings, Part
+models, Shop setup, Process plans) and `/reports`, which asks to choose a drawing. Empty
 list pages show an "Upload a drawing" button.
 
 Our choices (not in the design):
@@ -398,3 +398,41 @@ Text, columns and behaviour are the app's own and unchanged.
   check). The screenshots for the redesign were taken from a scratch build pointed at a
   fake health answer, so they cost no model calls.
 - With this page done, the page body is dark too: no light page is left.
+
+### Report history (`5:757`, `/drawings/[id]/report`)
+
+Matches: title "Reports" and its subtitle, "Plan again" (secondary, leads to Shop setup) in
+the title row, one card with a row per report: name, date line, outlined status pill
+(approved white, draft grey), "Open" (secondary) and "Download" (red; faded when it
+can't be used). Newest first. The design's "Go to process plan" (red) is the next action
+when there is no plan yet. "Approve plan" on the process plan page leads here, as in the
+design's prototype (after the approve dialog, and only when the approval worked; the page
+then says "vN approved. The process sheet can be downloaded.").
+
+Differences:
+
+- Rows are named "Version N" (with "edited from vM" when it was), not the design's named
+  reports such as "Report 3 · Fewer setups": plans have no name or reason today (see
+  below).
+- The date line also says who planned it, who approved or discarded it and when, and the
+  part model version it was made from.
+- Discarded versions are listed too, with a struck-through "Discarded" pill.
+- A faded Download has the reason under the row: "Needs approval to download." (draft) or
+  "Discarded: it can't be approved or downloaded."
+- "Go to process plan" is also in the title row (secondary) when there are versions.
+- "Open" shows that version on the process plan page (`?version=N`); an older one is
+  read-only there, as before.
+- With no drawing chosen, `/reports` says so and offers "Choose a drawing" (Process plans).
+- Who planned a version is only in the full version, so the page reads each version once
+  (read only) after the list.
+
+## Needs backend work (for the handover)
+
+- **Named reports** (Report history): the design names each report ("Fewer setups", "Use
+  only free tools", "First plan"). A plan version has no name, and no record of the
+  preference it was planned with, so the Report page shows "Version N". It needs a name
+  (or the planning preference) stored with each plan version and returned by
+  `GET /drawings/{id}/process-plan/versions`.
+- **Who planned** is only returned by the full version (`created_by`), not by the version
+  list, so the Report page makes one extra request per version. Adding `created_by` and
+  `discarded_by` to the version list would remove those requests.

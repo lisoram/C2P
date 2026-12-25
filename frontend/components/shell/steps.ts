@@ -3,8 +3,8 @@
  *
  * With a drawing chosen (a /drawings/[id] page, or Shop setup opened from one), a step opens
  * that drawing's page. With none, it opens the step's list page; the list pages offer
- * "Upload a drawing" when they are empty. The Report step uses the process plan page until
- * the Report history page exists (plan versions stand in for reports).
+ * "Upload a drawing" when they are empty. The Report step opens the drawing's Report history
+ * (its plan versions); with no drawing, a page that asks to choose one.
  */
 
 export type StepKey = "upload" | "verify" | "part-model" | "shop" | "process-plan" | "report";
@@ -73,19 +73,20 @@ export const STEPS: Step[] = [
     name: "Report",
     description: "View generated reports.",
     icon: "/rocetri/step-report.svg",
-    list: "/process-plans",
-    listName: "Process plans",
-    forDrawing: (id) => `/drawings/${id}/process-plan#plan-versions`,
+    list: "/reports",
+    listName: "Reports",
+    forDrawing: (id) => `/drawings/${id}/report`,
   },
 ];
 
-const DRAWING = /^\/drawings\/([^/]+)(\/part-model|\/process-plan)?\/?$/;
+const DRAWING = /^\/drawings\/([^/]+)(\/part-model|\/process-plan|\/report)?\/?$/;
 
 /** The step the page belongs to and the drawing chosen, from the address. */
 export function where(pathname: string, search: string): { step: StepKey | null; drawingId: string | null } {
   const m = DRAWING.exec(pathname);
   if (m) {
-    const step: StepKey = m[2] === "/part-model" ? "part-model" : m[2] === "/process-plan" ? "process-plan" : "verify";
+    const step: StepKey =
+      m[2] === "/part-model" ? "part-model" : m[2] === "/process-plan" ? "process-plan" : m[2] === "/report" ? "report" : "verify";
     return { step, drawingId: decodeURIComponent(m[1]) };
   }
   const drawing = new URLSearchParams(search).get("drawing");
@@ -94,6 +95,7 @@ export function where(pathname: string, search: string): { step: StepKey | null;
   if (pathname === "/verified") return { step: "verify", drawingId: null };
   if (pathname === "/part-models") return { step: "part-model", drawingId: null };
   if (pathname === "/process-plans") return { step: "process-plan", drawingId: null };
+  if (pathname === "/reports") return { step: "report", drawingId: null };
   return { step: null, drawingId: null };
 }
 

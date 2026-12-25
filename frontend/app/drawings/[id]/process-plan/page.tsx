@@ -25,7 +25,7 @@
  */
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { describeError, type Tone } from "@/components/part-model/ui";
@@ -65,6 +65,7 @@ const PLAN_STATUS: Record<string, { cls: string; text: string }> = {
 
 export default function ProcessPlanPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [name, saveName, nameLoaded] = useUserName();
   const [latest, setLatest] = useState<ProcessPlan | null>(null);
   const [shown, setShown] = useState<ProcessPlan | null>(null);
@@ -84,18 +85,21 @@ export default function ProcessPlanPage() {
   const by = name && name !== ANONYMOUS ? name : undefined;
 
   const load = useCallback(async () => {
+    // "Open" on the Report page asks for one version (?version=N)
+    const asked = Number(new URLSearchParams(window.location.search).get("version")) || null;
     try {
       const plan = await getPlan(id);
       setLatest(plan);
-      setShown(plan);
+      setShown(asked && asked !== plan.version ? await getPlanVersion(id, asked).catch(() => plan) : plan);
       setNone(false);
       setVersions(await listPlanVersions(id));
     } catch (e) {
       if (e instanceof ApiError && e.code === "PROCESS_PLAN_NOT_FOUND") {
         setNone(true);
         setLatest(null);
-        setShown(null);
-        setVersions(await listPlanVersions(id).catch(() => []));
+        const all = await listPlanVersions(id).catch(() => []);
+        setShown(asked && all.some((v) => v.version === asked) ? await getPlanVersion(id, asked).catch(() => null) : null);
+        setVersions(all);
       } else setLoadError(describeError(e));
     }
   }, [id]);
@@ -130,7 +134,7 @@ export default function ProcessPlanPage() {
     };
   }, [chatOpen, shown]);
 
-  // the Report step of the icon bar opens this page at the plan versions (#plan-versions)
+  // older links open this page at the plan versions (#plan-versions)
   const loaded = !!shown;
   useEffect(() => {
     if (!loaded) return;
@@ -142,7 +146,8 @@ export default function ProcessPlanPage() {
     return () => window.removeEventListener("hashchange", go);
   }, [loaded]);
 
-  async function act(run: () => Promise<ProcessPlan | void>, ok?: string) {
+  /** Runs a change; true when it worked. */
+  async function act(run: () => Promise<ProcessPlan | void>, ok?: string): Promise<boolean> {
     setBusy(true);
     setNotice(null);
     try {
@@ -154,11 +159,13 @@ export default function ProcessPlanPage() {
         setVersions(await listPlanVersions(id));
       }
       if (ok) setNotice({ tone: "ok", text: ok });
+      return true;
     } catch (e) {
       if (e instanceof ApiError && e.code === "STALE_REVISION") {
         await load();
         setNotice({ tone: "warn", text: "Someone else changed this plan in the meantime. It has been reloaded; please check it and try again." });
       } else setNotice({ tone: "error", text: describeError(e) });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -403,9 +410,12 @@ export default function ProcessPlanPage() {
               onCancel={() => setApproving(false)}
               onApprove={(who, acknowledged) => {
                 if (who !== name) saveName(who);
-                act(() => approvePlan(id, shown, who, acknowledged), `v${shown.version} approved. The process sheet can be downloaded.`).then(() => {
+                const v = shown.version;
+                act(() => approvePlan(id, shown, who, acknowledged), `v${v} approved. The process sheet can be downloaded.`).then((ok) => {
                   setApproving(false);
                   setEditing(false);
+                  // as in the design, an approved plan leads to the Report page
+                  if (ok) router.push(`/drawings/${id}/report?approved=${v}`);
                 });
               }}
             />

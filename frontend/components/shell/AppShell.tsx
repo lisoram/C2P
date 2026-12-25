@@ -11,8 +11,6 @@
  * closes it. Keyboard users get a "Show step names" button when they tab into the bar.
  * System status is a small link at the bottom (the design's Profile place: there are no
  * profiles yet).
- *
- * Pages not yet redesigned keep their light background inside the frame.
  */
 
 import Link from "next/link";
