@@ -22,6 +22,10 @@ Leave the backup file out of git.
 
 ## 2. Pull and install
 
+Pull into the folder you already use. Docker Compose names the containers and data volumes
+after the folder, so a new clone in another folder starts with empty databases (and its
+containers clash with the old ones on the same ports).
+
 ```bash
 git fetch origin
 git checkout dev          # until the merge: git checkout feature/m4-m2.5-integration
@@ -102,6 +106,13 @@ uv run python scripts/tooling_db.py demo --check  # 24/24 scenarios
 Never run `load --reset --force`. It deletes every shop's tool selections. The stock
 catalogue needs no step, because a migration fills it.
 
+**Your shop.** Process plans pick machines and tools from the default shop, `DEV-SHARED`.
+On a freshly loaded catalogue that shop is empty, and every step of a plan then says "No
+machine owned in shop DEV-SHARED…". After you start C2P (step 5), open **Shop setup**. If
+the shop has no machines or tools, click **Apply starter kit: Typical small CNC job shop
+(milling + turning)**. That adds 2 VMCs, 2 CNC lathes and 214 tools. If your shop is
+already set up, leave it as it is.
+
 ## 5. Start it
 
 Two terminals:
@@ -131,9 +142,12 @@ test makes about 3 to 5 model calls.
    or choose **Keep … (checked on the drawing)** after you have checked the drawing. Then
    click **Confirm drawing**.
 3. **Part model.** Go to **Part models**, open the drawing and click **Generate part
-   model**. Fill in what it lists as missing. In the stock panel, click **Suggest stock**
-   and save a stock. Then click **Confirm part model**.
-4. **Process plan.** Click **Process plan →**, then **Create plan**. Check the setups and
+   model**. Fill in what it lists as missing, and correct anything it read wrong. In the
+   stock panel, click **Suggest stock** and use the bar it suggests. If it says no stock
+   fits, enter the stock by hand, using the size it says is needed. Then click
+   **Confirm part model**.
+4. **Process plan.** Check that your shop has machines (see "Your shop" in step 4).
+   Click **Process plan →**, then **Create plan**. Check the setups and
    steps. Click **Approve v1…**, tick every review item, enter your name and approve.
 5. **Process sheet.** Click **Download process sheet (PDF)**. The test passes if the PDF
    opens and shows the setups and steps.
