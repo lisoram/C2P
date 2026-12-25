@@ -23,8 +23,7 @@ cd C2P
 # Backend env
 cp backend/.env.example backend/.env
 # Edit backend/.env and fill in your GEMINI_API_KEY.
-# docker compose publishes Postgres on 5433 and MongoDB on 27018: set POSTGRES_PORT and the
-# port in MONGODB_URI to match (the example says 5432 and 27017).
+# The other values match the docker compose ports (Postgres 5433, MongoDB 27018).
 
 # Frontend env
 cp frontend/.env.local.example frontend/.env.local

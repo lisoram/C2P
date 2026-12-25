@@ -63,9 +63,9 @@ maybe older names too. Add them the same way.
 
 Check these as well:
 
-- **Ports.** `docker compose` publishes Postgres on port 5433 and MongoDB on 27018, but
-  `.env.example` says 5432 and 27017. If you use the Docker databases, set
-  `POSTGRES_PORT` and the port inside `MONGODB_URI` to match.
+- **Ports.** `docker compose` publishes Postgres on port 5433 and MongoDB on 27018, and
+  `.env.example` now says the same. Older copies of the example said 5432 and 27017, so if
+  your `.env` came from one, set `POSTGRES_PORT` and the port inside `MONGODB_URI` to match.
 - **`GEMINI_API_KEY`.** Keep your own key. Ask the team lead if you don't have one. Never
   commit `.env`.
 - **`CORS_ORIGINS`.** It must include the address you open the frontend on (for example
@@ -133,23 +133,32 @@ open `http://localhost:3000`.
 ## 6. Five-minute test: upload to process plan
 
 Use any part drawing (JPEG, PNG or PDF). The sample drawings are not in the repo. This
-test makes about 3 to 5 model calls.
+test makes about 5 to 7 model calls, plus one each time you open the home page or the
+health address (the status check asks the model a one-word question).
 
 1. **Upload.** Click **Upload**, choose the file, then **Upload and extract**. It takes
-   about a minute.
+   about a minute. When it is done, click **Verify the extraction →**.
 2. **Verify.** On the drawing page, fix anything listed as missing or flagged. If a GD&T
    symbol is flagged because the re-check read it differently, take the re-check's read,
-   or choose **Keep … (checked on the drawing)** after you have checked the drawing. Then
-   click **Confirm drawing**.
+   or choose **Keep … (checked on the drawing)** after you have checked the drawing. Until
+   every flag is resolved, **Confirm drawing** stays disabled. Then click **Confirm
+   drawing**.
 3. **Part model.** Go to **Part models**, open the drawing and click **Generate part
    model**. Fill in what it lists as missing, and correct anything it read wrong. In the
    stock panel, click **Suggest stock** and use the bar it suggests. If it says no stock
    fits, enter the stock by hand, using the size it says is needed. Then click
    **Confirm part model**.
 4. **Process plan.** Check that your shop has machines (see "Your shop" in step 4).
-   Click **Process plan →**, then **Create plan**. Check the setups and
-   steps. Click **Approve v1…**, tick every review item, enter your name and approve.
-5. **Process sheet.** Click **Download process sheet (PDF)**. The test passes if the PDF
+   Click **Process plan →**. The first time, it asks for your name; it is saved with
+   your changes. Click **Create plan** and check the setups and steps.
+5. **Chat.** Open the plan assistant (the round speech-bubble button at the bottom
+   right) and ask a question, for example "Which tool is used for the 10 mm H7 hole?".
+   It answers from the plan and changes nothing unless you accept a proposal. Click
+   **Close** when you are done: on screens narrower than about 1780 px the panel covers
+   the **Approve** button.
+6. **Approve.** Click **Approve v1…**, tick every review item, enter your name and
+   approve.
+7. **Process sheet.** Click **Download process sheet (PDF)**. The test passes if the PDF
    opens and shows the setups and steps.
 
 If something fails, check the backend terminal for the error, and the health page for a
