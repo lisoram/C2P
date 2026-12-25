@@ -1113,7 +1113,7 @@ export interface components {
              * Question
              * @enum {string}
              */
-            question: "explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable";
+            question: "explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable" | "use_tool";
             /**
              * Step Keys
              * @description explain_step / explain_method: exactly one step. The questions that propose changes: only these steps (default: every step)
@@ -1129,6 +1129,11 @@ export interface components {
              * @description Required for question 'not_answerable'
              */
             topic?: ("cost" | "tool_life" | "machining_time" | "speed_feed" | "machine" | "tool_not_in_db" | "part_model" | "approval") | null;
+            /**
+             * Tool Code
+             * @description Required for question 'use_tool': the tool to put on the step
+             */
+            tool_code?: string | null;
             /** Expected Revision */
             expected_revision: number;
             /** Proposal Id */
@@ -1164,7 +1169,7 @@ export interface components {
              * Question
              * @enum {string}
              */
-            question: "explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable";
+            question: "explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable" | "use_tool";
             /** Version */
             version: number;
             /** Revision */
@@ -1190,7 +1195,7 @@ export interface components {
             step_notes?: components["schemas"]["StepNote"][];
             proposal?: components["schemas"]["ChatProposal"] | null;
             /** Suggested Questions */
-            suggested_questions?: ("explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable")[];
+            suggested_questions?: ("explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable" | "use_tool")[];
             /**
              * Wording
              * @description The answer in the model's plain words, checked against what it was sent (tool codes, numbers, forbidden words); show it with `answer`, not instead of it
@@ -1220,7 +1225,7 @@ export interface components {
              * Question
              * @enum {string}
              */
-            question: "explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable";
+            question: "explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable" | "use_tool";
             /**
              * Step Keys
              * @description explain_step / explain_method: exactly one step. The questions that propose changes: only these steps (default: every step)
@@ -1236,6 +1241,11 @@ export interface components {
              * @description Required for question 'not_answerable'
              */
             topic?: ("cost" | "tool_life" | "machining_time" | "speed_feed" | "machine" | "tool_not_in_db" | "part_model" | "approval") | null;
+            /**
+             * Tool Code
+             * @description Required for question 'use_tool': the tool to put on the step
+             */
+            tool_code?: string | null;
         };
         /**
          * ChatClarification
@@ -1281,6 +1291,11 @@ export interface components {
             version: number;
             /** Message */
             message: string;
+            /**
+             * History
+             * @description The earlier exchanges, oldest first (the page's own; the server keeps none). Only to work out what the message means. Over 3000 characters together, the oldest are left out
+             */
+            history?: components["schemas"]["ChatTurn"][];
         };
         /**
          * ChatConversed
@@ -1352,6 +1367,19 @@ export interface components {
             distinct_tools_before?: number | null;
             /** Distinct Tools After */
             distinct_tools_after?: number | null;
+        };
+        /**
+         * ChatTurn
+         * @description One earlier exchange: only to work out what the user means, never a source of facts.
+         */
+        ChatTurn: {
+            /** User */
+            user: string;
+            /**
+             * Reply
+             * @default
+             */
+            reply: string;
         };
         /**
          * ChatUnderstand

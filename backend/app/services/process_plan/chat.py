@@ -63,6 +63,7 @@ LABELS = {
     "faster": "Make it faster",
     "cheaper": "Use cheaper tools",
     "not_answerable": "Question the chat cannot answer",
+    "use_tool": "Use this tool",
 }
 PREFERENCE_WORDS = {
     "generic": "generic standard tools",

@@ -28,6 +28,7 @@ from pathlib import Path
 from app.core.errors import AppError
 from app.schemas.process_plan import PlanStep
 from app.schemas.process_plan_chat import (
+    HISTORY_CHARS,
     ChatAnswer,
     ChatAsk,
     ChatConverse,
@@ -43,7 +44,7 @@ from app.services.process_plan.wording import lower
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "assistant.md"
-PROMPT_VERSION = "2"  # bump whenever prompts/assistant.md changes; logged with each message
+PROMPT_VERSION = "3"  # bump whenever prompts/assistant.md changes; logged with each message
 OPTIONS_SHOWN = 5  # alternatives a tool_options lookup returns, at most
 SHORT_LINES = 5  # facts in the short form shown when there is no reply
 
@@ -231,10 +232,8 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
     async def tool_options(args: dict) -> Found:
         s = _step(p, args)
         a = anchor(s)
-        if not chat.changeable(s):
-            why = ("it is outsourced by its method" if s.outsourced_by_default
-                   else "it has no tool" if s.tool is None else "it is a manual review step")  # fmt: skip
-            return Found([Fact(f"Step {s.step_no} has no tool to replace: {why}.", a)])
+        if (fixed := not_replaceable(s)) is not None:
+            return Found([Fact(fixed, a)])
         found = await svc._options(p, s)
         now = f"{s.tool.tool_code} ({s.tool.name})" + (
             f" + {s.partner.tool_code}" if s.partner else ""
@@ -292,6 +291,33 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
         answer = await svc.ask(p.drawing_id, ask, word=False)
         return Found(answer_facts(answer, one), payload=(ask, answer) if answer.proposal else None)
 
+    async def propose_tool(args: dict) -> Found:
+        """F5b: a proposal of one tool for one step: the tool named (it must be in the step's
+        tool matching), or, with none named, the first one the shop owns with no worse status
+        than now (as the chat's prefer question picks). Accepted with chat/accept."""
+        s = _step(p, args)
+        a = anchor(s)
+        if (fixed := not_replaceable(s)) is not None:
+            return Found([Fact(fixed, a)])
+        code = str(args.get("tool_code") or "").strip() or None
+        if code is None:
+            found = await svc._options(p, s)
+            now = p.status_now.get(s.step_key)
+            statuses = tuple(st for st in ("ready", "waiting") if st in chat.no_worse(now))
+            pick, turned = await svc._pick(p, s, found.options, statuses)
+            if pick is None:
+                why = f" ({svc._turned_text(turned)})" if turned else ""
+                return Found([Fact(
+                    f"No other tool the shop owns can be proposed for step {s.step_no} without "
+                    f"a worse status than now ({status_words(now)}){why}.", a,
+                )])  # fmt: skip
+            code = pick.tool.tool_code
+        if len(code) > 80:
+            return Found(error="tool_code is too long")
+        ask = ChatAsk(version=version, question="use_tool", step_keys=[s.step_key], tool_code=code)
+        answer = await svc.ask(p.drawing_id, ask, word=False)
+        return Found(answer_facts(answer, s), payload=(ask, answer) if answer.proposal else None)
+
     async def cannot_answer(args: dict) -> Found:
         topic = args.get("topic")
         if topic not in chat.REFUSALS:
@@ -345,7 +371,36 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
                {"type": "object", "properties": {"topic": {"type": "string", "enum": TOPICS}},
                 "required": ["topic"]},
                cannot_answer, lambda a: f"what cannot be answered ({a.get('topic')})"),
+        Lookup("propose_tool", "Propose one tool for one step, for the user to accept: "
+               "tool_code if the user names one (it must be one the step's tool matching finds; "
+               "see tool_options), otherwise the best tool the shop owns with no worse status "
+               "than now. Returns the proposal or why there is none.",
+               {"type": "object", "properties": {
+                   "step": STEP_ARG,
+                   "tool_code": {"type": "string",
+                                 "description": "The tool code the user wants (optional)"}},
+                "required": ["step"]},
+               propose_tool, lambda a: (f"{a['tool_code']} for step {a.get('step')}"
+                                        if a.get("tool_code") else f"a tool for step {a.get('step')}")),
     ]  # fmt: skip
+
+
+def not_replaceable(s: PlanStep) -> str | None:
+    """Why the step's tool cannot be changed by the chat; None: it can."""
+    if chat.changeable(s):
+        return None
+    why = ("it is outsourced by its method" if s.outsourced_by_default
+           else "it has no tool" if s.tool is None else "it is a manual review step")  # fmt: skip
+    return f"Step {s.step_no} has no tool to replace: {why}."
+
+
+def history_of(request: ChatConverse) -> list[tuple[str, str]]:
+    """The earlier exchanges, oldest first, at most HISTORY_CHARS together: the oldest are
+    left out first."""
+    turns = [(t.user, t.reply) for t in request.history]
+    while turns and sum(len(u) + len(r) for u, r in turns) > HISTORY_CHARS:
+        turns.pop(0)
+    return turns
 
 
 def chat_where(p: _Plan, where: str) -> str:
@@ -402,12 +457,13 @@ class PlanAssistant:
         started = time.monotonic()
         p = await self.chat._plan(drawing_id, request.version)  # 404 for an unknown version
         lookups = plan_lookups(self.chat, p)
+        history = history_of(request)
         if self.model is None:
             outcome = core.Outcome("model_unavailable", None, [], [], [], [],
                                    core.Failure("model_unavailable", "NoModel"), 0)  # fmt: skip
         else:
             outcome = await core.converse(
-                self.model, load_prompt(), request.message, lookups, check
+                self.model, load_prompt(), request.message, lookups, check, history
             )
         result, fallback = await self._result(p, request, outcome, lookups)
         logger.info(
@@ -416,6 +472,8 @@ class PlanAssistant:
                 "drawing_id": str(drawing_id),
                 "version": request.version,
                 "message_length": len(request.message),
+                "history_turns": len(history),
+                "history_left_out": len(request.history) - len(history),
                 **outcome.log(),
                 "fallback_step": fallback,
                 "model": chat_reading.reading_model(),

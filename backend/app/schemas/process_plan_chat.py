@@ -18,9 +18,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.process_plan import ChangeToolEdit, Name, ProcessPlanOut, StepKey
+from app.schemas.process_plan import ChangeToolEdit, Name, ProcessPlanOut, StepKey, ToolCode
 
-Question = Literal[
+# The fixed questions (F1), which the F2 reading may pick from; F5b adds use_tool, asked only
+# by the assistant (a tool the user names, or one code picks, for one step).
+FixedQuestion = Literal[
     "explain_step",
     "explain_method",
     "avoid_outsourcing",
@@ -31,6 +33,7 @@ Question = Literal[
     "cheaper",
     "not_answerable",
 ]
+Question = Literal[FixedQuestion, "use_tool"]
 Preference = Literal["generic", "vendor", "carbide", "coated", "first_choice"]
 Topic = Literal[
     "cost",
@@ -43,7 +46,7 @@ Topic = Literal[
     "approval",
 ]
 PROPOSING: frozenset[str] = frozenset(
-    {"avoid_outsourcing", "avoid_waiting", "prefer", "fewer_tools"}
+    {"avoid_outsourcing", "avoid_waiting", "prefer", "fewer_tools", "use_tool"}
 )
 ONE_STEP: frozenset[str] = frozenset({"explain_step", "explain_method"})
 
@@ -65,11 +68,17 @@ class ChatAsk(_Request):
     )
     prefer: Preference | None = Field(None, description="Required for question 'prefer'")
     topic: Topic | None = Field(None, description="Required for question 'not_answerable'")
+    tool_code: ToolCode | None = Field(
+        None, description="Required for question 'use_tool': the tool to put on the step"
+    )
 
     @model_validator(mode="after")
     def _fields(self):
-        if self.question in ONE_STEP and (not self.step_keys or len(self.step_keys) != 1):
+        one = ONE_STEP | {"use_tool"}
+        if self.question in one and (not self.step_keys or len(self.step_keys) != 1):
             raise ValueError(f"{self.question} needs exactly one step in step_keys")
+        if (self.question == "use_tool") != (self.tool_code is not None):
+            raise ValueError("give tool_code with question 'use_tool', and only then")
         if (self.question == "prefer") != (self.prefer is not None):
             raise ValueError("give prefer with question 'prefer', and only then")
         if (self.question == "not_answerable") != (self.topic is not None):
@@ -195,7 +204,7 @@ class ChatReading(BaseModel):
         "names a step that could be several of the plan's steps. no_such_step: it names a "
         "step the plan does not have. not_understood: none of the fixed questions"
     )
-    question: Question | None = Field(
+    question: FixedQuestion | None = Field(
         None, description="The fixed question (kind question; also unclear_step if known)"
     )
     step_keys: list[str] | None = Field(
@@ -242,7 +251,7 @@ class ChatClarification(BaseModel):
 
     reason: ClarifyReason
     text: str = Field(description="Built by code")
-    question: Question | None = Field(
+    question: FixedQuestion | None = Field(
         None, description="unclear_step: the question, once a step is picked"
     )
     prefer: Preference | None = None
@@ -250,7 +259,7 @@ class ChatClarification(BaseModel):
     steps: list[StepChoice] = Field(
         default_factory=list, description="The steps that could be meant (pick one)"
     )
-    questions: list[Question] = Field(description="The fixed questions to pick from instead")
+    questions: list[FixedQuestion] = Field(description="The fixed questions to pick from instead")
 
 
 class ChatUnderstood(BaseModel):
@@ -277,11 +286,30 @@ AssistantStatus = Literal[
 ]
 
 
+HISTORY_TURNS = 6  # earlier exchanges sent with a message, at most
+HISTORY_REPLY_MAX = 1500
+HISTORY_CHARS = 3000  # all of them together; the oldest are dropped (by code) beyond it
+
+
+class ChatTurn(_Request):
+    """One earlier exchange: only to work out what the user means, never a source of facts."""
+
+    user: str = Field(min_length=1, max_length=MESSAGE_MAX)
+    reply: str = Field("", max_length=HISTORY_REPLY_MAX)
+
+
 class ChatConverse(_Request):
     """A message in the user's own words about one plan version."""
 
     version: int
     message: str = Field(min_length=1, max_length=MESSAGE_MAX)
+    history: list[ChatTurn] = Field(
+        default_factory=list,
+        max_length=HISTORY_TURNS,
+        description="The earlier exchanges, oldest first (the page's own; the server keeps "
+        f"none). Only to work out what the message means. Over {HISTORY_CHARS} characters "
+        "together, the oldest are left out",
+    )
 
 
 class ChatConversed(BaseModel):

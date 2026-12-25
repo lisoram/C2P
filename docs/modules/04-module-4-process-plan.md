@@ -1492,7 +1492,7 @@ Checks: tsc, `next build`, the backend suite. Live on the copy (`c2p_db_m4f`):
   with steps 30, 80, 90 and an example), "can we use tools rated first choice?" (4 rows
   outlined, Accept offered, not accepted).
 
-### F5 — the conversational assistant (F5a built)
+### F5 — the conversational assistant (F5a and F5b built)
 
 Agreed 25 Dec 2026: the model holds the conversation, but every fact comes from read-only
 lookups that code runs; history only tells it what the user means ("that tool"); every tool,
@@ -1519,7 +1519,7 @@ assistants later):
 - `gemini.py`: Gemini function calling (the lookups as function declarations, automatic
   calling off, temperature 0, 10 s server deadline), the model of `PLAN_CHAT_GEMINI_MODEL`.
 
-Module 4 (`process_plan/assistant.py`, prompt `prompts/assistant.md`, version 2):
+Module 4 (`process_plan/assistant.py`, prompt `prompts/assistant.md`, version 3 since F5b):
 - Lookups on the loaded version: `plan_overview`, `list_steps` (words or status), `get_step`,
   `explain_step` and `explain_method` (the F1 answers), `tool_options` (the step's tool
   matching, at most 5 other tools, best first, with status and rating), `review_items`,
@@ -1556,3 +1556,29 @@ uses a tool the shop does not own). The last reply added "Nothing is changed unt
 the proposal." with no proposal; the check turned it down ("changed") and the fact was shown.
 Prompt version 2: that sentence only when a lookup returned a proposal (not tried live), and
 the tool_options facts no longer end with a sentence like it. The plan's revision unchanged.
+
+F5b (built):
+- Follow-ups: `chat/converse` takes `history`, the page's earlier exchanges, oldest first: at
+  most 6, each {user ≤ 300, reply ≤ 1500}. Over 3000 characters together, code leaves out
+  the oldest. They go to the model marked "only to work out what the user means … never a
+  source of facts". A step number or tool code from them may be a lookup's argument, but a
+  reply naming a tool only the history named fails the checks. Logged: turns sent and left
+  out, never their text.
+- `use_tool` (a new chat question; the F2 reading still picks only the fixed questions): one
+  step and a `tool_code`. Proposed only if the step's tool matching finds the tool, the step
+  does not already use it, it keeps the holder's hand, and its dry run raises no warning except
+  "owned but busy" (a tool of the same code with another partner is tried next). So a tool the
+  shop does not own is turned down with the check's reason, as in every chat proposal. The
+  answer gives its place in the matching, its rating and its status now. `tool_code` is in the
+  proposal's key only for this question, so every other proposal keeps its id.
+- The `propose_tool` lookup (step, tool_code optional): the named tool through `use_tool`;
+  without one, code picks the first tool the shop owns with no worse status than now (as the
+  prefer question picks), then asks `use_tool` with its code. The proposal comes back as `ask`
+  and `answer`. It is accepted with `chat/accept`, which rebuilds it and compares the
+  proposal_id (409 PROPOSAL_CHANGED when the shop or plan changed).
+- Prompt version 3: earlier messages may give a lookup's step or tool code; "use tool X on step
+  N / use that one instead / a better tool for step N" → propose_tool. Not tried live.
+- Tests: 27 unit (+ use_tool's rules, the reading unchanged, the history limit), 14 on the test
+  database (+ use_tool through /chat, a named tool proposed and accepted through the assistant,
+  code's own pick, a proposal changed before accept, the history).
+

@@ -5012,7 +5012,8 @@
               "fewer_tools",
               "faster",
               "cheaper",
-              "not_answerable"
+              "not_answerable",
+              "use_tool"
             ],
             "title": "Question"
           },
@@ -5074,6 +5075,20 @@
             ],
             "title": "Topic",
             "description": "Required for question 'not_answerable'"
+          },
+          "tool_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Code",
+            "description": "Required for question 'use_tool': the tool to put on the step"
           },
           "expected_revision": {
             "type": "integer",
@@ -5169,7 +5184,8 @@
               "fewer_tools",
               "faster",
               "cheaper",
-              "not_answerable"
+              "not_answerable",
+              "use_tool"
             ],
             "title": "Question"
           },
@@ -5238,7 +5254,8 @@
                 "fewer_tools",
                 "faster",
                 "cheaper",
-                "not_answerable"
+                "not_answerable",
+                "use_tool"
               ]
             },
             "type": "array",
@@ -5310,7 +5327,8 @@
               "fewer_tools",
               "faster",
               "cheaper",
-              "not_answerable"
+              "not_answerable",
+              "use_tool"
             ],
             "title": "Question"
           },
@@ -5372,6 +5390,20 @@
             ],
             "title": "Topic",
             "description": "Required for question 'not_answerable'"
+          },
+          "tool_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Code",
+            "description": "Required for question 'use_tool': the tool to put on the step"
           }
         },
         "additionalProperties": false,
@@ -5512,6 +5544,15 @@
             "maxLength": 300,
             "minLength": 1,
             "title": "Message"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "History",
+            "description": "The earlier exchanges, oldest first (the page's own; the server keeps none). Only to work out what the message means. Over 3000 characters together, the oldest are left out"
           }
         },
         "additionalProperties": false,
@@ -5690,6 +5731,29 @@
           "edits"
         ],
         "title": "ChatProposal"
+      },
+      "ChatTurn": {
+        "properties": {
+          "user": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "User"
+          },
+          "reply": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Reply",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user"
+        ],
+        "title": "ChatTurn",
+        "description": "One earlier exchange: only to work out what the user means, never a source of facts."
       },
       "ChatUnderstand": {
         "properties": {

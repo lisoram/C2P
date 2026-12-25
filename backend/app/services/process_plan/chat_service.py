@@ -103,6 +103,8 @@ def _locked(row: ProcessPlan, rows: list[ProcessPlan]) -> tuple[str | None, int 
 def _label(ask: ChatAsk) -> str:
     if ask.question == "prefer":
         return f"Prefer {chat.PREFERENCE_WORDS[ask.prefer]}"
+    if ask.question == "use_tool":
+        return f"Use {ask.tool_code}"
     return chat.LABELS[ask.question]
 
 
@@ -214,6 +216,8 @@ class PlanChatService:
         if not edits:
             return None, dropped
         key = ask.model_dump(mode="json", include={"question", "step_keys", "prefer", "topic"})
+        if ask.tool_code is not None:  # only then: every other proposal keeps its id
+            key["tool_code"] = ask.tool_code
         return ChatProposal(
             proposal_id=chat.proposal_id(p.drawing_id, p.row.version, p.row.revision, key, rows),
             version=p.row.version,
@@ -730,6 +734,56 @@ class PlanChatService:
             p, ask, answer=answer, facts=facts, cannot_answer=[chat.NO_COST],
             suggested_questions=["avoid_outsourcing", "avoid_waiting"],
         )  # fmt: skip
+
+    async def _q_use_tool(self, p, ask, scope) -> ChatAnswer:
+        """Phase F5b: one tool for one step, named by the user (or picked by code for the
+        assistant). Only a tool the step's tool matching finds, that keeps the holder's hand
+        and raises no warning but owned and busy; the table shows its status."""
+        s, code = scope[0], ask.tool_code
+        no = f"step {s.step_no}"
+
+        def answer(lines, proposal=None, notes=(), cannot=()):
+            return self._answer(p, ask, answer=lines, facts=lines, proposal=proposal,
+                                step_notes=list(notes), cannot_answer=list(cannot))  # fmt: skip
+
+        if not chat.changeable(s):
+            why = ("it is outsourced by its method" if s.outsourced_by_default
+                   else "it has no tool" if s.tool is None else "it is a manual review step")  # fmt: skip
+            return answer([f"{cap(no)} has no tool to replace: {why}."])
+        found = await self._options(p, s)
+        hits = [o for o in found.options if o.tool.tool_code == code]
+        if not hits:
+            return answer([(
+                f"{code} is not among the tools the plan's tool matching finds for {no}, so "
+                "the chat cannot propose it."
+            )])  # fmt: skip
+        if any(chat.edit_for(s, o) is None for o in hits):
+            return answer([f"{cap(no)} already uses {code}."])
+        await self._attrs(p, [s.tool.tool_code, s.partner and s.partner.tool_code,
+                              *(c for o in hits for c in (code, o.partner and o.partner.tool_code))])  # fmt: skip
+        same = [o for o in hits if chat.same_hand(s, o, p.attrs)]
+        if not same:
+            why = chat.hand_text(s, hits[0], p.attrs)
+            return answer([f"{code} cannot be proposed for {no}: {why}."])
+        first_why = None
+        for o in same[:CHECKS_PER_STEP]:  # the same tool with another partner, in order
+            if not (blocking := await self._blocking(p, s, o)):
+                break
+            first_why = first_why or blocking[0]
+        else:
+            return answer([f"{code} cannot be proposed for {no}: {first_why.rstrip('.')}."])
+        rank = found.options.index(o) + 1
+        holder = f" with {o.partner.tool_code}" if o.partner else ""
+        rating = chat.RATING_WORDS.get(o.tool.suitability, o.tool.suitability)
+        lines = [
+            (
+                f"{code} ({o.tool.name}){holder} is number {rank} of the {len(found.options)} "
+                f"tools the plan's tool matching finds for {no}, best first; rated {rating}."
+            ),
+            f"Its status in the shop now: {chat.STATUS_WORDS[o.status]}.",
+        ]
+        proposal, dropped = await self._proposal(p, ask, [chat.edit_for(s, o)])
+        return answer(lines, proposal, dropped, self._locked_line(p))
 
     async def _q_not_answerable(self, p, ask, scope) -> ChatAnswer:
         text = chat.REFUSALS[ask.topic]

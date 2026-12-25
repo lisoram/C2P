@@ -343,3 +343,33 @@ def test_the_gemini_call_offers_the_lookups_and_reads_function_calls(monkeypatch
 
     with pytest.raises(core.ReplyFailed):
         run(call("SYSTEM", [("user", "q")], [STEP_30]))
+
+
+# ── F5b: use_tool and the history ────────────────────────────────────────────
+def test_use_tool_needs_one_step_and_a_tool_code_and_the_reading_never_picks_it():
+    from pydantic import ValidationError
+
+    from app.schemas.process_plan_chat import ChatAsk, ChatReading
+
+    ok = ChatAsk(version=1, question="use_tool", step_keys=["F1.2"], tool_code="DR-A-1")
+    assert ok.tool_code == "DR-A-1"
+    for bad in (
+        {"question": "use_tool", "step_keys": ["F1.2"]},
+        {"question": "use_tool", "tool_code": "DR-A-1"},
+        {"question": "use_tool", "step_keys": ["F1.1", "F1.2"], "tool_code": "DR-A-1"},
+        {"question": "prefer", "prefer": "coated", "tool_code": "DR-A-1"},
+    ):
+        with pytest.raises(ValidationError):
+            ChatAsk(version=1, **bad)
+    with pytest.raises(ValidationError):  # F2's reading is unchanged: the fixed questions only
+        ChatReading(kind="question", question="use_tool")
+
+
+def test_the_history_keeps_the_newest_turns_within_the_limit():
+    from app.schemas.process_plan_chat import HISTORY_CHARS, ChatConverse
+
+    turns = [{"user": f"q{i}", "reply": "r" * 990} for i in range(4)]  # 992 each
+    kept = assistant.history_of(ChatConverse(version=1, message="m", history=turns))
+    assert [u for u, _ in kept] == ["q1", "q2", "q3"]
+    assert sum(len(u) + len(r) for u, r in kept) <= HISTORY_CHARS
+    assert assistant.history_of(ChatConverse(version=1, message="m")) == []
