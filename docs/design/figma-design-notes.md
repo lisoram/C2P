@@ -371,3 +371,11 @@ Text, columns and behaviour are the app's own and unchanged.
   pink, in review light red (the design's "To verify").
 - Columns: Drawing (with file type), State, Last verified, Last change, then the Open /
   Continue editing / Review link.
+
+### Part models (`/part-models`)
+
+- The list is now a table in a card: Drawing (with "verified version N" and "being
+  edited" under it), Part model (status badge and version, "not generated" or "could not
+  load"), then "Open →".
+- The empty state (no verified drawings) is a card with the "Upload one" link and the red
+  "Upload a drawing" button.

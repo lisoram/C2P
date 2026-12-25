@@ -3,12 +3,15 @@
 /**
  * Module 2.5 (interim UI): every drawing with a confirmed verification, and the state of its
  * part model. Open one to generate, review and confirm it.
+ * No Figma screen; styled like the design's Project · drawings list (5:255).
  */
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import StatusBadge from "@/components/StatusBadge";
+import Callout from "@/components/ui/Callout";
+import { ui } from "@/components/ui/design";
 import { listVerifications, type VerifiedDrawing } from "@/lib/api";
 import { ApiError, getPartModel, type PartModel } from "@/lib/api/partModel";
 
@@ -37,56 +40,77 @@ export default function PartModelsPage() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-4 p-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Part models</h1>
-        <p className="text-sm text-slate-500">
-          Drawings with confirmed verified data. Generate a part model (features + stock), review it, and confirm it for
-          process planning.
-        </p>
-      </div>
-      {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-      {rows === null && !error && <p className="text-slate-500">Loading…</p>}
-      {rows?.length === 0 && (
-        <p className="text-slate-500">
-          No verified drawings yet. <Link href="/upload" className="text-blue-700 underline">Upload one</Link> and confirm its
-          verification first.
-          <br />
-          <Link href="/upload" className="mt-3 inline-block rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
-            Upload a drawing
-          </Link>
-        </p>
-      )}
-      {rows && rows.length > 0 && (
-        <ul className="divide-y rounded-xl border bg-white shadow-sm">
-          {rows.map(({ drawing: d, model }) => (
-            <li key={d.drawing_id} className="flex items-center justify-between gap-3 p-3 text-sm">
-              <div className="min-w-0">
-                <div className="truncate font-medium text-slate-900">{d.file_name}</div>
-                <div className="text-xs text-slate-500">verified version {d.confirmed_version}{d.editing ? " · being edited" : ""}</div>
-              </div>
-              <div className="flex items-center gap-3">
-                {model === "error" ? (
-                  <span className="text-xs text-red-700">could not load</span>
-                ) : model ? (
-                  <>
-                    <StatusBadge status={model.status} />
-                    <span className="text-xs text-slate-500">v{model.version}</span>
-                  </>
-                ) : (
-                  <span className="text-xs text-slate-400">not generated</span>
-                )}
-                <Link
-                  href={`/drawings/${d.drawing_id}/part-model`}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium hover:bg-slate-50"
-                >
-                  Open →
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+    <div className={ui.page}>
+      <main className={ui.content}>
+        <div className="space-y-1.5">
+          <h1 className={ui.title}>Part models</h1>
+          <p className={ui.subtitle}>
+            Drawings with confirmed verified data. Generate a part model (features + stock), review it, and confirm it for
+            process planning.
+          </p>
+        </div>
+        {error && <Callout tone="error">{error}</Callout>}
+        {rows === null && !error && <p className="text-sm text-muted">Loading…</p>}
+        {rows?.length === 0 && (
+          <div className={`${ui.card} space-y-3 px-5 py-4 text-sm text-muted`}>
+            <p>
+              No verified drawings yet.{" "}
+              <Link href="/upload" className={ui.link}>
+                Upload one
+              </Link>{" "}
+              and confirm its verification first.
+            </p>
+            <Link href="/upload" className={ui.primary}>
+              Upload a drawing
+            </Link>
+          </div>
+        )}
+        {rows && rows.length > 0 && (
+          <div className={`${ui.card} overflow-hidden`}>
+            <table className="w-full text-left text-sm text-ink">
+              <thead className="border-b border-line">
+                <tr>
+                  <th className={ui.listTh}>Drawing</th>
+                  <th className={ui.listTh}>Part model</th>
+                  <th className={ui.listTh}>
+                    <span className="sr-only">Open</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ drawing: d, model }) => (
+                  <tr key={d.drawing_id} className={ui.row}>
+                    <td className={ui.listTd}>
+                      <div className="truncate font-semibold">{d.file_name}</div>
+                      <div className="text-xs text-muted">
+                        verified version {d.confirmed_version}
+                        {d.editing ? " · being edited" : ""}
+                      </div>
+                    </td>
+                    <td className={ui.listTd}>
+                      {model === "error" ? (
+                        <span className="text-xs text-error">could not load</span>
+                      ) : model ? (
+                        <span className="inline-flex items-center gap-2">
+                          <StatusBadge status={model.status} dark />
+                          <span className="text-xs text-muted">v{model.version}</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted">not generated</span>
+                      )}
+                    </td>
+                    <td className={`${ui.listTd} text-right`}>
+                      <Link href={`/drawings/${d.drawing_id}/part-model`} className={ui.nextStep}>
+                        Open →
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </main>
+    </div>
   );
 }
