@@ -31,6 +31,8 @@ import { BoundingBoxPanel, MaterialPanel } from "@/components/part-model/PartPan
 import StockPanel from "@/components/part-model/StockPanel";
 import { Box, describeError, Panel, when, type Tone } from "@/components/part-model/ui";
 import StatusBadge from "@/components/StatusBadge";
+import { ui } from "@/components/ui/design";
+import { ErrorIcon } from "@/components/ui/icons";
 import { getDrawing, getVersion, type Drawing, type PatchOperation } from "@/lib/api";
 import {
   ApiError,
@@ -252,16 +254,14 @@ export default function PartModelPage() {
 
   // ── render ──────────────────────────────────────────────────────────────
   if (loadError) return <Shell><Box tone="error">{loadError}</Box></Shell>;
-  if (!drawing || !vocab || (!model && !none)) return <Shell drawing={drawing}><p className="text-slate-500">Loading…</p></Shell>;
+  if (!drawing || !vocab || (!model && !none)) return <Shell drawing={drawing}><p className="text-muted">Loading…</p></Shell>;
 
   const generating = generatingSince !== null;
   const generateButton = (label: string, primary = true) => (
     <button
       onClick={generate}
       disabled={generating || waiting || busy}
-      className={`rounded-md px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-        primary ? "bg-blue-600 text-white hover:bg-blue-500" : "border border-slate-300 bg-white hover:bg-slate-50"
-      }`}
+      className={primary ? ui.primary : ui.secondary}
     >
       {generating ? "Generating…" : label}
     </button>
@@ -269,13 +269,13 @@ export default function PartModelPage() {
   const progress = generating && (
     <Box tone="info">
       <div className="flex items-center gap-3">
-        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-blue-300 border-t-blue-700" />
+        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-info/30 border-t-info" />
         <div className="flex-1">
           <div className="font-medium">
             Generating the part model… {elapsed} s (can take up to {GENERATION_LIMIT_S} s)
           </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded bg-blue-100">
-            <div className="h-full bg-blue-500 transition-all" style={{ width: `${Math.min(100, (elapsed / GENERATION_LIMIT_S) * 100)}%` }} />
+          <div className="mt-1 h-1.5 overflow-hidden rounded bg-info/15">
+            <div className="h-full bg-info transition-all" style={{ width: `${Math.min(100, (elapsed / GENERATION_LIMIT_S) * 100)}%` }} />
           </div>
           <div className="mt-1 text-xs">Gemini is grouping the verified facts into features. Keep this page open.</div>
         </div>
@@ -286,9 +286,9 @@ export default function PartModelPage() {
   if (!model)
     return (
       <Shell drawing={drawing}>
-        <div className="rounded-xl border bg-white p-6 text-center shadow-sm">
-          <p className="mb-1 font-medium text-slate-900">No part model yet</p>
-          <p className="mb-4 text-sm text-slate-500">
+        <div className={`${ui.card} p-6 text-center`}>
+          <p className="mb-1 font-semibold text-ink">No part model yet</p>
+          <p className="mb-4 text-sm text-muted">
             Generate one from the confirmed verification: features, bounding box, material and a stock suggestion.
           </p>
           {generateButton("Generate part model")}
@@ -309,48 +309,53 @@ export default function PartModelPage() {
   const inch = model.generation_notes.find((n) => n.startsWith("Inch drawing"));
 
   return (
-    <Shell drawing={drawing} wide>
-      {/* status and actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-sm">
-        <div className="space-y-1 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={model.status} />
-            <span className="font-medium">part model v{model.version}</span>
-            <span className="text-slate-400">
-              from verified version {model.verification_version} · revision {model.revision} · {model.generation_model ?? model.generated_by}
+    <Shell
+      drawing={drawing}
+      wide
+      subtitle={`The features to be machined, and the stock they are cut from. ${confirmed ? "Confirmed" : "Draft"} version ${model.version}.`}
+      actions={
+        confirmed ? (
+          generateButton("Generate new version")
+        ) : (
+          <>
+            {generateButton("Regenerate", false)}
+            <button
+              onClick={confirm}
+              disabled={busy || readOnly}
+              title={issues.length ? `Blocked: ${issues.map((i) => i.message).join(" · ")}` : undefined}
+              className={issues.length ? ui.secondary : ui.primary}
+            >
+              {busy ? "Working…" : issues.length ? `Confirm (${issues.length} problem${issues.length > 1 ? "s" : ""})` : "Confirm part model"}
+            </button>
+          </>
+        )
+      }
+    >
+      {/* status */}
+      <div className={`${ui.card} space-y-1 px-4 py-3 text-[13px]`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={model.status} dark />
+          <span className="font-semibold text-ink">Part model v{model.version}</span>
+          <span className="text-muted">
+            from verified version {model.verification_version} · revision {model.revision} · {model.generation_model ?? model.generated_by}
+          </span>
+        </div>
+        {confirmed ? (
+          <p className="text-ok">
+            Confirmed{model.confirmed_at ? ` on ${when(model.confirmed_at)}` : ""}
+            {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.{" "}
+            <Link href={`/drawings/${id}/process-plan`} className="font-semibold underline-offset-2 hover:underline">Process plan →</Link>
+          </p>
+        ) : issues.length > 0 ? (
+          <p className="flex items-center gap-1.5 text-error">
+            <ErrorIcon />
+            <span>
+              <span className="font-semibold">Blocks confirming:</span> {issues.length} problem(s); each is shown in red next to its feature or field.
             </span>
-          </div>
-          {confirmed ? (
-            <p className="text-green-700">
-              Confirmed{model.confirmed_at ? ` on ${when(model.confirmed_at)}` : ""}
-              {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.{" "}
-              <Link href={`/drawings/${id}/process-plan`} className="font-medium underline">Process plan →</Link>
-            </p>
-          ) : issues.length > 0 ? (
-            <p className="text-red-700">{issues.length} problem(s) block confirming; each is shown in red next to its feature or field.</p>
-          ) : (
-            <p className="text-slate-500">Nothing blocks confirming.</p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {confirmed ? (
-            generateButton("Generate new version")
-          ) : (
-            <>
-              {generateButton("Regenerate", false)}
-              <button
-                onClick={confirm}
-                disabled={busy || readOnly}
-                title={issues.length ? `Blocked: ${issues.map((i) => i.message).join(" · ")}` : undefined}
-                className={`rounded-md px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 ${
-                  issues.length ? "bg-slate-500 hover:bg-slate-400" : "bg-green-600 hover:bg-green-500"
-                }`}
-              >
-                {busy ? "Working…" : issues.length ? `Confirm (${issues.length} problem${issues.length > 1 ? "s" : ""})` : "Confirm part model"}
-              </button>
-            </>
-          )}
-        </div>
+          </p>
+        ) : (
+          <p className="text-muted">Nothing blocks confirming.</p>
+        )}
       </div>
 
       {progress}
@@ -362,16 +367,17 @@ export default function PartModelPage() {
         </Box>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid gap-5 xl:grid-cols-[1fr_22rem]">
+        <div className="min-w-0 space-y-5">
           <Panel
             title={`Features (${features.length})`}
             issues={of(FIELD_CODES.features)}
             id="panel-features"
+            flush
             right={
               !readOnly && (
-                <button onClick={() => setAdding(draftFrom(null, vocab))} className="text-xs text-blue-700 hover:underline">
-                  + Add a feature by hand
+                <button onClick={() => setAdding(draftFrom(null, vocab))} className={ui.headAction}>
+                  + Add feature
                 </button>
               )
             }
@@ -417,7 +423,7 @@ export default function PartModelPage() {
             onPatch={applyPatch}
           />
         </div>
-        <div className="space-y-4">
+        <div className="space-y-5">
           <MaterialPanel part={part} issues={of(FIELD_CODES.material)} vocab={vocab} readOnly={readOnly} onPatch={applyPatch} />
           <BoundingBoxPanel
             key={JSON.stringify(part.bounding_box)}
@@ -462,22 +468,42 @@ function firstAnchor(issues: GateIssue[]): string {
   return "";
 }
 
-function Shell({ drawing, wide, children }: { drawing?: Drawing | null; wide?: boolean; children: React.ReactNode }) {
+function Shell({
+  drawing,
+  wide,
+  subtitle,
+  actions,
+  children,
+}: {
+  drawing?: Drawing | null;
+  wide?: boolean;
+  subtitle?: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <main className={`mx-auto space-y-4 p-6 ${wide ? "max-w-7xl" : "max-w-2xl"}`}>
-      <div>
-        <Link href="/part-models" className="text-sm text-blue-700 hover:underline">← Part models</Link>
-        <h1 className="text-2xl font-bold text-slate-900">
-          Part model{drawing ? ` · ${drawing.file_name}` : ""}
-        </h1>
-        {drawing && (
-          <p className="text-xs text-slate-400">
-            <span className="font-mono">{drawing.drawing_id}</span> ·{" "}
-            <Link href={`/drawings/${drawing.drawing_id}`} className="text-blue-700 hover:underline">verified data</Link>
-          </p>
-        )}
-      </div>
-      {children}
-    </main>
+    <div className={ui.page}>
+      <main className={`${ui.content} ${wide ? "" : "!max-w-3xl"}`}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Link href="/part-models" className="text-[13px] text-muted transition-colors duration-200 ease-out hover:text-ink">
+              ← Part models
+            </Link>
+            <h1 className={ui.title}>Part model</h1>
+            <p className={ui.subtitle}>
+              {subtitle ?? "The features to be machined, and the stock they are cut from."}
+            </p>
+            {drawing && (
+              <p className="text-xs text-muted">
+                {drawing.file_name} · <span className="font-mono">{drawing.drawing_id}</span> ·{" "}
+                <Link href={`/drawings/${drawing.drawing_id}`} className={ui.link}>verified data</Link>
+              </p>
+            )}
+          </div>
+          {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+        </div>
+        {children}
+      </main>
+    </div>
   );
 }

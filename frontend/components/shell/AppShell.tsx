@@ -120,7 +120,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex">
         {/* the bar keeps 68 px in the page; the open panel lies over the page */}
-        <div className="relative z-30 w-[68px] shrink-0">
+        <div className="relative z-30 w-[68px] shrink-0 bg-surface">
           <div className="sticky top-[var(--app-header-h)] h-[calc(100vh-var(--app-header-h))]">
             <nav
               ref={rail}

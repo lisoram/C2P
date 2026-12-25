@@ -281,3 +281,30 @@ Differences:
   card, with the custom machine form under it.
 - The "Editing as …" name chip (needed to record who changed what) sits in the title row.
 
+### Part model (`5:496`)
+
+Matches: title "Part model" with the subtitle "The features to be machined, and the stock
+they are cut from. Draft version N.", "Regenerate" (secondary) and "Confirm part model"
+(red) in the title row, the Features table as a card with "+ Add feature" in its heading
+and the design's columns (Feature, Params, Tolerances: drawing text, Surface finish,
+Location, Confidence, Edit), the Stock card.
+
+Differences:
+
+- Layout: the design has the features table full width with the Stock card under it. The
+  app keeps Material, Bounding box, Stock and Generation notes in a column on the right on
+  wide windows (1280 px and up), and under the table on narrower ones.
+- When something blocks confirming, the button reads "Confirm (N problems)" and is a
+  secondary button (it still opens the list of problems); "Confirm part model" is red only
+  when nothing blocks it. A confirmed model shows "Generate new version".
+- The design's stock card shows one large line ("Round bar Ø46 × 16, C45") and two buttons;
+  the app's stock card keeps its fields (suggest, allowance, choose from catalogue, enter
+  by hand).
+- Extra, in the same style: a status card (version, source, revision, what blocks
+  confirming), the inch-drawing warning, low-confidence rows (red bar), problems and
+  warnings under each feature (icon and word: "Blocks confirming:", "Warning:"), feature
+  ids and type codes, "Built from N verified facts", the edit row, the add-feature form,
+  rejected features, unassigned facts and generation notes.
+- Confidence is a small badge ("⚠ low" in red, "medium" in amber, "high" in green) instead
+  of plain text, so low confidence stands out.
+
