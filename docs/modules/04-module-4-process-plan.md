@@ -1492,13 +1492,16 @@ Checks: tsc, `next build`, the backend suite. Live on the copy (`c2p_db_m4f`):
   with steps 30, 80, 90 and an example), "can we use tools rated first choice?" (4 rows
   outlined, Accept offered, not accepted).
 
-### F5 — the conversational assistant (F5a and F5b built)
+### F5 — the conversational assistant (F5a, F5b and F5c built)
 
 Agreed 25 Dec 2026: the model holds the conversation, but every fact comes from read-only
 lookups that code runs; history only tells it what the user means ("that tool"); every tool,
 number and status in a reply must come from this message's lookups. Stages: F5a the core,
 lookups, checks and fallbacks; F5b follow-ups and "use this tool" proposals; F5c the screen;
 F5d about 40 live conversations (separate approval).
+
+Still pending: F5d, the full accuracy check (about 40 live conversations on the copy),
+which needs its own approval. F5a to F5c were tested live only on the messages listed below.
 
 Shared core, `app/services/assistant/` (kept small, for the verification and part model
 assistants later):
@@ -1528,7 +1531,9 @@ Module 4 (`process_plan/assistant.py`, prompt `prompts/assistant.md`, version 3 
   its status are in one fact.
 - Checks: the F3 checks (tool codes and numbers it was given, no cost or time words unless
   copied, English, length) and the pairing check. They check codes, numbers, statuses and their
-  steps, not every word: "Step 999 is a drill" after "no step 999" passes.
+  steps, not every word. Since F5c a sentence that names a step the plan does not have fails,
+  unless it only says that the plan has no such step ("This plan has no step 999", "Step 999
+  does not exist") with no tool or status in it.
 - No reply (checks failed, no answer in 3 calls): the facts looked up, shortened by code (at
   most 5, without the methods not used, the search rank and the process capability lines),
   the full facts behind Show details. Busy or unavailable at the first call and the message
@@ -1581,4 +1586,91 @@ F5b (built):
 - Tests: 27 unit (+ use_tool's rules, the reading unchanged, the history limit), 14 on the test
   database (+ use_tool through /chat, a named tool proposed and accepted through the assistant,
   code's own pick, a proposal changed before accept, the history).
+
+F5c (built):
+- Check: a sentence naming a step the plan does not have fails (`no_such_step`) unless it only
+  says the plan has no such step, with no tool or status in it (+13 unit cases, +1 database
+  test).
+- Screen (`ChatPanel.tsx`, same props, same simple panel: the corner icon, one text box, Send
+  and Close, no other buttons): every message goes to `chat/converse` with the chat's earlier
+  exchanges (at most 6: the message and what the screen showed for it, the reply cut at 1500
+  characters). One answer per message: a grey "Looked up: …" line (what the lookups were, e.g.
+  "step 80 · other tools for step 80"), then the checked reply ("AI summary"), or the
+  backend's note and the short facts. "Show details" lists every fact looked up, the steps a
+  proposal leaves unchanged and what cannot be answered. A proposal: its table, the step rows
+  outlined, Accept with the confirm dialog (409: nothing saved, "Ask again" re-asks the
+  proposal's question without the model). Errors in plain words as before. Each proposal
+  shown keeps its Accept until the plan changes; accepting one makes the others stale.
+- `lib/api/processPlan.ts`: `converseChat` and its types. `understandChat` stays (the
+  endpoint is unchanged) but the panel no longer uses it.
+- Screen test on the copy (MB v7, a build on a throwaway copy, ports 8002/3002): 9 requests
+  of the 10 allowed, none failed; one was the health page's model call, opened by a stray
+  click. "which tool is used in step 80?" (step 80; DRL-HM-3XD-05.00, ready); "can we replace
+  that tool?" (history: step 80; tool_options and propose_tool; three alternatives with their
+  statuses and a proposal of DRL-HM-5XD-05.00); "use DRL-HSSE-JOB-05.00 instead" (a proposal
+  of that tool for step 80, number 3 of 9 in the matching, ready; row 80 outlined; the Accept
+  dialog opened and cancelled); "what does step 999 do?" ("Step 999 does not exist because
+  this plan has no step 999 and its steps are numbered 10 to 120."). Every reply passed the
+  checks. Nothing saved: the plan's revision unchanged.
+
+F5c fixes after the user's testing (25 Dec 2026):
+- Code writes what must be exact, in `code_lines` (shown under the reply, never checked or
+  worded by the model): a proposal's sentence ("Proposed: change step 80 from DRL-HM-3XD-05.00
+  to DRL-HM-5XD-05.00." and "Nothing changes until you accept.", with "Accepting creates draft
+  vN; vM is not changed." when it does; more than 3 rows: "Proposed: change the tools of N
+  steps, as the table shows."), and the complete list of review items when review_items was
+  looked up ("The 6 review items to check before approving:" and one line per item, numbered as
+  the screen numbers them). A reply that names 2 or more review items next to that list is left
+  out; "Nothing is changed until you accept the proposal." is taken out of a reply.
+- New checks: a sentence that says a step uses a tool (uses, will use, is changed to, "X is
+  used in steps …", "the tool of step N is X") fails (`not_current`) unless every step it names
+  has that tool now, so a proposed tool or an alternative can't be said to be in use; "could /
+  can / would / should use" is not such a claim. A sentence that says steps can be merged,
+  combined, consolidated or joined fails (`merge_claim`) unless it is negative or copied from a
+  lookup. A sentence that names no step or tool takes the steps of the sentence before it
+  (fixes "Steps 10 and 40 use EM-HM-2F-08.00. Both are ready." failing as ambiguous).
+- New lookups: `review_item` (R1, R2, … as the screen numbers them; the item and its steps, or
+  the feature's or setup's steps; another number is told "This plan has review items R1 to
+  R6."), `combine_steps` (the steps marked optional with their notes, steps of one setup with
+  the same tool; its lines are the whole answer, written by code in `code_lines`: "The plan's
+  data has no rule for merging steps.", then each optional step with its note, then "Steps 10
+  and 40 are in setup 1 and both use EM-HM-2F-08.00." and the like, never "can be combined";
+  the model's reply is never shown beside them). `plan_overview` gives
+  the setups in the plan's order and the review items about the whole plan or a setup.
+  `tool_options` adds to each other tool how it differs from the tool now, from the tools
+  table only (type, source, substrate, coating, flutes, depth × diameter, usable length,
+  coolant through, hole tolerance; at most 4). Repository: `tool_specs`.
+- Fallback: a message that names review items (R5) shows only those items (looked up by code
+  if the model gave none), never the full list; repeated facts are shown once.
+- Prompt version 6: answer every part; when the lookups don't answer a part, say so first in
+  one sentence; name a review item that is about what was asked; never describe a proposal, a
+  review list or the combine answer (code shows them).
+- Tests: 56 unit, 20 on the test database (+ the proposal sentence and a reply claiming the
+  proposed tool turned down, the differences, one review item and its fallback when no answer
+  and when busy, the complete list, the overview's review items, the combine answer written by
+  code with or without the model's answer, and a merge claim).
+  Full suite 1732 passed, 2 skipped.
+- Live on the copy (prompt version 4), 6 requests of the 6 allowed, none failed, every reply
+  passed the checks, nothing saved: "explain me R5 / what is missing there?" (review_item R5;
+  through or blind not known, so a spiral-flute tap is planned; check the drawing);
+  "any steps that can be combined?" (combine_steps; steps 20, 60 and 100 can be skipped on
+  their notes' conditions, then the no-merging-rule sentence, last instead of first, and
+  without the steps that share a tool); "what is the order of setups and why?" (plan_overview;
+  "The plan's data does not say why the setups are in this order." then the order, but not
+  R1).
+- Live again (prompt version 5), 4 requests of the 6 allowed, none failed, both passed the
+  checks, nothing saved. "what is the order of setups and why?" (plan_overview): "The plan's
+  data does not say why the setups are in this order. Review item R1 asks to check the order of
+  the setups because milling setup order and datum faces are not in the data." then the order.
+  "any steps that can be combined?" (combine_steps): the merging sentence now first, but
+  copied with "apart from what the notes above say" while the reply gives no notes; steps 20,
+  60, 70 and 100 named as optional without their notes (step 70's says not to skip it); the
+  steps that share a tool left out.
+- So the combine answer is now written by code (prompt version 6). Live, 2 requests of the 2
+  allowed, none failed: "any steps that can be combined?" (combine_steps; the model's own reply
+  "Here is what the plan's data says." not shown); the screen shows: "The plan's data has no
+  rule for merging steps.", steps 20, 60, 70 and 100 marked optional each with its note (70:
+  "do not skip this spot drilling"), "Steps 10 and 40 are in setup 1 and both use
+  EM-HM-2F-08.00.", "Steps 60, 70 and 100 are in setup 3 and all use SPOT-HM-90-12.00."
+  Nothing saved.
 

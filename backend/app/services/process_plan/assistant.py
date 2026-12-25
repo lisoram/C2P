@@ -22,6 +22,7 @@ import logging
 import re
 import time
 import uuid
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -44,9 +45,10 @@ from app.services.process_plan.wording import lower
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "assistant.md"
-PROMPT_VERSION = "3"  # bump whenever prompts/assistant.md changes; logged with each message
+PROMPT_VERSION = "6"  # bump whenever prompts/assistant.md changes; logged with each message
 OPTIONS_SHOWN = 5  # alternatives a tool_options lookup returns, at most
 SHORT_LINES = 5  # facts in the short form shown when there is no reply
+DIFFERENCES_SHOWN = 4  # how an alternative differs from the tool now: at most this many points
 
 PLAN_QUESTIONS = [
     "avoid_outsourcing",
@@ -88,10 +90,126 @@ def items_in(text: str) -> set[str]:
     return codes | {STATUS_OF[m.group(1).lower()] for m in STATUS_WORD.finditer(text)}
 
 
-def check(text: str, facts: list[Fact]) -> list[core.Problem]:
+# A sentence may name a step the plan does not have only to say that it has none, and with no
+# tool or status in it (F5c review, 25 Dec 2026): "This plan has no step 999", "Step 999 does
+# not exist".
+NO_SUCH_STEP = (
+    r"(?:\bno(?:\s+such)?\s+step\s+{n}\b"
+    r"|\bstep\s+{n}\s+(?:does\s+not|doesn['’]t|is\s+not|isn['’]t)\s+(?:exist|in\b|part\b)"
+    r"|\b(?:is\s+not|isn['’]t|does\s+not\s+have|doesn['’]t\s+have|has\s+no|have\s+no)"
+    r"\s+(?:a\s+|any\s+)?step\s+{n}\b)"
+)
+
+
+def unknown_steps(text: str, step_nos) -> list[core.Problem]:
+    known = {f"step {n}" for n in step_nos}
+    problems = []
+    for s in core.sentences(text):
+        for a in sorted(anchors_in(s) - known):
+            n = a.split()[1]
+            says_none = re.search(NO_SUCH_STEP.format(n=n), s, re.IGNORECASE) is not None
+            if not says_none or items_in(s):
+                problems.append(core.Problem("no_such_step", a))
+    return problems
+
+
+@dataclass(frozen=True)
+class View:
+    """What the checks need of the plan: its step numbers and each step's tools now."""
+
+    nos: list[int]
+    tools: dict[str, set[str]]
+
+
+def view_of(p: _Plan) -> View:
+    return View(
+        [s.step_no for s in p.doc.steps],
+        {anchor(s): {c for c in (s.tool and s.tool.tool_code,
+                                 s.partner and s.partner.tool_code) if c}
+         for s in p.doc.steps},
+    )  # fmt: skip
+
+
+# A step "uses" only its tool now: never a tool that is only proposed or only an alternative
+# (F5c review, 25 Dec 2026). A claim is a code after "uses / use / is using / will use / is
+# changed to" (not after can, could, would, may, might, should, to, not), a code before "is
+# used", or "the tool of step N is <code>". It must hold for every step it is about: the steps
+# named before the verb (or after "is used"), else those the sentence is about.
+CODE_RE = chat_wording.CODE.pattern
+USE_CLAIM = re.compile(
+    r"(?i:\b(?:uses|use|is\s+using|are\s+using|will\s+use|(?:has\s+been|is|was)\s+changed\s+to"
+    r"|changes\s+to))\s+(?i:(?:the\s+|a\s+)?(?:same\s+)?(?:tool\s+)?)(" + CODE_RE + ")"
+)
+USED_CLAIM = re.compile(
+    "(" + CODE_RE + r")\s+(?i:(?:is|are)\s+(?:now\s+|currently\s+|already\s+)?used)\b"
+)
+TOOL_OF_CLAIM = re.compile(
+    r"(?i:\btool\s+(?:of|for|on|in)\s+)((?i:steps?)\s+\d+(?:\s*(?:,|and|&)\s*\d+)*)"
+    r"\s+(?i:is\s+(?:now\s+)?)(" + CODE_RE + ")"
+)
+NOT_A_CLAIM = {"can", "could", "would", "may", "might", "should", "must", "to", "not",
+               "cannot", "can't", "couldn't", "wouldn't", "if"}  # fmt: skip
+
+
+def tool_claims(text: str, view: View) -> list[core.Problem]:
+    problems = []
+    last: set[str] = set()
+    for s in core.sentences(text):
+        named = anchors_in(s) or last
+        last = named
+        refs = [(m.start(), m.end(), anchors_in(m.group(0))) for m in STEP_REF.finditer(s)]
+        codes = [m.start() for m in chat_wording.CODE.finditer(s)]
+        claims: list[tuple[str, set[str]]] = []
+        for m in USE_CLAIM.finditer(s):
+            before = [w.strip(",;:").lower() for w in s[: m.start()].split()[-2:]]
+            if any(w in NOT_A_CLAIM for w in before):
+                continue
+            since = max((c for c in codes if c < m.start()), default=-1)
+            subject = set().union(*(a for a0, a1, a in refs if a0 > since and a1 <= m.start()))
+            claims.append((m.group(1), subject or named))
+        for m in USED_CLAIM.finditer(s):
+            until = min((c for c in codes if c > m.start(1)), default=len(s))
+            subject = set().union(*(a for a0, _, a in refs if m.end() <= a0 < until))
+            claims.append((m.group(1), subject or named))
+        for m in TOOL_OF_CLAIM.finditer(s):
+            claims.append((m.group(2), anchors_in(m.group(1))))
+        for code, about in claims:
+            if about:
+                bad = sorted(a for a in about if code not in view.tools.get(a, set()))
+                if bad:
+                    problems.append(core.Problem("not_current", f"{code} @ {', '.join(bad)}"))
+            elif not any(code in t for t in view.tools.values()):
+                problems.append(core.Problem("not_current", code))
+    return problems
+
+
+# No reply may say that steps can be merged or combined unless it copies a fact that says so,
+# or says that they cannot (F5c review, 25 Dec 2026: the rules never merge steps).
+MERGE = re.compile(r"\b(merg\w*|combin\w*|consolidat\w*|join(?:ed|s|ing)?)\b", re.IGNORECASE)
+NEGATION = re.compile(r"\b(no|not|none|nothing|never|cannot|neither|nor)\b|n['’]t\b", re.IGNORECASE)
+
+
+def merge_claims(text: str, facts: list[Fact]) -> list[core.Problem]:
+    copied = {chat_wording._norm(x) for f in facts for x in core.sentences(f.text)}
+    return [
+        core.Problem("merge_claim", m.group(0).lower())
+        for s in core.sentences(text)
+        if (m := MERGE.search(s)) and not NEGATION.search(s) and chat_wording._norm(s) not in copied
+    ]
+
+
+def check(text: str, facts: list[Fact], view: View | None = None) -> list[core.Problem]:
+    """The reply against this message's facts: the F3 checks, the pairing check and no merge
+    claim; with the plan (view), also no claim about a step it does not have and no step said
+    to use a tool it does not use now."""
     lines = [f.text for f in facts]
     problems = [core.Problem(p.kind, p.token) for p in chat_wording.check(text, lines)]
-    return problems + core.pairing(text, facts, anchors_in, items_in, STATUSES)
+    problems += core.pairing(text, facts, anchors_in, items_in, STATUSES)
+    problems += merge_claims(text, facts)
+    if view is not None:
+        problems += unknown_steps(text, view.nos)
+        problems += tool_claims(text, view)
+    return problems
 
 
 # ── the lookups ──────────────────────────────────────────────────────────────
@@ -157,8 +275,76 @@ def answer_facts(answer: ChatAnswer, one: PlanStep | None = None) -> list[Fact]:
     return facts
 
 
-def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
+@dataclass
+class Shown:
+    """What a lookup gives the screen besides facts: a proposal (its question and answer), or
+    a complete list written by code (shown as it is, never worded by the model)."""
+
+    ask: ChatAsk | None = None
+    answer: ChatAnswer | None = None
+    lines: list[str] = field(default_factory=list)
+    kind: str = "review"  # "review": the review items; "combine": the whole combine answer
+
+
+def _v(x) -> str:
+    if x is None:
+        return "not listed"
+    if isinstance(x, bool):
+        return "yes" if x else "no"
+    if isinstance(x, (int, float)) or hasattr(x, "as_integer_ratio"):
+        return chat._g(float(x))
+    return str(x)
+
+
+def differences(cur, cs: dict, alt, als: dict) -> list[str]:
+    """How a tool differs from the step's tool now, from the catalogue data only."""
+    rows = [
+        ("type", lower(cur.type_name or cur.tool_type), lower(alt.type_name or alt.tool_type)),
+        ("source", cs.get("origin"), als.get("origin")),
+        ("substrate", cs.get("substrate_code"), als.get("substrate_code")),
+        ("coating", cs.get("coating"), als.get("coating")),
+        ("flutes", cs.get("nof"), als.get("nof")),
+        ("depth up to", cs.get("depth_ratio_max"), als.get("depth_ratio_max")),
+        ("usable length", cs.get("lu_mm"), als.get("lu_mm")),
+        ("coolant through", cs.get("coolant_through"), als.get("coolant_through")),
+        ("hole tolerance", cs.get("hole_tol_capability"), als.get("hole_tol_capability")),
+    ]
+    unit = {"depth up to": " × diameter", "usable length": " mm"}
+    words = {"generic_standard": "generic standard", "vendor": "vendor catalogue"}
+    out = []
+    for label, a, b in rows:
+        if a == b or (label in unit and (a is None or b is None) and a == b):
+            continue
+        fa, fb = (words.get(x, _v(x)) for x in (a, b))
+        if label in unit:
+            fa, fb = (f + unit[label] if f != "not listed" else f for f in (fa, fb))
+        out.append(f"{label} {fb} (now {fa})")
+    return out[:DIFFERENCES_SHOWN]
+
+
+def numbered(items) -> list[tuple[str, object]]:
+    """The review items as the screen numbers them: R1, R2, … in the plan's order."""
+    return [(f"R{i}", item) for i, item in enumerate(items, 1)]
+
+
+def span_of(nos: list[int]) -> str:
+    if not nos:
+        return "no steps"
+    return f"step {nos[0]}" if len(nos) == 1 else f"steps {nos[0]} to {nos[-1]}"
+
+
+def plan_lookups(svc: PlanChatService, p: _Plan, items=None) -> list[Lookup]:
+    """items: the version's review items as the screen lists them (default: without the part
+    model's newer version)."""
     version = p.row.version
+    reviews = numbered(review_items(p.doc, None) if items is None else items)
+    by_key = {s.step_key: s for s in p.doc.steps}
+
+    def review_line(r: str, item) -> Fact:
+        kind, _, ref = item.where.partition(":")
+        s = by_key.get(ref) if kind == "step" else None
+        return Fact(f"Review item {r} ({chat_where(p, item.where)}): {item.text}",
+                    anchor(s) if s else None, r)  # fmt: skip
 
     async def plan_overview(args: dict) -> Found:
         d = p.doc
@@ -169,12 +355,15 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
             Fact(f"It has {len(d.setups)} setups, {len(d.steps)} steps and "
                  f"{len(chat.tool_codes(d.steps))} different tools (with holders and inserts)."),
         ]  # fmt: skip
+        facts.append(Fact("The setups, in the plan's order:"))
         for u in d.setups:
             nos = [s.step_no for s in d.steps if s.setup_no == u.number]
-            span = f"steps {nos[0]} to {nos[-1]}" if nos else "no steps"
-            facts.append(Fact(f"Setup {u.number}: {u.kind}, {u.label}; {span}."))
-        n = len(review_items(d, None))
-        facts.append(Fact(f"The plan lists {n} review items."))
+            facts.append(Fact(f"Setup {u.number}: {u.kind}, {u.label}; {span_of(nos)}."))
+        facts.append(Fact(f"The plan lists {len(reviews)} review items"
+                          + (f" (R1 to R{len(reviews)})." if reviews else ".")))  # fmt: skip
+        for r, item in reviews:  # those about the whole plan or a setup (e.g. the setup order)
+            if item.where.partition(":")[0] in ("plan", "setup", "part_model"):
+                facts.append(review_line(r, item))
         if p.locked:
             facts.append(Fact(p.locked))
         return Found(facts)
@@ -241,6 +430,9 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
         facts = [Fact(f"Step {s.step_no} uses {now} now, status "
                       f"{status_words(p.status_now.get(s.step_key) or s.status)}.", a)]  # fmt: skip
         current = (s.tool.tool_code, s.partner.tool_code if s.partner else None)
+        specs = await svc.repo.tool_specs(
+            [s.tool.tool_code, *(o.tool.tool_code for o in found.options)]
+        )
         shown = 0
         for o in found.options:
             if shown == OPTIONS_SHOWN:
@@ -251,9 +443,14 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
             shown += 1
             holder = f" + {o.partner.tool_code} ({o.partner.name})" if o.partner else ""
             rating = chat.RATING_WORDS.get(o.tool.suitability, o.tool.suitability)
+            diff = differences(s.tool, specs.get(s.tool.tool_code, {}), o.tool,
+                               specs.get(o.tool.tool_code, {}))  # fmt: skip
+            how = (f" How it differs from {s.tool.tool_code}: {'; '.join(diff)}." if diff else
+                   f" The tool data lists no difference from {s.tool.tool_code} in type, source, "
+                   "substrate, coating, flutes, depth, usable length, coolant or hole tolerance.")  # fmt: skip
             facts.append(Fact(
                 f"Alternative {shown} for step {s.step_no}: {o.tool.tool_code} ({o.tool.name})"
-                f"{holder}, status {status_words(o.status)}, rated {rating}.", a,
+                f"{holder}, status {status_words(o.status)}, rated {rating}.{how}", a,
             ))  # fmt: skip
         if shown == 0:
             facts.append(Fact(
@@ -265,14 +462,65 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
         return Found(facts)
 
     async def review(args: dict) -> Found:
-        by_key = {s.step_key: s for s in p.doc.steps}
-        facts = []
-        for item in review_items(p.doc, None):
-            kind, _, ref = item.where.partition(":")
-            s = by_key.get(ref) if kind == "step" else None
-            facts.append(Fact(f"To review ({chat_where(p, item.where)}): {item.text}",
-                              anchor(s) if s else None))  # fmt: skip
-        return Found(facts or [Fact("Nothing in this plan needs review.")])
+        """Every review item; the screen shows the complete list as code writes it."""
+        facts = [review_line(r, item) for r, item in reviews]
+        if not facts:
+            return Found([Fact("Nothing in this plan needs review.")])
+        lines = [f"{r} ({chat_where(p, item.where)}): {item.text}" for r, item in reviews]
+        return Found(facts, payload=Shown(lines=lines))
+
+    async def review_item(args: dict) -> Found:
+        m = re.fullmatch(r"\s*[Rr]?\s*(\d+)\s*", str(args.get("item", "")))
+        n = int(m.group(1)) if m else 0
+        if not 1 <= n <= len(reviews):
+            raise AppError(404, "REVIEW_ITEM_NOT_FOUND",
+                           f"This plan has review items R1 to R{len(reviews)}." if reviews
+                           else "This plan has no review items.")  # fmt: skip
+        r, item = reviews[n - 1]
+        facts = [review_line(r, item)]
+        kind, _, ref = item.where.partition(":")
+        if kind == "step" and ref in by_key:
+            facts.append(Fact(step_line(p, by_key[ref]), anchor(by_key[ref]), r))
+        elif kind in ("feature", "features"):
+            for fid in ref.split(","):
+                steps = [s for s in p.doc.steps if fid in s.feature_ids]
+                if steps:
+                    listed = ", ".join(f"{s.step_no} ({lower(s.operation_name)})" for s in steps)
+                    facts.append(Fact(f"The steps for {p.labels.get(fid, fid)}: {listed}.",
+                                      anchor(steps[0]) if len(steps) == 1 else None, r))  # fmt: skip
+        elif kind == "setup":
+            nos = [s.step_no for s in p.doc.steps if str(s.setup_no) == ref]
+            if nos:
+                facts.append(Fact(f"Setup {ref} has {span_of(nos)}.", None, r))
+        return Found(facts)
+
+    async def combine_steps(args: dict) -> Found:
+        """From the plan's data only, written by code as the whole answer: that the data has no
+        rule for merging steps, the steps marked optional (each with its note), then the steps
+        of one setup that use the same tool. Never a merge, never "can be combined"."""
+        facts = [Fact(NO_MERGE_RULE)]
+        for s in p.doc.steps:
+            if s.optional:
+                hint = s.hint or s.note
+                facts.append(Fact(f"Step {s.step_no} is marked optional."
+                                  + (f" Its note: {hint}" if hint else ""), anchor(s)))  # fmt: skip
+        if not any(s.optional for s in p.doc.steps):
+            facts.append(Fact("No step of this plan is marked optional."))
+        groups: dict[tuple, list[PlanStep]] = {}
+        for s in p.doc.steps:
+            if s.tool is not None and s.setup_no is not None:
+                key = (s.setup_no, s.tool.tool_code, s.partner.tool_code if s.partner else None)
+                groups.setdefault(key, []).append(s)
+        same = [g for g in groups.values() if len(g) > 1]
+        for g in same:
+            nos = [str(s.step_no) for s in g]
+            tool = g[0].tool.tool_code + (f" with {g[0].partner.tool_code}" if g[0].partner else "")
+            both = "both" if len(g) == 2 else "all"
+            facts.append(Fact(f"Steps {', '.join(nos[:-1])} and {nos[-1]} are in setup "
+                              f"{g[0].setup_no} and {both} use {tool}."))  # fmt: skip
+        if not same:
+            facts.append(Fact("No two steps in the same setup use the same tool."))
+        return Found(facts, payload=Shown(lines=[f.text for f in facts], kind="combine"))
 
     async def plan_question(args: dict) -> Found:
         question = args.get("question")
@@ -289,7 +537,8 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
         except ValueError:
             return Found(error="prefer needs one of " + ", ".join(PREFERENCES))
         answer = await svc.ask(p.drawing_id, ask, word=False)
-        return Found(answer_facts(answer, one), payload=(ask, answer) if answer.proposal else None)
+        return Found(answer_facts(answer, one),
+                     payload=Shown(ask, answer) if answer.proposal else None)  # fmt: skip
 
     async def propose_tool(args: dict) -> Found:
         """F5b: a proposal of one tool for one step: the tool named (it must be in the step's
@@ -316,7 +565,9 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
             return Found(error="tool_code is too long")
         ask = ChatAsk(version=version, question="use_tool", step_keys=[s.step_key], tool_code=code)
         answer = await svc.ask(p.drawing_id, ask, word=False)
-        return Found(answer_facts(answer, s), payload=(ask, answer) if answer.proposal else None)
+        return Found(
+            answer_facts(answer, s), payload=Shown(ask, answer) if answer.proposal else None
+        )
 
     async def cannot_answer(args: dict) -> Found:
         topic = args.get("topic")
@@ -328,9 +579,10 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
     no_args = {"type": "object", "properties": {}}
     step_label = lambda args: f"step {args.get('step')}"
     return [
-        Lookup("plan_overview", "The plan version: status, shop, material, setups, step and "
-               "tool counts, review items count.", no_args, plan_overview,
-               lambda a: "the plan"),
+        Lookup("plan_overview", "The plan version: status, shop, material, the setups in order "
+               "with their steps, step and tool counts, and the review items about the whole plan "
+               "or a setup (e.g. that the setup order or datum faces are not in the data).",
+               no_args, plan_overview, lambda a: "the plan"),
         Lookup("list_steps", "Every step (or those whose operation, feature, tool code or tool "
                "name contains `contains`, or with status `status`): number, operation, feature, "
                "tool and status.",
@@ -348,10 +600,22 @@ def plan_lookups(svc: PlanChatService, p: _Plan) -> list[Lookup]:
                "process can hold.", step_only, explain_method,
                lambda a: f"the method of step {a.get('step')}"),
         Lookup("tool_options", f"Other tools for the step from the plan's tool matching (at "
-               f"most {OPTIONS_SHOWN}), best first, with status and rating.", step_only,
+               f"most {OPTIONS_SHOWN}), best first, with status, rating and how each differs from "
+               "the step's tool now (catalogue data).", step_only,
                tool_options, lambda a: f"other tools for step {a.get('step')}"),
-        Lookup("review_items", "What must be reviewed before the plan is approved.", no_args,
+        Lookup("review_items", "Every review item (R1, R2, …): what must be checked before the "
+               "plan is approved. The screen shows the complete list itself.", no_args,
                review, lambda a: "the review items"),
+        Lookup("review_item", "One review item by its number (R1, R2, …): its text, where it "
+               "is and the steps it concerns.",
+               {"type": "object", "properties": {"item": {"type": "string",
+                                                          "description": "e.g. R5"}},
+                "required": ["item"]},
+               review_item, lambda a: f"review item {str(a.get('item', '')).upper()}"),
+        Lookup("combine_steps", "For 'can steps be combined / left out': the steps marked "
+               "optional with their notes, notes that name another step, and steps in one setup "
+               "that use the same tool. Says whether the data has any rule for merging steps.",
+               no_args, combine_steps, lambda a: "steps that share a tool or are optional"),
         Lookup("plan_question", "The chat's questions about the whole plan (or one step): "
                "avoid_outsourcing, avoid_waiting (tools not free now), prefer (a kind of tool), "
                "fewer_tools, faster, cheaper. A question that can change tools returns a "
@@ -456,14 +720,22 @@ class PlanAssistant:
         the outcome, the failed checks (kind and token) or the error type and status code."""
         started = time.monotonic()
         p = await self.chat._plan(drawing_id, request.version)  # 404 for an unknown version
-        lookups = plan_lookups(self.chat, p)
+        latest = await self.chat.repo.latest_confirmed_part_model(drawing_id)
+        items = review_items(p.doc, latest.version if latest else None)  # as the screen has them
+        lookups = plan_lookups(self.chat, p, items)
         history = history_of(request)
+        view = view_of(p)
         if self.model is None:
             outcome = core.Outcome("model_unavailable", None, [], [], [], [],
                                    core.Failure("model_unavailable", "NoModel"), 0)  # fmt: skip
         else:
             outcome = await core.converse(
-                self.model, load_prompt(), request.message, lookups, check, history
+                self.model,
+                load_prompt(),
+                request.message,
+                lookups,
+                lambda text, facts: check(text, facts, view),
+                history,
             )
         result, fallback = await self._result(p, request, outcome, lookups)
         logger.info(
@@ -484,39 +756,115 @@ class PlanAssistant:
         return result
 
     async def _result(self, p: _Plan, request: ChatConverse, outcome: core.Outcome, lookups):
-        facts = [f.text for f in outcome.facts]
+        facts = list(outcome.facts)
         looked_up = [u.label for u in outcome.used if u.error is None]
-        shown = next((pl for pl in reversed(outcome.payloads) if pl[1].proposal), None)
-        ask, answer = shown if shown else (None, None)
+        proposal = next((x for x in reversed(outcome.payloads)
+                         if isinstance(x, Shown) and x.answer is not None), None)  # fmt: skip
+        # asked about some review items by number: the full list is never shown
+        items = sorted({f"R{n}" for n in re.findall(r"\b[Rr](\d+)\b", request.message)})
+        listed = None if items else next((x for x in reversed(outcome.payloads) if isinstance(x, Shown)
+                                          and x.lines and x.kind == "review"), None)  # fmt: skip
+        combined = next((x for x in reversed(outcome.payloads)
+                         if isinstance(x, Shown) and x.kind == "combine"), None)  # fmt: skip
+        ask, answer = (proposal.ask, proposal.answer) if proposal else (None, None)
+        code_lines = proposal_lines(answer) if answer else []
+        if listed:
+            code_lines += [f"The {len(listed.lines)} review items to check before approving:",
+                           *listed.lines]  # fmt: skip
+        if combined:
+            code_lines += combined.lines
+            listed = combined  # shown whole: no short form of the facts beside it
+
         if outcome.status == "answered":
-            return ChatConversed(reply=outcome.text, status="answered", looked_up=looked_up,
-                                 facts=facts, ask=ask, answer=answer), False  # fmt: skip
+            reply = without_code_sentences(outcome.text)
+            if listed and len(set(R_REF.findall(reply or ""))) >= 2:
+                reply = None  # the list is written by code, complete
+            if combined:
+                reply = None  # the combine answer is written by code only
+            return ChatConversed(reply=reply, status="answered", looked_up=looked_up,
+                                 facts=[f.text for f in facts], ask=ask, answer=answer,
+                                 code_lines=code_lines), False  # fmt: skip
+
         note = NOTES[outcome.status]
         fallback = False
-        if outcome.status in ("model_busy", "model_unavailable") and not facts:
-            s = named_step(request.message, p)
-            explain = next(lk for lk in lookups if lk.name == "explain_step")
-            try:
-                found = await explain.run({"step": s.step_no}) if s is not None else None
-            except Exception as exc:  # noqa: BLE001 (the note is still shown)
-                logger.warning("plan assistant fallback failed",
-                               extra={"error_type": type(exc).__name__})  # fmt: skip
-                found = None
-            if found is not None:  # code alone: that step's explanation
-                facts = [f.text for f in found.facts]
-                looked_up = [f"why step {s.step_no}"]
-                note += f" Here is the plan's explanation of step {s.step_no}."
+        # asked about one review item or one step: only that is shown
+        one = named_step(request.message, p)
+        if items:
+            kept = [f for f in facts if f.tag in items]
+            if not kept:
+                kept = await self._code_facts(lookups, "review_item", [{"item": r} for r in items])
+                if kept:
+                    looked_up = [f"review item {r}" for r in items]
+                    fallback = True
+            facts = kept
+        elif one is not None and any(f.anchor == anchor(one) for f in facts):
+            facts = [f for f in facts if f.anchor == anchor(one)]
+        if outcome.status in ("model_busy", "model_unavailable") and not facts and one:
+            facts = await self._code_facts(lookups, "explain_step", [{"step": one.step_no}])
+            if facts:
+                looked_up = [f"why step {one.step_no}"]
+                note += f" Here is the plan's explanation of step {one.step_no}."
                 fallback = True
+        elif fallback and outcome.status in ("model_busy", "model_unavailable"):
+            note += " Here is what the plan says about " + " and ".join(items) + "."
+        texts = list(dict.fromkeys(f.text for f in facts))
         told = [f.text for f in outcome.told if not f.text.startswith(core.INTERNAL)]
-        if not facts and told:  # e.g. "This plan has no step 999; …"
-            facts = list(dict.fromkeys(told))
-        if not facts and outcome.status in ("checks_failed", "no_answer"):
+        if not texts and told:  # e.g. "This plan has no step 999; …"
+            texts = list(dict.fromkeys(told))
+        if not texts and not code_lines and outcome.status in ("checks_failed", "no_answer"):
             nos = [s.step_no for s in p.doc.steps]
             example = nos[min(2, len(nos) - 1)] if nos else 10
             note = (f'I couldn\'t answer that. Try asking about one step, for example "which tool '
                     f'is used in step {example}?".')  # fmt: skip
-        return ChatConversed(status=outcome.status, note=note, looked_up=looked_up, facts=facts,
-                             short=short(facts), ask=ask, answer=answer), fallback  # fmt: skip
+        return ChatConversed(status=outcome.status, note=note, looked_up=looked_up, facts=texts,
+                             short=[] if listed else short(texts), ask=ask, answer=answer,
+                             code_lines=code_lines), fallback  # fmt: skip
+
+    @staticmethod
+    async def _code_facts(lookups, name: str, calls: list[dict]) -> list[Fact]:
+        """Facts code looks up itself when the model gave none (the note is still shown)."""
+        lk = next(x for x in lookups if x.name == name)
+        out: list[Fact] = []
+        for args in calls:
+            try:
+                out += (await lk.run(args)).facts
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("plan assistant fallback failed",
+                               extra={"lookup": name, "error_type": type(exc).__name__})  # fmt: skip
+        return out
+
+
+R_REF = re.compile(r"\bR\d+\b")
+NO_MERGE_RULE = "The plan's data has no rule for merging steps."
+NOTHING = chat_wording._norm(chat_wording.NOTHING_CHANGED)
+
+
+def without_code_sentences(text: str | None) -> str | None:
+    """The reply without "Nothing is changed until you accept the proposal.": code says it
+    next to the proposal."""
+    kept = [x for x in core.sentences(text or "") if chat_wording._norm(x) != NOTHING]
+    return " ".join(kept) or None
+
+
+def proposal_lines(answer: ChatAnswer) -> list[str]:
+    """The proposal in words, written by code (F5c review, 25 Dec 2026: never by the model)."""
+    rows = answer.proposal.rows
+
+    def tools(a, b):
+        return " + ".join(c for c in (a, b) if c) or "no tool"
+
+    if len(rows) <= 3:
+        parts = [f"step {r.step_no} from {tools(r.old_tool, r.old_partner)} to "
+                 f"{tools(r.new_tool, r.new_partner)}" for r in rows]  # fmt: skip
+        said = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + f" and {parts[-1]}"
+        first = f"Proposed: change {said}."
+    else:
+        first = f"Proposed: change the tools of {len(rows)} steps, as the table shows."
+    out = [first, "Nothing changes until you accept."]
+    if answer.proposal.creates_version:
+        out.append(f"Accepting creates draft v{answer.proposal.creates_version}; "
+                   f"v{answer.proposal.version} is not changed.")  # fmt: skip
+    return out
 
 
 def get_plan_assistant_model() -> core.Model:

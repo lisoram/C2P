@@ -1,20 +1,22 @@
 "use client";
 
 /**
- * The plan chat (Module 4 Phase F) on the process plan screen: the user only types. Each
- * message goes to chat/understand, which reads it as one of the chat's questions and answers it
- * from the plan and the tooling data. The backend builds every answer, proposal and warning.
+ * The plan assistant (Module 4 Phase F5) on the process plan screen: the user only types. Each
+ * message goes to chat/converse with the earlier exchanges of this chat (at most 6, oldest
+ * first; the backend uses them only to work out what the message means, e.g. "that tool").
+ * The backend's lookups give every fact, and its checks decide whether the assistant's reply
+ * is shown; every proposal and warning is built by code.
  *
  * Folded away: a small assistant icon at the bottom right. Open: a panel down the right side
- * with the messages, one text box, Send and Close. History lives only while the page is open
+ * with the messages, one text box, Send and Close. The chat lives only while the page is open
  * (the panel stays mounted while folded away).
  *
- * One answer per message: under a grey "I read this as …" line, the AI summary when it passed
- * the checks, otherwise a short form of the code's answer (without the methods not used and
- * the tool's place in the search); the full answer is behind "Show details". An unclear message
- * gets a plain reply with a complete example to type. A proposal shows its table with Accept
- * (AcceptDialog confirms every row; a 409 saves nothing and offers "Ask again"). Errors are
- * shown in plain words, the technical one behind "Show details".
+ * One answer per message: a grey "Looked up: …" line, then the assistant's checked reply (AI
+ * summary); when there is none, the backend's note and a short form of the facts. Under it, the
+ * lines code writes itself (a proposal's sentence, the complete list of review items). Every fact
+ * looked up is behind "Show details". A proposal shows its table with Accept (AcceptDialog
+ * confirms every row; a 409 saves nothing and offers "Ask again"). Errors are shown in plain
+ * words, the technical one behind "Show details".
  *
  * Styling: chatStyle.ts only.
  */
@@ -25,11 +27,12 @@ import {
   acceptChat,
   ApiError,
   askChat,
-  understandChat,
+  converseChat,
   type ChatAccepted,
   type ChatAnswer,
   type ChatAsk,
-  type ChatClarification,
+  type ChatConversed,
+  type ChatTurn,
   type ProcessPlan,
 } from "@/lib/api/processPlan";
 
@@ -37,16 +40,9 @@ import AcceptDialog from "./AcceptDialog";
 import { chat } from "./chatStyle";
 import ProposalTable from "./ProposalTable";
 
-const MAX_MESSAGE = 300; // ChatUnderstand.message
-
-/** The preferences in words, as the backend's chat.PREFERENCE_WORDS. */
-const PREFERENCE_WORDS: Record<string, string> = {
-  generic: "generic standard tools",
-  vendor: "vendor catalogue tools",
-  carbide: "carbide tools",
-  coated: "coated tools",
-  first_choice: "tools rated first choice",
-};
+const MAX_MESSAGE = 300; // ChatConverse.message
+const HISTORY_TURNS = 6; // ChatConverse.history
+const HISTORY_REPLY = 1500; // ChatTurn.reply
 
 type Problem = { text: string; detail?: string };
 
@@ -56,11 +52,11 @@ type Entry = {
   text: string;
   againOf?: boolean;
   pending?: boolean;
-  reading?: string | null;
-  more?: string | null;
+  /** The assistant's answer (chat/converse). */
+  result?: ChatConversed;
+  /** The proposal's question and answer: from the assistant, or asked again. */
   ask?: ChatAsk;
   answer?: ChatAnswer;
-  clarification?: ChatClarification;
   problem?: Problem;
   /** Accepted: what was saved. */
   saved?: string;
@@ -75,7 +71,10 @@ function plainError(e: unknown): Problem {
   if (e.status === 0)
     return { text: "I can't reach the server just now. Check that it is running, then try again.", detail };
   if (e.status === 404 && (e.code === "HTTP_404" || e.message === "Not Found"))
-    return { text: "The chat isn't available on this server. It may be running an older version of C2P.", detail };
+    return {
+      text: "The assistant isn't available on this server. It may be running an older version of C2P.",
+      detail,
+    };
   if (e.status === 404) return { text: "This plan version wasn't found. Reload the page and try again.", detail };
   if (e.status === 409) return { text: "The plan changed in the meantime. Reload the page and try again.", detail };
   if (e.status === 422) return { text: "I couldn't send that message. Try writing it more simply.", detail };
@@ -84,55 +83,33 @@ function plainError(e: unknown): Problem {
   return { text: "Something went wrong. Nothing was changed. Please try again.", detail };
 }
 
-/** The code's answer, short: without the methods not used and the tool's place in the search
- * (both stay behind "Show details"), at most 4 lines. */
+/** A code answer asked again, short: without the methods not used and the tool's place in the
+ * search (both stay behind "Show details"), at most 4 lines. */
 function shortAnswer(a: ChatAnswer): string[] {
   return a.answer.filter((l) => !/^Not used:/.test(l) && !/^Of the tools the search finds/.test(l)).slice(0, 4);
 }
 
-function stepNumbers(plan: ProcessPlan): number[] {
-  return plan.plan.steps.map((s) => s.step_no);
+/** What the screen showed for an exchange, in one line: the earlier exchanges sent with a new
+ * message. */
+function shownText(e: Entry): string | null {
+  const r = e.result;
+  const text = r
+    ? [r.reply ?? [r.note, ...(r.short ?? [])].filter(Boolean).join(" "), ...(r.code_lines ?? [])]
+        .filter(Boolean)
+        .join(" ")
+    : e.answer
+      ? shortAnswer(e.answer).join(" ")
+      : null;
+  return text ? text.slice(0, HISTORY_REPLY) : null;
 }
 
-/** A complete example to type, for the question the message seemed to ask. */
-function example(c: ChatClarification, stepNo: number): string {
-  if (c.question === "explain_method") return `why this method for step ${stepNo}`;
-  if (c.question === "prefer" && c.prefer) return `prefer ${PREFERENCE_WORDS[c.prefer] ?? c.prefer} for step ${stepNo}`;
-  return `explain step ${stepNo}`;
-}
-
-/** A clarification in plain words (the backend's texts point to buttons this screen does not
- * have), always with a complete example to type. */
-function clarifyText(c: ChatClarification, plan: ProcessPlan): string {
-  const nos = stepNumbers(plan);
-  const first = nos[0] ?? 10;
-  const some = nos[Math.min(2, nos.length - 1)] ?? first;
-  switch (c.reason) {
-    case "unclear_step": {
-      const steps = c.steps ?? [];
-      if (steps.length === 0) return `Which step do you mean? Type, for example: "${example(c, some)}".`;
-      const list = steps.map((s) => `step ${s.step_no} (${s.text})`);
-      const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} or ${list[list.length - 1]}`;
-      return `Which step do you mean: ${said}? Type, for example: "${example(c, steps[0].step_no)}".`;
-    }
-    case "no_such_step":
-      return `This plan has no step like that. Its steps are numbered ${first} to ${nos[nos.length - 1] ?? first}. Type, for example: "${example(c, some)}".`;
-    case "not_understood":
-      return (
-        "I can explain a step or why its method was chosen, look for tools so that nothing is outsourced or " +
-        "waiting, prefer a kind of tool (generic, vendor, carbide, coated or first choice), or use fewer " +
-        `different tools. Type, for example: "explain step ${some}" or "can we use coated tools?". ` +
-        "To pick a tool yourself, use Tool on the step's row."
-      );
-    case "not_read":
-      return `I couldn't read that message just now. Please try again, or type it another way, for example: "explain step ${some}".`;
-    case "model_busy":
-      return "The assistant is busy just now. Please try again in a minute.";
-    case "model_unavailable":
-      return "The assistant can't be reached just now. Please try again in a minute.";
-    default:
-      return `Type, for example: "explain step ${some}".`;
+function historyOf(entries: Entry[]): ChatTurn[] {
+  const turns: ChatTurn[] = [];
+  for (const e of entries) {
+    const reply = shownText(e);
+    if (reply != null) turns.push({ user: e.text.slice(0, MAX_MESSAGE), reply });
   }
+  return turns.slice(-HISTORY_TURNS);
 }
 
 export default function ChatPanel({
@@ -186,19 +163,13 @@ export default function ChatPanel({
     const text = message.trim();
     if (!text || busy) return;
     const id = nextId.current++;
+    const earlier = historyOf(entries);
     setBusy(true);
     setMessage("");
     setEntries((list) => [...list, { id, text, pending: true }]);
     try {
-      const r = await understandChat(drawingId, plan.version, text);
-      update(id, {
-        pending: false,
-        reading: r.reading,
-        more: r.more_requests,
-        ask: r.ask ?? undefined,
-        answer: r.answer ?? undefined,
-        clarification: r.clarification ?? undefined,
-      });
+      const r = await converseChat(drawingId, plan.version, text, earlier);
+      update(id, { pending: false, result: r, ask: r.ask ?? undefined, answer: r.answer ?? undefined });
       catchUp(r.answer);
     } catch (e) {
       update(id, { problem: plainError(e), pending: false });
@@ -208,12 +179,12 @@ export default function ChatPanel({
     }
   }
 
-  /** The same question again (no new reading of the message), for the version on screen. */
+  /** The proposal's question again (no model call), for the version on screen. */
   async function askAgain(entry: Entry) {
     if (!entry.ask || busy) return;
     const id = nextId.current++;
     setBusy(true);
-    setEntries((list) => [...list, { id, text: entry.text, againOf: true, reading: entry.reading, pending: true }]);
+    setEntries((list) => [...list, { id, text: entry.text, againOf: true, pending: true }]);
     const ask = { ...entry.ask, version: plan.version };
     try {
       const answer = await askChat(drawingId, ask);
@@ -282,7 +253,7 @@ export default function ChatPanel({
     );
   }
 
-  const nos = stepNumbers(plan);
+  const nos = plan.plan.steps.map((s) => s.step_no);
   const a = nos[Math.min(2, nos.length - 1)];
   const b = nos[Math.min(7, nos.length - 1)];
   return (
@@ -300,8 +271,9 @@ export default function ChatPanel({
       <div ref={history} className={chat.history}>
         {entries.length === 0 && (
           <p className={chat.empty}>
-            Try: &quot;explain step {a ?? 10}&quot;{b != null && b !== a ? <>, &quot;why is step {b} needed?&quot;</> : null} or
-            &quot;can we avoid outsourcing?&quot;
+            Try: &quot;which tool is used in step {a ?? 10}?&quot;
+            {b != null && b !== a ? <>, &quot;what else could step {b} use?&quot;</> : null} or &quot;can we avoid
+            outsourcing?&quot;
           </p>
         )}
         {entries.map((e) => (
@@ -383,10 +355,11 @@ function Exchange({
   onAskAgain: () => void;
 }) {
   const [details, setDetails] = useState(false);
+  const r = e.result;
   const a = e.answer;
   const p = a?.proposal;
-  const worded = a?.wording_status === "worded" && !!a.wording;
-  const hasDetails = !!a || !!e.problem?.detail;
+  const looked = r?.looked_up ?? [];
+  const hasDetails = (r?.facts?.length ?? 0) > 0 || !!a || !!e.problem?.detail;
   return (
     <div className="space-y-2">
       <div className={chat.mine}>
@@ -394,24 +367,38 @@ function Exchange({
         {e.text}
       </div>
       <div className={chat.theirs}>
-        {e.reading && <div className={chat.reading}>{e.reading}</div>}
+        {looked.length > 0 && <div className={chat.reading}>Looked up: {looked.join(" · ")}</div>}
         {e.pending && <div className={chat.note}>Thinking…</div>}
         {e.problem && <p>{e.problem.text}</p>}
-        {e.clarification && <p>{clarifyText(e.clarification, plan)}</p>}
-        {a &&
-          (worded ? (
+        {r &&
+          (r.reply ? (
             <>
               <div className={chat.label}>AI summary</div>
-              <p className="whitespace-pre-line">{a.wording}</p>
+              <p className="whitespace-pre-line">{r.reply}</p>
             </>
           ) : (
             <div className="space-y-0.5">
-              {shortAnswer(a).map((line, i) => (
+              {r.note && <p>{r.note}</p>}
+              {(r.short ?? []).map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
             </div>
           ))}
-        {e.more && <p className={chat.note}>You asked more than one thing: I answered the first. Ask the others separately.</p>}
+        {/* written by code, not the model: proposals and complete lists */}
+        {r && (r.code_lines ?? []).length > 0 && (
+          <div className="space-y-0.5">
+            {(r.code_lines ?? []).map((line, i) => (
+              <p key={i}>{line}</p>
+            ))}
+          </div>
+        )}
+        {!r && a && (
+          <div className="space-y-0.5">
+            {shortAnswer(a).map((line, i) => (
+              <p key={i}>{line}</p>
+            ))}
+          </div>
+        )}
 
         {p && (
           <div className="space-y-1">
@@ -458,36 +445,40 @@ function Exchange({
             {details ? "Hide details" : "Show details"}
           </button>
         )}
-        {details && a && <Details answer={a} />}
+        {details && <Details result={r} answer={a} />}
         {details && e.problem?.detail && <p className={chat.details}>{e.problem.detail}</p>}
       </div>
     </div>
   );
 }
 
-/** The code's full answer, the steps not changed and what cannot be answered. */
-function Details({ answer: a }: { answer: ChatAnswer }) {
-  const notes = a.step_notes ?? [];
-  const cannot = a.cannot_answer ?? [];
+/** Every fact looked up for the message (or the code's answer asked again), the steps a
+ * proposal leaves unchanged and what cannot be answered. */
+function Details({ result: r, answer: a }: { result?: ChatConversed; answer?: ChatAnswer }) {
+  const facts = r ? (r.facts ?? []) : (a?.answer ?? []);
+  const notes = a?.step_notes ?? [];
+  const cannot = (a?.cannot_answer ?? []).filter((t) => !facts.includes(t));
+  if (facts.length + notes.length + cannot.length === 0) return null;
   return (
     <div className={chat.details}>
-      <div className={chat.label}>The full answer from the plan data</div>
+      <div className={chat.label}>What was looked up in the plan data</div>
       <ul className={chat.detailsList}>
-        {a.answer.map((line, i) => (
+        {facts.map((line, i) => (
           <li key={i} className="whitespace-pre-line">
             {line}
           </li>
         ))}
-        {notes.map((n) => (
-          <li key={n.step_key}>
-            Step {n.step_no}: {n.text}
-          </li>
-        ))}
+        {notes
+          .filter((n) => !facts.includes(`Step ${n.step_no}: ${n.text}`))
+          .map((n) => (
+            <li key={n.step_key}>
+              Step {n.step_no}: {n.text}
+            </li>
+          ))}
         {cannot.map((t, i) => (
           <li key={`c${i}`}>{t}</li>
         ))}
       </ul>
-      {a.wording_note && <p className="mt-1">{a.wording_note}</p>}
     </div>
   );
 }

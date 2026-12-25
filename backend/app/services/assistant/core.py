@@ -35,6 +35,7 @@ class Fact:
 
     text: str
     anchor: str | None = None
+    tag: str | None = None  # what else it is about, for the module (e.g. a review item "R5")
 
 
 @dataclass
@@ -131,8 +132,9 @@ def pairing(
     - named in the facts at all (`unsupported` otherwise);
     - the sentence names anchors (e.g. "step 80"): the item is in a fact of one of them, or
       only in facts about the whole document (`pairing`);
-    - the sentence names none: the item must not be in the facts of more than one anchor, as
-      it could then belong to another one (`ambiguous`);
+    - the sentence names none: it is about the anchors of the last sentence that named some
+      ("Steps 10 and 40 use X. Both are ready."); if none did, the item must not be in the
+      facts of more than one anchor, as it could then belong to another one (`ambiguous`);
     - a status named with tool codes must be in one fact with one of those codes (`pairing`).
     """
     statuses = set(statuses)
@@ -141,11 +143,13 @@ def pairing(
         for item in items_in(f.text):
             owners.setdefault(item, set()).add(f.anchor)
     problems: list[Problem] = []
+    last: set[str] = set()
     for s in sentences(text):
+        named = anchors_in(s) or last
+        last = named
         items = items_in(s)
         if not items:
             continue
-        named = anchors_in(s)
         for item in sorted(items):
             own = owners.get(item)
             if not own:

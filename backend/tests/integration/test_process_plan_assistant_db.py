@@ -92,6 +92,7 @@ def test_a_question_about_a_step_is_answered_from_the_lookup(client, drawing, sh
     assert set(offered) == {
         "plan_overview", "list_steps", "get_step", "explain_step", "explain_method",
         "tool_options", "review_items", "plan_question", "cannot_answer", "propose_tool",
+        "review_item", "combine_steps",
     }  # fmt: skip
     sent = results(model.seen[1][1])["get_step"]["facts"]
     assert sent == out["facts"]
@@ -145,9 +146,13 @@ def test_an_unknown_step_is_told_back_and_may_be_repeated(client, drawing, shop,
     assert results(model.seen[1][1])["get_step"] == {"error": told}
     assert (out["status"], out["reply"], out["looked_up"]) == ("answered", told, [])
 
-    model.replies = [lookups(("get_step", {"step": 999})), say("Step 999 uses DR-X-1.")]
-    out = converse(client, drawing, "explain step 999")
-    assert out["status"] == "checks_failed" and out["facts"] == [told]
+    for wrong in ("Step 999 uses DR-X-1.", "Step 999 is a drill."):  # F5c review: both fail
+        model.replies = [lookups(("get_step", {"step": 999})), say(wrong)]
+        out = converse(client, drawing, "explain step 999")
+        assert out["status"] == "checks_failed" and out["facts"] == [told]
+    # no lookup at all: a claim about a step the plan does not have still fails
+    model.replies = [say("Step 999 is a drill.")]
+    assert converse(client, drawing, "explain step 999")["status"] == "checks_failed"
 
 
 def test_when_the_model_is_busy_a_named_step_gets_the_code_s_explanation(
@@ -448,3 +453,147 @@ def test_the_history_tells_what_is_meant_and_is_trimmed_oldest_first(client, dra
         r = client.post(url(drawing, "/chat/converse"),
                         json={"version": 1, "message": "hi", "history": bad})  # fmt: skip
         assert r.status_code == 422
+
+
+# ── F5c review 2: code writes proposals and lists; one review item; combining steps ────────
+def test_a_proposal_is_said_by_code_and_a_step_never_uses_a_proposed_tool(
+    client, drawing, db, shop, model
+):
+    plan = create(client, drawing, shop)
+    drill = step(plan, "F1.2")
+    no, now = drill["step_no"], drill["tool"]["tool_code"]
+    drills = [o["tool"]["tool_code"] for o in options(client, drawing, 1, "F1.2")]
+    own(db, shop, drills[1], 1, 1)
+    want = [f"Proposed: change step {no} from {now} to {drills[1]}.",
+            "Nothing changes until you accept."]  # fmt: skip
+    model.replies = [
+        lookups(("propose_tool", {"step": no, "tool_code": drills[1]})),
+        say(f"Step {no} could use {drills[1]}. Nothing is changed until you accept the proposal."),
+    ]
+    out = converse(client, drawing, f"use {drills[1]}")
+    assert out["status"] == "answered" and out["reply"] == f"Step {no} could use {drills[1]}."
+    assert out["code_lines"] == want and out["answer"]["proposal"]
+    # the model says the step uses the proposed tool: turned down; code still says the proposal
+    model.replies = [
+        lookups(("propose_tool", {"step": no, "tool_code": drills[1]})),
+        say(f"Step {no} uses {drills[1]}, which has status ready."),
+    ]
+    out = converse(client, drawing, f"use {drills[1]}")
+    assert out["status"] == "checks_failed" and out["reply"] is None
+    assert out["code_lines"] == want and out["answer"]["proposal"]
+
+
+def test_other_tools_say_how_they_differ(client, drawing, shop, model):
+    plan = create(client, drawing, shop)
+    drill = step(plan, "F1.2")
+    no, now = drill["step_no"], drill["tool"]["tool_code"]
+    model.replies = [lookups(("tool_options", {"step": no})), say("Here they are.")]
+    out = converse(client, drawing, "other drills?")
+    alts = [f for f in out["facts"] if f.startswith("Alternative ")]
+    assert alts and all(
+        f" How it differs from {now}: " in a or f"lists no difference from {now}" in a for a in alts
+    )
+
+
+def test_one_review_item_is_looked_up_by_its_number_and_the_fallback_shows_only_it(
+    client, drawing, shop, model
+):
+    plan = create(client, drawing, shop)
+    items = ok(client.get(url(drawing)))["review_items"]
+    assert len(items) >= 2
+    r2 = items[1]
+    model.replies = [lookups(("review_item", {"item": "r2"})), say("Here it is.")]
+    out = converse(client, drawing, "explain R2")
+    assert out["looked_up"] == ["review item R2"]
+    assert out["facts"][0].startswith("Review item R2 (") and out["facts"][0].endswith(r2["text"])
+    # out of range: told back
+    model.replies = [lookups(("review_item", {"item": "R99"})), say("ok")]
+    converse(client, drawing, "explain R99")
+    assert results(model.seen[-1][1])["review_item"] == {
+        "error": f"This plan has review items R1 to R{len(items)}."
+    }
+    # the model looks everything up and never answers: only R2 is shown, never the whole list
+    model.replies = [lookups(("review_items", {})), lookups(("plan_overview", {})),
+                     lookups(("review_items", {}))]  # fmt: skip
+    out = converse(client, drawing, "explain me R2 / what is missing there?")
+    assert out["status"] == "no_answer"
+    assert out["facts"] and all("R2" in f for f in out["facts"])
+    assert out["short"] == out["facts"][: assistant.SHORT_LINES]
+    # busy: code looks the item up itself
+    model.replies = [busy(503)]
+    out = converse(client, drawing, "what is R2 about?")
+    assert out["status"] == "model_busy" and out["looked_up"] == ["review item R2"]
+    assert out["facts"][0].startswith("Review item R2 (")
+    assert len(plan["plan"]["steps"]) > 0
+
+
+def test_the_list_of_review_items_is_complete_and_written_by_code(client, drawing, shop, model):
+    create(client, drawing, shop)
+    items = ok(client.get(url(drawing)))["review_items"]
+    model.replies = [lookups(("review_items", {})), say("There are some review items: R1 and R2.")]
+    out = converse(client, drawing, "what do I need to check before approving?")
+    assert out["status"] == "answered" and out["reply"] is None  # its partial list is dropped
+    assert out["code_lines"][0] == f"The {len(items)} review items to check before approving:"
+    assert len(out["code_lines"]) == len(items) + 1
+    for i, (line, item) in enumerate(zip(out["code_lines"][1:], items, strict=True), 1):
+        assert line.startswith(f"R{i} (") and line.endswith(item["text"])
+    model.replies = [lookups(("review_items", {})), say(f"There are {len(items)} items to check.")]
+    out = converse(client, drawing, "what do I need to check before approving?")
+    assert out["reply"] == f"There are {len(items)} items to check."
+
+
+def test_the_overview_has_the_setup_order_and_its_review_items(client, drawing, shop, model):
+    create(client, drawing, shop)
+    items = ok(client.get(url(drawing)))["review_items"]
+    model.replies = [lookups(("plan_overview", {})), say("ok")]
+    out = converse(client, drawing, "what is the order of setups and why?")
+    assert "The setups, in the plan's order:" in out["facts"]
+    for i, item in enumerate(items, 1):
+        if item["where"].split(":")[0] in ("plan", "setup", "part_model"):
+            assert any(f.startswith(f"Review item R{i} (") for f in out["facts"])
+
+
+def test_code_writes_the_whole_combine_answer_and_never_claims_a_merge(
+    client, drawing, shop, model
+):
+    plan = create(client, drawing, shop)
+    steps = plan["plan"]["steps"]
+    want = ["The plan's data has no rule for merging steps."]
+    for s in steps:
+        if s["optional"]:
+            hint = s["hint"] or s["note"]
+            want.append(
+                f"Step {s['step_no']} is marked optional." + (f" Its note: {hint}" if hint else "")
+            )
+    if len(want) == 1:
+        want.append("No step of this plan is marked optional.")
+    groups: dict[tuple, list[str]] = {}
+    for s in steps:
+        if s["tool"] and s["setup_no"] is not None:
+            key = (s["setup_no"], s["tool"]["tool_code"], (s["partner"] or {}).get("tool_code"))
+            groups.setdefault(key, []).append(str(s["step_no"]))
+    shared = [(k, g) for k, g in groups.items() if len(g) > 1]
+    for (setup, tool, partner), g in shared:
+        with_ = f" with {partner}" if partner else ""
+        both = "both" if len(g) == 2 else "all"
+        want.append(
+            f"Steps {', '.join(g[:-1])} and {g[-1]} are in setup {setup} and {both} use {tool}{with_}."
+        )
+    if not shared:
+        want.append("No two steps in the same setup use the same tool.")
+    model.replies = [lookups(("combine_steps", {})), say("Steps 10 and 20 could be combined.")]
+    out = converse(client, drawing, "any steps that can be combined?")
+    assert out["code_lines"] == want and out["reply"] is None and out["short"] == []
+    assert not any(w in line.lower() for line in want for w in ("combin", "merge them", "merged"))
+    # the model's reply is never shown, even when it passes the checks
+    model.replies = [lookups(("combine_steps", {})), say("Here is what the plan's data says.")]
+    out = converse(client, drawing, "any steps that can be combined?")
+    assert out["status"] == "answered" and out["reply"] is None and out["code_lines"] == want
+    # no answer from the model: code's lines are still the answer
+    model.replies = [lookups(("combine_steps", {}))] * 3
+    out = converse(client, drawing, "any steps that can be combined?")
+    assert out["status"] == "no_answer" and out["code_lines"] == want and out["short"] == []
+    a, b = steps[0]["step_no"], steps[1]["step_no"]
+    model.replies = [lookups(("combine_steps", {})), say(f"Steps {a} and {b} can be combined.")]
+    out = converse(client, drawing, "any steps that can be combined?")
+    assert out["status"] == "checks_failed" and out["code_lines"] == want

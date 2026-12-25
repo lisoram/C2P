@@ -1332,6 +1332,11 @@ export interface components {
              * @description When there is no reply: a short form of the facts, built by code
              */
             short?: string[];
+            /**
+             * Code Lines
+             * @description Written by code, shown under the reply as they are: a proposal's change ('Proposed: change step 80 from … to …') or a complete list (every review item)
+             */
+            code_lines?: string[];
             /** @description The question whose proposal is shown: accept it with chat/accept */
             ask?: components["schemas"]["ChatAsk"] | null;
             /** @description That question's answer, with the proposal */

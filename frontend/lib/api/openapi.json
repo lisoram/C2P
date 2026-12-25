@@ -5626,6 +5626,14 @@
             "title": "Short",
             "description": "When there is no reply: a short form of the facts, built by code"
           },
+          "code_lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Code Lines",
+            "description": "Written by code, shown under the reply as they are: a proposal's change ('Proposed: change step 80 from … to …') or a complete list (every review item)"
+          },
           "ask": {
             "anyOf": [
               {

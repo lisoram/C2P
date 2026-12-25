@@ -33,6 +33,8 @@ export type ProposalRow = S["ProposalRow"];
 export type ChatClarification = S["ChatClarification"];
 export type ChatUnderstood = S["ChatUnderstood"];
 export type ChatAccepted = S["ChatAccepted"];
+export type ChatConversed = S["ChatConversed"];
+export type ChatTurn = S["ChatTurn"];
 
 export { ApiError };
 
@@ -149,6 +151,18 @@ export function askChat(id: string, ask: ChatAsk): Promise<ChatAnswer> {
  * answered, or a clarification. Nothing is changed. */
 export function understandChat(id: string, version: number, message: string): Promise<ChatUnderstood> {
   return request(`${base(id)}/chat/understand`, json("POST", { version, message }));
+}
+
+/** A message to the plan assistant (Phase F5), with the earlier exchanges of this chat (at most
+ * 6, oldest first: only to work out what the message means). Nothing is changed; a proposal
+ * comes back as `ask` + `answer`, accepted with acceptChat. */
+export function converseChat(
+  id: string,
+  version: number,
+  message: string,
+  history: ChatTurn[],
+): Promise<ChatConversed> {
+  return request(`${base(id)}/chat/converse`, json("POST", { version, message, history }));
 }
 
 /** Saves a proposal's edits together. 409 PROPOSAL_CHANGED / STALE_REVISION: the plan or the

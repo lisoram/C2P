@@ -373,3 +373,158 @@ def test_the_history_keeps_the_newest_turns_within_the_limit():
     assert [u for u, _ in kept] == ["q1", "q2", "q3"]
     assert sum(len(u) + len(r) for u, r in kept) <= HISTORY_CHARS
     assert assistant.history_of(ChatConverse(version=1, message="m")) == []
+
+
+# ── F5c review: no claim about a step the plan does not have ─────────────────
+VIEW = assistant.View([10, 20, 30], {"step 10": set(), "step 20": set(), "step 30": {"DR-A-1"}})
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "This plan has no step 999.",
+        "Step 999 does not exist.",
+        "There is no such step 999; its steps are numbered 10 to 30.",
+        "Step 999 isn't in this plan.",
+        "The plan doesn't have a step 999.",
+    ],
+)
+def test_saying_a_step_does_not_exist_passes(text):
+    facts = [Fact("This plan has no step 999; its steps are numbered 10 to 30.")]
+    assert assistant.check(text, facts, VIEW) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Step 999 is a drill.",
+        "Step 999 uses DR-A-1.",
+        "This plan has no step 999, and step 999 is ready.",
+        "Steps 30 and 999 are drills.",
+    ],
+)
+def test_anything_else_about_a_step_the_plan_does_not_have_fails(text):
+    facts = [
+        Fact("This plan has no step 999; its steps are numbered 10 to 30."),
+        Fact("Step 30: drill, for hole A; tool DR-A-1; status ready.", "step 30"),
+    ]
+    got = {(p.kind, p.token) for p in assistant.check(text, facts, VIEW)}
+    assert ("no_such_step", "step 999") in got
+
+
+# ── F5c review 2: a step uses only its tool now; steps of the sentence before; no merging ───
+PLAN = assistant.View(
+    [10, 30, 40, 80],
+    {"step 10": {"EM-HM-2F-08.00"}, "step 30": {"DRL-HM-5XD-06.60"},
+     "step 40": {"EM-HM-2F-08.00"}, "step 80": {"DRL-HM-3XD-05.00"}},
+)  # fmt: skip
+TOOL_FACTS = [
+    Fact("Step 10: roughing; tool EM-HM-2F-08.00 (end mill); status ready.", "step 10"),
+    Fact("Step 30: drilling; tool DRL-HM-5XD-06.60 (drill); status ready.", "step 30"),
+    Fact("Step 40: finishing; tool EM-HM-2F-08.00 (end mill); status ready.", "step 40"),
+    Fact("Step 80 uses DRL-HM-3XD-05.00 now, status ready.", "step 80"),
+    Fact("Alternative 1 for step 80: DRL-HM-5XD-05.00 (drill), status ready.", "step 80"),
+]
+
+
+def claims(text):
+    return {(p.kind, p.token) for p in assistant.check(text, TOOL_FACTS, PLAN)}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Step 80 uses DRL-HM-3XD-05.00.",
+        "Step 80 could use DRL-HM-5XD-05.00 instead.",
+        "Step 80 uses DRL-HM-3XD-05.00 and could also use DRL-HM-5XD-05.00, which is ready.",
+        "Steps 10 and 40 use EM-HM-2F-08.00.",
+        "EM-HM-2F-08.00 is used in steps 10 and 40.",
+        "Steps 10 and 40 use EM-HM-2F-08.00. Both are ready.",
+        "Step 30 uses DRL-HM-5XD-06.60 and step 40 uses EM-HM-2F-08.00.",
+        "The rules do not say that any steps can be combined.",
+    ],
+)
+def test_true_tool_claims_pass(text):
+    assert claims(text) == set()
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        ("Step 80 uses DRL-HM-5XD-05.00, which has status ready.",
+         ("not_current", "DRL-HM-5XD-05.00 @ step 80")),
+        ("Step 80 will use DRL-HM-5XD-05.00.", ("not_current", "DRL-HM-5XD-05.00 @ step 80")),
+        ("Step 80 is changed to DRL-HM-5XD-05.00.", ("not_current", "DRL-HM-5XD-05.00 @ step 80")),
+        ("The tool of step 80 is DRL-HM-5XD-05.00.", ("not_current", "DRL-HM-5XD-05.00 @ step 80")),
+        ("Steps 10 and 30 use EM-HM-2F-08.00.", ("not_current", "EM-HM-2F-08.00 @ step 30")),
+        ("EM-HM-2F-08.00 is used in steps 10 and 30.", ("not_current", "EM-HM-2F-08.00 @ step 30")),
+        ("For step 80, it now uses DRL-HM-5XD-05.00.", ("not_current", "DRL-HM-5XD-05.00 @ step 80")),
+        ("Steps 10 and 40 can be combined.", ("merge_claim", "combined")),
+        ("Step 10 and step 40 could be merged into one step.", ("merge_claim", "merged")),
+    ],
+)  # fmt: skip
+def test_false_tool_claims_and_merge_claims_fail(text, problem):
+    assert problem in claims(text)
+
+
+def test_a_sentence_without_a_step_is_about_the_steps_before_it():
+    facts = TOOL_FACTS + [Fact("Step 80: drilling; status waiting.", "step 80")]
+    assert assistant.check("Step 30 uses DRL-HM-5XD-06.60. It is ready.", facts, PLAN) == []
+    got = {(p.kind, p.token) for p in assistant.check("Step 30 is drilling. It is waiting.",
+                                                      facts, PLAN)}  # fmt: skip
+    assert ("pairing", "waiting @ step 30") in got  # not moved to step 80
+    assert ("ambiguous", "ready") in claims("The tool is ready.")  # nothing before it
+
+
+def test_the_proposal_is_written_by_code():
+    def row(no, old, new, old_p=None, new_p=None):
+        return SimpleNamespace(step_no=no, old_tool=old, old_partner=old_p, new_tool=new,
+                               new_partner=new_p)  # fmt: skip
+
+    one = SimpleNamespace(proposal=SimpleNamespace(
+        rows=[row(80, "DRL-HM-3XD-05.00", "DRL-HM-5XD-05.00")], creates_version=None, version=7))  # fmt: skip
+    assert assistant.proposal_lines(one) == [
+        "Proposed: change step 80 from DRL-HM-3XD-05.00 to DRL-HM-5XD-05.00.",
+        "Nothing changes until you accept.",
+    ]
+    two = SimpleNamespace(proposal=SimpleNamespace(
+        rows=[row(50, "A-1", "B-1"), row(110, "C-1", "D-1", "H-1", "H-2")], creates_version=8,
+        version=7))  # fmt: skip
+    assert assistant.proposal_lines(two) == [
+        "Proposed: change step 50 from A-1 to B-1 and step 110 from C-1 + H-1 to D-1 + H-2.",
+        "Nothing changes until you accept.",
+        "Accepting creates draft v8; v7 is not changed.",
+    ]
+    many = SimpleNamespace(proposal=SimpleNamespace(
+        rows=[row(n, "A-1", "B-1") for n in (10, 20, 30, 40)], creates_version=None, version=1))  # fmt: skip
+    assert assistant.proposal_lines(many)[0] == (
+        "Proposed: change the tools of 4 steps, as the table shows."
+    )
+    assert (
+        assistant.without_code_sentences(
+            "Step 80 could use X-1. Nothing is changed until you accept the proposal."
+        )
+        == "Step 80 could use X-1."
+    )
+    assert (
+        assistant.without_code_sentences("Nothing is changed until you accept the proposal.")
+        is None
+    )
+
+
+def test_how_an_alternative_differs_comes_from_the_tool_data_only():
+    from decimal import Decimal
+
+    cur = SimpleNamespace(type_name="Solid drill", tool_type="DRILL")
+    alt = SimpleNamespace(type_name="Solid drill", tool_type="DRILL")
+    cs = {"origin": "generic_standard", "substrate_code": "HM", "coating": None, "nof": 2,
+          "depth_ratio_max": Decimal(3), "lu_mm": Decimal("28.0"), "coolant_through": False}  # fmt: skip
+    als = {**cs, "substrate_code": "HSS-E", "depth_ratio_max": Decimal(10),
+           "lu_mm": Decimal("52.5"), "coolant_through": True}  # fmt: skip
+    assert assistant.differences(cur, cs, alt, als) == [
+        "substrate HSS-E (now HM)",
+        "depth up to 10 × diameter (now 3 × diameter)",
+        "usable length 52.5 mm (now 28 mm)",
+        "coolant through yes (now no)",
+    ]
+    assert assistant.differences(cur, cs, alt, dict(cs)) == []

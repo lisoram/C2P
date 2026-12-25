@@ -272,6 +272,25 @@ class ProcessPlanRepository:
             for r in rows
         }
 
+    async def tool_specs(self, tool_codes: list[str]) -> dict[str, dict]:
+        """Phase F5: the catalogue data the assistant compares tools by (read only): source,
+        substrate, coating, flutes, cutting diameter, usable length, depth ratio, coolant
+        through, hole tolerance."""
+        if not tool_codes:
+            return {}
+        async with self.sessions() as session:
+            rows = (
+                await session.execute(
+                    text(
+                        "SELECT tool_code, origin, vendor, substrate_code, coating, nof, dc_mm, "
+                        "lu_mm, depth_ratio_max, coolant_through, hole_tol_capability "
+                        "FROM tools WHERE tool_code = ANY(:codes)"
+                    ),
+                    {"codes": list(tool_codes)},
+                )
+            ).all()
+        return {r.tool_code: dict(r._mapping) for r in rows}
+
     async def capabilities(self, operations: list[str]) -> dict[str, Capability]:
         """process_capability rows of the operations (the IT grade and Ra each can hold)."""
         if not operations:

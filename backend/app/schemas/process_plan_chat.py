@@ -330,6 +330,11 @@ class ChatConversed(BaseModel):
         default_factory=list,
         description="When there is no reply: a short form of the facts, built by code",
     )
+    code_lines: list[str] = Field(
+        default_factory=list,
+        description="Written by code, shown under the reply as they are: a proposal's change "
+        "('Proposed: change step 80 from … to …') or a complete list (every review item)",
+    )
     ask: ChatAsk | None = Field(
         None, description="The question whose proposal is shown: accept it with chat/accept"
     )
