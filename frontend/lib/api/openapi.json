@@ -4340,6 +4340,79 @@
           }
         }
       }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/chat/converse": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "A free message to the plan's assistant (no change is made)",
+        "operationId": "converse_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_converse_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatConverse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatConversed"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5427,6 +5500,120 @@
         ],
         "title": "ChatClarification",
         "description": "The message could not be read as one fixed question: ask back. Nothing was asked."
+      },
+      "ChatConverse": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "message"
+        ],
+        "title": "ChatConverse",
+        "description": "A message in the user's own words about one plan version."
+      },
+      "ChatConversed": {
+        "properties": {
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply",
+            "description": "The model's reply, checked against this message's lookups"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "checks_failed",
+              "no_answer",
+              "model_busy",
+              "model_unavailable",
+              "not_read"
+            ],
+            "title": "Status"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Why there is no reply (built by code)"
+          },
+          "looked_up": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Looked Up",
+            "description": "What was looked up, for the screen: \"step 80\""
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts",
+            "description": "Every fact the lookups returned (Show details)"
+          },
+          "short": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Short",
+            "description": "When there is no reply: a short form of the facts, built by code"
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAsk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The question whose proposal is shown: accept it with chat/accept"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That question's answer, with the proposal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ChatConversed",
+        "description": "The assistant's checked reply, or why there is none (with the facts it looked up)."
       },
       "ChatProposal": {
         "properties": {

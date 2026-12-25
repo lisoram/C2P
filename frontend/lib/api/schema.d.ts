@@ -847,6 +847,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/process-plan/chat/converse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A free message to the plan's assistant (no change is made) */
+        post: operations["converse_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_converse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1254,6 +1271,56 @@ export interface components {
              * @description The fixed questions to pick from instead
              */
             questions: ("explain_step" | "explain_method" | "avoid_outsourcing" | "avoid_waiting" | "prefer" | "fewer_tools" | "faster" | "cheaper" | "not_answerable")[];
+        };
+        /**
+         * ChatConverse
+         * @description A message in the user's own words about one plan version.
+         */
+        ChatConverse: {
+            /** Version */
+            version: number;
+            /** Message */
+            message: string;
+        };
+        /**
+         * ChatConversed
+         * @description The assistant's checked reply, or why there is none (with the facts it looked up).
+         */
+        ChatConversed: {
+            /**
+             * Reply
+             * @description The model's reply, checked against this message's lookups
+             */
+            reply?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "checks_failed" | "no_answer" | "model_busy" | "model_unavailable" | "not_read";
+            /**
+             * Note
+             * @description Why there is no reply (built by code)
+             */
+            note?: string | null;
+            /**
+             * Looked Up
+             * @description What was looked up, for the screen: "step 80"
+             */
+            looked_up?: string[];
+            /**
+             * Facts
+             * @description Every fact the lookups returned (Show details)
+             */
+            facts?: string[];
+            /**
+             * Short
+             * @description When there is no reply: a short form of the facts, built by code
+             */
+            short?: string[];
+            /** @description The question whose proposal is shown: accept it with chat/accept */
+            ask?: components["schemas"]["ChatAsk"] | null;
+            /** @description That question's answer, with the proposal */
+            answer?: components["schemas"]["ChatAnswer"] | null;
         };
         /** ChatProposal */
         ChatProposal: {
@@ -7222,6 +7289,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatUnderstood"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    converse_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_converse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatConverse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatConversed"];
                 };
             };
             /** @description Not Found */

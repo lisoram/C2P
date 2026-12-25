@@ -1418,7 +1418,7 @@ explanations, proposals with rows, notes, refusals). 91 requests in all:
    tapping explanation (#3, the "not known" case) and the grooving one (#25).
 
 
-### F4 — the chat on the plan screen (built, not committed yet)
+### F4 — the chat on the plan screen (built)
 
 First version agreed 25 Dec 2026 (a side panel closed by default that never narrows the step
 table; the wording labelled "AI summary"; a full stop after a tool code not part of it; the
@@ -1491,3 +1491,68 @@ Checks: tsc, `next build`, the backend suite. Live on the copy (`c2p_db_m4f`):
   step 30" (worded, correct; IT11 not explained), "explain the drilling step" (the plain reply
   with steps 30, 80, 90 and an example), "can we use tools rated first choice?" (4 rows
   outlined, Accept offered, not accepted).
+
+### F5 — the conversational assistant (F5a built)
+
+Agreed 25 Dec 2026: the model holds the conversation, but every fact comes from read-only
+lookups that code runs; history only tells it what the user means ("that tool"); every tool,
+number and status in a reply must come from this message's lookups. Stages: F5a the core,
+lookups, checks and fallbacks; F5b follow-ups and "use this tool" proposals; F5c the screen;
+F5d about 40 live conversations (separate approval).
+
+Shared core, `app/services/assistant/` (kept small, for the verification and part model
+assistants later):
+- `core.converse`: at most 3 model calls per message (usually 2), at most 4 lookups per call,
+  8 s per call (cancelled locally), 20 s for the message, no retries. Code runs each lookup the
+  model asks for and sends back only its facts; an unknown lookup, a fifth one in a call, a
+  refused argument or a lookup error is sent back as an error (an error's own text only when
+  code wrote it for the user, e.g. "This plan has no step 999; its steps are numbered 10 to
+  120"; otherwise "the lookup failed"). The reply is checked against this message's facts and
+  those refusals, never the history.
+- `core.pairing`: each item a sentence names (a tool code or a status) must be in the facts;
+  if the sentence names steps, in a fact of one of them (or of the whole plan); if it names
+  none, not in the facts of more than one step ("ambiguous": it could belong to another step);
+  a status named with tool codes must be in one fact with one of them.
+- 429 and 503 are busy; any other API error, a network error or a time-out is unavailable; an
+  empty reply is not read. Logged: the status, calls, lookup names, refused lookups, failed
+  checks (kind and token), the error type and status code, the time; never a text.
+- `gemini.py`: Gemini function calling (the lookups as function declarations, automatic
+  calling off, temperature 0, 10 s server deadline), the model of `PLAN_CHAT_GEMINI_MODEL`.
+
+Module 4 (`process_plan/assistant.py`, prompt `prompts/assistant.md`, version 2):
+- Lookups on the loaded version: `plan_overview`, `list_steps` (words or status), `get_step`,
+  `explain_step` and `explain_method` (the F1 answers), `tool_options` (the step's tool
+  matching, at most 5 other tools, best first, with status and rating), `review_items`,
+  `plan_question` (the F1 questions; one that can change tools returns its proposal),
+  `cannot_answer` (the F1 refusals). Facts are tied to their step ("step 80"); a step's tool and
+  its status are in one fact.
+- Checks: the F3 checks (tool codes and numbers it was given, no cost or time words unless
+  copied, English, length) and the pairing check. They check codes, numbers, statuses and their
+  steps, not every word: "Step 999 is a drill" after "no step 999" passes.
+- No reply (checks failed, no answer in 3 calls): the facts looked up, shortened by code (at
+  most 5, without the methods not used, the search rank and the process capability lines),
+  the full facts behind Show details. Busy or unavailable at the first call and the message
+  names one existing step number: that step's explain_step facts, built by code; otherwise
+  "busy / can't be reached, try again in a minute".
+- A proposal found by a lookup is returned with its question (`ask`) and answer, to be shown
+  as the code's table and accepted with `chat/accept` as before.
+- `POST …/process-plan/chat/converse` {version, message ≤ 300}: reply, status, note,
+  looked_up ("step 80"), facts, short, ask, answer. Changes nothing; the old endpoints stay. No
+  database change.
+
+Tests: 25 unit (the loop with a stand-in model, the failures, the time limits, the history
+not a source of facts, logging without text, the pairing rules, the Gemini call with a fake
+client) and 9 on the test database through the API (each lookup on a plan, a tool put on
+another step, an ambiguous sentence, an unknown step, busy with and without a step, other
+tools, a proposal accepted with chat/accept, bad requests).
+
+Live on the copy (`c2p_db_m4f`, MB v7, prompt version 1): 8 requests (hard limit, none
+failed), 4 messages, each with the right lookup in one call: "which tool is used in step 30?"
+(get_step 30; "Step 30 uses the tool DRL-HM-5XD-06.60. The status of step 30 is ready."),
+"step 80 ke liye koi aur tool hai kya?" (tool_options 80; three alternatives, each with its
+status), "how many setups does this plan have?" (plan_overview; 3 setups, 12 steps, 6 review
+items), "can we avoid outsourcing in this plan?" (plan_question avoid_outsourcing: no step
+uses a tool the shop does not own). The last reply added "Nothing is changed until you accept
+the proposal." with no proposal; the check turned it down ("changed") and the fact was shown.
+Prompt version 2: that sentence only when a lookup returned a proposal (not tried live), and
+the tool_options facts no longer end with a sentence like it. The plan's revision unchanged.

@@ -23,6 +23,10 @@ POST  .../process-plan/chat/accept     accept that proposal: all its edits or no
 POST  .../process-plan/chat/understand a message in the user's words (Phase F2): read by one
                                        model call as one fixed question, checked by code, and
                                        answered as that question; or a clarification
+POST  .../process-plan/chat/converse   a free message to the assistant (Phase F5): the model
+                                       answers from read-only lookups that code runs, and its
+                                       reply is checked by code; a proposal it found is shown
+                                       as the code's table and accepted with chat/accept
 Both chat questions also return the model's checked wording of the answer (Phase F3), next to
 the code's answer.
 """
@@ -46,9 +50,13 @@ from app.schemas.process_plan_chat import (
     ChatAccepted,
     ChatAnswer,
     ChatAsk,
+    ChatConverse,
+    ChatConversed,
     ChatUnderstand,
     ChatUnderstood,
 )
+from app.services.assistant.core import Model
+from app.services.process_plan.assistant import PlanAssistant, get_plan_assistant_model
 from app.services.process_plan.chat_reading import Interpreter, get_plan_chat_interpreter
 from app.services.process_plan.chat_service import PlanChatService
 from app.services.process_plan.chat_wording import Worder, get_plan_chat_wording
@@ -250,3 +258,24 @@ async def understand_plan_chat(
     interpret: Interpreter = Depends(get_plan_chat_interpreter),
 ) -> ChatUnderstood:
     return await service.understand(drawing_id, request, interpret)
+
+
+def get_plan_assistant(
+    service: ProcessPlanService = Depends(get_process_plan_service),
+    model: Model = Depends(get_plan_assistant_model),
+) -> PlanAssistant:
+    return PlanAssistant(PlanChatService(service, None), model)
+
+
+@router.post(
+    "/chat/converse",
+    response_model=ChatConversed,
+    responses=error_responses(404),
+    summary="A free message to the plan's assistant (no change is made)",
+)
+async def converse_plan_chat(
+    drawing_id: uuid.UUID,
+    request: ChatConverse,
+    assistant: PlanAssistant = Depends(get_plan_assistant),
+) -> ChatConversed:
+    return await assistant.converse(drawing_id, request)

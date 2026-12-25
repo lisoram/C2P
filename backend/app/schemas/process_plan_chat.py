@@ -265,3 +265,44 @@ class ChatUnderstood(BaseModel):
         None, description="The message asks more than one thing: only the first is answered"
     )
     clarification: ChatClarification | None = None
+
+
+# ── Phase F5: the conversational assistant (agreed 25 Dec 2026) ──────────────
+# The model holds the conversation but gets every fact from read-only lookups that code runs
+# on the plan and the tooling database (app/services/assistant, process_plan/assistant.py).
+# Its reply is checked against this message's lookups only; a proposal is built by code and
+# accepted through chat/accept, as before.
+AssistantStatus = Literal[
+    "answered", "checks_failed", "no_answer", "model_busy", "model_unavailable", "not_read"
+]
+
+
+class ChatConverse(_Request):
+    """A message in the user's own words about one plan version."""
+
+    version: int
+    message: str = Field(min_length=1, max_length=MESSAGE_MAX)
+
+
+class ChatConversed(BaseModel):
+    """The assistant's checked reply, or why there is none (with the facts it looked up)."""
+
+    reply: str | None = Field(
+        None, description="The model's reply, checked against this message's lookups"
+    )
+    status: AssistantStatus
+    note: str | None = Field(None, description="Why there is no reply (built by code)")
+    looked_up: list[str] = Field(
+        default_factory=list, description='What was looked up, for the screen: "step 80"'
+    )
+    facts: list[str] = Field(
+        default_factory=list, description="Every fact the lookups returned (Show details)"
+    )
+    short: list[str] = Field(
+        default_factory=list,
+        description="When there is no reply: a short form of the facts, built by code",
+    )
+    ask: ChatAsk | None = Field(
+        None, description="The question whose proposal is shown: accept it with chat/accept"
+    )
+    answer: ChatAnswer | None = Field(None, description="That question's answer, with the proposal")
