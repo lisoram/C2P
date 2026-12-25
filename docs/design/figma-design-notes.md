@@ -379,3 +379,11 @@ Text, columns and behaviour are the app's own and unchanged.
   load"), then "Open →".
 - The empty state (no verified drawings) is a card with the "Upload one" link and the red
   "Upload a drawing" button.
+
+### Process plans (`/process-plans`)
+
+- Same table: Drawing (with the latest part model's version and status badge), Process
+  plan (pill: approved green with who approved it, draft amber; "no plan yet", "…" while
+  loading, "could not load"), then "Open →".
+- The empty state is a card with the "Confirm one" link and the red "Upload a drawing"
+  button.
