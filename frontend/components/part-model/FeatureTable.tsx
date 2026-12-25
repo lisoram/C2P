@@ -4,8 +4,9 @@
  * The feature table of the part-model review screen: one row per feature with its params,
  * each tolerance's / finish's ORIGINAL DRAWING TEXT (with the unit of that text) next to the
  * converted values, its quantity (4X -> 4), its location (face, the view the face was read
- * from, the dimensions that place it), confidence and origin. Gate issues are shown under the
- * feature they belong to. "Edit" opens an editor under the row.
+ * from, the dimensions that place it, where its axial position comes from, whether it is a
+ * recess), confidence and origin. Gate issues are shown under the feature they belong to, and
+ * warnings (they do not block) in amber. "Edit" opens an editor under the row.
  *
  * Wrong tolerance matching (a tolerance attached to the wrong feature) can only be caught
  * by a person comparing the drawing text shown here with the drawing.
@@ -14,7 +15,7 @@
 import { useState } from "react";
 
 import type { PatchOperation } from "@/lib/api";
-import type { Face, Feature, FeatureTypeInfo, GateIssue, Vocabulary } from "@/lib/api/partModel";
+import type { Face, Feature, FeatureTypeInfo, GateIssue, Recess, Vocabulary } from "@/lib/api/partModel";
 
 import { allRefs, factText, type Facts } from "./facts";
 import { buttonCls, ConfidenceBadge, inputCls, IssueList, num, Pill, type ApplyPatch } from "./ui";
@@ -34,6 +35,8 @@ const unitOf = (p: string) => (p in UNITS ? UNITS[p] : BOOL_PARAMS.has(p) || TEX
 type Props = {
   features: Feature[];
   issues: GateIssue[];
+  warnings?: GateIssue[];
+  recesses?: Recess[];
   vocab: Vocabulary;
   facts: Facts | null;
   roundPart: boolean;
@@ -41,7 +44,17 @@ type Props = {
   onPatch: ApplyPatch;
 };
 
-export default function FeatureTable({ features, issues, vocab, facts, roundPart, readOnly, onPatch }: Props) {
+export default function FeatureTable({
+  features,
+  issues,
+  warnings = [],
+  recesses = [],
+  vocab,
+  facts,
+  roundPart,
+  readOnly,
+  onPatch,
+}: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const types = new Map(vocab.feature_types.map((t) => [t.code, t]));
   const low = features.filter((f) => f.confidence === "low").length;
@@ -72,6 +85,7 @@ export default function FeatureTable({ features, issues, vocab, facts, roundPart
             {features.map((f, i) => {
               const info = types.get(f.type);
               const mine = issues.filter((x) => x.feature_id === f.id);
+              const myWarnings = warnings.filter((x) => x.feature_id === f.id);
               const lowRow = f.confidence === "low";
               return (
                 <FeatureRows
@@ -80,6 +94,8 @@ export default function FeatureTable({ features, issues, vocab, facts, roundPart
                   index={i}
                   info={info}
                   issues={mine}
+                  warnings={myWarnings}
+                  recess={recesses.find((r) => r.feature_id === f.id)}
                   lowRow={lowRow}
                   facts={facts}
                   roundPart={roundPart}
@@ -107,6 +123,8 @@ function FeatureRows({
   index,
   info,
   issues,
+  warnings,
+  recess,
   lowRow,
   facts,
   roundPart,
@@ -120,6 +138,8 @@ function FeatureRows({
   index: number;
   info?: FeatureTypeInfo;
   issues: GateIssue[];
+  warnings: GateIssue[];
+  recess?: Recess;
   lowRow: boolean;
   facts: Facts | null;
   roundPart: boolean;
@@ -131,7 +151,7 @@ function FeatureRows({
 }) {
   const rowCls = lowRow
     ? "bg-red-50/70 border-l-4 border-l-red-400"
-    : issues.length
+    : issues.length || warnings.length
       ? "bg-amber-50/40"
       : "";
   const params = f.params as Record<string, unknown>;
@@ -213,7 +233,7 @@ function FeatureRows({
           </ul>
         </td>
         <td className="p-2">
-          <LocationText feature={f} facts={facts} rotational={!!info?.rotational} roundPart={roundPart} />
+          <LocationText feature={f} facts={facts} rotational={!!info?.rotational} roundPart={roundPart} recess={recess} />
         </td>
         <td className="p-2">
           <ConfidenceBadge value={f.confidence} />
@@ -226,10 +246,11 @@ function FeatureRows({
           )}
         </td>
       </tr>
-      {(issues.length > 0 || (f.source_refs ?? []).length > 0) && (
+      {(issues.length > 0 || warnings.length > 0 || (f.source_refs ?? []).length > 0) && (
         <tr className={`border-b ${rowCls}`}>
           <td colSpan={7} className="px-2 pb-2">
             <IssueList issues={issues} />
+            <IssueList issues={warnings} warning />
             {(f.source_refs ?? []).length > 0 && (
               <details className="text-xs text-slate-500">
                 <summary className="cursor-pointer">Built from {f.source_refs!.length} verified fact(s)</summary>
@@ -261,21 +282,35 @@ function LocationText({
   facts,
   rotational,
   roundPart,
+  recess,
 }: {
   feature: Feature;
   facts: Facts | null;
   rotational: boolean;
   roundPart: boolean;
+  recess?: Recess;
 }) {
   const positions = f.location.position_refs ?? [];
   const loc = f.location;
-  const axial = loc.axial_position
-    ? `${num(loc.axial_position.distance_mm)} mm from the ${loc.axial_position.from_end} end`
-    : null;
+  const ap = loc.axial_position;
+  const axial = ap ? `${num(ap.distance_mm)} mm from the ${ap.from_end} end` : null;
+  const basis = ap ? (
+    <div className={`text-xs ${ap.basis === "model" ? "text-amber-700" : "text-slate-500"}`}>
+      {ap.basis === "dimensions"
+        ? `from the drawing's dimensions${ap.formula ? `: ${ap.formula}` : ""}`
+        : ap.basis === "reviewer"
+          ? "entered in review"
+          : "the model's reading: not from the drawing's dimensions"}
+      {ap.extent_formula && <div>length: {ap.extent_formula}</div>}
+    </div>
+  ) : null;
   return (
     <div className="space-y-0.5">
       {rotational ? (
-        <div>{axial ?? <span className="text-red-700">axial position missing</span>}</div>
+        <>
+          <div>{axial ?? <span className="text-red-700">axial position missing</span>}</div>
+          {basis}
+        </>
       ) : (
         <>
           <div>
@@ -294,6 +329,12 @@ function LocationText({
           )}
           {axial && <div className={roundPart ? "" : "text-slate-400"}>{axial}</div>}
         </>
+      )}
+      {recess && (
+        <div className="text-xs font-medium text-violet-800">
+          recess: wider than its neighbours, reached through {recess.left.feature_id} (Ø
+          {num(recess.left.opening_mm)}) or {recess.right.feature_id} (Ø{num(recess.right.opening_mm)})
+        </div>
       )}
       {loc.note && <div className="text-xs italic text-slate-500">{loc.note}</div>}
       {positions.length > 0 && (
@@ -380,7 +421,14 @@ function FeatureEditor({
       face,
       note: note.trim(),
       face_acknowledged: face === "unknown" ? ack : false,
-      axial_position: axialEnd ? { from_end: axialEnd, distance_mm: Number(axialDist || 0) } : null,
+      // unchanged: sent back as it is (where it came from stays); changed: the reviewer's
+      axial_position: !axialEnd
+        ? null
+        : f.location.axial_position &&
+            f.location.axial_position.from_end === axialEnd &&
+            f.location.axial_position.distance_mm === Number(axialDist || 0)
+          ? f.location.axial_position
+          : { from_end: axialEnd, distance_mm: Number(axialDist || 0) },
       // the view the face was read from no longer applies once the user changes the face
       view: face === f.location.face ? (f.location.view ?? null) : null,
       view_edge: face === f.location.face ? (f.location.view_edge ?? null) : null,

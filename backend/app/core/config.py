@@ -62,8 +62,9 @@ class Settings(BaseSettings):
     # If unset or missing, those uploads fail with DWG_CONVERSION_FAILED.
     ODA_CONVERTER_PATH: str | None = None
     # GD&T symbol re-check (images/PDFs only): a second, focused Gemini read of each
-    # feature control frame on a cropped, enlarged image. Experimental, off by default.
-    GDT_RECHECK_ENABLED: bool = False
+    # feature control frame on a cropped, enlarged image. On by default since Module 2.5
+    # Phase B: a frame the two reads disagree on blocks verification until it is checked.
+    GDT_RECHECK_ENABLED: bool = True
     # Crops are upscaled to at least this height (pixels) before they are sent.
     GDT_RECHECK_MIN_HEIGHT_PX: int = 300
 
@@ -89,6 +90,16 @@ class Settings(BaseSettings):
     @field_validator("PART_MODEL_GEMINI_MODEL", mode="before")
     @classmethod
     def _part_model_empty_is_none(cls, v):
+        return v or None
+
+    # ── Module 4: process plan ───────────────────────────
+    # Gemini model that reads a chat message as one of the fixed questions (Phase F2).
+    # Empty = GEMINI_MODEL.
+    PLAN_CHAT_GEMINI_MODEL: str | None = "gemini-3.5-flash-lite"
+
+    @field_validator("PLAN_CHAT_GEMINI_MODEL", mode="before")
+    @classmethod
+    def _plan_chat_empty_is_none(cls, v):
         return v or None
 
     @field_validator("REQUIRED_FIELDS", "CORS_ORIGINS", mode="before")

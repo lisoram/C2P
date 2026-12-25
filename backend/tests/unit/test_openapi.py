@@ -35,6 +35,8 @@ def test_every_route_has_a_response_model_and_the_error_envelope():
             code, success = next((c, r) for c, r in responses.items() if c.startswith("2"))
             if code == "204":                                 # No Content: no body by definition
                 assert "content" not in success, (method, path)
+            elif path.endswith("/pdf"):                       # Module 4 process sheet: a file
+                assert list(success["content"]) == ["application/pdf"], (method, path)
             else:
                 assert success["content"]["application/json"]["schema"], (method, path)
             for code, response in responses.items():

@@ -1,5 +1,7 @@
 # C2P – Local Development Setup
 
+Already have an older copy? See [upgrade-to-m4-m2.5.md](upgrade-to-m4-m2.5.md).
+
 ## Prerequisites
 
 | Tool | Version | Install |
@@ -21,7 +23,7 @@ cd C2P
 # Backend env
 cp backend/.env.example backend/.env
 # Edit backend/.env and fill in your GEMINI_API_KEY.
-# The other values match docker-compose defaults and don't need changing.
+# The other values match the docker compose ports (Postgres 5433, MongoDB 27018).
 
 # Frontend env
 cp frontend/.env.local.example frontend/.env.local
@@ -51,11 +53,12 @@ All three should show `healthy`.
 ```bash
 cd backend
 
-# Create virtual environment and install dependencies
-uv sync
+# Create virtual environment and install dependencies (--extra dev: pytest and other test tools)
+uv sync --extra dev
 
-# Apply Alembic migration (creates the drawings table)
+# Apply the Alembic migrations (creates all tables), then load the tooling catalogue once
 uv run alembic upgrade head
+uv run python scripts/tooling_db.py load
 
 # Start the server
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000

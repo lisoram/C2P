@@ -14,7 +14,7 @@ TAP,Tapping (cutting tap),both,false,Rigid or floating tapping.
 TAP_FORM,Thread forming,both,false,Forming tap; no chips; ductile material only.
 THREAD_MILL,Thread milling,milling,false,Helical thread milling.
 COUNTERSINK,Countersinking,both,false,Conical seat or hole chamfer.
-CHAMFER_EDGE,Edge chamfering / deburring,milling,false,Chamfer outside edges with a chamfer mill.
+CHAMFER_EDGE,Edge chamfering / deburring,both,false,"Chamfer outside edges with a chamfer mill, or on a lathe with a turning insert."
 COUNTERBORE,Counterboring,milling,false,Flat-bottom seat for screw heads.
 FACE_MILL,Face milling,milling,false,Large flat faces.
 SHOULDER_MILL,Shoulder milling,milling,false,90° steps and walls.

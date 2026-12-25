@@ -15,7 +15,7 @@ docs: [module3/README.md](module3/README.md), [DATA_DICTIONARY](module3/DATA_DIC
 | Migration that runs it | `backend/alembic/versions/0005_m3_tooling_reference.py` |
 | Seed CSVs (generated, never hand-edited) | `data/tooling/seed/` |
 | Raw Sandvik extraction, ISO 13399 glossary | `data/tooling/reference/` |
-| Delivered scripts (generate, load, validate, resolver, demo) | `tools/tooling_db/` (unchanged) |
+| Delivered scripts (generate, load, validate, resolver, demo) | `tools/tooling_db/` (unchanged except `generate_seed.py`: data change C1, below) |
 | Wrapper that runs them against the database in `.env` | `backend/scripts/tooling_db.py` |
 
 ## Setup (once per database)
@@ -35,6 +35,11 @@ uv run python scripts/tooling_db.py demo --check  # 24/24 resolver scenarios
 - To change catalogue data: edit `tools/tooling_db/generate_seed.py`, regenerate into
   `data/tooling/seed/`, reload. Seed files are kept byte-exact by `.gitattributes`
   (no CRLF conversion on Windows).
+- **Data change of 23 Dec 2026 (Module 4, C1):** `CHAMFER_EDGE` can be done on a lathe
+  (machine kind `both`; tool types chamfer mill 1, `TURN_INSERT_POS` 2, `TURN_INSERT_NEG` 3,
+  countersink 4; `CNC_LATHE_2AX` does it; the description names the lathe), made in
+  `generate_seed.py` and regenerated (`PYTHONUTF8=1` on Windows); databases loaded before it
+  are updated by migration `0009`.
 
 ## Catalogue API (Phase A, read-only, under /api/v1)
 | Method & path | Returns |

@@ -32,6 +32,7 @@ export type Vocabulary = S["PartModelVocabulary"];
 export type FeatureTypeInfo = S["FeatureTypeInfo"];
 export type Face = Vocabulary["faces"][number];
 export type BoundingBox = S["BoundingBox"];
+export type Recess = S["Recess"];
 
 export { ApiError };
 

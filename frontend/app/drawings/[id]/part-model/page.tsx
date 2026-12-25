@@ -53,6 +53,7 @@ const FIELD_CODES = {
   box: ["BOUNDING_BOX_MISSING", "TURNING_AXIS_UNCLEAR"],
   features: ["NO_FEATURES"],
   stock: ["STOCK_MISSING", "STOCK_MATERIAL_MISMATCH", "STOCK_SHAPE_MISMATCH", "STOCK_TOO_SMALL"],
+  facts: ["UNASSIGNED_FACT"],
 } as const;
 
 type Notice = { tone: Tone; text: React.ReactNode } | null;
@@ -322,7 +323,8 @@ export default function PartModelPage() {
           {confirmed ? (
             <p className="text-green-700">
               Confirmed{model.confirmed_at ? ` on ${when(model.confirmed_at)}` : ""}
-              {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.
+              {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.{" "}
+              <Link href={`/drawings/${id}/process-plan`} className="font-medium underline">Process plan →</Link>
             </p>
           ) : issues.length > 0 ? (
             <p className="text-red-700">{issues.length} problem(s) block confirming; each is shown in red next to its feature or field.</p>
@@ -377,6 +379,8 @@ export default function PartModelPage() {
             <FeatureTable
               features={features}
               issues={issues}
+              warnings={model.warnings ?? []}
+              recesses={part.recesses ?? []}
               vocab={vocab}
               facts={facts}
               roundPart={roundPart}
@@ -389,6 +393,7 @@ export default function PartModelPage() {
               key={JSON.stringify(adding)}
               initial={adding}
               vocab={vocab}
+              facts={facts}
               roundPart={roundPart}
               onPatch={applyPatch}
               onClose={() => setAdding(null)}
@@ -398,11 +403,19 @@ export default function PartModelPage() {
             rejected={model.rejected_features}
             readOnly={readOnly}
             onAddByHand={(r) => {
-              setAdding(draftFrom(r, vocab));
+              setAdding(draftFrom(r, vocab, facts));
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           />
-          <UnassignedFacts refs={part.unassigned_facts ?? []} facts={facts} features={features} readOnly={readOnly} onPatch={applyPatch} />
+          <UnassignedFacts
+            refs={part.unassigned_facts ?? []}
+            required={part.unassigned_required ?? []}
+            setAside={part.set_aside ?? []}
+            facts={facts}
+            features={features}
+            readOnly={readOnly}
+            onPatch={applyPatch}
+          />
         </div>
         <div className="space-y-4">
           <MaterialPanel part={part} issues={of(FIELD_CODES.material)} vocab={vocab} readOnly={readOnly} onPatch={applyPatch} />
@@ -439,7 +452,13 @@ function firstAnchor(issues: GateIssue[]): string {
   if (first.feature_id) return "panel-features";
   for (const [panel, codes] of Object.entries(FIELD_CODES))
     if ((codes as readonly string[]).includes(first.code))
-      return { material: "panel-material", box: "panel-bounding-box", features: "panel-features", stock: "panel-stock" }[panel]!;
+      return {
+        material: "panel-material",
+        box: "panel-bounding-box",
+        features: "panel-features",
+        stock: "panel-stock",
+        facts: "panel-unassigned",
+      }[panel]!;
   return "";
 }
 

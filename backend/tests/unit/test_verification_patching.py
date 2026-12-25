@@ -120,3 +120,69 @@ def test_duplicate_already_in_the_extraction_does_not_block_edits():
     doc["dimensions"][1]["id"] = "d1"
     new, _ = apply_operations(doc, [op("replace", "/dimensions/0/value", 21)])
     assert new["dimensions"][0]["value"] == 21
+
+
+# ── recheck_symbol is code's copy of the GD&T re-check: never edited ─────────
+def _with_read():
+    doc = sample_extraction()
+    doc["gdt"][0]["recheck_symbol"] = "concentricity"
+    return doc
+
+
+@pytest.mark.parametrize("op", [
+    PatchOperation(op="replace", path="/gdt/0/recheck_symbol", value="position"),
+    PatchOperation(op="remove", path="/gdt/0/recheck_symbol"),
+    PatchOperation(op="add", path="/gdt/1/recheck_symbol", value="flatness"),
+    PatchOperation(op="add", path="/gdt/-", value={
+        "kind": "frame", "symbol": "flatness", "value": 0.05, "raw_text": "0.05",
+        "source": "drawing_area", "recheck_symbol": "flatness"}),
+])
+def test_the_re_check_read_cannot_be_edited(op):
+    with pytest.raises(AppError) as caught:
+        apply_operations(_with_read(), [op])
+    assert caught.value.code == "SCHEMA_VALIDATION_FAILED"
+    assert "recheck_symbol" in caught.value.message
+
+
+def test_symbol_and_symbol_checked_can_be_edited_and_the_read_stays():
+    doc, _ = apply_operations(_with_read(), [
+        PatchOperation(op="add", path="/gdt/0/symbol_checked", value="position")])
+    assert doc["gdt"][0]["symbol_checked"] == "position"
+    assert doc["gdt"][0]["recheck_symbol"] == "concentricity"
+    doc, _ = apply_operations(doc, [
+        PatchOperation(op="replace", path="/gdt/0/symbol", value="concentricity")])
+    assert doc["gdt"][0]["recheck_symbol"] == "concentricity"
+    with pytest.raises(AppError):  # not a GD&T symbol
+        apply_operations(doc, [PatchOperation(op="add", path="/gdt/0/symbol_checked", value="round")])
+
+
+def test_a_frame_with_its_read_can_still_be_deleted():
+    doc, _ = apply_operations(_with_read(), [PatchOperation(op="remove", path="/gdt/0")])
+    assert [g["id"] for g in doc["gdt"]] == ["g2"]
+
+
+def test_hole_part_is_a_dimension_field():
+    doc, _ = apply_operations(sample_extraction(), [
+        PatchOperation(op="add", path="/dimensions/0/hole_part", value="hole")])
+    assert doc["dimensions"][0]["hole_part"] == "hole"
+    with pytest.raises(AppError):
+        apply_operations(sample_extraction(), [
+            PatchOperation(op="add", path="/dimensions/0/hole_part", value="spotface")])
+
+
+def test_what_a_dimension_spans_can_be_edited_in_review():
+    doc, _ = apply_operations(sample_extraction(), [
+        PatchOperation(op="add", path="/dimensions/0/span_from", value="left_end"),
+        PatchOperation(op="add", path="/dimensions/0/span_to", value="f1:left")])
+    assert (doc["dimensions"][0]["span_from"], doc["dimensions"][0]["span_to"]) == (
+        "left_end", "f1:left")
+    doc, _ = apply_operations(doc, [PatchOperation(op="remove", path="/dimensions/0/span_to")])
+    assert "span_to" not in doc["dimensions"][0] or doc["dimensions"][0]["span_to"] is None
+
+
+def test_spans_are_verification_only_never_in_geminis_schema():
+    from app.schemas.extraction import DimensionItem, ExtractionResult, VerifiedDocument
+
+    assert "span_from" not in DimensionItem.model_fields
+    assert "span_from" not in str(ExtractionResult.model_json_schema())
+    assert "span_from" in str(VerifiedDocument.model_json_schema())

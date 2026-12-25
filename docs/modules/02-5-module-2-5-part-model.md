@@ -142,10 +142,19 @@ reused through its internal helpers, not changed.)
 - **Gemini's answer** uses a loose schema (`GeminiPartModel`, no `additionalProperties`),
   parsed feature by feature, so one bad feature does not lose the others.
 - **A feature is rejected** (not stored; returned in `rejected_features` with all reasons, and
-  logged) when: a `source_ref` does not exist, repeats, or there are none; **any number** in its
-  params (or axial position) is not a number (in mm) of the facts it references, or a number in
-  its thread size is not one as written (no invented values); or it fails the `Feature` model.
-  Accepted features are numbered F1, F2… in Gemini's order.
+  logged) only when it has no valid `source_ref` left, or it is not a feature at all (not an
+  object, unknown type, a `Feature` model error at a field that cannot be cleared). Since
+  Phase A (24 Dec 2026) everything else is cleared, not rejected (confidence `low`, a
+  generation note says why): a `source_ref` that does not exist is dropped (one listed twice
+  is kept once); a param number that is not a number (in mm) of the facts it cites - from
+  another fact, an inch number as written, or in no fact at all - is cleared; a param whose
+  number is a cited fact's value that its own text or limits contradict (Module 1 checks 18 /
+  19 on the snapshot) is cleared, and `fill_depth` does not fill it back; a `Feature` model
+  error at a param or a location field clears that field and the feature is validated once
+  more; a tolerance / finish fact that does not make a valid entry is left out of
+  `tolerances` / `surface_finishes`. The facts of a rejected feature become unassigned, and
+  block confirmation when required (below). Accepted features are numbered F1, F2… in
+  Gemini's order.
 - **Location note (Step 5 fix 1):** free text, so it never rejects a feature. A note with a
   number not in the cited facts (e.g. "2.75 [69.9]" on an inch drawing) is cleared, the
   feature's confidence set to `low`, and a generation note records it with the original text
@@ -162,6 +171,15 @@ reused through its internal helpers, not changed.)
 - **`unassigned_facts` is computed:** every verified fact not used by the material, the
   bounding box or a kept feature (Gemini's own list is ignored). Every fact is therefore
   used or listed — the acceptance criterion holds by construction and is tested.
+- **Required facts (Phase A, 24 Dec 2026):** `unassigned_required` is computed with it: the
+  unassigned facts that Module 1's priority table makes P1 (`facts.required_refs`: features,
+  dimensions other than chamfer / radius / angle / location and title-block ones, tolerances
+  other than general, threads, GD&T frames), minus those in `set_aside`. The material,
+  notes and GD&T datum markers are never required (datum markers not until Phase D can
+  store datums); surface finishes (P2) are not required (Phase B decided that an unlinked
+  finish is a warning only). Each required unassigned fact blocks confirmation (`UNASSIGNED_FACT`) until it is
+  attached to a feature or set aside with a reason (`set_aside: [{ref, reason}]`). Drafts
+  stored before Phase A get both lists at their next generation or edit.
 - **Inch drawings** (more inch than mm dimensions; Module 1 records the unit):
   `facts.in_mm` converts dimension values, tolerances (in their dimension's unit), thread
   depths and GD&T values to mm (4 decimals, exact for inch values given to 3 decimals:
@@ -228,6 +246,7 @@ confirmed):
 | `PARAM_NOT_ALLOWED` | no param outside the type's params (rows stored before the rule) |
 | `TOLERANCE_TYPE_SUSPECT` | no `limits` tolerance with zero / negative values or values under 10 % of its nominal |
 | `STOCK_SHAPE_MISMATCH` | round bar for a round part, block / plate otherwise, unless `stock.shape_acknowledged` |
+| `UNASSIGNED_FACT` | every required verified fact used by a feature (or the bounding box) or set aside with a reason; one issue per fact, `source_ref` set (Phase A) |
 
 Missing params **block** confirm; a feature with missing params is still stored. Types valid
 for both domains (e.g. `CHAMFER_EDGE`, `HOLE`) are not rotational; on a round part (one with a
@@ -276,6 +295,15 @@ dependency (`get_structurer`): the original file from GridFS through Module 1's
   becomes `source: "user"` (catalogue id and allowance cleared). `unassigned_facts` is
   recomputed from the snapshot. Values are validated strictly ("10" is not a number); every
   `source_ref` must exist in the snapshot and every material code in tooling `materials`.
+  Since Phase A: `unassigned_required` is recomputed too, and every feature's `tolerances` /
+  `surface_finishes` are built again from its `source_refs` (a feature added by hand with refs
+  gets their tolerance and finish; a value the client writes there is replaced).
+  `set_aside` is edited like a list (`add /set_aside/-` with `{ref, reason}`, `remove
+  /set_aside/<n>`); the reason is required (1-300 characters); only an unassigned fact can be
+  set aside (422 `SET_ASIDE_NOT_UNASSIGNED`); an entry is removed automatically once its fact
+  is assigned. In the review screen, "Add by hand…" on a rejected feature keeps its refs that
+  exist (each can be unticked), and the unassigned facts list the required ones first, with a
+  set-aside action (one reason for all ticked facts) and "Undo".
 - `generation_json` (migration 0007, JSONB) keeps what generation reported: model, prompt
   version, `rejected_features` with reasons, notes (GET and POST return them), plus the
   temperature and Gemini's raw answer (stored only; Part A 1 below).
@@ -524,6 +552,186 @@ through the review screen, and the stored answers checked again with this round'
 Definition of done: 1. steps 5 and 6 complete, the full suite passing - pass; 2. end to end
 by hand on three drawings (turned, milled, inch) - pass (the run); 3. criteria recorded -
 this table; 4. decisions in the spec - pass; 5. push and PR - not done (as agreed).
+
+## Phase B (25 Dec 2026): counterbores, surface finishes, GD&T re-check (extraction)
+Agreed scope: counterbored holes read as counterbores (diameters, depths, count); surface
+finishes linked to the right feature or left unlinked when unclear (a warning only); the GD&T
+re-check on, and verification confirm blocked while the two reads disagree. Modules 1 and 2
+changed with approval; no database migration.
+
+### What changed
+- **Extraction prompt v8** (`system_prompt.md`, copied to `docs/modules/`): a callout with ⌴
+  (also when it looks like "L_J" or "[ ]"), CBORE, C'BORE or COUNTERBORE is one `counterbore`
+  feature with its count; its diameters and depths are dimensions linked to it, each marked
+  with the new optional field `hole_part` (counterbore / countersink / hole), the two depths
+  kept as two dimensions; the counterbore is wider and shallower than its hole (v8). Every
+  finish symbol is its own item; a link only when clear; a blank symbol takes the value a note
+  defines; a note that only defines a symbol ("√ = 125") is not a general finish; a value
+  conversion table is not a finish.
+- **Checks, rules v5 (warnings, P2):** `COUNTERBORE_TYPE_SUSPECT` (a counterbore sign on a
+  feature of another type; spotfaces excluded), `COUNTERBORE_INCOMPLETE` (fewer than two
+  diameters, no depth, a size without `hole_part`, two sizes marked for the same part, or a
+  counterbore not wider and shallower than its hole: sizes probably swapped), `COUNT_MISMATCH`
+  ("2X", "3 X", "3 PLACES" at odds with the count), `SURFACE_FINISH_UNLINKED`.
+- **General tolerance table rows** (`checks.is_general_tolerance`): a tolerance typed
+  `plus_minus` or `limits` that is linked to no dimension or feature and whose whole text is
+  rows of a general table (".XX = ±.03", "X.X ±0.1", "ANGLE ±0.5°", several in one text, an
+  "IN." before them) counts as a general tolerance: for `TOLERANCE_MISSING` and for Module
+  2.5's required facts. A tolerance linked to a dimension, or any other text ("±0.02",
+  "20 ±0.1", "Ø2.90-2.92"), never does. The stored type is not changed.
+- **GD&T re-check on by default** (`GDT_RECHECK_ENABLED=True` in `config.py` and
+  `.env.example`; an existing `.env` with `false` keeps it off). When a verification draft is
+  created, each frame's re-check read is copied into it as `recheck_symbol` (read-only: a
+  PATCH that sets, changes or removes it is rejected). New blocking check
+  `GDT_SYMBOL_MISMATCH`: the frame's symbol differs from `recheck_symbol`, or the re-check read
+  "unknown", and the frame is not marked `symbol_checked` with its current symbol. A frame with
+  no read (re-check off, failed or skipped) never blocks, so a busy service does not block
+  everything; a frame whose own symbol is unknown is asked by `GDT_UNREADABLE` first. The
+  verification screen offers "Use <re-check read>" (not for "unknown") and "Keep <symbol>
+  (checked on the drawing)". Drafts made before this have no re-check reads and are not
+  affected. Both fields live only in the verification
+  draft (`VerifiedGdtItem`), never in Gemini's schema.
+- **Open: finish linking.** On 5.jpeg no finish symbol was linked in any run (all are on
+  extension lines; the model leaves them unlinked, which is now a warning), and three symbols
+  were never read in the runs after the change (the 63 on Ø3.499, the 250 on Ø2.90-2.92, the
+  blank 125 on the right end face). Accepted for now (25 Dec 2026); to be taken up later.
+- **Open (Phase D):** the part model's COUNTERBORED_HOLE has `cbore_diameter`, `cbore_depth`
+  and `hole_diameter` but no field for the hole's own depth (5.jpeg: Ø.25 to .19 deep). Those
+  params come from Module 3's `feature_types`; adding one needs a Module 3 data change through
+  Alembic, to be done in Phase D, after the Module 4 branch is in dev (migration numbers).
+
+### Before and after (live, in process, nothing stored)
+Answer key from the drawings (5.jpeg confirmed by the user). Baseline: prompt v6 (2 runs per
+drawing; 5.jpeg's second run used the committed v6 prompt with the new optional `hole_part`
+field already in the schema). After: prompt v7 (2 runs per drawing), then v8 (2 more runs of
+5.jpeg). 34 requests in all (8 of them 503 retries or failures).
+
+| | Baseline (v6) | After (v7, v8) | Verdict |
+|---|---|---|---|
+| 5.jpeg counterbore | 0 of 2 runs: typed threaded_hole / hole; .03 and .19 read as unlinked lengths | 4 of 4 runs: counterbore, count 2, both diameters right. Depths: v7 both runs swapped (.19 marked the counterbore's); v8 run 1 right, run 2 not linked (flagged `COUNTERBORE_INCOMPLETE`) | Better; depths not yet reliable |
+| False counterbores (2.jpeg, mounting block) | none | none | Same |
+| 5.jpeg finishes | 5 of 7 read, 0 of 4 linkable linked (both runs) | 4-5 of 7 read (the 63 on Ø3.499 missing in all 4 runs; one run misread "092", caught by `VALUE_NOT_IN_TEXT`), 0 linked; the 250 on Ø2.90-2.92 and the blank 125 never read | Not better; reading slightly worse. Unlinked symbols now warned |
+| Mounting block finishes | 3 of 3 right | 3 of 3 right | Same |
+| 2.jpeg N8 | typed surface, not general (2 runs) | the same (2 runs), now warned as unlinked | Same |
+| GD&T first read | 5.jpeg 0-1 of 4 right; mounting block 2 of 2 | the same (the GD&T rules did not change) | Same |
+| GD&T re-check | 5.jpeg: total runout and perpendicularity right in every run, thread runout right or "unknown", the OD runout "unknown" in every run. Mounting block: position right in 5 of 6 runs (once perpendicularity), flatness "unknown" in every run | – | New: a disagreement or an "unknown" read now blocks confirm until the frame is changed or marked checked (see the replay below); a failed or skipped re-check only warns |
+| 5.jpeg general tolerance table | a general item in both runs (and in the stored answer) | in 3 of 4 runs the rows are typed `plus_minus` with no dimension, not `general`: about 20 `TOLERANCE_MISSING` blocks each | Probably worse (3 of 4 against 0 of 3); fixed in code, see the replay |
+| Other counts | 5.jpeg dimensions 15 / 26 between the two baseline runs | 22-25 | Runs differ too much to compare |
+
+Replay of the saved answers with the final code (no live calls):
+- `TOLERANCE_MISSING` 20 / 19 / 19 → 0 in the three runs that had it, no change in the
+  others. Only the rows ".XXX = ±.005", ".XX = ±.015", ".X = ±.1", "ANGLE ±0.5°" are taken as
+  general; the five unlinked Ø limits of baseline run 1 and the unlinked "6H" fit are not.
+  Required tolerance facts: 6 in every 5.jpeg run, as in the baseline.
+- GD&T: on 5.jpeg every misread frame now blocks in every run (3-4 frames: the re-check's
+  other read or "unknown"); the correctly read perpendicularity frame blocks only where the
+  re-check disagrees. On the mounting block the flatness frame, read right, blocks in every
+  run (its re-check reads "unknown") until it is marked checked; in baseline run 2 the
+  position frame, read right, blocks (the re-check read perpendicularity).
+
+Tests: rules v5 checks (several counterbore wordings, spotfaces, incomplete and swapped
+counterbores, inch sizes, counts, unlinked finishes, general table rows and real tolerances
+that are not), required facts (a table row typed plus_minus is not required), the gate (reads copied, a mismatch or "unknown" blocks,
+agree / no read / failed or skipped re-check / changed / checked do not, a check counts only
+for its symbol, datums never), patching (`recheck_symbol` cannot be edited, `symbol_checked` and `hole_part`
+can), and the confirm flow (409 until checked, then confirmed). Full suite passing.
+
+## Phase C (26 Dec 2026): dimension spans, positions, overlap gate, recess
+Agreed scope: record what a dimension spans; build turned features' positions and lengths from
+it; block confirmation when coaxial features overlap; detect a recess. Decisions (26 Dec): spans
+only along a turned part's axis; a worked-out position replaces Gemini's, with a note giving
+both; dimensions that do not add up give a note and low confidence, not a block; no override
+for an overlap; the opening through a thread is the bore it is cut in, else its nominal size.
+Two changes to the gate from the user: a thread and the diameter it is cut on are not an
+overlap, and only positions backed by the drawing's dimensions or entered by the reviewer
+block (otherwise a warning). No database migration.
+
+### What changed
+- **Spans (Module 1 / 2).** A verification dimension may carry `span_from` / `span_to`: the
+  two points it runs between, as drawn - `left_end`, `right_end`, `<feature id>:left`,
+  `<feature id>:right`, one point with several names joined by `=` (`f2:right=f3:left`);
+  `span_from` is the point nearer the left. They live only in the verification draft
+  (`VerifiedDimensionItem`), never in Gemini's schema, and the reviewer types them on the
+  verification screen (two extra columns of the dimensions table). Checks rules v6
+  (warnings): `SPAN_REF_UNKNOWN` (not in that form, a feature that does not exist, or only
+  one end), `SPAN_ORDER` (reversed, both ends the same point, or one point named as both ends
+  of the part or of one feature).
+- **Positions from spans (Module 2.5, `axis.place_from_spans`, at generation).** The axis is
+  a set of points; each spanned dimension sets the distance between two; chains count (a
+  thread given only as 8.55 - 1.00 - 5.19 - .63). A limits dimension counts at its middle.
+  Reference dimensions place a point only when nothing else does. The worked-out start
+  (from the left end whenever the dimensions reach it, so all positions share one frame -
+  the bounding box holds the upper size, for stock) and length replace Gemini's, with a
+  note giving both; `through` is cleared when the dimensions put the ends inside the part;
+  the dimensions used become position refs. A dimension that does not agree with the
+  others beyond its tolerance (and, in inch, half its last written digit) gives a note and
+  low confidence.
+- **Where a position comes from** (`AxialPosition.basis`, set only by the server):
+  `dimensions` (with `formula`, and `extent_formula` for the length), `reviewer` (a new or
+  changed position in a PATCH; one sent back unchanged keeps its basis), `model` (Gemini's
+  reading, and every row stored before Phase C). Shown under the position on the review
+  screen.
+- **Overlap gate** (`axis.overlap_issues`, confirm gate). `AXIAL_OVERLAP` blocks when two
+  coaxial internal features (bore, axial hole, internal thread), or two outside ones (outside
+  diameter, external thread), cover the same stretch and both positions are `dimensions` or
+  `reviewer`. The message names both features, the shared stretch and what to change (the
+  axial position or length / depth of one of them, or its type or diameter if misread). A
+  thread and the plain diameter it is cut on are no overlap: a diameter within the thread's
+  profile, from the minor diameter d3 = D - 1.226869 P (basic profile, ISO 68-1; the same
+  for unified threads) to the nominal size D - an internal thread's tap-drill / minor bore,
+  an external thread's outside diameter. A different diameter over that stretch blocks. With
+  a position that is only the model's reading or unknown, or a thread whose pitch is not
+  written: `AXIAL_OVERLAP_UNCERTAIN`, a warning (`PartModelOut.warnings`, shown in amber),
+  never a block. Grooves and chamfers are not checked. Module 4's own overlap check is not
+  changed.
+- **Recesses** (`axis.recesses`, `PartFeatures.recesses`, computed at generation and on
+  every edit, never edited): a bore or axial hole wider than the internal features right next
+  to it on both sides, using only `dimensions` / `reviewer` positions; it records the feature
+  and opening on each side (a bore's diameter; for a thread, the bore it is cut in, else its
+  nominal size). A side open to an end of the part, or with no known neighbour, is no recess.
+  Shown under the feature. Rows stored before Phase C have none until their next edit.
+- **Fixed:** an external thread's extent was read from `depth`, which that type does not
+  have, so the geometry check never saw it; it is its `length` now.
+- **Merge order:** the Module 4 branch's copy of the part-model schema rejects unknown fields,
+  so it cannot read part models with `basis` / `recesses` until these changes reach `dev`
+  and `dev` is merged into Module 4 (only the copy database has such rows now).
+
+### Automatic spans did not work (open)
+The extraction prompt was given a span rule (v9) and then a shorter one (v10); 2 runs each.
+| | v8 (Phase B) | v9 | v10 | 
+|---|---|---|---|
+| 5.jpeg spans | - | run 1 none; run 2: 3, two malformed | none in either run |
+| 2.jpeg spans | - | run 1: 3 right (76, 8, 62); run 2 none | none in either run |
+| 5.jpeg counterbore found | 2 of 2 (4 of 4 with v7) | 1 of 2 | 2 of 2 |
+| 5.jpeg left OD Ø3.524 typed as outside diameter | 2 of 2 (4 of 4 with v7) | 0 of 2 | 1 of 2 |
+
+v10 did not meet the bar set on 26 Dec (on 5.jpeg: the left OD read right and the counterbore
+found in both runs, some correct spans, no wrong one), so the prompt stays at v8 and Gemini's
+schema has no span fields: spans are typed by the reviewer. **Next to try: a separate second
+read only for spans** (like the GD&T re-check), so the main extraction is not disturbed.
+
+### Before and after (part model)
+Baseline: today's code before Phase C, structuring the saved Phase B extractions in process
+(nothing stored, no verification confirmed): 5.jpeg 0 of 6 turned features on the right
+stretch in both runs (e.g. the left bore "through" over the whole length, the thread placed
+by Gemini's guess); 2.jpeg 0 of 2 and 1 of 2 (its Ø51 bore typed as an outside diameter in
+both runs). With the prompt back at v8 the extraction gives no spans, so a part model
+generated now is placed as before; the difference is the basis shown on every position and
+the warnings. No after-run was made for that reason. Replay without live calls of the saved
+5.jpeg answer, with spans added by hand from the drawing: 5 of 6 stretches right (the left
+bore 0-1.00 in, the thread 6.19-7.92 from the chain, the right bore, both outside diameters);
+the sixth, the middle bore, is not a feature in that extraction. Without the spans the same
+answer gives only warnings. Live requests: 22 of the 30 allowed (6 part-model baseline, 6
+extraction v9, 4 re-check v9, 4 extraction v10 with 2 re-check, no failures).
+
+Tests: span parsing and checks; positions, lengths, chains, `through`, the right end only
+and no end reached; dimensions that do not add up; spans not used; the overlap gate (two
+dimensioned positions block with both names and the stretch; reviewer positions block; a
+model or unknown position warns; a thread and its tap-drill bore or outside diameter pass,
+a different diameter blocks, an unknown pitch warns; inside and outside never clash);
+recesses (found, open to an end, model positions, the opening through a thread); a position
+sent back unchanged keeps its basis, a changed one is the reviewer's; spans editable in
+verification and never in Gemini's schema; the external-thread extent. Full suite passing.
 
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.

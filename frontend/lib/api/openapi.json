@@ -3415,10 +3415,1037 @@
           }
         }
       }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Plan a new draft from the latest confirmed part model",
+        "operationId": "create_process_plan_api_v1_drawings__drawing_id__process_plan_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanCreateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessPlanOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "The latest plan version that is not discarded",
+        "operationId": "get_process_plan_api_v1_drawings__drawing_id__process_plan_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessPlanOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Edit the plan (an approved version: creates the next draft)",
+        "operationId": "edit_process_plan_api_v1_drawings__drawing_id__process_plan_patch",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanEditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessPlanOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/versions": {
+      "get": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Every plan version of the drawing",
+        "operationId": "list_process_plan_versions_api_v1_drawings__drawing_id__process_plan_versions_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlanVersionSummary"
+                  },
+                  "title": "Response List Process Plan Versions Api V1 Drawings  Drawing Id  Process Plan Versions Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}": {
+      "get": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "One plan version",
+        "operationId": "get_process_plan_version_api_v1_drawings__drawing_id__process_plan_versions__version__get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessPlanOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}/steps/{step_key}/tool-options": {
+      "get": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "The tools the plan's search finds for one step, best first",
+        "operationId": "get_step_tool_options_api_v1_drawings__drawing_id__process_plan_versions__version__steps__step_key__tool_options_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          },
+          {
+            "name": "step_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}/pdf": {
+      "get": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "The process sheet PDF of an approved version",
+        "operationId": "get_process_sheet_api_v1_drawings__drawing_id__process_plan_versions__version__pdf_get",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The process sheet (PDF)",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/approve": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Approve the draft; every review item must be acknowledged",
+        "operationId": "approve_process_plan_api_v1_drawings__drawing_id__process_plan_approve_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessPlanOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/discard": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Discard the draft (kept as discarded; its number is not reused)",
+        "operationId": "discard_process_plan_api_v1_drawings__drawing_id__process_plan_discard_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanDiscardRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessPlanOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/chat": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Ask a fixed question about a plan version (no change is made)",
+        "operationId": "ask_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatAsk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/chat/accept": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Accept a chat proposal: every edit or none",
+        "operationId": "accept_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_accept_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatAccept"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/chat/understand": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Read a message as one fixed question and answer it (no change is made)",
+        "operationId": "understand_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_understand_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatUnderstand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatUnderstood"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/drawings/{drawing_id}/process-plan/chat/converse": {
+      "post": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "A free message to the plan's assistant (no change is made)",
+        "operationId": "converse_plan_chat_api_v1_drawings__drawing_id__process_plan_chat_converse_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatConverse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatConversed"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AcknowledgedItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable: where + a hash of the text"
+          },
+          "where": {
+            "type": "string",
+            "title": "Where"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "acknowledged_at": {
+            "type": "string",
+            "title": "Acknowledged At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "where",
+          "text",
+          "acknowledged_at"
+        ],
+        "title": "AcknowledgedItem"
+      },
       "ApplyKitRequest": {
         "properties": {
           "updated_by": {
@@ -3476,6 +4503,32 @@
           "machines_updated"
         ],
         "title": "ApplyKitResult"
+      },
+      "Approval": {
+        "properties": {
+          "approved_by": {
+            "type": "string",
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "type": "string",
+            "title": "Approved At"
+          },
+          "acknowledged": {
+            "items": {
+              "$ref": "#/components/schemas/AcknowledgedItem"
+            },
+            "type": "array",
+            "title": "Acknowledged"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approved_by",
+          "approved_at",
+          "acknowledged"
+        ],
+        "title": "Approval"
       },
       "AvailabilityPatch": {
         "properties": {
@@ -3581,6 +4634,43 @@
             "maximum": 10000.0,
             "minimum": 0.0,
             "title": "Distance Mm"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "dimensions",
+              "reviewer",
+              "model"
+            ],
+            "title": "Basis",
+            "description": "Where the position comes from (set by the server, never by the client): 'dimensions' = worked out from what the drawing's dimensions span; 'reviewer' = entered in review; 'model' = Gemini's reading (or stored before this was recorded). Only 'dimensions' and 'reviewer' positions can block confirmation (AXIAL_OVERLAP)",
+            "default": "model"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula",
+            "description": "basis 'dimensions': how the distance was worked out, in the drawing's own numbers (e.g. '8.55 - .63 - 1.73 in = 156.2 mm')"
+          },
+          "extent_formula": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extent Formula",
+            "description": "basis 'dimensions': how the feature's length / depth / width was worked out, when the dimensions gave it"
           }
         },
         "additionalProperties": false,
@@ -3899,6 +4989,901 @@
         ],
         "title": "Change"
       },
+      "ChangeToolEdit": {
+        "properties": {
+          "op": {
+            "type": "string",
+            "const": "change_tool",
+            "title": "Op"
+          },
+          "step": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Step"
+          },
+          "tool_code": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Tool Code"
+          },
+          "partner_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Code",
+            "description": "Holder for an insert / insert for a holder; default: the best fit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "op",
+          "step",
+          "tool_code"
+        ],
+        "title": "ChangeToolEdit"
+      },
+      "ChatAccept": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "question": {
+            "type": "string",
+            "enum": [
+              "explain_step",
+              "explain_method",
+              "avoid_outsourcing",
+              "avoid_waiting",
+              "prefer",
+              "fewer_tools",
+              "faster",
+              "cheaper",
+              "not_answerable",
+              "use_tool"
+            ],
+            "title": "Question"
+          },
+          "step_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Keys",
+            "description": "explain_step / explain_method: exactly one step. The questions that propose changes: only these steps (default: every step)"
+          },
+          "prefer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "generic",
+                  "vendor",
+                  "carbide",
+                  "coated",
+                  "first_choice"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefer",
+            "description": "Required for question 'prefer'"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cost",
+                  "tool_life",
+                  "machining_time",
+                  "speed_feed",
+                  "machine",
+                  "tool_not_in_db",
+                  "part_model",
+                  "approval"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic",
+            "description": "Required for question 'not_answerable'"
+          },
+          "tool_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Code",
+            "description": "Required for question 'use_tool': the tool to put on the step"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "title": "Expected Revision"
+          },
+          "proposal_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Proposal Id"
+          },
+          "edited_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited By"
+          },
+          "request_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Text",
+            "description": "The user's request in their words, for the edit-log note; default: the question's label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "question",
+          "expected_revision",
+          "proposal_id"
+        ],
+        "title": "ChatAccept",
+        "description": "Accept the proposal the same question gave. The server builds it again and refuses\n(409 PROPOSAL_CHANGED) when it is no longer the one shown (proposal_id)."
+      },
+      "ChatAccepted": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/ProcessPlanOut",
+            "description": "The version the edits were saved in"
+          },
+          "edits_applied": {
+            "type": "integer",
+            "title": "Edits Applied"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalRow"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "The accepted proposal's rows"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "The note added to each edit-log entry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "edits_applied",
+          "rows",
+          "note"
+        ],
+        "title": "ChatAccepted"
+      },
+      "ChatAnswer": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "enum": [
+              "explain_step",
+              "explain_method",
+              "avoid_outsourcing",
+              "avoid_waiting",
+              "prefer",
+              "fewer_tools",
+              "faster",
+              "cheaper",
+              "not_answerable",
+              "use_tool"
+            ],
+            "title": "Question"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "plan_status": {
+            "type": "string",
+            "title": "Plan Status"
+          },
+          "answer": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Answer",
+            "description": "The answer in plain words (code templates)"
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts",
+            "description": "The facts the answer is built from, from the plan and the database"
+          },
+          "cannot_answer": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cannot Answer",
+            "description": "What the chat cannot answer, and why"
+          },
+          "step_notes": {
+            "items": {
+              "$ref": "#/components/schemas/StepNote"
+            },
+            "type": "array",
+            "title": "Step Notes"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_questions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "explain_step",
+                "explain_method",
+                "avoid_outsourcing",
+                "avoid_waiting",
+                "prefer",
+                "fewer_tools",
+                "faster",
+                "cheaper",
+                "not_answerable",
+                "use_tool"
+              ]
+            },
+            "type": "array",
+            "title": "Suggested Questions"
+          },
+          "wording": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wording",
+            "description": "The answer in the model's plain words, checked against what it was sent (tool codes, numbers, forbidden words); show it with `answer`, not instead of it"
+          },
+          "wording_status": {
+            "type": "string",
+            "enum": [
+              "off",
+              "worded",
+              "checks_failed",
+              "not_read",
+              "model_busy",
+              "model_unavailable"
+            ],
+            "title": "Wording Status",
+            "description": "worded, or why there is no wording",
+            "default": "off"
+          },
+          "wording_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wording Note",
+            "description": "Why there is no wording (built by code)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "version",
+          "revision",
+          "plan_status",
+          "answer"
+        ],
+        "title": "ChatAnswer"
+      },
+      "ChatAsk": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "question": {
+            "type": "string",
+            "enum": [
+              "explain_step",
+              "explain_method",
+              "avoid_outsourcing",
+              "avoid_waiting",
+              "prefer",
+              "fewer_tools",
+              "faster",
+              "cheaper",
+              "not_answerable",
+              "use_tool"
+            ],
+            "title": "Question"
+          },
+          "step_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Keys",
+            "description": "explain_step / explain_method: exactly one step. The questions that propose changes: only these steps (default: every step)"
+          },
+          "prefer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "generic",
+                  "vendor",
+                  "carbide",
+                  "coated",
+                  "first_choice"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefer",
+            "description": "Required for question 'prefer'"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cost",
+                  "tool_life",
+                  "machining_time",
+                  "speed_feed",
+                  "machine",
+                  "tool_not_in_db",
+                  "part_model",
+                  "approval"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic",
+            "description": "Required for question 'not_answerable'"
+          },
+          "tool_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Code",
+            "description": "Required for question 'use_tool': the tool to put on the step"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "question"
+        ],
+        "title": "ChatAsk",
+        "description": "One fixed question about one plan version."
+      },
+      "ChatClarification": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "unclear_step",
+              "no_such_step",
+              "not_understood",
+              "not_read",
+              "model_busy",
+              "model_unavailable"
+            ],
+            "title": "Reason"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Built by code"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "explain_step",
+                  "explain_method",
+                  "avoid_outsourcing",
+                  "avoid_waiting",
+                  "prefer",
+                  "fewer_tools",
+                  "faster",
+                  "cheaper",
+                  "not_answerable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question",
+            "description": "unclear_step: the question, once a step is picked"
+          },
+          "prefer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "generic",
+                  "vendor",
+                  "carbide",
+                  "coated",
+                  "first_choice"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefer"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cost",
+                  "tool_life",
+                  "machining_time",
+                  "speed_feed",
+                  "machine",
+                  "tool_not_in_db",
+                  "part_model",
+                  "approval"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepChoice"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "The steps that could be meant (pick one)"
+          },
+          "questions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "explain_step",
+                "explain_method",
+                "avoid_outsourcing",
+                "avoid_waiting",
+                "prefer",
+                "fewer_tools",
+                "faster",
+                "cheaper",
+                "not_answerable"
+              ]
+            },
+            "type": "array",
+            "title": "Questions",
+            "description": "The fixed questions to pick from instead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "text",
+          "questions"
+        ],
+        "title": "ChatClarification",
+        "description": "The message could not be read as one fixed question: ask back. Nothing was asked."
+      },
+      "ChatConverse": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "History",
+            "description": "The earlier exchanges, oldest first (the page's own; the server keeps none). Only to work out what the message means. Over 3000 characters together, the oldest are left out"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "message"
+        ],
+        "title": "ChatConverse",
+        "description": "A message in the user's own words about one plan version."
+      },
+      "ChatConversed": {
+        "properties": {
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply",
+            "description": "The model's reply, checked against this message's lookups"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "checks_failed",
+              "no_answer",
+              "model_busy",
+              "model_unavailable",
+              "not_read"
+            ],
+            "title": "Status"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Why there is no reply (built by code)"
+          },
+          "looked_up": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Looked Up",
+            "description": "What was looked up, for the screen: \"step 80\""
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts",
+            "description": "Every fact the lookups returned (Show details)"
+          },
+          "short": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Short",
+            "description": "When there is no reply: a short form of the facts, built by code"
+          },
+          "code_lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Code Lines",
+            "description": "Written by code, shown under the reply as they are: a proposal's change ('Proposed: change step 80 from … to …') or a complete list (every review item)"
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAsk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The question whose proposal is shown: accept it with chat/accept"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That question's answer, with the proposal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ChatConversed",
+        "description": "The assistant's checked reply, or why there is none (with the facts it looked up)."
+      },
+      "ChatProposal": {
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "title": "Proposal Id",
+            "description": "Hash of the plan revision, the question and the rows"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version the proposal is for"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "creates_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creates Version",
+            "description": "The version is approved: accepting creates this new draft version and leaves the approved one unchanged"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeToolEdit"
+            },
+            "type": "array",
+            "title": "Edits",
+            "description": "Applied together or not at all"
+          },
+          "distinct_tools_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distinct Tools Before"
+          },
+          "distinct_tools_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distinct Tools After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proposal_id",
+          "version",
+          "revision",
+          "rows",
+          "edits"
+        ],
+        "title": "ChatProposal"
+      },
+      "ChatTurn": {
+        "properties": {
+          "user": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "User"
+          },
+          "reply": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Reply",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user"
+        ],
+        "title": "ChatTurn",
+        "description": "One earlier exchange: only to work out what the user means, never a source of facts."
+      },
+      "ChatUnderstand": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "message"
+        ],
+        "title": "ChatUnderstand",
+        "description": "A message in the user's own words about one plan version."
+      },
+      "ChatUnderstood": {
+        "properties": {
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading",
+            "description": "\"I read this as: …\" (built by code)"
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAsk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fixed question the message was read as"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "more_requests": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More Requests",
+            "description": "The message asks more than one thing: only the first is answered"
+          },
+          "clarification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatClarification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ChatUnderstood",
+        "description": "What the message was read as (a line built by code) and the fixed question's answer;\nor a clarification. Accepting a proposal is a separate request (chat/accept, with\nrequest_text = the message)."
+      },
       "ConfirmRequest": {
         "properties": {
           "expected_revision": {
@@ -4017,6 +6002,56 @@
         ],
         "title": "DanglingReference"
       },
+      "DeleteEdit": {
+        "properties": {
+          "op": {
+            "type": "string",
+            "const": "delete",
+            "title": "Op"
+          },
+          "step": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Step"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "op",
+          "step"
+        ],
+        "title": "DeleteEdit"
+      },
+      "DeletedStep": {
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/PlanStep"
+          },
+          "deleted_at": {
+            "type": "string",
+            "title": "Deleted At"
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "deleted_at"
+        ],
+        "title": "DeletedStep"
+      },
       "DimensionItem": {
         "properties": {
           "id": {
@@ -4098,6 +6133,24 @@
             ],
             "default": null,
             "title": "Feature Ref"
+          },
+          "hole_part": {
+            "anyOf": [
+              {
+                "enum": [
+                  "counterbore",
+                  "countersink",
+                  "hole"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only for a diameter or depth of a counterbored or countersunk hole: which part it sizes (the counterbore / countersink, or the hole itself)",
+            "title": "Hole Part"
           },
           "raw_text": {
             "title": "Raw Text",
@@ -4201,6 +6254,64 @@
           "created_at"
         ],
         "title": "DrawingOut"
+      },
+      "EditLogEntry": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "op": {
+            "type": "string",
+            "title": "Op"
+          },
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details"
+          },
+          "warnings_raised": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings Raised"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Phase F: 'from chat: <request>' for an edit accepted from the chat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "op",
+          "step"
+        ],
+        "title": "EditLogEntry"
       },
       "ErrorDetail": {
         "properties": {
@@ -5213,7 +7324,10 @@
               "STOCK_TOO_SMALL",
               "PARAM_NOT_ALLOWED",
               "TOLERANCE_TYPE_SUSPECT",
-              "STOCK_SHAPE_MISMATCH"
+              "STOCK_SHAPE_MISMATCH",
+              "UNASSIGNED_FACT",
+              "AXIAL_OVERLAP",
+              "AXIAL_OVERLAP_UNCERTAIN"
             ],
             "title": "Code"
           },
@@ -5251,6 +7365,18 @@
             ],
             "title": "Param",
             "description": "PARAM_MISSING: the missing param"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref",
+            "description": "UNASSIGNED_FACT: the fact"
           },
           "message": {
             "type": "string",
@@ -6603,6 +8729,66 @@
         "title": "MetadataItem",
         "type": "object"
       },
+      "MoveEdit": {
+        "properties": {
+          "op": {
+            "type": "string",
+            "const": "move",
+            "title": "Op"
+          },
+          "step": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Step"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "setup_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup No",
+            "description": "Default: the setup of the step it moves to"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "op",
+          "step"
+        ],
+        "title": "MoveEdit"
+      },
       "NoteItem": {
         "properties": {
           "id": {
@@ -7370,6 +9556,31 @@
             "type": "array",
             "title": "Unassigned Facts",
             "description": "Verified facts not used anywhere above"
+          },
+          "unassigned_required": {
+            "items": {
+              "type": "string",
+              "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$"
+            },
+            "type": "array",
+            "title": "Unassigned Required",
+            "description": "Computed: unassigned facts the confirm gate requires (P1 in Module 1's priority table: features, size dimensions, tolerances other than general, threads, GD&T frames - not datum markers), minus those set aside. Each blocks confirmation (UNASSIGNED_FACT)"
+          },
+          "set_aside": {
+            "items": {
+              "$ref": "#/components/schemas/SetAsideFact"
+            },
+            "type": "array",
+            "title": "Set Aside",
+            "description": "Unassigned facts the user set aside on purpose, each with a reason"
+          },
+          "recesses": {
+            "items": {
+              "$ref": "#/components/schemas/Recess"
+            },
+            "type": "array",
+            "title": "Recesses",
+            "description": "Computed at generation and on every edit (axis.recesses); empty in rows stored before Phase C until their next edit"
           }
         },
         "additionalProperties": false,
@@ -7518,6 +9729,14 @@
             "type": "array",
             "title": "Missing Fields",
             "description": "What stops confirming; empty when it can be confirmed"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)"
           },
           "can_confirm": {
             "type": "boolean",
@@ -7687,6 +9906,14 @@
             "title": "Missing Fields",
             "description": "What stops confirming; empty when it can be confirmed"
           },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)"
+          },
           "can_confirm": {
             "type": "boolean",
             "title": "Can Confirm"
@@ -7808,6 +10035,25 @@
         "title": "PartModelPatchRequest",
         "description": "RFC 6902 operations on the draft, as in Module 2. Paths start with /material,\n/bounding_box, /features or /stock; the result must still be a valid part model."
       },
+      "PartModelRef": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "draft | blocked_missing_fields (never confirmed here)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "status"
+        ],
+        "title": "PartModelRef"
+      },
       "PartModelVocabulary": {
         "properties": {
           "feature_types": {
@@ -7910,6 +10156,14 @@
             "title": "Missing Fields",
             "description": "What stops confirming; empty when it can be confirmed"
           },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/GateIssue"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Worth checking, but they do not stop confirming (AXIAL_OVERLAP_UNCERTAIN)"
+          },
           "can_confirm": {
             "type": "boolean",
             "title": "Can Confirm"
@@ -8011,6 +10265,40 @@
         ],
         "title": "PartModelWithSuggestion"
       },
+      "PartnerChoice": {
+        "properties": {
+          "tool_code": {
+            "type": "string",
+            "title": "Tool Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tool_type": {
+            "type": "string",
+            "title": "Tool Type"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "waiting",
+              "outsource"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool_code",
+          "name",
+          "tool_type",
+          "status"
+        ],
+        "title": "PartnerChoice",
+        "description": "The holder an insert needs, or the insert a holder needs."
+      },
       "PatchOperation": {
         "properties": {
           "op": {
@@ -8061,6 +10349,1103 @@
           "operations"
         ],
         "title": "PatchRequest"
+      },
+      "PlanApproveRequest": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "title": "Expected Revision"
+          },
+          "approved_by": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Approved By"
+          },
+          "acknowledged": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Acknowledged",
+            "description": "Ids of the review items the user acknowledges"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "expected_revision",
+          "approved_by"
+        ],
+        "title": "PlanApproveRequest"
+      },
+      "PlanCreateRequest": {
+        "properties": {
+          "shop_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Code",
+            "description": "Default: the shop marked is_default"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PlanCreateRequest"
+      },
+      "PlanDiscardRequest": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "title": "Expected Revision"
+          },
+          "discarded_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discarded By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "expected_revision"
+        ],
+        "title": "PlanDiscardRequest"
+      },
+      "PlanDocument": {
+        "properties": {
+          "part_model_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Part Model Id"
+          },
+          "part_model_version": {
+            "type": "integer",
+            "title": "Part Model Version"
+          },
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "availability_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability As Of"
+          },
+          "material_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Code"
+          },
+          "iso_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iso Group"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Plan warnings from planning (Phases B and C)"
+          },
+          "setups": {
+            "items": {
+              "$ref": "#/components/schemas/Setup"
+            },
+            "type": "array",
+            "title": "Setups"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/PlanFeature"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PlanStep"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "In plan order, numbered 10, 20, 30..."
+          },
+          "deleted_steps": {
+            "items": {
+              "$ref": "#/components/schemas/DeletedStep"
+            },
+            "type": "array",
+            "title": "Deleted Steps"
+          },
+          "edit_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Edit Warnings",
+            "description": "Risky edits in the plan as it is now (never block)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part_model_id",
+          "part_model_version",
+          "shop_code",
+          "warnings",
+          "setups",
+          "features",
+          "steps"
+        ],
+        "title": "PlanDocument",
+        "description": "process_plans.plan_json"
+      },
+      "PlanEditRequest": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version edited; an approved one makes the next draft"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "title": "Expected Revision"
+          },
+          "edited_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited By"
+          },
+          "edits": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ChangeToolEdit"
+                },
+                {
+                  "$ref": "#/components/schemas/MoveEdit"
+                },
+                {
+                  "$ref": "#/components/schemas/DeleteEdit"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "op",
+                "mapping": {
+                  "change_tool": "#/components/schemas/ChangeToolEdit",
+                  "delete": "#/components/schemas/DeleteEdit",
+                  "move": "#/components/schemas/MoveEdit"
+                }
+              }
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Edits"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "expected_revision",
+          "edits"
+        ],
+        "title": "PlanEditRequest"
+      },
+      "PlanFeature": {
+        "properties": {
+          "feature_id": {
+            "type": "string",
+            "title": "Feature Id"
+          },
+          "feature_type": {
+            "type": "string",
+            "title": "Feature Type"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "rule_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Description"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review"
+          },
+          "review_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Review Reasons"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReviewFinding"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/RuleInputs"
+          },
+          "tolerance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerance",
+            "description": "Tolerances to check (kept even if steps go)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature_id",
+          "feature_type",
+          "quantity",
+          "needs_review",
+          "review_reasons",
+          "inputs"
+        ],
+        "title": "PlanFeature"
+      },
+      "PlanStep": {
+        "properties": {
+          "step_key": {
+            "type": "string",
+            "title": "Step Key",
+            "description": "e.g. 'F3.2': feature F3, its step 2 (order_in_feature)"
+          },
+          "step_no": {
+            "type": "integer",
+            "title": "Step No"
+          },
+          "setup_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup No"
+          },
+          "feature_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Feature Ids"
+          },
+          "order_in_feature": {
+            "type": "integer",
+            "title": "Order In Feature"
+          },
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "operation_name": {
+            "type": "string",
+            "title": "Operation Name"
+          },
+          "machine_kind": {
+            "type": "string",
+            "enum": [
+              "milling",
+              "turning",
+              "both",
+              "external"
+            ],
+            "title": "Machine Kind"
+          },
+          "outsourced_by_default": {
+            "type": "boolean",
+            "title": "Outsourced By Default"
+          },
+          "optional": {
+            "type": "boolean",
+            "title": "Optional"
+          },
+          "preferred_tool_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Tool Type"
+          },
+          "size_rule": {
+            "type": "string",
+            "title": "Size Rule"
+          },
+          "size_param": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Param"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reach_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reach Mm"
+          },
+          "size_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Mm"
+          },
+          "size_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Basis"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "waiting",
+                  "outsource",
+                  "needs_review"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartnerChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReviewFinding"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings"
+          },
+          "note_hint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "spot_drill",
+                  "countersink"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Hint"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint",
+            "description": "The rest of the note, from the plan as it is now (note_hint)"
+          },
+          "tolerance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerance",
+            "description": "The feature's tolerances to check, on its last in-house step (no in-house step: its last step)"
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited",
+            "default": false
+          },
+          "status_checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Checked At",
+            "description": "Edited tool: when its status was read from the shop"
+          },
+          "tool_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tool Warnings",
+            "description": "Warnings about the tool chosen by hand"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_key",
+          "step_no",
+          "setup_no",
+          "feature_ids",
+          "order_in_feature",
+          "operation",
+          "operation_name",
+          "machine_kind",
+          "outsourced_by_default",
+          "optional",
+          "size_rule"
+        ],
+        "title": "PlanStep",
+        "description": "One step of a saved plan (plan order). `step_key` is stable: feature id + its step."
+      },
+      "PlanVersionSummary": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "approved",
+              "discarded"
+            ],
+            "title": "Status"
+          },
+          "based_on_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On Version"
+          },
+          "part_model_version": {
+            "type": "integer",
+            "title": "Part Model Version"
+          },
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "discarded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discarded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "status",
+          "part_model_version",
+          "shop_code",
+          "created_at"
+        ],
+        "title": "PlanVersionSummary"
+      },
+      "ProcessPlanOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "drawing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drawing Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "approved",
+              "discarded"
+            ],
+            "title": "Status"
+          },
+          "based_on_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On Version"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "part_model_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Part Model Id"
+          },
+          "part_model_version": {
+            "type": "integer",
+            "title": "Part Model Version"
+          },
+          "shop_code": {
+            "type": "string",
+            "title": "Shop Code"
+          },
+          "availability_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability As Of"
+          },
+          "planned_at": {
+            "type": "string",
+            "title": "Planned At"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanDocument"
+          },
+          "review_items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "type": "array",
+            "title": "Review Items",
+            "description": "Everything that needs review; all must be acknowledged to approve"
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Approval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discarded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discarded At"
+          },
+          "discarded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discarded By"
+          },
+          "edit_log": {
+            "items": {
+              "$ref": "#/components/schemas/EditLogEntry"
+            },
+            "type": "array",
+            "title": "Edit Log"
+          },
+          "latest_part_model_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Part Model Version",
+            "description": "The drawing's latest confirmed part model version"
+          },
+          "part_model_outdated": {
+            "type": "boolean",
+            "title": "Part Model Outdated",
+            "description": "Planned from an older part model than the latest confirmed one"
+          },
+          "availability_changed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability Changed At",
+            "description": "The shop's last change, when it is after availability_as_of"
+          },
+          "live_statuses": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "ready",
+                "waiting",
+                "outsource"
+              ]
+            },
+            "type": "object",
+            "title": "Live Statuses",
+            "description": "When availability changed: each tool step's status now (not saved)"
+          },
+          "newer_draft_part_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartModelRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phase E: the drawing's newest part model when it is not confirmed and is newer than the plan's; the plan never uses it (a notice, not a review item)"
+          },
+          "feature_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Feature Labels",
+            "description": "Phase E: each feature in readable form with its main size, from the plan's part model, e.g. 'F3 · bore Ø51'"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "drawing_id",
+          "version",
+          "status",
+          "revision",
+          "part_model_id",
+          "part_model_version",
+          "shop_code",
+          "planned_at",
+          "created_at",
+          "updated_at",
+          "plan",
+          "review_items",
+          "edit_log",
+          "part_model_outdated"
+        ],
+        "title": "ProcessPlanOut"
+      },
+      "ProposalRow": {
+        "properties": {
+          "step_no": {
+            "type": "integer",
+            "title": "Step No"
+          },
+          "step_key": {
+            "type": "string",
+            "title": "Step Key"
+          },
+          "operation_name": {
+            "type": "string",
+            "title": "Operation Name"
+          },
+          "feature_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feature Label"
+          },
+          "old_tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Tool",
+            "description": "Tool code now on the step"
+          },
+          "old_tool_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Tool Name"
+          },
+          "old_partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Partner"
+          },
+          "old_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Status",
+            "description": "The step's status now in the shop (live), as the plan would read it"
+          },
+          "new_tool": {
+            "type": "string",
+            "title": "New Tool"
+          },
+          "new_tool_name": {
+            "type": "string",
+            "title": "New Tool Name"
+          },
+          "new_partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Partner"
+          },
+          "new_status": {
+            "type": "string",
+            "title": "New Status",
+            "description": "The status the step gets when the proposal is accepted"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Every warning the edit raises when accepted (the hand-picked tool check and new risky-edit warnings)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_no",
+          "step_key",
+          "operation_name",
+          "new_tool",
+          "new_tool_name",
+          "new_status"
+        ],
+        "title": "ProposalRow",
+        "description": "One step of a proposal, built by code from a dry run of the edits."
+      },
+      "Recess": {
+        "properties": {
+          "feature_id": {
+            "type": "string",
+            "pattern": "^F[1-9]\\d*$",
+            "title": "Feature Id"
+          },
+          "diameter_mm": {
+            "type": "number",
+            "title": "Diameter Mm"
+          },
+          "left": {
+            "$ref": "#/components/schemas/RecessSide"
+          },
+          "right": {
+            "$ref": "#/components/schemas/RecessSide"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "feature_id",
+          "diameter_mm",
+          "left",
+          "right"
+        ],
+        "title": "Recess",
+        "description": "Computed (generation and every edit, never edited): an internal feature wider than the\ninternal features on both sides of it, so it is reached through a smaller opening. Only\nfeatures whose positions come from the drawing's dimensions or the reviewer are used."
+      },
+      "RecessSide": {
+        "properties": {
+          "feature_id": {
+            "type": "string",
+            "pattern": "^F[1-9]\\d*$",
+            "title": "Feature Id",
+            "description": "The feature next to the recess on this side"
+          },
+          "opening_mm": {
+            "type": "number",
+            "title": "Opening Mm",
+            "description": "The diameter a tool passes through there: a bore's diameter; for an internal thread, the bore it is cut in, else its nominal size"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "feature_id",
+          "opening_mm"
+        ],
+        "title": "RecessSide"
       },
       "RejectedFeature": {
         "properties": {
@@ -8126,6 +11511,97 @@
         "title": "ReviewCheck",
         "description": "A Module 1 check, re-run on the current draft."
       },
+      "ReviewFinding": {
+        "properties": {
+          "fact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact",
+            "description": "A missing fact (e.g. 'depth', 'thread size'); the findings of one feature with the same fact become one review item. Null: the text stands alone"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The problem and what to do, in plain words"
+          },
+          "not_used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Used",
+            "description": "Methods (rule descriptions) not used because of it"
+          },
+          "used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Used",
+            "description": "Methods used even so"
+          },
+          "if_known": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Known",
+            "description": "The text when it says what is not known, what is planned without it and what would change once it is known (in place of the lists of methods), one line per case when there are more than one. Null: the text lists the methods"
+          },
+          "effect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect",
+            "description": "On a step: what it means for the step, e.g. 'No size, so no tool, for'"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ReviewFinding",
+        "description": "One reason to review a feature or a step, before it is worded into a review item."
+      },
+      "ReviewItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable: where + a hash of the text"
+          },
+          "where": {
+            "type": "string",
+            "title": "Where"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "where",
+          "text"
+        ],
+        "title": "ReviewItem"
+      },
       "RevisionRequest": {
         "properties": {
           "expected_revision": {
@@ -8143,6 +11619,102 @@
         },
         "type": "object",
         "title": "RevisionRequest"
+      },
+      "RuleInputs": {
+        "properties": {
+          "D": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "D",
+            "description": "Feature diameter in mm (a thread's nominal diameter for threads)"
+          },
+          "depth_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Ratio",
+            "description": "depth / D"
+          },
+          "it_grade": {
+            "type": "integer",
+            "title": "It Grade",
+            "description": "Tightest IT grade on the feature; 12 (ISO 2768-m) when it has none"
+          },
+          "ra": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ra",
+            "description": "Smallest required Ra in µm; null = no finish requirement"
+          },
+          "through": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "flatness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flatness",
+            "description": "null = no flatness requirement"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThreadInputs"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set for features with a thread"
+          }
+        },
+        "type": "object",
+        "required": [
+          "it_grade"
+        ],
+        "title": "RuleInputs",
+        "description": "The values the rule conditions were checked against (null = not known)."
       },
       "ServiceStatuses": {
         "properties": {
@@ -8187,6 +11759,81 @@
           "gemini"
         ],
         "title": "ServiceStatuses"
+      },
+      "SetAsideFact": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^(metadata|material|notes|features|dimensions|tolerances|gdt|threads|surface_finish|unclassified)\\[(0|[1-9]\\d*)\\]$",
+            "title": "Ref"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "reason"
+        ],
+        "title": "SetAsideFact",
+        "description": "A verified fact the user chose not to use in any feature, and why (e.g. \"reference\ndimension, not machined\"). Removed automatically once the fact is assigned."
+      },
+      "Setup": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "turning",
+              "milling",
+              "external"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "e.g. 'left end (as drawn)', 'top face', 'face not known'"
+          },
+          "feature_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Feature Ids",
+            "description": "Features with steps in this setup, plan order"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review"
+          },
+          "review_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Review Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "kind",
+          "label",
+          "feature_ids",
+          "needs_review",
+          "review_reasons"
+        ],
+        "title": "Setup",
+        "description": "One clamping of the part (spec: turning it over or moving it to another machine starts\na new setup); `external` holds the steps outsourced by default."
       },
       "ShopOut": {
         "properties": {
@@ -8530,6 +12177,54 @@
         ],
         "title": "StarterKitTool"
       },
+      "StepChoice": {
+        "properties": {
+          "step_key": {
+            "type": "string",
+            "title": "Step Key"
+          },
+          "step_no": {
+            "type": "integer",
+            "title": "Step No"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The step, as the plan names it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_key",
+          "step_no",
+          "text"
+        ],
+        "title": "StepChoice"
+      },
+      "StepNote": {
+        "properties": {
+          "step_no": {
+            "type": "integer",
+            "title": "Step No"
+          },
+          "step_key": {
+            "type": "string",
+            "title": "Step Key"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_no",
+          "step_key",
+          "text"
+        ],
+        "title": "StepNote",
+        "description": "A step the question is about that no proposal changes, and why."
+      },
       "Stock": {
         "properties": {
           "shape": {
@@ -8855,6 +12550,66 @@
         "title": "SurfaceFinishItem",
         "type": "object"
       },
+      "ThreadInputs": {
+        "properties": {
+          "written": {
+            "type": "string",
+            "title": "Written",
+            "description": "thread_designation as in the part model"
+          },
+          "matched": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched",
+            "description": "The metric_threads row it matched (diameter and pitch both match; a designation without a pitch matches the row of exactly that name, the coarse thread). Null: unknown thread"
+          },
+          "nominal_d_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominal D Mm"
+          },
+          "pitch_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pitch Mm"
+          },
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series"
+          }
+        },
+        "type": "object",
+        "required": [
+          "written"
+        ],
+        "title": "ThreadInputs",
+        "description": "A feature's thread, looked up in the tooling `metric_threads` table."
+      },
       "ThreadItem": {
         "properties": {
           "id": {
@@ -9148,6 +12903,77 @@
           "tool_types"
         ],
         "title": "ToolCategory"
+      },
+      "ToolChoice": {
+        "properties": {
+          "tool_code": {
+            "type": "string",
+            "title": "Tool Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tool_type": {
+            "type": "string",
+            "title": "Tool Type"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "generic_standard | vendor"
+          },
+          "suitability": {
+            "type": "string",
+            "title": "Suitability",
+            "description": "first_choice | good_choice | unrated for the material's ISO group"
+          },
+          "substitute_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substitute For",
+            "description": "The rule's preferred tool type this tool replaces (the shop owns none of the preferred type)"
+          },
+          "type_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Name",
+            "description": "tool_types name of tool_type"
+          },
+          "substitute_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substitute Name",
+            "description": "tool_types name of substitute_for"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool_code",
+          "name",
+          "tool_type",
+          "origin",
+          "suitability"
+        ],
+        "title": "ToolChoice"
       },
       "ToolDetail": {
         "properties": {
@@ -9690,6 +13516,114 @@
           "preference"
         ],
         "title": "ToolOperation"
+      },
+      "ToolOption": {
+        "properties": {
+          "tool": {
+            "$ref": "#/components/schemas/ToolChoice"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartnerChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "waiting",
+              "outsource"
+            ],
+            "title": "Status",
+            "description": "The tool with its partner, in the shop now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool",
+          "status"
+        ],
+        "title": "ToolOption",
+        "description": "A tool Phase B's search finds for the step (sized, fitting the setup), best first."
+      },
+      "ToolOptions": {
+        "properties": {
+          "step_key": {
+            "type": "string",
+            "title": "Step Key"
+          },
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "tool_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tool Types",
+            "description": "The step's tool types that fit its setup, in order"
+          },
+          "tool_type_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tool Type Names",
+            "description": "tool_types names of tool_types, in the same order"
+          },
+          "size_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Mm"
+          },
+          "size_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Basis"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/ToolOption"
+            },
+            "type": "array",
+            "title": "Options",
+            "description": "At most `limit`; the first is the plan's pick"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Why no sized search was possible (e.g. the step's size is not known)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_key",
+          "operation",
+          "tool_types",
+          "options"
+        ],
+        "title": "ToolOptions"
       },
       "ToolPage": {
         "properties": {

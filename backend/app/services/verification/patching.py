@@ -18,7 +18,7 @@ import jsonpointer
 from pydantic import ValidationError
 
 from app.core.errors import AppError
-from app.schemas.extraction import LIST_SECTIONS, ExtractionResult
+from app.schemas.extraction import LIST_SECTIONS, VerifiedDocument
 from app.schemas.verification import PatchOperation
 
 # Prefix of backend-generated ids, per section whose items have ids
@@ -112,7 +112,7 @@ def _id_counts(doc: dict) -> Counter:
 def validate_document(doc: dict) -> dict:
     """Return `doc` in storage form (unset optional fields left out), or raise 422."""
     try:
-        result = ExtractionResult.model_validate(doc)
+        result = VerifiedDocument.model_validate(doc)
     except ValidationError as exc:
         errors = [{"path": "/" + "/".join(str(p) for p in e["loc"]), "problem": e["msg"]}
                   for e in exc.errors()]
@@ -125,6 +125,22 @@ def validate_document(doc: dict) -> dict:
                        "The edit contains unknown fields or values of the wrong type",
                        {"errors": changed})
     return result.to_storage()
+
+
+def _recheck_reads(doc: dict) -> dict[str, str | None]:
+    return {g["id"]: g.get("recheck_symbol") for g in doc.get("gdt", [])
+            if isinstance(g, dict) and "id" in g}
+
+
+def _keep_recheck_reads(before: dict, after: dict) -> None:
+    """recheck_symbol is the GD&T re-check's read, copied by code: no edit may set, change
+    or remove it (a frame kept under its id keeps its read; a new frame has none)."""
+    old, new = _recheck_reads(before), _recheck_reads(after)
+    changed = sorted(i for i, read in new.items() if read != old.get(i))
+    if changed:
+        raise AppError(422, "SCHEMA_VALIDATION_FAILED",
+                       "recheck_symbol is the GD&T re-check's read and can't be edited: "
+                       + ", ".join(changed), {"gdt_ids": changed})
 
 
 def apply_operations(doc: dict, operations: list[PatchOperation]) -> tuple[dict, list[dict]]:
@@ -144,6 +160,7 @@ def apply_operations(doc: dict, operations: list[PatchOperation]) -> tuple[dict,
                            {"operation_index": index, "path": op["path"]}) from exc
 
     new_doc = validate_document(patched)
+    _keep_recheck_reads(doc, new_doc)
 
     # Only duplicates this patch introduces: one already in the extraction must not
     # block every later edit.

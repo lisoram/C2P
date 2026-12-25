@@ -9,10 +9,11 @@ import json
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
-from app.schemas.part_model import FEATURE_TYPES, PartFeatures
+from app.schemas.part_model import FEATURE_TYPES, Feature, PartFeatures
 from app.services.extraction.errors import ModelError
-from app.services.part_model import facts
+from app.services.part_model import facts, structuring
 from app.services.part_model.gate import gate_issues
 from app.services.part_model.material import normalise_alias, resolve_material
 from app.services.part_model.structuring import (
@@ -249,47 +250,68 @@ def test_gemini_unassigned_list_is_ignored_and_recomputed():
     assert result.part.unassigned_facts == ["metadata[0]", "notes[1]", "notes[2]"]
 
 
-# ── rejected features ───────────────────────────────────────────────────────
+# ── bad refs: dropped, the feature kept while one valid ref is left ─────────
+@pytest.mark.parametrize("bad", ["dimensions[9]", "dimension[0]", "p1_check[0]", "gdt[0]"])
+def test_a_ref_that_does_not_exist_is_dropped_and_the_feature_kept(bad):
+    result = check(with_feature(1, source_refs=["features[1]", "threads[0]", bad]))
+    assert result.rejected_features == []
+    tapped = next(f for f in result.part.features if f.type == "THREADED_HOLE")
+    assert bad not in tapped.source_refs
+    assert {"features[1]", "threads[0]"} <= set(tapped.source_refs)
+    assert tapped.confidence == "low"
+    assert any(
+        n.startswith(f"{tapped.id} (THREADED_HOLE): source_ref {bad!r} cleared")
+        and "does not exist in the verified data" in n
+        for n in result.notes
+    )
+    assert_nothing_dropped(result.part)
+
+
+def test_a_ref_listed_twice_is_kept_once_without_lowering_confidence():
+    result = check(with_feature(1, source_refs=["features[1]", "threads[0]", "threads[0]"]))
+    assert result.rejected_features == []
+    tapped = next(f for f in result.part.features if f.type == "THREADED_HOLE")
+    assert tapped.source_refs.count("threads[0]") == 1
+    assert tapped.confidence == TAPPED["confidence"]
+    note = f"{tapped.id} (THREADED_HOLE): source refs listed twice, kept once: threads[0]."
+    assert note in result.notes
+
+
 @pytest.mark.parametrize(
-    "refs, reason",
+    "refs, reasons",
     [
-        (["features[0]", "dimensions[9]"], "source_ref 'dimensions[9]' does not exist"),
-        (["features[0]", "dimension[0]"], "source_ref 'dimension[0]' does not exist"),
-        (["features[0]", "p1_check[0]"], "source_ref 'p1_check[0]' does not exist"),
-        (["features[0]", "gdt[0]"], "source_ref 'gdt[0]' does not exist"),  # empty section
-        ([], "it has no source_refs"),
-        (["threads[0]", "threads[0]"], "source_ref 'threads[0]' is listed twice"),
+        ([], ["it has no source_refs"]),
+        (["dimensions[9]"], ["source_ref 'dimensions[9]' does not exist in the verified data"]),
     ],
 )
-def test_bad_refs_reject_the_feature(refs, reason):
+def test_no_valid_ref_left_rejects_the_feature(refs, reasons):
     result = check(with_feature(1, source_refs=refs))
     assert [r.feature["type"] for r in result.rejected_features] == ["THREADED_HOLE"]
-    assert any(reason in r for r in result.rejected_features[0].reasons)
+    assert result.rejected_features[0].reasons == reasons
     assert [f.id for f in result.part.features] == ["F1", "F2"]  # renumbered
     assert [f.type for f in result.part.features] == ["HOLE", "CHAMFER_EDGE"]
     assert_nothing_dropped(result.part)
 
 
 def test_facts_of_a_rejected_feature_become_unassigned():
-    result = check(with_feature(1, source_refs=["features[1]", "threads[0]", "dimensions[9]"]))
+    result = check(with_feature(1, type="NOT_A_TYPE", source_refs=["features[1]", "threads[0]"]))
+    assert [r.feature["type"] for r in result.rejected_features] == ["NOT_A_TYPE"]
     assert {"features[1]", "threads[0]"} <= set(result.part.unassigned_facts)
 
 
-@pytest.mark.parametrize(
-    "changes, reason",
-    [
-        ({"params": {**HOLE["params"], "depth": 30}}, "params.depth: 30 not in any verified fact"),
-        (
-            {"params": {**HOLE["params"], "it_grade": 9}},
-            "params.it_grade: 9 not in any verified fact",
-        ),
-    ],
-)
-def test_invented_values_reject_the_feature(changes, reason):
-    """A number that no verified fact states is invented: the feature is rejected."""
-    result = check(with_feature(0, **changes))
-    assert [r.feature["type"] for r in result.rejected_features] == ["HOLE"]
-    assert reason in result.rejected_features[0].reasons
+@pytest.mark.parametrize("param, value", [("depth", 30), ("it_grade", 9)])
+def test_an_invented_value_clears_the_param_and_keeps_the_feature(param, value):
+    """A number that no verified fact states is invented: that param is cleared (a depth is
+    then filled again from the depth fact the hole cites - see enrich.fill_depth)."""
+    result = check(with_feature(0, params={**HOLE["params"], param: value}))
+    assert result.rejected_features == []
+    hole = next(f for f in result.part.features if f.type == "HOLE")
+    assert hole.confidence == "low" and getattr(hole.params, param) != value
+    assert any(
+        n.startswith(f"{hole.id} (HOLE): param {param} cleared")
+        and f"{value} is not in any verified fact (not on the drawing)" in n
+        for n in result.notes
+    )
     assert_every_value_traceable(result.part)
 
 
@@ -314,11 +336,17 @@ def test_a_number_of_a_fact_it_does_not_cite_clears_the_param():
     assert_every_value_traceable(result.part)
 
 
-def test_invented_thread_size_is_rejected():
+def test_an_invented_thread_size_is_cleared():
     result = check(with_feature(1, params={"thread_designation": "M10x1.5", "depth": 15}))
-    assert result.rejected_features[0].reasons == [
-        "params.thread_designation: 1.5, 10 not in any verified fact"
-    ]
+    assert result.rejected_features == []
+    tapped = next(f for f in result.part.features if f.type == "THREADED_HOLE")
+    assert tapped.params.thread_designation is None and tapped.confidence == "low"
+    assert any(
+        "param thread_designation cleared" in n
+        and "1.5, 10 is not in any verified fact" in n
+        and n.endswith("Enter the thread_designation.")
+        for n in result.notes
+    )
 
 
 def test_all_problems_of_a_feature_are_listed():
@@ -329,11 +357,10 @@ def test_all_problems_of_a_feature_are_listed():
             location_note="35 mm from left edge",
         )
     )
-    # the note is not a reason to reject (see the location-note tests)
-    assert result.rejected_features[0].reasons == [
-        "params.depth: 30 not in any verified fact",
-        "params.it_grade: 9 not in any verified fact",
-    ]
+    assert result.rejected_features == []
+    cleared = [n.split(" cleared")[0] for n in result.notes if " cleared and confidence" in n]
+    assert cleared == ["F1 (HOLE): param depth", "F1 (HOLE): param it_grade",
+                       "F1 (HOLE): location note"]  # fmt: skip
 
 
 # ── location notes: free text, never a reason to reject ─────────────────────
@@ -391,11 +418,28 @@ def test_a_feature_that_is_not_an_object_is_rejected():
     assert len(result.part.features) == 1
 
 
-def test_values_valid_for_gemini_but_not_for_the_part_model_are_rejected():
+def test_a_value_valid_for_gemini_but_not_for_the_part_model_is_cleared():
+    """The Feature model refuses an angle of 200°: that param is cleared, validated again."""
     verified = copy.deepcopy(VERIFIED)
     verified["notes"][0]["raw_text"] = "Break all edges 0,5 x 200°"
     result = check(with_feature(2, params={"size": 0.5, "angle": 200}), verified=verified)
-    assert any("angle" in r for r in result.rejected_features[0].reasons)
+    assert result.rejected_features == []
+    chamfer = next(f for f in result.part.features if f.type == "CHAMFER_EDGE")
+    assert (chamfer.params.size, chamfer.params.angle, chamfer.confidence) == (0.5, None, "low")
+    assert any(
+        n.startswith(f"{chamfer.id} (CHAMFER_EDGE): param angle cleared") and "(it was: 200)" in n
+        for n in result.notes
+    )
+
+
+def test_an_error_at_a_field_that_cannot_be_cleared_is_not_cleared():
+    g = structuring.GeminiFeature.model_validate(
+        dict.fromkeys(structuring._REQUIRED_NULLABLE) | HOLE
+    )
+    with pytest.raises(ValidationError) as exc:
+        Feature.model_validate({"id": "F1", "type": "NOT_A_TYPE", "location": {"face": "top"},
+                                "confidence": "high"})  # fmt: skip
+    assert structuring._clearable(g, exc.value) is None
 
 
 # ── bounding box ────────────────────────────────────────────────────────────
@@ -636,9 +680,15 @@ def test_inch_drawing_features_must_use_mm_values():
     inches = bore | {"params": {"diameter": 3.524}}  # the inch value, from raw_text
     result = check({"bounding_box": None, "features": [inches]}, verified=INCH)
     # the inch number is only in the raw text, which is not a number of the facts in mm
-    assert result.rejected_features[0].reasons == [
-        "params.diameter: 3.524 not in any verified fact"
-    ]
+    assert result.rejected_features == []
+    od = result.part.features[0]
+    assert od.params.diameter is None and od.confidence == "low"
+    assert any(
+        "param diameter cleared" in n
+        and "3.524 is a number as written (in inch) in dimensions[0]" in n
+        and "params are in mm" in n
+        for n in result.notes
+    )
 
 
 def test_inch_tolerance_numbers_are_mm_and_the_text_is_labelled_inch():
@@ -799,7 +849,7 @@ async def test_structure_features_sends_file_facts_and_instructions():
 
 async def test_gemini_answer_is_kept_exactly_as_returned():
     """Part A 1: the raw text, before any check - rejected features included."""
-    output = with_feature(0, params={**HOLE["params"], "depth": 30})  # rejected
+    output = with_feature(0, type="NOT_A_TYPE")  # rejected
     text = json.dumps(output, indent=1) + "\n"
     result = await structure_features(VERIFIED, [], ALIASES, generate=fake_gemini(text, []))
     assert len(result.rejected_features) == 1
@@ -968,7 +1018,8 @@ def test_axial_position_is_traced_like_any_number(axial, kept):
     assert (len(result.part.features) == 1) is kept
     if kept:
         got = result.part.features[0].location.axial_position
-        assert (got.model_dump() if got else None) == axial
+        assert (got.model_dump(include={"from_end", "distance_mm"}) if got else None) == axial
+        assert got is None or got.basis == "model"  # Gemini's reading
     elif axial["from_end"] == "left":
         assert "from_end" in result.rejected_features[0].reasons[0]
 
@@ -1012,3 +1063,63 @@ def test_axial_position_and_note_are_both_cleared_with_one_note_each():
         "F1 (OD_CYLINDER): location note",
         "F1 (OD_CYLINDER): axial position",
     ]
+
+
+# ── a param from a fact its own text or tolerance contradicts ───────────────
+def test_a_param_from_a_value_its_own_text_contradicts_is_cleared():
+    """d2 (the depth) was edited to 30 in review, its text still reads 25: a HOLE depth of
+    30 comes only from that contradicted value."""
+    verified = copy.deepcopy(VERIFIED)
+    verified["dimensions"][1]["value"] = 30
+    result = check(with_feature(0, params={**HOLE["params"], "depth": 30}), verified=verified)
+    assert result.rejected_features == []
+    hole = next(f for f in result.part.features if f.type == "HOLE")
+    assert hole.params.depth is None and hole.confidence == "low"
+    assert any(
+        n.startswith(f"{hole.id} (HOLE): param depth cleared")
+        and "30 comes from dimensions[1] (its value 30 is not in its own text '25')" in n
+        for n in result.notes
+    )
+
+
+def test_a_param_from_a_value_outside_its_limits_is_cleared():
+    verified = copy.deepcopy(VERIFIED)
+    verified["dimensions"][0]["raw_text"] = "Ø10 12.02-11.98"
+    verified["features"][0]["raw_text"] = "Ø12"  # else the callout's own text states 10
+    verified["tolerances"][0] = {"id": "t1", "tol_type": "limits", "upper": 12.02,
+                                 "lower": 11.98, "dimension_ref": "d1",
+                                 "raw_text": "12.02-11.98"}  # fmt: skip
+    result = check(GOOD, verified=verified)
+    hole = next(f for f in result.part.features if f.type == "HOLE")
+    assert hole.params.diameter is None
+    assert any("10 comes from dimensions[0] (its value 10 is outside its tolerance 11.98 to "
+               "12.02)" in n for n in result.notes)  # fmt: skip
+
+
+def test_a_contradicted_number_another_cited_fact_states_is_kept():
+    """d6 (the location, 20) is sound; d5 (a length, 20) is edited from '25'... the HOLE cites
+    both: 20 is still stated by a sound fact, so nothing is cleared."""
+    verified = copy.deepcopy(VERIFIED)
+    verified["dimensions"][4]["raw_text"] = "25"  # d5 value 20, text 25
+    feature = HOLE | {"type": "HOLE", "params": {"diameter": 10, "depth": 20},
+                      "source_refs": [*HOLE["source_refs"], "dimensions[4]"],
+                      "location_note": ""}  # fmt: skip
+    result = check(GOOD | {"features": [feature]}, verified=verified)
+    hole = result.part.features[0]
+    assert hole.params.depth == 20
+    assert not any("param depth cleared" in n for n in result.notes)
+
+
+# ── a tolerance / finish fact that does not make a valid entry ──────────────
+def test_an_invalid_tolerance_fact_is_left_out_and_the_feature_kept():
+    verified = copy.deepcopy(VERIFIED)
+    verified["tolerances"][0]["tol_type"] = "bogus"
+    result = check(GOOD, verified=verified)
+    assert result.rejected_features == []
+    hole = next(f for f in result.part.features if f.type == "HOLE")
+    assert hole.tolerances == [] and "tolerances[0]" in hole.source_refs
+    assert any(
+        n.startswith(f"{hole.id} (HOLE): tolerances[0]: ")
+        and "left out of its tolerances / surface finishes" in n
+        for n in result.notes
+    )
