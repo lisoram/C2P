@@ -19,7 +19,7 @@ from typing import Literal
 
 from app.core.units import MM_PER_INCH, N_GRADE_RA_UM, RA_SERIES_UIN_TO_UM, UM_PER_UIN
 from app.schemas.part_model import FACT_SECTIONS
-from app.services.extraction.checks import assign_priorities
+from app.services.extraction.checks import assign_priorities, is_general_tolerance
 
 _REF = re.compile(rf"^({'|'.join(FACT_SECTIONS)})\[(0|[1-9]\d*)\]$")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
@@ -141,7 +141,8 @@ def required_refs(verified: dict) -> set[str]:
     """The facts every part model must use or set aside: the P1 items of Module 1's priority
     table (checks.assign_priorities: features, dimensions except chamfer / radius / angle /
     location and title-block ones, tolerances, threads, GD&T), minus the material, notes,
-    general tolerances and GD&T datum markers (kind "datum": not required until Phase D can
+    general tolerances (also a general table row typed plus_minus: checks.is_general_tolerance)
+    and GD&T datum markers (kind "datum": not required until Phase D can
     store datums; GD&T frames are required). Surface finishes are P2 there, so not required."""
     excluded = {
         d.get("id")
@@ -160,7 +161,7 @@ def required_refs(verified: dict) -> set[str]:
         for i, item in enumerate(verified.get(section) or []):
             if not isinstance(item, dict) or priorities.get(item.get("id")) != "P1":
                 continue
-            if section == "tolerances" and item.get("tol_type") == "general":
+            if section == "tolerances" and is_general_tolerance(item):
                 continue
             if section == "gdt" and item.get("kind") == "datum":
                 continue  # a datum marker: not required until Phase D can store datums

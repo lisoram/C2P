@@ -4099,6 +4099,24 @@
             "default": null,
             "title": "Feature Ref"
           },
+          "hole_part": {
+            "anyOf": [
+              {
+                "enum": [
+                  "counterbore",
+                  "countersink",
+                  "hole"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only for a diameter or depth of a counterbored or countersunk hole: which part it sizes (the counterbore / countersink, or the hole itself)",
+            "title": "Hole Part"
+          },
           "raw_text": {
             "title": "Raw Text",
             "type": "string"

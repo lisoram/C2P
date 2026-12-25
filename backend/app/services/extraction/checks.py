@@ -1,14 +1,14 @@
 """
-Code checks on a Gemini extraction (rules_version "4").
+Code checks on a Gemini extraction (rules_version "5").
 
 Gemini only reads and sorts; this module decides priority and what is missing.
 Source of truth: docs/modules/EXTRACTION_DESIGN.md (priority table + 19 checks).
 These checks are pure code: nothing here calls Gemini. The optional GD&T re-check
-(recheck.py, off by default) adds its own flags to the result in service.py.
+(recheck.py, on by default since rules v5) adds its own flags to the result in service.py.
 
 Input: the stored raw_json dict (ExtractionResult.to_storage()).
 Output (stored in extractions.checks_json):
-    {"rules_version": "4", "priorities": {id: "P1"|"P2"|"P3"},
+    {"rules_version": "5", "priorities": {id: "P1"|"P2"|"P3"},
      "flags": [{code, priority, item_id, message}], "excluded_items": [id, ...]}
 Pure functions, no I/O: same input -> same output.
 
@@ -18,6 +18,8 @@ v3 (1-2 Dec 2026): + GDT_FORM_WITH_DATUM (15), TEXT_CORRUPTED (16),
 GDT_DUPLICATE_FRAME (17); results may also carry the GDT_* re-check
 flags and the checks_json["gdt_recheck"] block (added in service.py, see recheck.py).
 v4 (24 Dec 2026): + VALUE_NOT_IN_TEXT (18), VALUE_OUTSIDE_TOLERANCE (19).
+v5 (25 Dec 2026, Module 2.5 Phase B), warnings: + COUNTERBORE_TYPE_SUSPECT (20),
+COUNTERBORE_INCOMPLETE (21), COUNT_MISMATCH (22), SURFACE_FINISH_UNLINKED (23).
 """
 
 import re
@@ -27,7 +29,7 @@ from typing import Any
 
 from app.core.units import MM_PER_INCH, N_GRADE_RA_UM, RA_SERIES_UIN_TO_UM, UM_PER_UIN
 
-RULES_VERSION = "4"
+RULES_VERSION = "5"
 
 # Grade values that only name a material family (compared after normalising case/spaces)
 FAMILY_ONLY_GRADES = {
@@ -400,6 +402,111 @@ def duplicate_frame_flags(gdt: list[dict]) -> list[dict]:
 
 
 # ── Priorities ───────────────────────────────────────────────────────────────
+# ── v5: counterbores, counts, unlinked finishes (warnings, P2) ───────────────
+_CBORE_SIGN = re.compile(r"⌴|\bC'?BORE\b|\bCOUNTER[\s-]?BORE", re.IGNORECASE)
+_SPOTFACE = re.compile(r"\bS'?FACE\b|\bSPOT[\s-]?FACE|\bSF\b", re.IGNORECASE)
+# "2X ...", "3 X ...", "4X Ø6.6": a count at the start of a callout; "3 PLACES", "4 PL"
+_COUNT_AT_START = re.compile(r"^\s*(\d+)\s*[xX×](?=\s|$|[Ø⌀∅⌴⌵])")
+_COUNT_PLACES = re.compile(r"\b(\d+)\s*(?:PLACES|PLCS|PL)\b", re.IGNORECASE)
+
+
+# A general tolerance table's row (".XX = ±.03", "X.X ±0.1", "ANGLE ±0.5°"), possibly several in
+# one text, possibly after its unit ("IN."). Never a tolerance written on a dimension.
+_TABLE_ROW = (r"(?:0?\.X+|X+\.X+|ANGLES?|ANGULAR)\s*[:=]?\s*±\s*(?:\d+(?:\.\d+)?|\.\d+)\s*°?"
+              r"(?:\s*\d+\s*['′])?")
+_GENERAL_TABLE = re.compile(rf"\s*(?:(?:IN(?:CH(?:ES)?)?|MM)\.?\s*:?\s*)?{_TABLE_ROW}"
+                            rf"(?:[\s,;]+{_TABLE_ROW})*\s*", re.IGNORECASE)
+
+
+def is_general_tolerance(t: dict) -> bool:
+    """tol_type general, or (v5) a row of a general tolerance table that Gemini typed
+    plus_minus / limits: linked to no dimension or feature, and its whole text is table rows."""
+    if t.get("tol_type") == "general":
+        return True
+    if t.get("tol_type") not in ("plus_minus", "limits") or t.get("dimension_ref") \
+            or t.get("feature_ref"):
+        return False
+    return bool(_GENERAL_TABLE.fullmatch(t.get("raw_text") or ""))
+
+
+def written_count(raw_text: str) -> int | None:
+    """The count a callout writes ("2X", "3 X", "3 PLACES"), or None."""
+    m = _COUNT_AT_START.search(raw_text or "") or _COUNT_PLACES.search(raw_text or "")
+    return int(m.group(1)) if m else None
+
+
+def counterbore_flags(features: list[dict], dimensions: list[dict], excluded: set[str]) -> list[dict]:
+    """Checks 20-22. A callout with a counterbore sign (⌴, CBORE, C'BORE, COUNTERBORE; not a
+    spotface) typed as something else; a counterbore without its two diameters and a depth,
+    or whose sizes don't say which part they size (hole_part); a count the callout writes
+    that differs from the feature's count."""
+    flags = []
+    for f in features:
+        if f.get("id") in excluded:
+            continue
+        text, label = f.get("raw_text") or "", _label(f)
+        n = written_count(text)
+        if n is not None and f.get("count") != n:
+            flags.append(_flag("COUNT_MISMATCH", f"Feature '{label}' writes {n}X but its count is "
+                               f"{f.get('count')}: check the count.", f.get("id"), "P2"))
+        if _CBORE_SIGN.search(text) and not _SPOTFACE.search(text) \
+                and f.get("feature_type") != "counterbore":
+            flags.append(_flag("COUNTERBORE_TYPE_SUSPECT",
+                               f"Feature '{label}' shows a counterbore but is typed "
+                               f"{f.get('feature_type')}: if it is a counterbored hole, type it "
+                               "counterbore.", f.get("id"), "P2"))
+        if f.get("feature_type") != "counterbore":
+            continue
+        mine = [d for d in dimensions if d.get("feature_ref") == f.get("id")]
+        sizes = [d for d in mine if d.get("dim_type") in ("diameter", "depth")]
+        problems = []
+        if sum(d.get("dim_type") == "diameter" for d in mine) < 2:
+            problems.append("its counterbore and hole diameters are not both linked")
+        if not any(d.get("dim_type") == "depth" for d in mine):
+            problems.append("no depth is linked")
+        if any(not d.get("hole_part") for d in sizes):
+            problems.append("a linked diameter or depth does not say whether it sizes the "
+                            "counterbore or the hole")
+        for typ in ("diameter", "depth"):
+            for part in ("counterbore", "hole"):
+                if sum(d.get("dim_type") == typ and d.get("hole_part") == part for d in mine) > 1:
+                    problems.append(f"two {typ}s are marked as the {part}'s")
+        # a counterbore is wider and shallower than its hole (both depths from the surface)
+        size = {(d.get("dim_type"), d.get("hole_part")): _in_mm(d) for d in mine}
+        cd, hd = size.get(("diameter", "counterbore")), size.get(("diameter", "hole"))
+        cdp, hdp = size.get(("depth", "counterbore")), size.get(("depth", "hole"))
+        if cd is not None and hd is not None and cd <= hd:
+            problems.append("the counterbore's diameter is not larger than the hole's: the two "
+                            "diameters may be swapped")
+        if cdp is not None and hdp is not None and cdp >= hdp:
+            problems.append("the counterbore is not shallower than the hole: the two depths "
+                            "may be swapped")
+        if problems:
+            flags.append(_flag("COUNTERBORE_INCOMPLETE",
+                               f"Counterbore '{label}': " + "; ".join(problems) + ".",
+                               f.get("id"), "P2"))
+    return flags
+
+
+def _in_mm(d: dict) -> float | None:
+    v = _number(d.get("value"))
+    if v is None:
+        return None
+    return v * float(MM_PER_INCH) if d.get("unit") == "inch" else v
+
+
+def unlinked_finish_flags(finishes: list[dict]) -> list[dict]:
+    """Check 23: a finish symbol on a surface not linked to a feature. A warning: it may be on
+    a surface that is no feature (an end face), or the link was unclear."""
+    return [
+        _flag("SURFACE_FINISH_UNLINKED",
+              f"Surface finish '{_label(s)}' is on a surface but not linked to a feature: link it "
+              "if it belongs to one, or leave it unlinked (e.g. a face that is not a feature).",
+              s.get("id"), "P2")
+        for s in finishes if s.get("scope") == "surface" and not s.get("feature_ref")
+    ]
+
+
 def assign_priorities(data: dict, excluded: set[str]) -> dict[str, str]:
     p: dict[str, str] = {}
     for item in data.get("features", []):
@@ -471,7 +578,7 @@ def run_checks(data: dict[str, Any]) -> dict:
                                "tolerance item is linked to it.", d["id"]))
 
     # 4. TOLERANCE_MISSING (skipped for dimensions already flagged TOLERANCE_UNLINKED)
-    has_general = any(t.get("tol_type") == "general" for t in tolerances)
+    has_general = any(is_general_tolerance(t) for t in tolerances)
     if not has_general:
         for d in active_dims:
             if (d.get("is_basic") or d.get("is_reference") or d["id"] in toleranced
@@ -563,6 +670,12 @@ def run_checks(data: dict[str, Any]) -> dict:
 
     # 17. GDT_DUPLICATE_FRAME
     flags.extend(duplicate_frame_flags(gdt))
+
+    # 20-22. COUNTERBORE_TYPE_SUSPECT / COUNTERBORE_INCOMPLETE / COUNT_MISMATCH,
+    # 23. SURFACE_FINISH_UNLINKED (v5, warnings)
+    flags.extend(counterbore_flags(data.get("features", []), data.get("dimensions", []),
+                                   excluded_set))
+    flags.extend(unlinked_finish_flags(data.get("surface_finish", [])))
 
     # 18. VALUE_NOT_IN_TEXT / 19. VALUE_OUTSIDE_TOLERANCE (v4)
     priorities = assign_priorities(data, excluded_set)

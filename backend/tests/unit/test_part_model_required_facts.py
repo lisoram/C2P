@@ -221,3 +221,15 @@ def test_gdt_frames_are_required_and_datum_markers_are_not():
     ]  # fmt: skip
     required = facts.required_refs(verified)
     assert "gdt[0]" in required and "gdt[1]" not in required
+
+
+def test_a_general_table_row_typed_plus_minus_is_not_required():
+    verified = copy.deepcopy(VERIFIED)
+    verified["tolerances"] += [
+        {"id": "t2", "tol_type": "plus_minus", "upper": 0.03, "lower": -0.03,
+         "raw_text": ".XX = ±.03", "source": "notes_area"},
+        {"id": "t3", "tol_type": "plus_minus", "upper": 0.1, "lower": -0.1,
+         "raw_text": "±0.1", "source": "drawing_area"},  # a real tolerance, linked to nothing
+    ]  # fmt: skip
+    required = facts.required_refs(verified)
+    assert "tolerances[1]" not in required and "tolerances[2]" in required

@@ -75,6 +75,7 @@
           "is_basic": {"type": "boolean"},
           "is_reference": {"type": "boolean"},
           "feature_ref": {"type": "string"},
+          "hole_part": {"type": "string", "enum": ["counterbore", "countersink", "hole"]},
           "raw_text": {"type": "string"},
           "source": {"type": "string", "enum": ["title_block", "notes_area", "drawing_area"]}
         },

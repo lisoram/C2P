@@ -958,6 +958,12 @@ export interface components {
              * @default null
              */
             feature_ref: string | null;
+            /**
+             * Hole Part
+             * @description Only for a diameter or depth of a counterbored or countersunk hole: which part it sizes (the counterbore / countersink, or the hole itself)
+             * @default null
+             */
+            hole_part: ("counterbore" | "countersink" | "hole") | null;
             /** Raw Text */
             raw_text: string;
             /**

@@ -33,6 +33,12 @@ Two things must hold before a draft can be confirmed:
                                  converted inch <-> mm, µin <-> µm or from an N grade counts
                                  as agreeing)
      VALUE_OUTSIDE_TOLERANCE     correct the dimension's value or its tolerance limits
+     GDT_SYMBOL_MISMATCH         the frame's symbol differs from the GD&T re-check's read
+                                 (recheck_symbol): change the symbol, or mark the symbol as
+                                 checked on the drawing (symbol_checked = the symbol). A
+                                 re-check read "unknown" blocks too, until the frame is marked
+                                 checked. Frames with no read (re-check off, failed or
+                                 skipped) never block: a busy service must not block everything.
 """
 
 from app.schemas.verification import DanglingReference, ReviewCheck
@@ -48,6 +54,7 @@ BLOCKING_CODES = frozenset({
     "TOLERANCE_MISSING", "TOLERANCE_UNLINKED", "HEAT_TREATMENT_UNCONFIRMED",
     "THREAD_PITCH_ASSUMED", "DATUM_REFERENCE_MISSING", "GDT_UNREADABLE",
     "CATEGORY_UNREADABLE", "UNITS_ASSUMED_MM", "VALUE_NOT_IN_TEXT", "VALUE_OUTSIDE_TOLERANCE",
+    "GDT_SYMBOL_MISMATCH",
 })
 
 # CATEGORY_UNREADABLE: p1_check is the extractor's own note and is never edited, so
@@ -85,9 +92,52 @@ def _resolved(flag: dict, doc: dict) -> bool:
     return False
 
 
+def with_recheck_reads(raw_json: dict, checks_json: dict | None) -> dict:
+    """The draft a verification starts from: the extraction, with each frame's GD&T re-check
+    read (when there is one) as recheck_symbol. raw_json itself is not changed."""
+    reads = {r["frame_id"]: r["recheck"]
+             for r in ((checks_json or {}).get("gdt_recheck") or {}).get("results", [])
+             if r.get("recheck")}
+    if not reads:
+        return raw_json
+    gdt = [{**g, "recheck_symbol": reads[g["id"]]}
+           if g.get("kind") == "frame" and g.get("id") in reads else g
+           for g in raw_json.get("gdt", [])]
+    return {**raw_json, "gdt": gdt}
+
+
+def symbol_mismatches(doc: dict) -> list[dict]:
+    """Frames whose symbol differs from the GD&T re-check's read, or that the re-check could
+    not read ("unknown"), not marked as checked with their current symbol."""
+    flags = []
+    for g in doc.get("gdt", []):
+        again = g.get("recheck_symbol")
+        if g.get("kind") != "frame" or again is None:
+            continue
+        now = g.get("symbol")
+        if now in (None, "unknown"):
+            continue  # GDT_UNREADABLE asks for the symbol first
+        if (now == again and again != "unknown") or g.get("symbol_checked") == now:
+            continue
+        label = g.get("raw_text") or g["id"]
+        if again == "unknown":
+            message = (f"GD&T frame '{label}': the re-check could not read its symbol, so "
+                       f"{now} was read only once. Check it on the drawing and mark it as "
+                       "checked, or change it.")
+        else:
+            message = (f"GD&T frame '{label}' was read twice with different symbols: {now} now, "
+                       f"{again} in the re-check. Check the drawing: change the symbol, or mark "
+                       "it as checked.")
+        flags.append({"code": "GDT_SYMBOL_MISMATCH", "priority": "P1", "item_id": g["id"],
+                      "message": message})
+    return flags
+
+
 def review_checks(doc: dict) -> list[ReviewCheck]:
-    """Module 1's checks on the current draft, minus those already resolved."""
+    """Module 1's checks on the current draft, minus those already resolved, and the GD&T
+    symbols the re-check read differently."""
     flags = [f for f in checks.run_checks(doc)["flags"] if not _resolved(f, doc)]
+    flags += symbol_mismatches(doc)
     return [ReviewCheck(code=f["code"], priority=f["priority"], item_id=f["item_id"],
                         message=f["message"], blocking=f["code"] in BLOCKING_CODES)
             for f in flags]

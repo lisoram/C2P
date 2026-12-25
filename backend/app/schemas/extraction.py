@@ -91,6 +91,11 @@ class DimensionItem(_Item):
     is_basic: bool | None = None
     is_reference: bool | None = None
     feature_ref: str | None = None
+    hole_part: Literal["counterbore", "countersink", "hole"] | None = Field(
+        default=None,
+        description="Only for a diameter or depth of a counterbored or countersunk hole: "
+                    "which part it sizes (the counterbore / countersink, or the hole itself)",
+    )
     raw_text: str
     source: Source
 
@@ -225,6 +230,24 @@ class ExtractionResult(_Item):
     def to_storage(self) -> dict:
         """JSON-safe dict with optional fields left out (not null)."""
         return self.model_dump(mode="json", exclude_none=True)
+
+
+class VerifiedGdtItem(GdtItem):
+    """A GD&T item in a verification draft (never in Gemini's schema).
+
+    recheck_symbol: the GD&T re-check's read of this frame, copied by code when the draft is
+    created from the extraction; never edited. symbol_checked: the symbol the reviewer
+    checked on the drawing when it differs from the re-check (it counts only while the frame
+    still has that symbol)."""
+
+    recheck_symbol: GdtSymbol | None = None
+    symbol_checked: GdtSymbol | None = None
+
+
+class VerifiedDocument(ExtractionResult):
+    """A verification draft: the extraction schema, with VerifiedGdtItem for GD&T."""
+
+    gdt: list[VerifiedGdtItem]
 
 
 # The top-level keys that hold lists of items (everything except p1_check), in schema order.

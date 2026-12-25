@@ -102,10 +102,10 @@ class VerificationService:
         if row is not None:
             return row
         extraction = await self._extraction(drawing)
+        draft = gate.with_recheck_reads(extraction.raw_json, extraction.checks_json)
         return await self.verifications.create_if_absent(
             drawing_id=drawing.id, extraction_id=extraction.id,
-            verified_json=extraction.raw_json,
-            status=gate.draft_status(extraction.raw_json, settings.REQUIRED_FIELDS))
+            verified_json=draft, status=gate.draft_status(draft, settings.REQUIRED_FIELDS))
 
     async def get(self, drawing_id: uuid.UUID) -> VerificationOut:
         row = await self._get_or_create(await self._drawing(drawing_id))
@@ -146,7 +146,8 @@ class VerificationService:
                 if request.revision != 1:
                     raise AppError(409, "STALE_REVISION",
                                    f"The draft is at revision 1, you sent {request.revision}")
-                return (await self._extraction(drawing)).raw_json
+                extraction = await self._extraction(drawing)
+                return gate.with_recheck_reads(extraction.raw_json, extraction.checks_json)
             if row.status == "confirmed":
                 raise _already_confirmed(row)
             if row.revision != request.revision:

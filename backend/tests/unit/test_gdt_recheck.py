@@ -301,9 +301,9 @@ def _service_run(file_type, data, enabled, extraction=None):
     return d, repo
 
 
-def test_recheck_off_by_default_and_when_switched_off():
+def test_recheck_on_by_default_and_skipped_when_switched_off():
     from app.core.config import Settings
-    assert Settings.model_fields["GDT_RECHECK_ENABLED"].default is False
+    assert Settings.model_fields["GDT_RECHECK_ENABLED"].default is True  # since Phase B
     with patch.object(service.recheck, "apply", AsyncMock()) as apply:
         d, repo = _service_run("png", _png(), enabled=False)
     assert apply.await_count == 0 and d.status == "extracted"
@@ -335,7 +335,7 @@ def test_recheck_failure_never_fails_the_extraction(gen):
     row = repo.extractions[0]
     assert row.raw_json["gdt"][0]["symbol"] == "position"          # first pass kept
     assert "GDT_RECHECK_FAILED" in [f["code"] for f in row.checks_json["flags"]]
-    assert row.checks_json["rules_version"] == "4"
+    assert row.checks_json["rules_version"] == "5"
 
 
 def test_recheck_crash_inside_apply_still_saves(gen):

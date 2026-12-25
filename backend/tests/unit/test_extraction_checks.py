@@ -1,10 +1,15 @@
-"""Unit tests for the 19 code checks and the priority table (rules_version 4)."""
+"""Unit tests for the code checks and the priority table (rules_version 5)."""
 
 import copy
 
 import pytest
 
-from app.services.extraction.checks import parse_thread_nominal, run_checks, text_numbers
+from app.services.extraction.checks import (
+    is_general_tolerance,
+    parse_thread_nominal,
+    run_checks,
+    text_numbers,
+)
 from tests.fakes import sample_extraction
 
 
@@ -20,7 +25,7 @@ def _data(**changes):
 
 def test_clean_extraction_has_no_flags():
     r = run_checks(sample_extraction())
-    assert r["rules_version"] == "4"
+    assert r["rules_version"] == "5"
     assert r["flags"] == []
     assert r["excluded_items"] == []
 
@@ -494,3 +499,139 @@ def test_outside_tolerance_ignores_other_types_and_missing_limits():
                  "raw_text": "H7", "source": "drawing_area"}):
         r = run_checks(_with_dim(_dim(3.0, "3.0", is_reference=None), tol))
         assert "VALUE_OUTSIDE_TOLERANCE" not in _codes(r)
+
+
+# ── v5 (Module 2.5 Phase B): counterbores, counts, unlinked finishes ─────────
+def _cbore(text, typ="counterbore", count=2, dims=()):
+    d = _data()
+    d["features"].append({"id": "f9", "feature_type": typ, "count": count, "raw_text": text,
+                          "source": "drawing_area"})
+    for i, (dim_type, value, part) in enumerate(dims):
+        dim = {"id": f"d9{i}", "dim_type": dim_type, "value": value, "unit": "mm",
+               "feature_ref": "f9", "raw_text": f"{value}", "source": "drawing_area"}
+        if part:
+            dim["hole_part"] = part
+        d["dimensions"].append(dim)
+    return d
+
+
+FULL = [("diameter", 11, "counterbore"), ("depth", 6.4, "counterbore"),
+        ("diameter", 6.6, "hole"), ("depth", 20, "hole")]
+
+
+@pytest.mark.parametrize("text", [
+    "2X ⌴Ø11 Ø6.6 TO DEPTHS SHOWN",
+    "4X Ø6.6 THRU C'BORE Ø11 x 6.4 DEEP",
+    "2X Ø6.6 CBORE Ø11",
+    "Ø6.6 COUNTERBORE Ø11 X 6.4",
+    "Ø6.6 COUNTER-BORE Ø11",
+])
+def test_a_counterbore_typed_otherwise_is_suspect(text):
+    count = int(text[0]) if text[0].isdigit() else 1
+    r = run_checks(_cbore(text, "threaded_hole", count))
+    assert _codes(r, "f9") == ["COUNTERBORE_TYPE_SUSPECT"]
+    assert all(f["priority"] == "P2" for f in r["flags"])
+
+
+@pytest.mark.parametrize("text", ["Ø6.6 ⌴Ø11 SF", "Ø8 SPOTFACE Ø16", "Ø8 S'FACE Ø16", "Ø8 THRU"])
+def test_spotfaces_and_plain_holes_are_not_counterbores(text):
+    assert _codes(run_checks(_cbore(text, "hole", 1)), "f9") == []
+
+
+def test_a_complete_counterbore_has_no_flags():
+    assert _codes(run_checks(_cbore("2X ⌴Ø11 Ø6.6 TO DEPTHS SHOWN", dims=FULL)), "f9") == []
+
+
+@pytest.mark.parametrize("dims, words", [
+    (FULL[1:], "diameters are not both linked"),
+    ([FULL[0], FULL[2]], "no depth is linked"),
+    ([*FULL[:3], ("depth", 20, None)], "does not say whether"),
+    ([*FULL, ("depth", 8, "hole")], "two depths are marked as the hole's"),
+    ([FULL[0], ("diameter", 6.6, "counterbore"), *FULL[1::2]], "two diameters are marked as the counterbore's"),
+])
+def test_an_incomplete_counterbore_is_a_warning(dims, words):
+    r = run_checks(_cbore("2X ⌴Ø11 Ø6.6", dims=dims))
+    flags = [f for f in r["flags"] if f["item_id"] == "f9"]
+    assert [f["code"] for f in flags] == ["COUNTERBORE_INCOMPLETE"]
+    assert words in flags[0]["message"] and flags[0]["priority"] == "P2"
+
+
+@pytest.mark.parametrize("text, count, flagged", [
+    ("2X Ø6.6 THRU", 1, True), ("3 X 3/8-16 UNC-2B TAP THRU", 1, True),
+    ("Ø6.6 THRU 3 PLACES", 1, True), ("4X Ø6.6", 4, False), ("4XØ6.6", 4, False),
+    ("19X GROOVES", 19, False), ("SLOT 12 x 6 THRU", 1, False),
+    ("POCKET 40 x 20 x 8 DEEP", 1, False), ("M6x1.0-6H x 12 DEEP", 1, False),
+])
+def test_a_written_count_must_match_the_feature_count(text, count, flagged):
+    codes = _codes(run_checks(_cbore(text, "hole", count)), "f9")
+    assert codes == (["COUNT_MISMATCH"] if flagged else [])
+
+
+def test_an_unlinked_finish_on_a_surface_is_a_warning():
+    d = _data()
+    d["surface_finish"].append({"id": "s9", "scope": "surface", "parameter": "Ra", "value": 6.3,
+                                "unit": "um", "raw_text": "Ra 6.3", "source": "drawing_area"})
+    r = run_checks(d)
+    assert _codes(r) == ["SURFACE_FINISH_UNLINKED"] and r["flags"][0]["item_id"] == "s9"
+    assert r["flags"][0]["priority"] == "P2"
+    d["surface_finish"][-1]["feature_ref"] = "f1"
+    assert _codes(run_checks(d)) == []
+
+
+@pytest.mark.parametrize("dims, words", [
+    ([("diameter", 6.6, "counterbore"), ("depth", 6.4, "counterbore"),
+      ("diameter", 11, "hole"), ("depth", 20, "hole")], "two diameters may be swapped"),
+    ([("diameter", 11, "counterbore"), ("depth", 20, "counterbore"),
+      ("diameter", 6.6, "hole"), ("depth", 6.4, "hole")], "two depths may be swapped"),
+])
+def test_a_counterbore_must_be_wider_and_shallower_than_its_hole(dims, words):
+    r = run_checks(_cbore("2X ⌴Ø11 Ø6.6", dims=dims))
+    flags = [f for f in r["flags"] if f["item_id"] == "f9"]
+    assert [f["code"] for f in flags] == ["COUNTERBORE_INCOMPLETE"] and words in flags[0]["message"]
+
+
+def test_counterbore_sizes_in_inches_compare_in_one_unit():
+    d = _cbore("2X ⌴Ø.38 Ø.25 TO DEPTHS SHOWN", dims=[
+        ("diameter", 0.38, "counterbore"), ("depth", 0.03, "counterbore"),
+        ("diameter", 0.25, "hole"), ("depth", 0.19, "hole")])
+    for dim in d["dimensions"]:
+        if dim.get("feature_ref") == "f9":
+            dim["unit"] = "inch"
+    assert _codes(run_checks(d), "f9") == []
+
+
+# ── v5: a general tolerance table's rows typed plus_minus still count as general ──
+def _tol(text, typ="plus_minus", **extra):
+    return {"id": "t9", "tol_type": typ, "raw_text": text, "source": "notes_area", **extra}
+
+
+@pytest.mark.parametrize("text", [
+    ".XX = ±.03", ".XXX = ±.005", ".X ±.1", "X.X = ±0.1", "0.XX ±0.05", "ANGLE ±0.5°",
+    "ANGLES ± 1°", "ANGULAR ±0° 30'", "IN. .X = ±.1 .XX = ±.03 .XXX = ±.005 ANGLE ±0.5°",
+    ".xx: ±.01",
+])
+def test_rows_of_a_general_table_count_as_general(text):
+    assert is_general_tolerance(_tol(text))
+    assert is_general_tolerance(_tol(text, "limits"))
+
+
+@pytest.mark.parametrize("tol", [
+    _tol("±0.02"), _tol("+0.1 / 0"), _tol("20 ±0.1"), _tol("Ø2.90-2.92", "limits"),
+    _tol("H7", "fit"), _tol(".XX = ±.03 SEE NOTE 4"),
+    _tol(".XX = ±.03", dimension_ref="d1"),     # linked to a dimension: never general
+    _tol("ANGLE ±0.5°", feature_ref="f1"),
+])
+def test_a_real_tolerance_is_never_taken_for_a_general_row(tol):
+    assert not is_general_tolerance(tol)
+
+
+def test_a_table_row_typed_plus_minus_stops_tolerance_missing():
+    d = _data()
+    d["tolerances"] = [t for t in d["tolerances"] if t["tol_type"] != "general"]
+    d["dimensions"].append({"id": "d9", "dim_type": "length", "value": 2.75, "unit": "inch",
+                            "raw_text": "2.75", "source": "drawing_area"})
+    assert "TOLERANCE_MISSING" in _codes(run_checks(d), "d9")
+    d["tolerances"].append(_tol(".XX = ±.03"))
+    assert "TOLERANCE_MISSING" not in _codes(run_checks(d))
+    d["tolerances"][-1]["dimension_ref"] = "d1"   # now a tolerance on a real dimension
+    assert "TOLERANCE_MISSING" in _codes(run_checks(d), "d9")
