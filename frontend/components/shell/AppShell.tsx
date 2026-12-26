@@ -18,6 +18,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { RequireLogin, SessionProvider, useSession } from "@/components/auth/Session";
 import { getDrawing } from "@/lib/api";
 import { AUTH_PATHS } from "@/lib/api/request";
 
@@ -29,6 +30,19 @@ const focus =
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  // Log in and Sign up are whole screens of their own; everything else needs a login
+  if (AUTH_PATHS.includes(pathname)) return <>{children}</>;
+  return (
+    <SessionProvider>
+      <Frame>{children}</Frame>
+    </SessionProvider>
+  );
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const session = useSession();
+  const loggedOut = session === undefined || session === null; // not known yet, or nobody
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<Set<StepKey>>(new Set());
@@ -44,7 +58,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { step, drawingId } = where(pathname, search);
 
   useEffect(() => {
-    if (!drawingId || drawing?.id === drawingId) return;
+    if (loggedOut || !drawingId || drawing?.id === drawingId) return;
     let live = true;
     getDrawing(drawingId)
       .then((d) => live && setDrawing({ id: drawingId, name: d.file_name }))
@@ -52,7 +66,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => {
       live = false;
     };
-  }, [drawingId, drawing?.id]);
+  }, [loggedOut, drawingId, drawing?.id]);
 
   // the open panel closes on a click outside it or Escape
   useEffect(() => {
@@ -89,9 +103,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       return next;
     });
   }
-
-  // Log in and Sign up are whole screens of their own
-  if (AUTH_PATHS.includes(pathname)) return <>{children}</>;
 
   return (
     <>
@@ -284,7 +295,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 flex-1">
+          <RequireLogin>{children}</RequireLogin>
+        </div>
       </div>
     </>
   );

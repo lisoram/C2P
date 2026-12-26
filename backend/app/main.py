@@ -47,7 +47,11 @@ async def lifespan(app: FastAPI):
     yield
 
 
+# The API's own pages (/docs) are open routes, so they exist only on a developer's machine
+_docs_pages = {} if settings.is_local else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
 app = FastAPI(
+    **_docs_pages,
     title="C2P API",
     version="0.1.0",
     description="Computer-Aided Process Planning – Module 0 scaffold",

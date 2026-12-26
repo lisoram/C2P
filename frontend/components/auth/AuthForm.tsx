@@ -17,6 +17,7 @@ import { ui } from "@/components/ui/design";
 import { ErrorIcon } from "@/components/ui/icons";
 import { logIn, signUp } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/request";
+import { safeReturnAddress } from "@/lib/returnAddress";
 
 type Field = "name" | "email" | "password";
 type Errors = Partial<Record<Field | "form", string>>;
@@ -92,7 +93,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     try {
       if (signup) await signUp(values.name.trim(), values.email, values.password);
       else await logIn(values.email, values.password);
-      router.replace("/upload");
+      router.replace(safeReturnAddress(new URLSearchParams(window.location.search).get("next")));
     } catch (e) {
       setBusy(false);
       show(fromServer(e));

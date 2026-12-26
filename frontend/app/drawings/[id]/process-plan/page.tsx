@@ -28,6 +28,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import SheetLink from "@/components/SheetLink";
 import { describeError, type Tone } from "@/components/part-model/ui";
 import ApproveDialog from "@/components/process-plan/ApproveDialog";
 import ChatPanel from "@/components/process-plan/ChatPanel";
@@ -256,9 +257,9 @@ export default function ProcessPlanPage() {
         </button>
       )}
       {shown.status === "approved" && (
-        <a href={sheetUrl(id, shown.version)} className={ui.primary}>
+        <SheetLink href={sheetUrl(id, shown.version)} className={ui.primary}>
           Download process sheet (PDF)
-        </a>
+        </SheetLink>
       )}
     </>
   );

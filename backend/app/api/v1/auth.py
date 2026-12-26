@@ -6,7 +6,8 @@ POST /login    log in                         401 INVALID_CREDENTIALS | 429 TOO_
 POST /logout   end this session               401 NOT_AUTHENTICATED
 GET  /me       who is logged in               401 NOT_AUTHENTICATED
 
-public_router (signup, login) is the only part of the API meant to work without a login.
+public_router (signup, login) is the only part of the API that works without a login
+(guard.py).
 """
 
 from fastapi import APIRouter, Depends, Request, Response, status

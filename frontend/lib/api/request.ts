@@ -26,9 +26,11 @@ export class ApiError extends Error {
   }
 }
 
-function toLogin() {
+/** To Log in, which brings the visitor back to this page afterwards. */
+export function toLogin() {
   if (typeof window === "undefined" || AUTH_PATHS.includes(window.location.pathname)) return;
-  window.location.assign("/login");
+  const here = window.location.pathname + window.location.search;
+  window.location.replace(`/login?next=${encodeURIComponent(here)}`);
 }
 
 export async function request<T>(

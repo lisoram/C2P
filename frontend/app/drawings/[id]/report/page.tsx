@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import SheetLink from "@/components/SheetLink";
 import { describeError } from "@/components/part-model/ui";
 import { when } from "@/components/process-plan/parts";
 import Callout from "@/components/ui/Callout";
@@ -147,9 +148,9 @@ export default function ReportPage() {
                     Open
                   </Link>
                   {canDownload ? (
-                    <a href={sheetUrl(id, v.version)} className={ui.primary} aria-label={`Download version ${v.version} (PDF)`}>
+                    <SheetLink href={sheetUrl(id, v.version)} className={ui.primary} aria-label={`Download version ${v.version} (PDF)`}>
                       Download
-                    </a>
+                    </SheetLink>
                   ) : (
                     <button type="button" disabled className={ui.primary} aria-describedby={`why-${v.version}`}>
                       Download

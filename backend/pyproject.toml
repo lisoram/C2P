@@ -77,6 +77,7 @@ packages = ["app"]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 markers = [
+    "real_auth: the API stays locked (tests of the logins themselves)",
     "live_qdrant: needs a running Qdrant (set RUN_LIVE_QDRANT=1)",
     "live_postgres: needs a running Postgres (set RUN_LIVE_POSTGRES=1, and LIVE_POSTGRES_PORT)",
 ]

@@ -20,6 +20,8 @@ LOGIN = "/api/v1/auth/login"
 LOGOUT = "/api/v1/auth/logout"
 ME = "/api/v1/auth/me"
 PASSWORD = "correct horse battery"
+pytestmark = pytest.mark.real_auth
+OURS = {"Origin": "http://localhost:3000"}  # what the browser sends from our site
 WRONG = "wrong horse battery"
 
 
@@ -36,11 +38,12 @@ def sessions(tooling_db):
 
 
 @pytest.fixture
-def client(sessions):
+def client(sessions, monkeypatch):
     """No lifespan: nothing here needs the startup sweep. A 500 comes back as a response."""
     from app.main import app
 
-    return TestClient(app, raise_server_exceptions=False)
+    monkeypatch.setattr(settings, "CORS_ORIGINS", [OURS["Origin"]])
+    return TestClient(app, raise_server_exceptions=False, headers=OURS)
 
 
 def new_email() -> str:
@@ -150,7 +153,7 @@ def test_the_cookie_is_secure_outside_development(sessions, monkeypatch):
     monkeypatch.setattr(settings, "APP_ENV", "production")
     email = new_email()
     monkeypatch.setattr(settings, "SIGNUP_ALLOWED", [email])
-    client = TestClient(app, base_url="https://testserver")
+    client = TestClient(app, base_url="https://testserver", headers=OURS)
     assert "secure" in sign_up(client, email).headers["set-cookie"].lower()
     assert client.get(ME).status_code == 200
     out = client.post(LOGOUT)
@@ -217,7 +220,7 @@ async def test_guesses_sent_at_once_cannot_pass_the_limit(sessions):
 
     email = new_email()
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
-                                 base_url="http://testserver") as client:
+                                 base_url="http://testserver", headers=OURS) as client:
         answers = await asyncio.gather(
             *(client.post(LOGIN, json={"email": email, "password": WRONG}) for _ in range(12)))
     assert sorted(a.status_code for a in answers) == [401] * 5 + [429] * 7
@@ -293,6 +296,7 @@ def test_an_allowed_origin_may_send_and_read_with_the_cookie(client, monkeypatch
     assert failed.headers["access-control-allow-credentials"] == "true"
 
     other = client.post(LOGIN, json=body, headers={"Origin": "http://evil.example"})
+    assert other.status_code == 403
     assert "access-control-allow-origin" not in other.headers
 
 

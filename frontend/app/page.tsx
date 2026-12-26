@@ -1,9 +1,11 @@
+"use client";
+
 /**
  * Home page – live backend health dashboard.
  *
- * This is a Next.js Server Component (the default).
- * It fetches /api/v1/health on every request (cache: "no-store" in lib/api.ts)
- * so the status is always live, not cached.
+ * It asks /api/v1/health from the browser: the call needs the user's session cookie, which
+ * the Next.js server does not have. Each call costs one Gemini request, so it is made once
+ * per visit (not twice under React's development double run).
  *
  * If the backend is unreachable, every service shows "fetch-error"
  * rather than crashing the page.
@@ -11,10 +13,11 @@
  */
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import ServiceStatus from "@/components/ServiceStatus";
 import { ui } from "@/components/ui/design";
-import { fetchHealth, type ServiceStatuses } from "@/lib/api";
+import { fetchHealth, type HealthResponse, type ServiceStatuses } from "@/lib/api";
 
 const SERVICE_KEYS: (keyof ServiceStatuses)[] = [
   "postgres",
@@ -23,17 +26,24 @@ const SERVICE_KEYS: (keyof ServiceStatuses)[] = [
   "gemini",
 ];
 
-export default async function HomePage() {
-  let data: Awaited<ReturnType<typeof fetchHealth>> | null = null;
-  let fetchFailed = false;
+export default function HomePage() {
+  // undefined: asking; null: no answer
+  const [data, setData] = useState<HealthResponse | null | undefined>(undefined);
+  const [fetchedAt, setFetchedAt] = useState("");
+  const asked = useRef(false);
 
-  try {
-    data = await fetchHealth();
-  } catch {
-    fetchFailed = true;
-  }
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    fetchHealth()
+      .then(setData)
+      .catch(() => setData(null))
+      .finally(() => setFetchedAt(new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })));
+  }, []);
 
-  const overallOk = !fetchFailed && data?.status === "ok";
+  const checking = data === undefined;
+  const fetchFailed = data === null;
+  const overallOk = data?.status === "ok";
 
   return (
     <div className={ui.page}>
@@ -49,14 +59,18 @@ export default async function HomePage() {
           <div
             role="status"
             className={`rounded-xl border-2 p-4 text-center font-semibold ${
-              fetchFailed
+              checking
+                ? "border-line bg-surface text-muted"
+                : fetchFailed
                 ? "border-caution/60 bg-caution/[0.07] text-caution"
                 : overallOk
                 ? "border-ok/50 bg-ok/[0.06] text-ok"
                 : "border-error/60 bg-error/[0.07] text-error"
             }`}
           >
-            {fetchFailed
+            {checking
+              ? "Checking…"
+              : fetchFailed
               ? "⚠ Cannot reach backend"
               : overallOk
               ? "✓ All systems operational"
@@ -69,13 +83,7 @@ export default async function HomePage() {
               <ServiceStatus
                 key={key}
                 name={key}
-                state={
-                  fetchFailed
-                    ? "fetch-error"
-                    : data
-                    ? data.services[key]
-                    : "loading"
-                }
+                state={fetchFailed ? "fetch-error" : data ? data.services[key] : "loading"}
               />
             ))}
           </div>
@@ -85,9 +93,7 @@ export default async function HomePage() {
           </Link>
 
           {/* Footer */}
-          <p className="text-xs text-muted">
-            Fetched at {new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST
-          </p>
+          {fetchedAt && <p className="text-xs text-muted">Fetched at {fetchedAt} IST</p>}
         </div>
       </main>
     </div>

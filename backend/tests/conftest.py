@@ -103,3 +103,24 @@ def tooling_db():
     finally:
         admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
         admin.close()
+
+
+# ── logins: the API is locked, and most tests are not about the lock ─────────
+@_pytest.fixture(autouse=True)
+def logged_in(request):
+    """Every test calls the API as this user, with the lock open. Tests of the logins
+    themselves are marked `real_auth` and get the real thing."""
+    if request.node.get_closest_marker("real_auth"):
+        yield None
+        return
+    from app.api.v1.auth import require_user
+    from app.api.v1.guard import guard
+    from app.main import app
+    from app.models.user import User
+
+    user = User(id=_uuid.uuid4(), name="Test User", email="test.user@example.com")
+    app.dependency_overrides[guard] = lambda: None
+    app.dependency_overrides[require_user] = lambda: user
+    yield user
+    app.dependency_overrides.pop(guard, None)
+    app.dependency_overrides.pop(require_user, None)
