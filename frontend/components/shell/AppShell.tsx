@@ -11,7 +11,8 @@
  * on the bar's empty space opens the "Workflow" panel (216 px, over the page) with the step
  * names; a step's chevron shows its description; a click outside, Escape or opening a page
  * closes it. Keyboard users get a "Show step names" button when they tab into the bar.
- * System status is a small link at the bottom (where the design puts Profile). The header's
+ * System status (/status, for testing) is a small link at the bottom (where the design puts
+ * Profile), in the development server only. The header's
  * right end has the user's name and the Profile button (UserMenu); Log out is on Profile.
  * The logo opens Projects. The project on screen comes from the address (/projects/{id} or
  * ?project=) or, on a drawing's pages, from the drawing.
@@ -29,6 +30,9 @@ import { AUTH_PATHS } from "@/lib/api/request";
 
 import { hrefOf, STEPS, where, type StepKey } from "./steps";
 import UserMenu from "./UserMenu";
+
+// next dev only: a built site has no link to System status, which costs a model call to open
+const SHOW_STATUS_LINK = process.env.NODE_ENV === "development";
 
 const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
@@ -121,7 +125,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const name = drawingId && drawing?.id === drawingId ? drawing.name : drawingId ? "…" : null;
   const crumbs: { label: string; href?: string }[] = [];
   const projectName = project && project.project_id === projectId ? project.name : notFound === projectId ? "Not found" : "…";
-  if (pathname === "/") crumbs.push({ label: "System status" });
+  if (pathname === "/status") crumbs.push({ label: "System status" });
   else if (pathname === "/profile") crumbs.push({ label: "Profile" });
   else if (pathname === "/projects") crumbs.push({ label: "Projects" });
   else if (pathname === "/projects/new")
@@ -316,27 +320,29 @@ function Frame({ children }: { children: React.ReactNode }) {
               </div>
 
               {/* bottom: System status, small */}
-              <div className="shrink-0 px-3 pt-2.5">
-                <Link
-                  href="/"
-                  title="System status"
-                  aria-current={pathname === "/" ? "page" : undefined}
-                  className={`flex h-11 items-center gap-2.5 rounded-lg ${focus}`}
-                >
-                  <span
-                    className={`flex size-11 shrink-0 items-center justify-center rounded-[10px] border text-muted transition-colors duration-200 ease-out hover:text-ink ${
-                      pathname === "/" ? "border-rail-active-line bg-rail-active text-ink" : "border-line bg-canvas"
-                    }`}
+              {SHOW_STATUS_LINK && (
+                <div className="shrink-0 px-3 pt-2.5">
+                  <Link
+                    href="/status"
+                    title="System status"
+                    aria-current={pathname === "/status" ? "page" : undefined}
+                    className={`flex h-11 items-center gap-2.5 rounded-lg ${focus}`}
                   >
-                    <StatusIcon />
-                  </span>
-                  <span
-                    className={`whitespace-nowrap text-xs text-muted transition-opacity duration-200 ease-out ${open ? "opacity-100" : "opacity-0"}`}
-                  >
-                    System status
-                  </span>
-                </Link>
-              </div>
+                    <span
+                      className={`flex size-11 shrink-0 items-center justify-center rounded-[10px] border text-muted transition-colors duration-200 ease-out hover:text-ink ${
+                        pathname === "/status" ? "border-rail-active-line bg-rail-active text-ink" : "border-line bg-canvas"
+                      }`}
+                    >
+                      <StatusIcon />
+                    </span>
+                    <span
+                      className={`whitespace-nowrap text-xs text-muted transition-opacity duration-200 ease-out ${open ? "opacity-100" : "opacity-0"}`}
+                    >
+                      System status
+                    </span>
+                  </Link>
+                </div>
+              )}
             </nav>
           </div>
         </div>
