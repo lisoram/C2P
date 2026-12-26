@@ -282,6 +282,9 @@ Differences:
 - The Machines heading has no "+ Add a machine" link: the add row is at the bottom of the
   card, with the custom machine form under it.
 - The "Editing as …" name chip (needed to record who changed what) sits in the title row.
+- The lists are read again when you come back to the tab. A box you are typing in keeps its
+  text, and leaving the tab does not save a half-typed number. The data and the two cards
+  are shared with Profile (`components/shop/useShop.ts`, `ToolCollection.tsx`).
 
 ### Part model (`5:496`)
 
