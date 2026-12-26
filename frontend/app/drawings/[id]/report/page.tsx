@@ -3,9 +3,8 @@
 /**
  * Report history (Figma "Report history", 5:757): every plan version of one drawing, newest
  * first. Open shows the version on the process plan page; Download gives the process sheet
- * PDF of an approved version. Built only from the existing plan-version calls: the design's
- * named reports ("Report 3 · Fewer setups") need backend support, so rows are named by
- * version (see docs/design/figma-design-notes.md).
+ * PDF of an approved version. A row reads "Version N", followed by the name the user gave it
+ * on the process plan page (the design's "Report 3 · Fewer setups").
  */
 
 import Link from "next/link";
@@ -20,10 +19,9 @@ import { ui } from "@/components/ui/design";
 import { OkIcon } from "@/components/ui/icons";
 import {
   ApiError,
-  getPlanVersion,
   listPlanVersions,
   sheetUrl,
-  type ProcessPlan,
+  versionLabel,
   type VersionSummary,
 } from "@/lib/api/processPlan";
 
@@ -33,19 +31,18 @@ const STATUS: Record<VersionSummary["status"], { cls: string; text: string }> = 
   discarded: { cls: "border-line text-muted line-through", text: "Discarded" },
 };
 
-/** "planned … by …" and the approval or discard, from the summary and the full version. */
-function facts(v: VersionSummary, full: ProcessPlan | null | undefined): string[] {
-  const out = [`Planned ${when(v.created_at)}${full?.created_by ? ` by ${full.created_by}` : ""}`];
+/** "planned … by …" and the approval or discard. */
+function facts(v: VersionSummary): string[] {
+  const out = [`Planned ${when(v.created_at)}${v.created_by ? ` by ${v.created_by}` : ""}`];
   if (v.status === "approved") out.push(`approved ${when(v.approved_at)}${v.approved_by ? ` by ${v.approved_by}` : ""}`);
   if (v.status === "discarded")
-    out.push(`discarded ${when(v.discarded_at)}${full?.discarded_by ? ` by ${full.discarded_by}` : ""}`);
+    out.push(`discarded ${when(v.discarded_at)}${v.discarded_by ? ` by ${v.discarded_by}` : ""}`);
   return out;
 }
 
 export default function ReportPage() {
   const { id } = useParams<{ id: string }>();
   const [versions, setVersions] = useState<VersionSummary[] | null>(null);
-  const [full, setFull] = useState<Record<number, ProcessPlan | null>>({});
   const [none, setNone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [approved, setApproved] = useState<string | null>(null);
@@ -62,9 +59,6 @@ export default function ReportPage() {
         const list = [...(await listPlanVersions(id))].sort((a, b) => b.version - a.version);
         if (!live) return;
         setVersions(list);
-        // who planned (and discarded) a version is only in the full version
-        const plans = await Promise.all(list.map((v) => getPlanVersion(id, v.version).catch(() => null)));
-        if (live) setFull(Object.fromEntries(list.map((v, i) => [v.version, plans[i]])));
       } catch (e) {
         if (!live) return;
         if (e instanceof ApiError && e.code === "PROCESS_PLAN_NOT_FOUND") setNone(true);
@@ -127,12 +121,12 @@ export default function ReportPage() {
               return (
                 <li key={v.version} className="flex flex-wrap items-center gap-4 border-b border-line px-5 py-4 last:border-b-0">
                   <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-[15px] font-semibold text-ink">
-                      Version {v.version}
+                    <p className="break-words text-[15px] font-semibold text-ink">
+                      {versionLabel(v)}
                       {v.based_on_version ? <span className="font-normal text-muted"> · edited from v{v.based_on_version}</span> : null}
                     </p>
                     <p className="text-[13px] text-muted">
-                      {facts(v, full[v.version]).join(", ")}. From part model v{v.part_model_version}.
+                      {facts(v).join(", ")}. From part model v{v.part_model_version}.
                     </p>
                     {!canDownload && (
                       <p id={`why-${v.version}`} className="text-[13px] text-muted">

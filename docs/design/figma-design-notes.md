@@ -460,9 +460,10 @@ then says "vN approved. The process sheet can be downloaded.").
 
 Differences:
 
-- Rows are named "Version N" (with "edited from vM" when it was), not the design's named
-  reports such as "Report 3 · Fewer setups": plans have no name or reason today (see
-  below).
+- Rows are named "Version N" (with "edited from vM" when it was), followed by the name the
+  user gave the version: "Version 3 · Fewer setups". The design's "Report 3" is our version
+  number. The app never makes a name up; an unnamed version stays "Version N".
+- Names are typed on the process plan page ("Add a name" / "Rename"), not on this page.
 - The date line also says who planned it, who approved or discarded it and when, and the
   part model version it was made from.
 - Discarded versions are listed too, with a struck-through "Discarded" pill.
@@ -472,16 +473,8 @@ Differences:
 - "Open" shows that version on the process plan page (`?version=N`); an older one is
   read-only there, as before.
 - With no drawing chosen, `/reports` says so and offers "Choose a drawing" (Process plans).
-- Who planned a version is only in the full version, so the page reads each version once
-  (read only) after the list.
 
 ## Needs backend work (for the handover)
 
-- **Named reports** (Report history): the design names each report ("Fewer setups", "Use
-  only free tools", "First plan"). A plan version has no name, and no record of the
-  preference it was planned with, so the Report page shows "Version N". It needs a name
-  (or the planning preference) stored with each plan version and returned by
-  `GET /drawings/{id}/process-plan/versions`.
-- **Who planned** is only returned by the full version (`created_by`), not by the version
-  list, so the Report page makes one extra request per version. Adding `created_by` and
-  `discarded_by` to the version list would remove those requests.
+- Nothing open for Report history: versions can be named, and the list returns who planned
+  and discarded each. No record is kept of the preference a plan was made with.

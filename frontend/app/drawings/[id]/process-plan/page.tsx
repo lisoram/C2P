@@ -4,7 +4,7 @@
  * Module 4 process plan screen, on the dark Figma design ("Process plan" frame): create a
  * plan from the confirmed part model, see its setups and steps, edit (change a tool, move or
  * delete a step), approve with every review item acknowledged, versions, and the process
- * sheet PDF of an approved version.
+ * sheet PDF of an approved version. Any version can be given a name (PlanName).
  *
  * States: no plan yet (Create) · draft (editable) · approved (locked; an edit makes the next
  * draft; PDF) · an older or discarded version (read-only). Notices: the part-model version
@@ -32,6 +32,7 @@ import SheetLink from "@/components/SheetLink";
 import { describeError, type Tone } from "@/components/part-model/ui";
 import ApproveDialog from "@/components/process-plan/ApproveDialog";
 import ChatPanel from "@/components/process-plan/ChatPanel";
+import PlanName from "@/components/process-plan/PlanName";
 import { buttonCls, when } from "@/components/process-plan/parts";
 import ReviewPanel, { ReviewSummary } from "@/components/process-plan/ReviewPanel";
 import StepTable from "@/components/process-plan/StepTable";
@@ -48,6 +49,7 @@ import {
   getPlan,
   getPlanVersion,
   listPlanVersions,
+  renamePlan,
   sheetUrl,
   type ChatAccepted,
   type PlanEdit,
@@ -175,6 +177,16 @@ export default function ProcessPlanPage() {
     await act(async () => {
       const plan = await getPlanVersion(id, v);
       setShown(plan);
+    });
+  }
+
+  // not through act's "a plan came back": that would take a renamed older version as the latest
+  function rename(version: number, name: string): Promise<boolean> {
+    return act(async () => {
+      const plan = await renamePlan(id, version, name);
+      setShown(plan);
+      setLatest((l) => (l?.version === plan.version ? plan : l));
+      setVersions(await listPlanVersions(id));
     });
   }
 
@@ -330,7 +342,13 @@ export default function ProcessPlanPage() {
                       {shown.status === "approved" && <OkIcon />}
                       {PLAN_STATUS[shown.status]?.text ?? shown.status}
                     </span>
-                    <span className="font-semibold text-ink">Plan v{shown.version}</span>
+                    <PlanName
+                      key={shown.version}
+                      version={shown.version}
+                      name={shown.name}
+                      busy={busy}
+                      onSave={(name) => rename(shown.version, name)}
+                    />
                     {shown.based_on_version && <span className="text-muted">(edited from v{shown.based_on_version})</span>}
                     <span className="text-muted">
                       · shop {shown.shop_code} · material {shown.plan.material_code ?? "not known"}
@@ -349,7 +367,8 @@ export default function ProcessPlanPage() {
                   <select className={ui.input} value={shown.version} disabled={busy} onChange={(e) => showVersion(Number(e.target.value))}>
                     {versions.map((v) => (
                       <option key={v.version} value={v.version}>
-                        v{v.version} · {v.status}
+                        v{v.version}
+                        {v.name ? ` · ${v.name}` : ""} · {v.status}
                         {v.approved_by ? ` · ${v.approved_by}` : ""}
                       </option>
                     ))}

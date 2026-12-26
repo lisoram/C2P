@@ -189,9 +189,6 @@ cut from `feature/projects`.
 ## 5. What is not done
 
 - **Figma screens not built:** Home (landing, `2:37`), Profile (`5:817`).
-- **Named reports:** the design names each report ("Report 3 · Fewer setups"); plan versions
-  have no name, so the Report page shows "Version N". Needs backend work (see the design
-  notes, "Needs backend work").
 
 ## 6. Where the design lives
 
@@ -220,10 +217,11 @@ cut from `feature/projects`.
 Each needs a plan approved before building (see the working rules).
 
 1. ~~Separate data per user.~~ Done: see "Data per user" in section 4. The latest Alembic
-   migration is `0012` (`backend/alembic/versions/`).
-2. **Named reports and landing page.** (Projects, the other part of this task, is done.)
-   Named reports: see the design notes, "Needs backend work". Landing page: Home `2:37` (its
-   hero is the only light part of the design).
+   migration is `0013` (`backend/alembic/versions/`).
+2. **Landing page.** (Projects and named plan versions, the other parts of this task, are
+   done; names are on `feature/plan-names`. After pulling it, run
+   `uv run alembic upgrade head`.) Landing page: Home `2:37` (its hero is the only light
+   part of the design).
 3. ~~One assistant shared by the verification and part model pages.~~ Built on
    `feature/shared-assistant` (cut from `feature/drawing-panel`), not yet reviewed or merged.
    See "Drawing assistant" in `02-module-2-verification.md`. After pulling it, run

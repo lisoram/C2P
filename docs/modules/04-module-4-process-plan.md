@@ -423,6 +423,18 @@ model.
 - Trigger `process_plans_final_is_final`: an approved or discarded row refuses UPDATE and
   DELETE.
 
+### Names (table `process_plan_names`, migration 0013)
+- A short name (1-60 characters, no line breaks) a user gives a version; no row: unnamed,
+  shown as "Version N". The app never makes one up. Names need not be unique.
+- `PATCH /versions/{n}/name` with `{"name": ...}` sets it; an empty or null name removes it.
+  Any status can be renamed, by the drawing's owner (others get 404). The plan's row is not
+  written, so the trigger stays as it is and `revision` and the times do not change; of two
+  renames the last one stays.
+- A draft made by editing an approved version starts with a copy of its name; the two are
+  then separate. A plan made with `POST` has none.
+- Shown on the process plan page and Report history. **Not on the process sheet**, so an
+  approved version's PDF is the same bytes before and after a rename.
+
 ### The saved document (`plan_json`)
 - One list of steps in plan order, numbered 10, 20, 30... after every edit. `step_key`
   ("F3.2": feature F3, rule step 2) names a step across edits and versions.
@@ -478,7 +490,8 @@ model.
   409 `PLAN_DRAFT_EXISTS`; not the latest approved → 409 `NOT_LATEST_VERSION`; discarded →
   409 `PLAN_NOT_DRAFT`.
 - `POST /discard` sets the draft to discarded (409 `NOTHING_TO_DISCARD` without a draft).
-- `GET` gives the latest version that is not discarded; `/versions`, `/versions/{n}`.
+- `GET` gives the latest version that is not discarded; `/versions`, `/versions/{n}`. The
+  list includes each version's `name`, `created_by` and `discarded_by`.
 - Every write locks the drawing row (`SELECT ... FOR UPDATE`).
 - On read (A1, B1, nothing saved): `part_model_outdated` and `latest_part_model_version`;
   `availability_changed_at` when the shop changed after `availability_as_of`, with
@@ -491,6 +504,7 @@ model.
 | `GET ""`, `/versions`, `/versions/{n}` | 404 `DRAWING_NOT_FOUND`, `PROCESS_PLAN_NOT_FOUND`, `PLAN_VERSION_NOT_FOUND` |
 | `PATCH ""` | 404 as above, `STEP_NOT_FOUND`; 409 `STALE_REVISION`, `PLAN_DRAFT_EXISTS`, `NOT_LATEST_VERSION`, `PLAN_NOT_DRAFT`; 422 `UNKNOWN_TOOL`, `INVALID_EDIT`, validation |
 | `POST /approve` | 404 as above; 409 `PLAN_NOT_DRAFT`, `STALE_REVISION`, `REVIEW_NOT_ACKNOWLEDGED` |
+| `PATCH /versions/{n}/name` | 404 `DRAWING_NOT_FOUND`, `PROCESS_PLAN_NOT_FOUND`, `PLAN_VERSION_NOT_FOUND`; 422 validation |
 | `POST /discard` | 404 as above; 409 `NOTHING_TO_DISCARD`, `PLAN_NOT_DRAFT`, `STALE_REVISION` |
 
 ### Tests
