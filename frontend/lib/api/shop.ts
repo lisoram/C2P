@@ -6,12 +6,8 @@
  * (clamping, ranges, reasons); this file only moves data.
  */
 
-import { ApiError } from "@/lib/api";
-
+import { ApiError, request } from "./request";
 import type { components } from "./schema";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-const API = `${BASE_URL}/api/v1`;
 
 type S = components["schemas"];
 export type ToolCategory = S["ToolCategory"];
@@ -52,29 +48,6 @@ export const MACHINE_REASONS: { value: MachineReason; label: string }[] = [
 ];
 
 export { ApiError };
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API}${path}`, { cache: "no-store", ...init });
-  } catch {
-    throw new ApiError(0, "NETWORK_ERROR", `Cannot reach the backend at ${BASE_URL}.`);
-  }
-  if (res.status === 204) return undefined as T;
-  if (res.ok) return (await res.json()) as T;
-  let body: Partial<S["ErrorEnvelope"]> = {};
-  try {
-    body = await res.json();
-  } catch {
-    /* not JSON */
-  }
-  throw new ApiError(
-    res.status,
-    body.error?.code ?? `HTTP_${res.status}`,
-    body.error?.message ?? `Request failed with HTTP ${res.status}`,
-    body.error?.details ?? {},
-  );
-}
 
 function send(method: string, body?: unknown): RequestInit {
   return body === undefined
@@ -175,20 +148,19 @@ export function setToolOwned(
   shop: string,
   toolCode: string,
   qtyOwned: number,
-  updatedBy: string,
 ): Promise<OwnedToolWrite> {
   return request(
     `${shopPath(shop)}/tools/${enc(toolCode)}`,
-    send("PUT", { qty_owned: qtyOwned, updated_by: updatedBy }),
+    send("PUT", { qty_owned: qtyOwned }),
   );
 }
 
-export function removeTool(shop: string, toolCode: string, updatedBy: string): Promise<void> {
-  return request(`${shopPath(shop)}/tools/${enc(toolCode)}${qs({ updated_by: updatedBy })}`, send("DELETE"));
+export function removeTool(shop: string, toolCode: string): Promise<void> {
+  return request(`${shopPath(shop)}/tools/${enc(toolCode)}`, send("DELETE"));
 }
 
-export function applyKit(shop: string, kitCode: string, updatedBy: string): Promise<ApplyKitResult> {
-  return request(`${shopPath(shop)}/apply-kit`, send("POST", { kit_code: kitCode, updated_by: updatedBy }));
+export function applyKit(shop: string, kitCode: string): Promise<ApplyKitResult> {
+  return request(`${shopPath(shop)}/apply-kit`, send("POST", { kit_code: kitCode }));
 }
 
 export function getOwnedMachines(shop: string): Promise<OwnedMachine[]> {
@@ -199,17 +171,16 @@ export function setMachineOwned(
   shop: string,
   machineCode: string,
   qtyOwned: number,
-  updatedBy: string,
 ): Promise<OwnedMachineWrite> {
   return request(
     `${shopPath(shop)}/machines/${enc(machineCode)}`,
-    send("PUT", { qty_owned: qtyOwned, updated_by: updatedBy }),
+    send("PUT", { qty_owned: qtyOwned }),
   );
 }
 
-export function removeMachine(shop: string, machineCode: string, updatedBy: string): Promise<void> {
+export function removeMachine(shop: string, machineCode: string): Promise<void> {
   return request(
-    `${shopPath(shop)}/machines/${enc(machineCode)}${qs({ updated_by: updatedBy })}`,
+    `${shopPath(shop)}/machines/${enc(machineCode)}`,
     send("DELETE"),
   );
 }
@@ -217,9 +188,8 @@ export function removeMachine(shop: string, machineCode: string, updatedBy: stri
 export function addCustomMachine(
   shop: string,
   body: { machine_type: string; make?: string; model: string; qty_owned: number; specs: MachineSpecs },
-  updatedBy: string,
 ): Promise<OwnedMachineWrite> {
-  return request(`${shopPath(shop)}/machines/custom`, send("POST", { ...body, updated_by: updatedBy }));
+  return request(`${shopPath(shop)}/machines/custom`, send("POST", { ...body }));
 }
 
 // ── shop: step 2, free now ───────────────────────────────────────────────────
@@ -230,16 +200,15 @@ export function saveAvailability(
   shop: string,
   tools: ToolAvailabilityEdit[],
   machines: MachineAvailabilityEdit[],
-  updatedBy: string,
 ): Promise<AvailabilityResult> {
   return request(
     `${shopPath(shop)}/availability`,
-    send("PATCH", { tools, machines, updated_by: updatedBy }),
+    send("PATCH", { tools, machines }),
   );
 }
 
-export function markEverythingFree(shop: string, updatedBy: string): Promise<AvailabilityResult> {
-  return request(`${shopPath(shop)}/availability/reset`, send("POST", { updated_by: updatedBy }));
+export function markEverythingFree(shop: string): Promise<AvailabilityResult> {
+  return request(`${shopPath(shop)}/availability/reset`, send("POST"));
 }
 
 /** Readable text for an API error, with the backend's code. */

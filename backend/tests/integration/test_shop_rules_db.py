@@ -141,7 +141,7 @@ def test_r10_availability_failing_on_the_second_row_keeps_the_first_unchanged(
         "SELECT tool_code, qty_available, availability_updated_by FROM shop_tool_inventory "
         "WHERE shop_code = %s ORDER BY 1",
         (shop,),
-    ).fetchall() == [(DRILL, 5, "anonymous"), (INSERT, 5, "anonymous")]
+    ).fetchall() == [(DRILL, 5, "Test User"), (INSERT, 5, "Test User")]
     assert [e["action"] for e in events(api, shop)] == ["added", "added"]
 
 
@@ -152,8 +152,8 @@ def test_r10_delete_failing_on_its_event_keeps_the_row(api, shop, db, fail_when)
     assert counts(db, shop) == (1, 0, 1)
 
 
-# ── R11: updated_by is optional, 1-50 characters, "anonymous" by default ─────
-def test_r11_every_write_defaults_to_anonymous(tooling_client, shop):
+# ── R11: every write carries the name of the logged-in user ──────────────────
+def test_r11_every_write_records_the_logged_in_user(tooling_client, shop):
     c = tooling_client
     put_tool(c, shop, DRILL, 2)
     c.post(f"{URL}/{shop}/tools/bulk", json={"items": [{"tool_code": INSERT, "qty_owned": 2}]})
@@ -174,33 +174,24 @@ def test_r11_every_write_defaults_to_anonymous(tooling_client, shop):
         "availability_changed",
         "removed",
     }
-    assert {e["changed_by"] for e in logged} == {"anonymous"}
+    assert {e["changed_by"] for e in logged} == {"Test User"}
 
 
-def test_r11_names_are_trimmed_and_limited_to_50(tooling_client, shop):
-    row = put_tool(tooling_client, shop, DRILL, 1, updated_by="  Asha  ").json()
-    assert row["availability_updated_by"] == "Asha"
-    assert put_tool(tooling_client, shop, DRILL, 2, updated_by="x" * 50).status_code == 200
-    for bad in ("x" * 51, "", "   "):
-        error(put_tool(tooling_client, shop, DRILL, 3, updated_by=bad), 422, "VALIDATION_ERROR")
-        error(
-            tooling_client.patch(
-                f"{URL}/{shop}/availability",
-                json={"tools": [{"tool_code": DRILL, "qty_available": 0}], "updated_by": bad},
-            ),
-            422,
-            "VALIDATION_ERROR",
-        )
-
-
-def test_r11_delete_takes_the_name_from_the_query_with_the_same_rules(tooling_client, shop):
+def test_r11_a_name_in_the_body_is_refused_and_writes_nothing(tooling_client, shop):
     put_tool(tooling_client, shop, DRILL, 1)
-    for bad in ("x" * 51, "", "   "):
-        resp = tooling_client.delete(f"{URL}/{shop}/tools/{DRILL}", params={"updated_by": bad})
-        error(resp, 422, "VALIDATION_ERROR")
-    resp = tooling_client.delete(f"{URL}/{shop}/tools/{DRILL}", params={"updated_by": " Ravi "})
+    error(put_tool(tooling_client, shop, DRILL, 3, updated_by="Ravi"), 422, "VALIDATION_ERROR")
+    body = {"tools": [{"tool_code": DRILL, "qty_available": 0}], "updated_by": "Ravi"}
+    error(
+        tooling_client.patch(f"{URL}/{shop}/availability", json=body), 422, "VALIDATION_ERROR"
+    )
+    assert len(events(tooling_client, shop)) == 1
+
+
+def test_r11_a_name_in_the_delete_address_is_ignored(tooling_client, shop):
+    put_tool(tooling_client, shop, DRILL, 1)
+    resp = tooling_client.delete(f"{URL}/{shop}/tools/{DRILL}", params={"updated_by": "Ravi"})
     assert resp.status_code == 204
-    assert events(tooling_client, shop)[0]["changed_by"] == "Ravi"
+    assert events(tooling_client, shop)[0]["changed_by"] == "Test User"
 
 
 # ── R12: every timestamp is IST ISO 8601 ─────────────────────────────────────

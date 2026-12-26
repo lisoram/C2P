@@ -263,7 +263,8 @@ def test_accepting_never_calls_the_wording_model(monkeypatch):
 
     with pytest.raises(RuntimeError):
         asyncio.run(svc._accept(uuid.uuid4(), ChatAccept(version=1, question="avoid_outsourcing",
-                                                         expected_revision=1, proposal_id="x")))  # fmt: skip
+                                                         expected_revision=1, proposal_id="x"),
+                                "Test User"))  # fmt: skip
     assert called == [False] and word.seen == []
 
 

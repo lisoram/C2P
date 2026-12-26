@@ -213,7 +213,7 @@ def test_confirm_freezes_and_is_idempotent(env):
     first = env.client.post(env.url(drawing, "/confirm"), json={"expected_revision": 1})
     assert first.status_code == 200, first.text
     body = first.json()
-    assert body["status"] == "confirmed" and body["verified_by"] == "anonymous"
+    assert body["status"] == "confirmed" and body["verified_by"] == "Test User"
     assert body["verified_at"].endswith("+05:30") and body["can_confirm"] is False
     point = env.kb.points[uuid.UUID(body["verification_id"])]
     assert point["verified_at"] == body["verified_at"]

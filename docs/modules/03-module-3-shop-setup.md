@@ -61,13 +61,13 @@ descriptions in `app/db/tooling_tables.py`. Sessions come from the dependency
 | `GET /shops` · `/shops/default` | shops (default first) · the shared `DEV-SHARED` shop |
 | `GET /shops/{shop}/summary` | `{tool_types_owned, tools_owned_qty, tools_available_qty, machines_owned, machines_available, warnings_count, last_availability_update: {at, by} \| null}` |
 | `GET /shops/{shop}/tools` | `{items, total, page, page_size}`; filters `category`, `tool_type`, `q` (code or name), `only_available`, `page`, `page_size` (1–200) |
-| `PUT /shops/{shop}/tools/{tool_code}` | `{qty_owned, location?, note?, updated_by?}` → the row + `clamped`. Adds the tool if new. `location`/`note` left out = unchanged, `null` = cleared. Codes may contain `/` |
-| `DELETE /shops/{shop}/tools/{tool_code}?updated_by=` | 204; 404 `NOT_OWNED` |
-| `POST /shops/{shop}/tools/bulk` | `{items: [{tool_code, qty_owned}], updated_by?}` (1–1000 items) → `{added, updated}` |
-| `POST /shops/{shop}/apply-kit` | `{kit_code, updated_by?}` → `{tools_added, tools_updated, machines_added, machines_updated}` |
+| `PUT /shops/{shop}/tools/{tool_code}` | `{qty_owned, location?, note?}` → the row + `clamped`. Adds the tool if new. `location`/`note` left out = unchanged, `null` = cleared. Codes may contain `/` |
+| `DELETE /shops/{shop}/tools/{tool_code}` | 204; 404 `NOT_OWNED` |
+| `POST /shops/{shop}/tools/bulk` | `{items: [{tool_code, qty_owned}]}` (1–1000 items) → `{added, updated}` |
+| `POST /shops/{shop}/apply-kit` | `{kit_code}` → `{tools_added, tools_updated, machines_added, machines_updated}` |
 | `GET /shops/{shop}/machines` | owned machines with type, kind, origin |
-| `PUT` / `DELETE /shops/{shop}/machines/{machine_code}` | `{qty_owned, note?, updated_by?}`, same rules as tools |
-| `POST /shops/{shop}/machines/custom` | `{machine_type, make?, model, specs, qty_owned, updated_by?}` → 201; creates `machines` row `USR-<MODEL-SLUG>-<6 hex>`, `origin='user_entered'`, `source_id='USER-ENTERED'`, then owns it. `specs` = the optional `machines` columns, unknown keys rejected |
+| `PUT` / `DELETE /shops/{shop}/machines/{machine_code}` | `{qty_owned, note?}`, same rules as tools |
+| `POST /shops/{shop}/machines/custom` | `{machine_type, make?, model, specs, qty_owned}` → 201; creates `machines` row `USR-<MODEL-SLUG>-<6 hex>`, `origin='user_entered'`, `source_id='USER-ENTERED'`, then owns it. `specs` = the optional `machines` columns, unknown keys rejected |
 | `GET /shops/{shop}/warnings` | the view `shop_inventory_warnings` |
 | `GET /shops/{shop}/events?limit=` | change log, newest first, `limit` 1–200 (default 50) |
 
@@ -89,7 +89,7 @@ Rules (`app/services/shop/rules.py` pure functions, applied in `app/services/sho
 - R10 every write and its `inventory_events` rows commit in one transaction. Changed rows are
   locked (`SELECT … FOR UPDATE`), new ones use `INSERT … ON CONFLICT DO NOTHING`, so two people
   on `DEV-SHARED` can't break free ≤ owned; otherwise the last write wins.
-- R11 `updated_by` 1–50 characters (trimmed), `anonymous` when left out. R12 IST timestamps.
+- R11 `updated_by` is the logged-in user's name; the request can't set it (older rows may say `anonymous`). R12 IST timestamps.
 
 Event payloads: `added` new = `{qty_owned, qty_available, location?, note?}` (+ `custom, model`
 for custom machines); `removed` old = the row's counts and text fields; `qty_owned_changed`
@@ -99,8 +99,8 @@ changed, + `kit_code`. A PUT that changes nothing writes nothing.
 ## Step 2 API: what's free now (Phase C, under /api/v1)
 | Method & path | Body → result |
 |---|---|
-| `PATCH /shops/{shop}/availability` | `{tools: [{tool_code, qty_available, unavailable_reason?}], machines: [{machine_code, qty_available, unavailable_reason?}], updated_by?}` (at least one item) → `{tools_changed, machines_changed, updated_at}` |
-| `POST /shops/{shop}/availability/reset` | `{updated_by?}` or no body → same result; free = owned and no reason on every row that differs ("mark everything free") |
+| `PATCH /shops/{shop}/availability` | `{tools: [{tool_code, qty_available, unavailable_reason?}], machines: [{machine_code, qty_available, unavailable_reason?}]}` (at least one item) → `{tools_changed, machines_changed, updated_at}` |
+| `POST /shops/{shop}/availability/reset` | No body → same result; free = owned and no reason on every row that differs ("mark everything free") |
 
 - Reasons: tools `in_use`, `worn`, `regrind`, `lost`, `other`; machines `running_job`,
   `maintenance`, `breakdown`, `other`. Anything else (or a machine reason on a tool) is a
@@ -123,9 +123,7 @@ Disposable, like Module 2's: delete `frontend/app/shop/`, `frontend/components/s
 ```
 npm run dev   (frontend)  →  http://localhost:3000/shop   ("Shop setup" in the nav)
 ```
-- **Your name**: asked once (`NamePrompt`), kept in `localStorage` (`c2p.userName`), sent as
-  `updated_by` on every write. "Continue without a name" sends `anonymous`. Change it from
-  the "Editing as …" pill.
+- **Names**: changes are saved under the logged-in user's name; nothing is asked.
 - **Header**: shop name, `LastUpdated` ("Availability last updated 9 Dec, 10:30 pm by Prags",
   IST), five counts from `/summary`, `WarningsBanner` (each tool opens its detail panel).
 - **1 · What we own**: "Apply starter kit" (confirm dialog, then what changed); **Tools**:

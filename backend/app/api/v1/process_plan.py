@@ -35,7 +35,9 @@ import uuid
 
 from fastapi import APIRouter, Depends, Response, status
 
+from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
+from app.models.user import User
 from app.schemas.process_plan import (
     PlanApproveRequest,
     PlanCreateRequest,
@@ -87,8 +89,9 @@ async def create_process_plan(
     drawing_id: uuid.UUID,
     request: PlanCreateRequest | None = None,
     service: ProcessPlanService = Depends(get_process_plan_service),
+    user: User = Depends(require_user),
 ) -> ProcessPlanOut:
-    return await service.create(drawing_id, request or PlanCreateRequest())
+    return await service.create(drawing_id, request or PlanCreateRequest(), user.name)
 
 
 @router.get(
@@ -178,8 +181,9 @@ async def edit_process_plan(
     drawing_id: uuid.UUID,
     request: PlanEditRequest,
     service: ProcessPlanService = Depends(get_process_plan_service),
+    user: User = Depends(require_user),
 ) -> ProcessPlanOut:
-    return await service.edit(drawing_id, request)
+    return await service.edit(drawing_id, request, user.name)
 
 
 @router.post(
@@ -192,8 +196,9 @@ async def approve_process_plan(
     drawing_id: uuid.UUID,
     request: PlanApproveRequest,
     service: ProcessPlanService = Depends(get_process_plan_service),
+    user: User = Depends(require_user),
 ) -> ProcessPlanOut:
-    return await service.approve(drawing_id, request)
+    return await service.approve(drawing_id, request, user.name)
 
 
 @router.post(
@@ -206,8 +211,9 @@ async def discard_process_plan(
     drawing_id: uuid.UUID,
     request: PlanDiscardRequest,
     service: ProcessPlanService = Depends(get_process_plan_service),
+    user: User = Depends(require_user),
 ) -> ProcessPlanOut:
-    return await service.discard(drawing_id, request)
+    return await service.discard(drawing_id, request, user.name)
 
 
 def get_plan_chat_service(
@@ -241,8 +247,9 @@ async def accept_plan_chat(
     drawing_id: uuid.UUID,
     request: ChatAccept,
     service: PlanChatService = Depends(get_plan_chat_service),
+    user: User = Depends(require_user),
 ) -> ChatAccepted:
-    return await service.accept(drawing_id, request)
+    return await service.accept(drawing_id, request, user.name)
 
 
 @router.post(

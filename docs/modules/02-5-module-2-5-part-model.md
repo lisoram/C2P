@@ -44,7 +44,7 @@ before the tooling seed is loaded. A test checks every code exists in `materials
 `part_models`: as in the spec, plus
 - `verification_version` (composite foreign key to `verification_versions`),
 - `revision` (optimistic locking for PATCH, the Module 2 pattern), `updated_at`,
-  `confirmed_by` (until auth exists),
+  `confirmed_by` (the logged-in user's name),
 - `generation_json` (JSONB, default `{}`; migration **0007**, Step 5): what generation
   reported — model, prompt version, rejected features with reasons, notes.
 
@@ -264,7 +264,7 @@ itself is allowed), otherwise it is cleared, not rejected (Part A 3 below). The 
 | `GET /drawings/{id}/part-model` | latest version + `missing_fields` (gate) + `rejected_features` + `generation_notes` | 404 `DRAWING_NOT_FOUND`, `PART_MODEL_NOT_FOUND` |
 | `PATCH /drawings/{id}/part-model` | JSON Patch (Module 2's `PatchOperation`) on `/material`, `/bounding_box`, `/features`, `/stock` with `expected_revision` | 409 `STALE_REVISION`, `PART_MODEL_CONFIRMED`; 422 `INVALID_PATCH`, `SCHEMA_VALIDATION_FAILED`, `UNKNOWN_SOURCE_REF`, `UNKNOWN_MATERIAL` |
 | `POST /drawings/{id}/part-model/stock-suggestion` | suggest from the catalogue (optional `allowance_per_side_mm`, `expected_revision`); a suggestion found becomes the stock, otherwise nothing changes | 409 `STALE_REVISION`, `PART_MODEL_CONFIRMED` |
-| `POST /drawings/{id}/part-model/confirm` | gate, then confirm (optional `expected_revision`, `confirmed_by`); already confirmed → 200 with it unchanged | 409 `PART_MODEL_INCOMPLETE` (`details.issues` = the full gate list), `STALE_REVISION` |
+| `POST /drawings/{id}/part-model/confirm` | gate, then confirm (optional `expected_revision`); already confirmed → 200 with it unchanged | 409 `PART_MODEL_INCOMPLETE` (`details.issues` = the full gate list), `STALE_REVISION` |
 | `GET /stock` | the stock catalogue (filters `material_code`, `shape`) | |
 
 Generation reads the **latest confirmed verification snapshot**, and only while the

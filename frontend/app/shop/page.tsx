@@ -17,7 +17,6 @@ import { useCallback, useEffect, useState } from "react";
 import AvailabilityEditor from "@/components/shop/AvailabilityEditor";
 import CatalogueBrowser from "@/components/shop/CatalogueBrowser";
 import LastUpdated from "@/components/shop/LastUpdated";
-import NamePrompt, { ANONYMOUS, useUserName } from "@/components/shop/NamePrompt";
 import { OwnedMachines, OwnedTools, StarterKitButton } from "@/components/shop/OwnedList";
 import ToolDetailPanel from "@/components/shop/ToolDetailPanel";
 import WarningsBanner from "@/components/shop/WarningsBanner";
@@ -55,8 +54,6 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 }
 
 export default function ShopPage() {
-  const [name, setName, nameLoaded] = useUserName();
-  const userName = name ?? ANONYMOUS;
   const [tab, setTab] = useState<Tab>("owned");
   const [shop, setShop] = useState<Shop | null>(null);
   const [summary, setSummary] = useState<ShopSummary | null>(null);
@@ -114,7 +111,7 @@ export default function ShopPage() {
 
   async function addTool(code: string, addQty: number, ownedNow: number) {
     if (!shop) return;
-    await setToolOwned(shop.shop_code, code, ownedNow + addQty, userName);
+    await setToolOwned(shop.shop_code, code, ownedNow + addQty);
     changed();
   }
 
@@ -125,11 +122,10 @@ export default function ShopPage() {
           <div className="min-w-0 flex-1 space-y-1.5">
             <h1 className={ui.title}>Shop setup</h1>
             <p className={ui.subtitle}>
-              {shop ? shop.name : "Loading…"} · everyone works on this shop until logins exist
+              {shop ? shop.name : "Loading…"} · everyone works on this shop for now
             </p>
             <LastUpdated summary={summary} />
           </div>
-          <NamePrompt name={name} loaded={nameLoaded} onSave={setName} dark />
           {drawingId && (
             <Link href={`/drawings/${encodeURIComponent(drawingId)}/process-plan`} className={ui.primary}>
               Plan the process
@@ -176,7 +172,7 @@ export default function ShopPage() {
 
         {shop && !loading && tab === "owned" && (
           <div className="space-y-5 animate-fade-in">
-            <StarterKitButton kits={kits} shopCode={shop.shop_code} userName={userName} onChanged={changed} />
+            <StarterKitButton kits={kits} shopCode={shop.shop_code} onChanged={changed} />
 
             <section className={`${ui.card} overflow-hidden`}>
               <div className={ui.cardHead}>
@@ -204,7 +200,6 @@ export default function ShopPage() {
               <OwnedTools
                 tools={tools}
                 shopCode={shop.shop_code}
-                userName={userName}
                 onChanged={changed}
                 onOpenTool={setOpenTool}
               />
@@ -218,7 +213,6 @@ export default function ShopPage() {
                 machines={machines}
                 catalogue={catalogueMachines}
                 shopCode={shop.shop_code}
-                userName={userName}
                 onChanged={changed}
               />
             </section>
@@ -231,7 +225,6 @@ export default function ShopPage() {
               tools={tools}
               machines={machines}
               shopCode={shop.shop_code}
-              userName={userName}
               onChanged={changed}
             />
           </div>

@@ -9,23 +9,40 @@
  * on the bar's empty space opens the "Workflow" panel (216 px, over the page) with the step
  * names; a step's chevron shows its description; a click outside, Escape or opening a page
  * closes it. Keyboard users get a "Show step names" button when they tab into the bar.
- * System status is a small link at the bottom (the design's Profile place: there are no
- * profiles yet).
+ * System status is a small link at the bottom (the design's Profile place: there is no
+ * profile page yet). The header's right end has the user's name and Log out (UserMenu).
+ * Log in and Sign up show without the header and the bar.
  */
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { RequireLogin, SessionProvider, useSession } from "@/components/auth/Session";
 import { getDrawing } from "@/lib/api";
+import { AUTH_PATHS } from "@/lib/api/request";
 
 import { hrefOf, STEPS, where, type StepKey } from "./steps";
+import UserMenu from "./UserMenu";
 
 const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  // Log in and Sign up are whole screens of their own; everything else needs a login
+  if (AUTH_PATHS.includes(pathname)) return <>{children}</>;
+  return (
+    <SessionProvider>
+      <Frame>{children}</Frame>
+    </SessionProvider>
+  );
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const session = useSession();
+  const loggedOut = session === undefined || session === null; // not known yet, or nobody
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<Set<StepKey>>(new Set());
@@ -41,7 +58,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { step, drawingId } = where(pathname, search);
 
   useEffect(() => {
-    if (!drawingId || drawing?.id === drawingId) return;
+    if (loggedOut || !drawingId || drawing?.id === drawingId) return;
     let live = true;
     getDrawing(drawingId)
       .then((d) => live && setDrawing({ id: drawingId, name: d.file_name }))
@@ -49,7 +66,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => {
       live = false;
     };
-  }, [drawingId, drawing?.id]);
+  }, [loggedOut, drawingId, drawing?.id]);
 
   // the open panel closes on a click outside it or Escape
   useEffect(() => {
@@ -114,6 +131,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           ))}
         </nav>
+        <UserMenu />
       </header>
 
       <div className="flex">
@@ -277,7 +295,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 flex-1">
+          <RequireLogin>{children}</RequireLogin>
+        </div>
       </div>
     </>
   );

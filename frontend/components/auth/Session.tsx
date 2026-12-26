@@ -1,0 +1,58 @@
+"use client";
+
+/**
+ * Who is logged in, asked from the API once when the app's frame opens (never by reading
+ * the cookie: in production the site and the API are on different subdomains). Page content
+ * waits for the answer; a logged-out visitor goes to Log in and comes back afterwards.
+ * The data itself is protected by the API; this only decides what to show.
+ */
+
+import { createContext, useContext, useEffect, useState } from "react";
+
+import { getMe, type User } from "@/lib/api/auth";
+import { toLogin } from "@/lib/api/request";
+
+/** undefined: asking. null: nobody. "unknown": the API can't be reached. */
+type Session = User | null | undefined | "unknown";
+
+const SessionContext = createContext<Session>(undefined);
+
+export const useSession = () => useContext(SessionContext);
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session>(undefined);
+
+  useEffect(() => {
+    // The name asked for before there were logins: no longer used, so not kept.
+    localStorage.removeItem("c2p.userName");
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    getMe()
+      .then((user) => {
+        if (!live) return;
+        setSession(user);
+        if (!user) toLogin();
+      })
+      .catch(() => live && setSession("unknown"));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
+}
+
+/** The page, once we know it isn't a logged-out visitor. With no answer from the API the
+ * page still opens, so it can say the backend can't be reached. */
+export function RequireLogin({ children }: { children: React.ReactNode }) {
+  const session = useSession();
+  if (session === undefined || session === null)
+    return (
+      <p role="status" className="px-8 py-7 text-sm text-muted">
+        Checking your login…
+      </p>
+    );
+  return <>{children}</>;
+}

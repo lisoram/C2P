@@ -373,7 +373,7 @@ class PartModelService:
 
     # ── confirm ──────────────────────────────────────────────────────────────
     async def confirm(
-        self, drawing_id: uuid.UUID, request: PartModelConfirmRequest
+        self, drawing_id: uuid.UUID, request: PartModelConfirmRequest, confirmed_by: str
     ) -> PartModelOut:
         """Idempotent: confirming the confirmed latest version returns it unchanged."""
         row = await self._latest(drawing_id)
@@ -394,7 +394,7 @@ class PartModelService:
                 },
             )
         confirmed = await self.repo.confirm(
-            row.id, expected_revision=row.revision, confirmed_by=request.confirmed_by
+            row.id, expected_revision=row.revision, confirmed_by=confirmed_by
         )
         if confirmed is None:
             current = await self._latest(drawing_id)

@@ -416,7 +416,7 @@ model.
 - `generated_json`: the Phase A–C result, never edited. `plan_json`: the editable document.
   `edit_log`: who, when, what, and the warnings each edit raised. `revision` for
   `expected_revision`. `approved_at`, `approved_by`, `approval_json`; `discarded_at`,
-  `discarded_by`; `created_by` (a name until auth exists, as `confirmed_by`).
+  `discarded_by`; `created_by` (these names come from the login, as `confirmed_by`).
 - Checks: approved ⇔ `approved_at` and `approval_json`; discarded ⇔ `discarded_at`;
   `based_on_version < version`. At most one draft per drawing (partial unique index).
 - Trigger `process_plans_final_is_final`: an approved or discarded row refuses UPDATE and
@@ -1196,7 +1196,7 @@ Proposals:
   approved) gives no proposal, and says why.
 
 `POST .../process-plan/chat/accept` {the question again, expected_revision, proposal_id,
-edited_by?, request_text?}: the proposal is built again from the plan and shop as they are now.
+request_text?}: the proposal is built again from the plan and shop as they are now.
 If its id differs, the answer is 409 `PROPOSAL_CHANGED` (the plan, the shop or the id changed)
 and nothing is saved. Otherwise every edit goes in one PATCH (`ProcessPlanService.edit`, one
 transaction, `expected_revision`); an approved version gives the next draft, and the approved

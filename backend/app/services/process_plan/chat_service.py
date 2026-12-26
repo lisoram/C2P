@@ -790,14 +790,16 @@ class PlanChatService:
         return self._answer(p, ask, answer=[text], cannot_answer=[text])
 
     # ── accept ───────────────────────────────────────────────────────────────
-    async def accept(self, drawing_id: uuid.UUID, request: ChatAccept) -> ChatAccepted:
+    async def accept(
+        self, drawing_id: uuid.UUID, request: ChatAccept, user_name: str
+    ) -> ChatAccepted:
         """Within CHAT_TIME_LIMIT_S for building the proposal again, and as long again for
         saving it (the save waits for the drawing's row lock): 504 CHAT_TIMEOUT, nothing saved
         (the save is one transaction)."""
         started = time.monotonic()
         try:
             async with asyncio.timeout(2 * CHAT_TIME_LIMIT_S):
-                done = await self._accept(drawing_id, request)
+                done = await self._accept(drawing_id, request, user_name)
         except TimeoutError:
             logger.warning(
                 "plan chat accept timed out",
@@ -822,7 +824,9 @@ class PlanChatService:
         )
         return done
 
-    async def _accept(self, drawing_id: uuid.UUID, request: ChatAccept) -> ChatAccepted:
+    async def _accept(
+        self, drawing_id: uuid.UUID, request: ChatAccept, user_name: str
+    ) -> ChatAccepted:
         ask = ChatAsk.model_validate(request.model_dump(include=set(ChatAsk.model_fields)))
         if ask.question not in PROPOSING:
             raise AppError(
@@ -861,9 +865,9 @@ class PlanChatService:
             PlanEditRequest(
                 version=proposal.version,
                 expected_revision=proposal.revision,
-                edited_by=request.edited_by,
                 edits=proposal.edits,
             ),
+            user_name=user_name,
             note=note,
         )
         return ChatAccepted(

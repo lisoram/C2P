@@ -21,9 +21,10 @@ GET    /shops/{shop_code}/events                change log, newest first
 
 from fastapi import APIRouter, Body, Depends, Query, Response
 
+from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
+from app.models.user import User
 from app.schemas.shop import (
-    ANONYMOUS,
     ApplyKitRequest,
     ApplyKitResult,
     AvailabilityPatch,
@@ -49,16 +50,6 @@ from app.services.shop.inventory import MACHINE, TOOL, InventoryService
 
 router = APIRouter(prefix="/shops", tags=["shops"])
 
-# same rule as `updated_by` in bodies (R11): 1-50 characters, not blank, trimmed
-UPDATED_BY = Query(
-    None,
-    min_length=1,
-    max_length=50,
-    pattern=r"\S",
-    description="Who made the change (default anonymous)",
-)
-
-
 def get_inventory_service(sessions: Sessions = Depends(get_tooling_sessions)) -> InventoryService:
     return InventoryService(sessions)
 
@@ -67,10 +58,6 @@ def get_availability_service(
     sessions: Sessions = Depends(get_tooling_sessions),
 ) -> AvailabilityService:
     return AvailabilityService(sessions)
-
-
-def _author(updated_by: str | None) -> str:
-    return (updated_by or "").strip() or ANONYMOUS
 
 
 @router.get("", response_model=list[ShopOut], summary="All shops, default first")
@@ -137,9 +124,10 @@ async def put_tool(
     tool_code: str,
     body: ToolPut,
     service: InventoryService = Depends(get_inventory_service),
+    user: User = Depends(require_user),
 ):
     fields = {k: getattr(body, k) for k in TOOL.fields if k in body.model_fields_set}
-    return await service.put_tool(shop_code, tool_code, body.qty_owned, fields, body.author)
+    return await service.put_tool(shop_code, tool_code, body.qty_owned, fields, user.name)
 
 
 @router.delete(
@@ -152,10 +140,10 @@ async def put_tool(
 async def delete_tool(
     shop_code: str,
     tool_code: str,
-    updated_by: str | None = UPDATED_BY,
     service: InventoryService = Depends(get_inventory_service),
+    user: User = Depends(require_user),
 ):
-    await service.remove(TOOL, shop_code, tool_code, _author(updated_by))
+    await service.remove(TOOL, shop_code, tool_code, user.name)
     return Response(status_code=204)
 
 
@@ -166,9 +154,12 @@ async def delete_tool(
     summary="Set many owned counts at once; one invalid item means nothing is saved",
 )
 async def bulk_tools(
-    shop_code: str, body: BulkRequest, service: InventoryService = Depends(get_inventory_service)
+    shop_code: str,
+    body: BulkRequest,
+    service: InventoryService = Depends(get_inventory_service),
+    user: User = Depends(require_user),
 ):
-    return await service.bulk_tools(shop_code, body.items, body.author)
+    return await service.bulk_tools(shop_code, body.items, user.name)
 
 
 @router.post(
@@ -181,8 +172,9 @@ async def apply_kit(
     shop_code: str,
     body: ApplyKitRequest,
     service: InventoryService = Depends(get_inventory_service),
+    user: User = Depends(require_user),
 ):
-    return await service.apply_kit(shop_code, body.kit_code, body.author)
+    return await service.apply_kit(shop_code, body.kit_code, user.name)
 
 
 # ── machines ─────────────────────────────────────────────────────────────────
@@ -209,8 +201,9 @@ async def add_custom_machine(
     shop_code: str,
     body: CustomMachineRequest,
     service: InventoryService = Depends(get_inventory_service),
+    user: User = Depends(require_user),
 ):
-    return await service.add_custom_machine(shop_code, body)
+    return await service.add_custom_machine(shop_code, body, user.name)
 
 
 @router.put(
@@ -224,9 +217,10 @@ async def put_machine(
     machine_code: str,
     body: MachinePut,
     service: InventoryService = Depends(get_inventory_service),
+    user: User = Depends(require_user),
 ):
     fields = {k: getattr(body, k) for k in MACHINE.fields if k in body.model_fields_set}
-    return await service.put_machine(shop_code, machine_code, body.qty_owned, fields, body.author)
+    return await service.put_machine(shop_code, machine_code, body.qty_owned, fields, user.name)
 
 
 @router.delete(
@@ -239,10 +233,10 @@ async def put_machine(
 async def delete_machine(
     shop_code: str,
     machine_code: str,
-    updated_by: str | None = UPDATED_BY,
     service: InventoryService = Depends(get_inventory_service),
+    user: User = Depends(require_user),
 ):
-    await service.remove(MACHINE, shop_code, machine_code, _author(updated_by))
+    await service.remove(MACHINE, shop_code, machine_code, user.name)
     return Response(status_code=204)
 
 
@@ -257,8 +251,9 @@ async def patch_availability(
     shop_code: str,
     body: AvailabilityPatch,
     service: AvailabilityService = Depends(get_availability_service),
+    user: User = Depends(require_user),
 ):
-    return await service.patch(shop_code, body)
+    return await service.patch(shop_code, body, user.name)
 
 
 @router.post(
@@ -271,8 +266,9 @@ async def reset_availability(
     shop_code: str,
     body: AvailabilityReset | None = Body(None),
     service: AvailabilityService = Depends(get_availability_service),
+    user: User = Depends(require_user),
 ):
-    return await service.reset(shop_code, body.author if body else ANONYMOUS)
+    return await service.reset(shop_code, user.name)
 
 
 # ── warnings and history ─────────────────────────────────────────────────────

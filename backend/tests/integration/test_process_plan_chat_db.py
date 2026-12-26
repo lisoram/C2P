@@ -16,6 +16,7 @@ import pytest
 from app.schemas.process_plan import ChangeToolEdit
 from app.services.process_plan import chat
 from app.services.process_plan.chat_service import PlanChatService
+from tests.logins import act_as
 from tests.integration.test_process_plan_db import PART, _insert
 from tests.integration.test_process_plan_versions_db import (  # noqa: F401 (fixture)
     ROW_SQL,
@@ -173,7 +174,8 @@ def test_avoid_outsourcing_puts_a_free_tool_before_a_busy_one_and_accept_saves_i
     hit = [s for s in plan["plan"]["steps"] if s["tool"] and not s["outsourced_by_default"]]
     assert answer["answer"][0] == f"{len(hit)} steps use a tool the shop does not own."
 
-    saved = ok(accept(client, drawing, answer, edited_by="asha", request_text="  no outsourcing  "))
+    act_as("asha")
+    saved = ok(accept(client, drawing, answer, request_text="  no outsourcing  "))
     after = saved["plan"]
     assert (after["version"], after["revision"]) == (1, plan["revision"] + 1)
     drill = step(after, "F1.2")
@@ -266,7 +268,7 @@ def test_accepting_on_an_approved_plan_creates_the_next_draft_and_leaves_it_unch
 ):
     plan = create(client, drawing, shop)
     approved = ok(client.post(url(drawing, "/approve"), json={
-        "version": 1, "expected_revision": plan["revision"], "approved_by": "asha",
+        "version": 1, "expected_revision": plan["revision"],
         "acknowledged": [i["id"] for i in plan["review_items"]],
     }))  # fmt: skip
     own(db, shop, options(client, drawing, 1, "F1.2")[1]["tool"]["tool_code"], 1, 1)
@@ -274,7 +276,8 @@ def test_accepting_on_an_approved_plan_creates_the_next_draft_and_leaves_it_unch
 
     answer = ask(client, drawing, 1, "avoid_outsourcing")
     assert (answer["plan_status"], answer["proposal"]["creates_version"]) == ("approved", 2)
-    after = ok(accept(client, drawing, answer, edited_by="ravi"))["plan"]
+    act_as("ravi")
+    after = ok(accept(client, drawing, answer))["plan"]
     assert (after["version"], after["status"], after["based_on_version"]) == (2, "draft", 1)
     assert after["edit_log"][0]["note"] == "from chat: Avoid outsourcing"
     assert db.execute(ROW_SQL, (drawing[0], 1)).fetchone()[0] == row_before  # byte-identical

@@ -117,7 +117,6 @@ export default function ChatPanel({
   drawingId,
   plan,
   canAccept,
-  name,
   open,
   top = 0,
   onOpen,
@@ -131,7 +130,6 @@ export default function ChatPanel({
   plan: ProcessPlan;
   /** The version on screen may be changed (a draft, or the latest approved version with no draft). */
   canAccept: boolean;
-  name: string;
   open: boolean;
   /** Where the open panel starts, in px from the top of the window. */
   top?: number;
@@ -139,7 +137,7 @@ export default function ChatPanel({
   onClose: () => void;
   /** The steps the latest current proposal would change (empty: none, or the panel is folded). */
   onHighlight: (stepKeys: string[]) => void;
-  onAccepted: (result: ChatAccepted, editedBy: string) => void;
+  onAccepted: (result: ChatAccepted) => void;
   /** The plan changed under the page: reload it. */
   onStale: () => void;
 }) {
@@ -222,19 +220,19 @@ export default function ChatPanel({
     onHighlight(shownKey ? shownKey.split(",") : []);
   }, [shownKey, onHighlight]);
 
-  async function accept(entry: Entry, editedBy: string) {
+  async function accept(entry: Entry) {
     const proposal = entry.answer?.proposal;
     if (!proposal || !entry.ask) return;
     setBusy(true);
     try {
-      const result = await acceptChat(drawingId, entry.ask, proposal, editedBy || undefined, entry.text);
+      const result = await acceptChat(drawingId, entry.ask, proposal, entry.text);
       const n = result.edits_applied;
       const where =
         result.plan.version !== proposal.version
           ? `in new draft v${result.plan.version} (v${proposal.version} is unchanged)`
           : `in draft v${result.plan.version}`;
       update(entry.id, { saved: `Saved: ${n} tool change${n === 1 ? "" : "s"} ${where}.` });
-      onAccepted(result, editedBy);
+      onAccepted(result);
     } catch (e) {
       if (e instanceof ApiError && (e.code === "PROPOSAL_CHANGED" || e.code === "STALE_REVISION")) {
         update(entry.id, { refused: true });
@@ -331,10 +329,9 @@ export default function ChatPanel({
       {accepting?.answer?.proposal && (
         <AcceptDialog
           proposal={accepting.answer.proposal}
-          name={name}
           busy={busy}
           onCancel={() => setAccepting(null)}
-          onAccept={(who) => accept(accepting, who)}
+          onAccept={() => accept(accepting)}
         />
       )}
     </aside>

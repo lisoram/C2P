@@ -47,7 +47,11 @@ async def lifespan(app: FastAPI):
     yield
 
 
+# The API's own pages (/docs) are open routes, so they exist only on a developer's machine
+_docs_pages = {} if settings.is_local else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
 app = FastAPI(
+    **_docs_pages,
     title="C2P API",
     version="0.1.0",
     description="Computer-Aided Process Planning – Module 0 scaffold",
@@ -72,7 +76,11 @@ async def internal_error_handler(request: Request, exc: Exception) -> JSONRespon
     headers = {"X-Request-Id": request_id} if request_id else {}
     origin = request.headers.get("origin")
     if origin and origin in settings.CORS_ORIGINS:
-        headers |= {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+        headers |= {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",  # else the browser hides the 500
+            "Vary": "Origin",
+        }
     return JSONResponse(
         status_code=500,
         content=error_body(
@@ -91,6 +99,7 @@ app.add_exception_handler(Exception, internal_error_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,  # the browser sends the session cookie
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],  # PUT/DELETE: Module 3 shop
     allow_headers=["Content-Type"],
     expose_headers=["X-Request-Id"],
@@ -128,6 +137,8 @@ async def log_requests(request: Request, call_next):
 # ── Standard error envelope for validation errors (422) ──────────────────────
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    # "input" is what was sent, at times the whole body: it would send a password back
+    errors = [{k: v for k, v in error.items() if k != "input"} for error in exc.errors()]
     return JSONResponse(
         status_code=422,
         content={
@@ -136,7 +147,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
                 "message": "Request payload validation failed",
                 # a validator's ValueError sits in ctx.error; send its message, not the object
                 "details": {
-                    "errors": jsonable_encoder(exc.errors(), custom_encoder={Exception: str})
+                    "errors": jsonable_encoder(errors, custom_encoder={Exception: str})
                 },
             }
         },

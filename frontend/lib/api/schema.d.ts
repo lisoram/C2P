@@ -4,6 +4,74 @@
  */
 
 export interface paths {
+    "/api/v1/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an account and log in */
+        post: operations["sign_up_api_v1_auth_signup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log in */
+        post: operations["log_in_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log out */
+        post: operations["log_out_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The logged-in user */
+        get: operations["me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -884,11 +952,6 @@ export interface components {
         };
         /** ApplyKitRequest */
         ApplyKitRequest: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /** Kit Code */
             kit_code: string;
         };
@@ -914,24 +977,13 @@ export interface components {
         };
         /** AvailabilityPatch */
         AvailabilityPatch: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /** Tools */
             tools?: components["schemas"]["ToolAvailability"][];
             /** Machines */
             machines?: components["schemas"]["MachineAvailability"][];
         };
         /** AvailabilityReset */
-        AvailabilityReset: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
-        };
+        AvailabilityReset: Record<string, never>;
         /** AvailabilityResult */
         AvailabilityResult: {
             /** Tools Changed */
@@ -1074,11 +1126,6 @@ export interface components {
         };
         /** BulkRequest */
         BulkRequest: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /** Items */
             items: components["schemas"]["BulkItem"][];
         };
@@ -1155,8 +1202,6 @@ export interface components {
             expected_revision: number;
             /** Proposal Id */
             proposal_id: string;
-            /** Edited By */
-            edited_by?: string | null;
             /**
              * Request Text
              * @description The user's request in their words, for the edit-log note; default: the question's label
@@ -1445,11 +1490,6 @@ export interface components {
         };
         /** CustomMachineRequest */
         CustomMachineRequest: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /** Machine Type */
             machine_type: string;
             /** Make */
@@ -2086,6 +2126,19 @@ export interface components {
             /** By */
             by: string;
         };
+        /** LoginRequest */
+        LoginRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
         /** MachineAvailability */
         MachineAvailability: {
             /** Machine Code */
@@ -2180,11 +2233,6 @@ export interface components {
         };
         /** MachinePut */
         MachinePut: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /**
              * Qty Owned
              * @description 1 or more; to stop owning a machine, DELETE it
@@ -2691,8 +2739,6 @@ export interface components {
              * @description If given, confirm only if the draft is still at this revision
              */
             expected_revision?: number | null;
-            /** Confirmed By */
-            confirmed_by?: string | null;
         };
         /** PartModelGenerated */
         PartModelGenerated: {
@@ -2991,8 +3037,6 @@ export interface components {
             version: number;
             /** Expected Revision */
             expected_revision: number;
-            /** Approved By */
-            approved_by: string;
             /**
              * Acknowledged
              * @description Ids of the review items the user acknowledges
@@ -3006,8 +3050,6 @@ export interface components {
              * @description Default: the shop marked is_default
              */
             shop_code?: string | null;
-            /** Created By */
-            created_by?: string | null;
         };
         /** PlanDiscardRequest */
         PlanDiscardRequest: {
@@ -3015,8 +3057,6 @@ export interface components {
             version: number;
             /** Expected Revision */
             expected_revision: number;
-            /** Discarded By */
-            discarded_by?: string | null;
         };
         /**
          * PlanDocument
@@ -3069,8 +3109,6 @@ export interface components {
             version: number;
             /** Expected Revision */
             expected_revision: number;
-            /** Edited By */
-            edited_by?: string | null;
             /** Edits */
             edits: (components["schemas"]["ChangeToolEdit"] | components["schemas"]["MoveEdit"] | components["schemas"]["DeleteEdit"])[];
         };
@@ -3596,6 +3634,21 @@ export interface components {
             name: string;
             /** Message */
             message: string;
+        };
+        /** SignupRequest */
+        SignupRequest: {
+            /** Name */
+            name: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
         };
         /** SourceRef */
         SourceRef: {
@@ -4215,11 +4268,6 @@ export interface components {
         /** ToolPut */
         ToolPut: {
             /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
-            /**
              * Qty Owned
              * @description 1 or more; to stop owning a tool, DELETE it
              */
@@ -4309,6 +4357,18 @@ export interface components {
             max_upload_mb: number;
             /** Accepted Extensions */
             accepted_extensions: string[];
+        };
+        /** UserOut */
+        UserOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
         };
         /** VerificationOut */
         VerificationOut: {
@@ -4427,6 +4487,200 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    sign_up_api_v1_auth_signup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    log_in_api_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    log_out_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     health_api_v1_health_get: {
         parameters: {
             query?: never;
@@ -5758,10 +6012,7 @@ export interface operations {
     };
     delete_tool_api_v1_shops__shop_code__tools__tool_code__delete: {
         parameters: {
-            query?: {
-                /** @description Who made the change (default anonymous) */
-                updated_by?: string | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 shop_code: string;
@@ -6116,10 +6367,7 @@ export interface operations {
     };
     delete_machine_api_v1_shops__shop_code__machines__machine_code__delete: {
         parameters: {
-            query?: {
-                /** @description Who made the change (default anonymous) */
-                updated_by?: string | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 shop_code: string;

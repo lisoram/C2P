@@ -6,6 +6,223 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/auth/signup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Create an account and log in",
+        "operationId": "sign_up_api_v1_auth_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Log in",
+        "operationId": "log_in_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Log out",
+        "operationId": "log_out_api_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The logged-in user",
+        "operationId": "me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": [
@@ -1996,27 +2213,6 @@
               "type": "string",
               "title": "Tool Code"
             }
-          },
-          {
-            "name": "updated_by",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 50,
-                  "pattern": "\\S"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Who made the change (default anonymous)",
-              "title": "Updated By"
-            },
-            "description": "Who made the change (default anonymous)"
           }
         ],
         "responses": {
@@ -2492,27 +2688,6 @@
               "type": "string",
               "title": "Machine Code"
             }
-          },
-          {
-            "name": "updated_by",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 50,
-                  "pattern": "\\S"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Who made the change (default anonymous)",
-              "title": "Updated By"
-            },
-            "description": "Who made the change (default anonymous)"
           }
         ],
         "responses": {
@@ -4448,20 +4623,6 @@
       },
       "ApplyKitRequest": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "kit_code": {
             "type": "string",
             "maxLength": 100,
@@ -4532,20 +4693,6 @@
       },
       "AvailabilityPatch": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "tools": {
             "items": {
               "$ref": "#/components/schemas/ToolAvailability"
@@ -4568,22 +4715,7 @@
         "title": "AvailabilityPatch"
       },
       "AvailabilityReset": {
-        "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          }
-        },
+        "properties": {},
         "additionalProperties": false,
         "type": "object",
         "title": "AvailabilityReset"
@@ -4920,20 +5052,6 @@
       },
       "BulkRequest": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/BulkItem"
@@ -5136,19 +5254,6 @@
             "maxLength": 64,
             "minLength": 1,
             "title": "Proposal Id"
-          },
-          "edited_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Edited By"
           },
           "request_text": {
             "anyOf": [
@@ -5904,20 +6009,6 @@
       },
       "CustomMachineRequest": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "machine_type": {
             "type": "string",
             "maxLength": 50,
@@ -7702,6 +7793,29 @@
         ],
         "title": "LastUpdate"
       },
+      "LoginRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest"
+      },
       "MachineAvailability": {
         "properties": {
           "machine_code": {
@@ -8093,20 +8207,6 @@
       },
       "MachinePut": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "qty_owned": {
             "type": "integer",
             "title": "Qty Owned",
@@ -9651,19 +9751,6 @@
             ],
             "title": "Expected Revision",
             "description": "If given, confirm only if the draft is still at this revision"
-          },
-          "confirmed_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confirmed By"
           }
         },
         "additionalProperties": false,
@@ -10360,12 +10447,6 @@
             "type": "integer",
             "title": "Expected Revision"
           },
-          "approved_by": {
-            "type": "string",
-            "maxLength": 50,
-            "minLength": 1,
-            "title": "Approved By"
-          },
           "acknowledged": {
             "items": {
               "type": "string"
@@ -10379,8 +10460,7 @@
         "type": "object",
         "required": [
           "version",
-          "expected_revision",
-          "approved_by"
+          "expected_revision"
         ],
         "title": "PlanApproveRequest"
       },
@@ -10399,19 +10479,6 @@
             ],
             "title": "Shop Code",
             "description": "Default: the shop marked is_default"
-          },
-          "created_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created By"
           }
         },
         "additionalProperties": false,
@@ -10427,19 +10494,6 @@
           "expected_revision": {
             "type": "integer",
             "title": "Expected Revision"
-          },
-          "discarded_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Discarded By"
           }
         },
         "additionalProperties": false,
@@ -10567,19 +10621,6 @@
           "expected_revision": {
             "type": "integer",
             "title": "Expected Revision"
-          },
-          "edited_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Edited By"
           },
           "edits": {
             "items": {
@@ -11965,6 +12006,38 @@
           "message"
         ],
         "title": "ShopWarning"
+      },
+      "SignupRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "title": "SignupRequest"
       },
       "SourceRef": {
         "properties": {
@@ -13691,20 +13764,6 @@
       },
       "ToolPut": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "qty_owned": {
             "type": "integer",
             "title": "Qty Owned",
@@ -13956,6 +14015,30 @@
           "accepted_extensions"
         ],
         "title": "UploadConfigOut"
+      },
+      "UserOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "title": "UserOut"
       },
       "VerificationOut": {
         "properties": {

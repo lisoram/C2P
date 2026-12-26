@@ -24,6 +24,7 @@ import app.models.part_model
 import app.models.process_plan
 import app.models.verification  # noqa: F401
 from alembic import command
+from tests.logins import act_as
 from app.core.db import Base
 from app.db.tooling import include_object
 from tests.integration.test_process_plan_db import PART, STOCK, _insert
@@ -96,20 +97,22 @@ def create(client, drawing, **body):
 
 
 def approve(client, drawing, plan, by="asha"):
+    act_as(by)
     r = client.post(
         url(drawing, "/approve"),
         json={"version": plan["version"], "expected_revision": plan["revision"],
-              "approved_by": by, "acknowledged": [i["id"] for i in plan["review_items"]]},
+              "acknowledged": [i["id"] for i in plan["review_items"]]},
     )  # fmt: skip
     assert r.status_code == 200, r.text
     return r.json()
 
 
 def edit(client, drawing, plan, *edits, by="asha"):
+    act_as(by)
     return client.patch(
         url(drawing),
         json={"version": plan["version"], "expected_revision": plan["revision"],
-              "edited_by": by, "edits": list(edits)},
+              "edits": list(edits)},
     )  # fmt: skip
 
 
@@ -123,7 +126,8 @@ def steps(plan):
 
 # ── create and read ──────────────────────────────────────────────────────────
 def test_a_new_plan_is_a_draft_that_records_what_it_was_planned_from(client, drawing):
-    plan = create(client, drawing, created_by="asha")
+    act_as("asha")
+    plan = create(client, drawing)
     assert (plan["version"], plan["status"], plan["revision"], plan["based_on_version"]) == (
         1, "draft", 1, None
     )  # fmt: skip
@@ -171,7 +175,7 @@ def test_create_passes_on_the_planning_errors(client, drawing, db):
 def test_approval_needs_every_review_item_and_saves_what_was_acknowledged(client, drawing):
     plan = create(client, drawing)
     items = plan["review_items"]
-    body = {"version": 1, "expected_revision": 1, "approved_by": "asha",
+    body = {"version": 1, "expected_revision": 1,
             "acknowledged": [items[0]["id"]]}  # fmt: skip
     r = client.post(url(drawing, "/approve"), json=body)
     assert code(r) == (409, "REVIEW_NOT_ACKNOWLEDGED")
@@ -203,7 +207,7 @@ def test_a_plan_with_no_review_items_is_approved_without_acknowledgements(client
     assert client.get(url(drawing)).json()["review_items"] == []
     r = client.post(
         url(drawing, "/approve"),
-        json={"version": 1, "expected_revision": 1, "approved_by": "asha"},
+        json={"version": 1, "expected_revision": 1},
     )
     assert r.status_code == 200 and r.json()["approval"]["acknowledged"] == []
 
@@ -219,7 +223,7 @@ def test_a_plan_from_an_older_part_model_must_be_acknowledged(client, drawing, d
     assert outdated["text"].startswith("Planned from part model v1, but v2 is now confirmed")
     r = client.post(
         url(drawing, "/approve"),
-        json={"version": 1, "expected_revision": 1, "approved_by": "asha",
+        json={"version": 1, "expected_revision": 1,
               "acknowledged": [i["id"] for i in plan["review_items"]]},
     )  # fmt: skip
     assert code(r) == (409, "REVIEW_NOT_ACKNOWLEDGED")
@@ -273,8 +277,9 @@ def test_discard_keeps_the_row_and_its_number_is_never_reused(client, drawing, d
     """Change 1: discarded, not deleted; a discarded draft is not a draft."""
     v1 = approve(client, drawing, create(client, drawing))
     v2 = edit(client, drawing, v1, {"op": "delete", "step": "F1.3"}).json()
+    act_as("ravi")
     r = client.post(url(drawing, "/discard"),
-                    json={"version": 2, "expected_revision": v2["revision"], "discarded_by": "ravi"})  # fmt: skip
+                    json={"version": 2, "expected_revision": v2["revision"]})  # fmt: skip
     assert r.status_code == 200, r.text
     assert (r.json()["status"], r.json()["discarded_by"]) == ("discarded", "ravi")
     assert r.json()["discarded_at"] is not None
