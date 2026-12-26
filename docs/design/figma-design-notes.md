@@ -464,9 +464,10 @@ Code: `frontend/components/drawing/DrawingPanel.tsx` (one component for both pag
   with several pages `‹` `›` or Page Up / Page Down. Escape closes it and returns to the
   button.
 - From 1152 px wide it is a 520 px column that stays on screen; narrower, it sits above the
-  data. On Verify it shares the column with the assistant as two tabs ("Drawing",
-  "Assistant"; "New reply" marks an answer that arrived behind the drawing). On Part model,
-  Material, Bounding box, Stock and notes move under the features.
+  data. With the assistant open too, the drawing takes the tables' place below 1710 px (only a
+  very wide window has room for all three); "Show drawing" below 1152 px folds the assistant
+  away (its chat is kept). On Part model, Material, Bounding box, Stock and notes move under
+  the features.
 - The tables are narrower then and may scroll sideways; a row's Edit and Delete stay at the
   right edge.
 - JPEG and PNG are shown as uploaded: zooming can't add detail to them, or to a scanned PDF.
@@ -474,6 +475,44 @@ Code: `frontend/components/drawing/DrawingPanel.tsx` (one component for both pag
   zoom or move. The PDF itself is never sent to the browser.
 - DWG, DXF, DWT and STEP say "There is no preview for … files."
 - On Part model the button appears once there is a part model.
+
+#### Pop out (a floating window, like a video call's)
+
+Code: `frontend/components/drawing/DrawingWindow.tsx` (owner, in `AppShell`), `DrawingPanel.tsx`
+(the button). Not in the design.
+
+- A 42 px button at the top right of the picture (dark see-through, picture-in-picture icon;
+  name and tooltip "Pop out", then "Put back") opens the same panel in its own small window
+  (Document Picture-in-Picture) at once: 460 x 380, on top of other tabs and programs, moved by
+  its title bar and resized by its edges. Zoom, position, PDF page, keys and the sharp PDF part
+  stay as they were. Pressing the button starts no drag. No button when there is nothing to
+  show (no preview, still loading, an error).
+- In the window, "Bigger" / "Smaller" switches between 460 x 380 and about 980 x 760. Browsers
+  limit how big a page may make it (Chrome and Edge: about a quarter of the screen's area, so
+  on a 1280 x 720 screen "Bigger" is only a little bigger; if the browser refuses, the button
+  keeps saying "Bigger"); any size by hand still works, as far as the browser allows. The
+  panel's ✕ is not shown there.
+- Put back: the button, Escape, or the window's own X. The drawing goes back to its column and
+  the focus to "Pop out".
+- Meanwhile the page counts the drawing as closed: the column goes, the tables use the full
+  width (beside the assistant if it is open; the assistant stays open), and "Bring drawing
+  back" takes the place of "Show / Hide drawing" in the title row, in every state of the page.
+  Put back below 1152 px with the assistant open folds the assistant away, like "Show
+  drawing". Typed text in forms stays.
+- It stays open between Verify and Part model of the same drawing. Another drawing, any other
+  page, or a full page load (log out) closes it. One at a time. Brought back while the page
+  has no column for it yet (still loading, or no part model), it waits and shows up in the
+  column later.
+- The window gets the page's styles as text, its fonts and its dark page classes, and the same
+  `--ui-scale` (90%) and `var(--full-h)`; mouse positions still divide by `currentCSSZoom`. It
+  uses its own ResizeObserver and timers (the page's stop while another tab is in front).
+- A browser without Document Picture-in-Picture (checked by the feature, not the name), or one
+  that refuses to open it, gets a frame floating over the page instead (z-index 45: above the
+  header and the assistant, under dialogs): it starts at 460 x 380 at the bottom right, above
+  the assistant's round button, moves by its "DRAWING" bar, resizes from every edge and
+  corner, never smaller than 280 x 230 nor outside the window (in a window smaller than that,
+  the minimum wins). "Bigger" / "Smaller" are there too (980 x 760, kept inside the window, and
+  460 x 380). Sizes in the page's pixels.
 
 ## Projects (`5:198`, `5:230`, `5:255`, `48:1285`)
 

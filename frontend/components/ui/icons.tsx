@@ -65,3 +65,13 @@ export function ArrowRightIcon({ className = "" }: Props) {
     </svg>
   );
 }
+
+/** A screen with a small picture in its corner: the drawing's "Pop out" / "Put back" button. */
+export function PictureInPictureIcon({ className = "" }: Props) {
+  return (
+    <svg {...base} className={`inline-block shrink-0 ${className}`}>
+      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+      <rect x="8" y="8" width="4.5" height="3.5" rx="0.5" fill="currentColor" />
+    </svg>
+  );
+}

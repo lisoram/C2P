@@ -18,7 +18,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import AssistantPanel, { ASSISTANT_ROOM } from "@/components/assistant/AssistantPanel";
-import DrawingPanel from "@/components/drawing/DrawingPanel";
+import { DrawingSlot, useDrawingWindow } from "@/components/drawing/DrawingWindow";
 import FeatureTable from "@/components/part-model/FeatureTable";
 import type { Facts } from "@/components/part-model/facts";
 import {
@@ -75,6 +75,34 @@ export default function PartModelPage() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
   const markRows = useCallback((keys: string[]) => setHighlight(new Set(keys)), []);
+
+  // Popped out (DrawingWindow), the drawing counts as closed here: no column, and "Bring drawing
+  // back" in the title row, also while loading or before there is a part model.
+  const drawingWindow = useDrawingWindow(id, () => closeDrawing());
+  const out = drawingWindow.out;
+  const docked = showDrawing && !out;
+  const wasOut = useRef(false);
+  useEffect(() => {
+    // still chosen while out, so putting it back (here or on Verify) shows it in its column
+    if (out) setShowDrawing(true);
+    // put back below xl, where the assistant covers the page: like "Show drawing", fold the
+    // assistant away (its chat is kept); wider, the drawing and the assistant share the room
+    else if (wasOut.current && showDrawing && window.innerWidth < 1152) setAssistantOpen(false);
+    wasOut.current = out;
+  }, [out, showDrawing]);
+
+  function closeDrawing() {
+    drawingWindow.close();
+    setShowDrawing(false);
+    toggle.current?.focus();
+  }
+
+  // in the place of "Show / Hide drawing" (the same button, so the focus stays on it)
+  const bringBack = out ? (
+    <button ref={toggle} onClick={drawingWindow.putBack} className={ui.secondary}>
+      Bring drawing back
+    </button>
+  ) : undefined;
   const [facts, setFacts] = useState<Facts | null>(null);
   const [suggestion, setSuggestion] = useState<StockSuggestion | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -275,8 +303,8 @@ export default function PartModelPage() {
   }
 
   // ── render ──────────────────────────────────────────────────────────────
-  if (loadError) return <Shell><Box tone="error">{loadError}</Box></Shell>;
-  if (!drawing || !vocab || (!model && !none)) return <Shell drawing={drawing}><p className="text-muted">Loading…</p></Shell>;
+  if (loadError) return <Shell actions={bringBack}><Box tone="error">{loadError}</Box></Shell>;
+  if (!drawing || !vocab || (!model && !none)) return <Shell drawing={drawing} actions={bringBack}><p className="text-muted">Loading…</p></Shell>;
 
   const generating = generatingSince !== null;
   const generateButton = (label: string, primary = true) => (
@@ -307,7 +335,7 @@ export default function PartModelPage() {
 
   if (!model)
     return (
-      <Shell drawing={drawing}>
+      <Shell drawing={drawing} actions={bringBack}>
         <div className={`${ui.card} p-6 text-center`}>
           <p className="mb-1 font-semibold text-ink">No part model yet</p>
           <p className="mb-4 text-sm text-muted">
@@ -330,14 +358,9 @@ export default function PartModelPage() {
   const readOnly = confirmed || generating || waiting;
   const inch = model.generation_notes.find((n) => n.startsWith("Inch drawing"));
 
-  function closeDrawing() {
-    setShowDrawing(false);
-    toggle.current?.focus();
-  }
-
   // with both the drawing and the assistant open, the drawing takes the page's place
   // (only a very wide screen has room for all three)
-  const both = showDrawing && assistantOpen;
+  const both = docked && assistantOpen;
   const lit = (key: string) => (highlight.has(key) ? "rounded-2xl ring-2 ring-info" : "");
 
   return (
@@ -348,19 +371,21 @@ export default function PartModelPage() {
       subtitle={`The features to be machined, and the stock they are cut from. ${confirmed ? "Confirmed" : "Draft"} version ${model.version}.`}
       actions={
         <>
-          <button
-            ref={toggle}
-            onClick={() => {
-              if (showDrawing) return closeDrawing();
-              setShowDrawing(true);
-              // below xl the assistant covers the page: fold it away to show the drawing
-              if (window.innerWidth < 1152) setAssistantOpen(false);
-            }}
-            aria-expanded={showDrawing}
-            className={ui.secondary}
-          >
-            {showDrawing ? "Hide drawing" : "Show drawing"}
-          </button>
+          {bringBack ?? (
+            <button
+              ref={toggle}
+              onClick={() => {
+                if (showDrawing) return closeDrawing();
+                setShowDrawing(true);
+                // below xl the assistant covers the page: fold it away to show the drawing
+                if (window.innerWidth < 1152) setAssistantOpen(false);
+              }}
+              aria-expanded={showDrawing}
+              className={ui.secondary}
+            >
+              {showDrawing ? "Hide drawing" : "Show drawing"}
+            </button>
+          )}
           {confirmed ? (
             generateButton("Generate new version", false)
           ) : (
@@ -386,12 +411,12 @@ export default function PartModelPage() {
         className={
           both
             ? "grid gap-5 min-[1710px]:grid-cols-[minmax(0,1fr)_32.5rem]"
-            : showDrawing
+            : docked
               ? "grid gap-5 xl:grid-cols-[minmax(0,1fr)_32.5rem]"
               : undefined
         }
       >
-        <div className={`min-w-0 space-y-5 ${showDrawing ? "pin-actions" : ""} ${both ? "xl:hidden min-[1710px]:block" : ""}`}>
+        <div className={`min-w-0 space-y-5 ${docked ? "pin-actions" : ""} ${both ? "xl:hidden min-[1710px]:block" : ""}`}>
           {/* status */}
           <div className={`${ui.card} space-y-1 px-4 py-3 text-[13px]`}>
             <div className="flex flex-wrap items-center gap-2">
@@ -428,7 +453,7 @@ export default function PartModelPage() {
           )}
 
           {/* with the drawing open, material, box and stock go under the features */}
-          <div className={`grid gap-5 ${showDrawing || assistantOpen ? "" : "xl:grid-cols-[1fr_22rem]"}`}>
+          <div className={`grid gap-5 ${docked || assistantOpen ? "" : "xl:grid-cols-[1fr_22rem]"}`}>
             <div className="min-w-0 space-y-5">
               <Panel
                 title={`Features (${features.length})`}
@@ -516,7 +541,7 @@ export default function PartModelPage() {
             </div>
           </div>
         </div>
-        {showDrawing && (
+        {docked && (
           <div
             className={`order-first h-[calc(var(--full-h)*0.7)] ${
               both
@@ -524,7 +549,7 @@ export default function PartModelPage() {
                 : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:h-[calc(var(--full-h)-var(--app-header-h)-2rem)] xl:self-start"
             }`}
           >
-            <DrawingPanel drawingId={id} onClose={closeDrawing} />
+            <DrawingSlot drawingId={id} />
           </div>
         )}
       </div>

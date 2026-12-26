@@ -23,6 +23,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { RequireLogin, SessionProvider, useSession } from "@/components/auth/Session";
+import { DrawingWindowProvider } from "@/components/drawing/DrawingWindow";
 import { getDrawing } from "@/lib/api";
 import { getProject, PROJECT_RENAMED, type Project } from "@/lib/api/projects";
 import { AUTH_PATHS } from "@/lib/api/request";
@@ -37,9 +38,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   // Log in and Sign up are whole screens of their own; everything else needs a login
   if (AUTH_PATHS.includes(pathname)) return <>{children}</>;
+  // the popped-out drawing's owner sits above the pages, so it stays open between Verify and
+  // Part model of the same drawing (components/drawing/DrawingWindow.tsx)
   return (
     <SessionProvider>
-      <Frame>{children}</Frame>
+      <DrawingWindowProvider>
+        <Frame>{children}</Frame>
+      </DrawingWindowProvider>
     </SessionProvider>
   );
 }
