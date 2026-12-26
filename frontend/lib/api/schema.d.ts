@@ -266,23 +266,6 @@ export interface paths {
         patch: operations["patch_verification_api_v1_drawings__drawing_id__verification_patch"];
         trace?: never;
     };
-    "/api/v1/drawings/{drawing_id}/verification/bot": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ask the assistant for proposed changes (writes nothing) */
-        post: operations["ask_verification_bot_api_v1_drawings__drawing_id__verification_bot_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/drawings/{drawing_id}/verification/assistant": {
         parameters: {
             query?: never;
@@ -1248,37 +1231,6 @@ export interface components {
              */
             project_id: string;
         };
-        /** BotClarification */
-        BotClarification: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            status: "clarification_needed";
-            /** Question */
-            question: string;
-        };
-        /** BotProposal */
-        BotProposal: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            status: "proposed";
-            /** Operations */
-            operations: components["schemas"]["PatchOperation"][];
-            /** Changes */
-            changes: components["schemas"]["Change"][];
-            /** Based On Revision */
-            based_on_revision: number;
-        };
-        /** BotRequest */
-        BotRequest: {
-            /** Instruction */
-            instruction: string;
-            /** Revision */
-            revision: number;
-        };
         /**
          * BoundingBox
          * @description Finished part size. A round part: two equal sides are its diameter, the third its
@@ -1326,15 +1278,6 @@ export interface components {
              * @description Already owned, with a changed count
              */
             updated: number;
-        };
-        /** Change */
-        Change: {
-            /** Path */
-            path: string;
-            /** Before */
-            before?: unknown;
-            /** After */
-            after?: unknown;
         };
         /** ChangeToolEdit */
         ChangeToolEdit: {
@@ -5811,77 +5754,6 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Default Response */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ask_verification_bot_api_v1_drawings__drawing_id__verification_bot_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                drawing_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BotRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotProposal"] | components["schemas"]["BotClarification"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };

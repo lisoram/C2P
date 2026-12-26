@@ -2,8 +2,7 @@
 /api/v1/drawings/{id}/verification: review, correct and confirm an extraction.
 
 GET   .../verification          state of the draft (created on the first GET)
-PATCH .../verification          apply JSON Patch operations (manual edits and accepted bot ones)
-POST  .../verification/bot      instruction -> proposed operations (never writes)
+PATCH .../verification          apply JSON Patch operations (manual edits and accepted proposals)
 POST  .../verification/assistant  a message -> an answer, perhaps a proposal (never writes)
 POST  .../verification/confirm  check requirements, add to the knowledge base, freeze
                                 (each confirm stores the next numbered version)
@@ -17,15 +16,12 @@ import uuid
 
 from fastapi import APIRouter, Depends
 
-from app.agents.verification_bot.nodes import Interpreter, get_bot_interpreter
 from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
 from app.api.v1.ownership import require_own_project
 from app.models.user import User
 from app.schemas.assistant import AssistantReply, AssistantRequest
 from app.schemas.verification import (
-    BotRequest,
-    BotResponse,
     ConfirmRequest,
     PatchRequest,
     RevisionRequest,
@@ -76,17 +72,6 @@ async def patch_verification(
     service: VerificationService = Depends(get_verification_service),
 ) -> VerificationOut:
     return await service.patch(drawing_id, request)
-
-
-@router.post("/bot", response_model=BotResponse, responses=error_responses(404, 409, 503),
-             summary="Ask the assistant for proposed changes (writes nothing)")
-async def ask_verification_bot(
-    drawing_id: uuid.UUID,
-    request: BotRequest,
-    service: VerificationService = Depends(get_verification_service),
-    interpret: Interpreter = Depends(get_bot_interpreter),
-) -> BotResponse:
-    return await service.ask_bot(drawing_id, request, interpret)
 
 
 @router.post("/assistant", response_model=AssistantReply,

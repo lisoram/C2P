@@ -1,8 +1,7 @@
 """
 The Verify page's one editing lookup. It builds a proposal and tries it on a copy of the draft
 with the same function a hand edit uses; nothing is saved. Targets are named by section, item
-id and field (never a list index), and turned into JSON Patch by the verification bot's
-converter, so its rules hold: the original drawing text is kept unless the user asks to change
+id and field (never a list index), and turned into JSON Patch by convert.py, so its rules hold: the original drawing text is kept unless the user asks to change
 it, and an unclear target is refused.
 """
 
@@ -16,19 +15,19 @@ import jsonpatch
 import jsonpointer
 from pydantic import ValidationError
 
-from app.agents.verification_bot.convert import (
-    ITEM_FIELDS,
-    ConversionError,
-    item_keys,
-    to_patch,
-)
-from app.agents.verification_bot.schemas import BotOperation
 from app.core.config import settings
 from app.core.errors import AppError
 from app.schemas.assistant import Proposal, ProposedChange
 from app.schemas.extraction import LIST_SECTIONS, VerifiedDocument
 from app.schemas.verification import PatchOperation
 from app.services.assistant.core import Fact, Found, Lookup
+from app.services.drawing_assistant.convert import (
+    ITEM_FIELDS,
+    ConversionError,
+    ItemOperation,
+    item_keys,
+    to_patch,
+)
 from app.services.verification import gate
 from app.services.verification.patching import apply_operations
 
@@ -51,7 +50,7 @@ def _takes_text(section: str, name: str) -> bool:
     return all(k is str or isinstance(k, str) or str(k).startswith("typing.Literal") for k in kinds)
 
 
-def _operation(change: dict) -> BotOperation:
+def _operation(change: dict) -> ItemOperation:
     action = change.get("action")
     section = change.get("section")
     name = str(change.get("field") or "").strip() or None
@@ -62,11 +61,11 @@ def _operation(change: dict) -> BotOperation:
         raise ConversionError(f"section must be one of {', '.join(LIST_SECTIONS)}")
     target = {"section": section, "item_id": item_id, "field": name}
     if action == "delete":
-        return BotOperation(op="remove", **{**target, "field": None})
+        return ItemOperation(op="remove", **{**target, "field": None})
     if action == "clear":
         if name is None:
             raise ConversionError("Which field should be cleared?")
-        return BotOperation(op="remove", **target)
+        return ItemOperation(op="remove", **target)
     value = change.get("value")
     if value is None:
         raise ConversionError("What should the new value be?")
@@ -80,17 +79,17 @@ def _operation(change: dict) -> BotOperation:
             raise ConversionError("A new item is given as a JSON object in value.")
         if "source" in ITEM_FIELDS[section]:
             item.setdefault("source", "drawing_area")
-        return BotOperation(op="add", section=section, value_kind="json",
+        return ItemOperation(op="add", section=section, value_kind="json",
                             json_value=json.dumps(item))  # fmt: skip
     if name is None:
         raise ConversionError("Which field should change?")
     if name in ITEM_FIELDS[section] and _takes_text(section, name):
-        return BotOperation(op="replace", value_kind="string", string_value=text, **target)
+        return ItemOperation(op="replace", value_kind="string", string_value=text, **target)
     try:
         json.loads(text)
     except ValueError:
-        return BotOperation(op="replace", value_kind="string", string_value=text, **target)
-    return BotOperation(op="replace", value_kind="json", json_value=text, **target)
+        return ItemOperation(op="replace", value_kind="string", string_value=text, **target)
+    return ItemOperation(op="replace", value_kind="json", json_value=text, **target)
 
 
 def _shown(value) -> str | None:
@@ -139,7 +138,7 @@ def _problems(doc: dict) -> list[str]:
 def propose_lookup(doc: dict, *, confirmed: bool, revision: int, message: str) -> Lookup:
     """A lookup for one message. A second call adds to the first one's changes, so a message
     has one proposal."""
-    asked: list[BotOperation] = []
+    asked: list[ItemOperation] = []
 
     async def propose(args: dict) -> Found:
         if confirmed:

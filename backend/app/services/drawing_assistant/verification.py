@@ -5,10 +5,10 @@ database, no write. What blocks confirming is worked out by the same gate the pa
 
 from dataclasses import dataclass
 
-from app.agents.verification_bot.convert import ITEM_FIELDS, item_keys
 from app.core.config import settings
 from app.core.errors import AppError
 from app.schemas.extraction import LIST_SECTIONS
+from app.services.drawing_assistant.convert import ITEM_FIELDS, item_keys
 from app.services.assistant.core import Fact, Found, Lookup
 from app.services.drawing_assistant.terms import EXPLAIN_TERM
 from app.services.verification import gate

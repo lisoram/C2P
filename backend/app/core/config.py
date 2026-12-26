@@ -80,7 +80,6 @@ class Settings(BaseSettings):
     # Embedding model for the knowledge base. Vector size = QDRANT_VECTOR_SIZE.
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-2"
     # Time budget for one verification-bot Gemini call (a user is waiting).
-    BOT_TIMEOUT_S: int = 60
     # Browser origins allowed to call the API. Comma-separated (or a JSON list). Never "*".
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
 

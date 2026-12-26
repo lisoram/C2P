@@ -6,7 +6,7 @@ as it is; app/openapi.py documents it as ExtractionResult for type generation.
 """
 
 import uuid
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -79,32 +79,6 @@ class VerificationOut(BaseModel):
     verified_at: ISTDatetime | None = None
     created_at: ISTDatetime
     updated_at: ISTDatetime
-
-
-class BotRequest(BaseModel):
-    instruction: str = Field(min_length=1, max_length=2000)
-    revision: int
-
-
-class Change(BaseModel):
-    path: str
-    before: Any = None
-    after: Any = None
-
-
-class BotProposal(BaseModel):
-    status: Literal["proposed"]
-    operations: list[PatchOperation]
-    changes: list[Change]
-    based_on_revision: int
-
-
-class BotClarification(BaseModel):
-    status: Literal["clarification_needed"]
-    question: str
-
-
-BotResponse = Annotated[BotProposal | BotClarification, Field(discriminator="status")]
 
 
 class VersionSummary(BaseModel):

@@ -265,6 +265,7 @@ itself is allowed), otherwise it is cleared, not rejected (Part A 3 below). The 
 | `PATCH /drawings/{id}/part-model` | JSON Patch (Module 2's `PatchOperation`) on `/material`, `/bounding_box`, `/features`, `/stock` with `expected_revision` | 409 `STALE_REVISION`, `PART_MODEL_CONFIRMED`; 422 `INVALID_PATCH`, `SCHEMA_VALIDATION_FAILED`, `UNKNOWN_SOURCE_REF`, `UNKNOWN_MATERIAL` |
 | `POST /drawings/{id}/part-model/stock-suggestion` | suggest from the catalogue (optional `allowance_per_side_mm`, `expected_revision`); a suggestion found becomes the stock, otherwise nothing changes | 409 `STALE_REVISION`, `PART_MODEL_CONFIRMED` |
 | `POST /drawings/{id}/part-model/confirm` | gate, then confirm (optional `expected_revision`); already confirmed → 200 with it unchanged | 409 `PART_MODEL_INCOMPLETE` (`details.issues` = the full gate list), `STALE_REVISION` |
+| `POST /drawings/{id}/part-model/assistant` | `{message, version, revision, history}`: the drawing assistant (see Module 2's doc); writes nothing. PATCH and stock-suggestion also take `expected_version` | 409 `STALE_REVISION`; 404 `PART_MODEL_NOT_FOUND` |
 | `GET /stock` | the stock catalogue (filters `material_code`, `shape`) | |
 
 Generation reads the **latest confirmed verification snapshot**, and only while the

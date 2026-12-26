@@ -7,9 +7,9 @@
 ```
 drawing 'extracted' ──► GET verification (draft = copy of extractions.raw_json)
         │                    ▲
-        │   PATCH (JSON Patch) ── manual edits and accepted bot proposals
+        │   PATCH (JSON Patch) ── manual edits and accepted assistant proposals
         │                    │
-        │   POST bot ──► proposal only, nothing written
+        │   POST assistant ──► answer, perhaps a proposal; nothing written
         ▼
 POST confirm ──► gate ──► embed + Qdrant upsert ──► commit: 'confirmed' (version n), drawing 'verified'
         │
@@ -23,7 +23,7 @@ POST confirm ──► gate ──► embed + Qdrant upsert ──► commit: 'c
 |---|---|---|
 | `GET /drawings/{id}/verification` | 200 state | 404 `DRAWING_NOT_FOUND`, 409 `DRAWING_NOT_EXTRACTED` |
 | `PATCH /drawings/{id}/verification` `{expected_revision, operations}` | 200 state | + 409 `STALE_REVISION` (`details.current`), 409 `VERIFICATION_ALREADY_CONFIRMED`, 422 `INVALID_PATCH` / `SCHEMA_VALIDATION_FAILED` / `VALIDATION_ERROR` |
-| `POST /drawings/{id}/verification/bot` `{instruction, revision}` | 200 `proposed` or `clarification_needed` | + 409 `STALE_REVISION`, 409 `VERIFICATION_ALREADY_CONFIRMED`, 503 `AI_UNAVAILABLE` |
+| `POST /drawings/{id}/verification/assistant` `{message, revision, history}` | 200 `{status, reply, note, looked_up, facts, short, code_lines, proposal}` | + 409 `STALE_REVISION`, 422 `VALIDATION_ERROR` |
 | `POST /drawings/{id}/verification/confirm` `{expected_revision?}` | 200 state (idempotent) | + 409 `MISSING_REQUIRED_FIELDS` (`details.missing_fields`), 409 `P1_DATA_MISSING` (`details.checks`), 409 `STALE_REVISION`, 503 `KNOWLEDGE_BASE_UNAVAILABLE` |
 | `POST /drawings/{id}/verification/reopen` `{expected_revision?}` | 200 state | + 409 `VERIFICATION_NOT_CONFIRMED`, 409 `STALE_REVISION` |
 | `POST /drawings/{id}/verification/discard` `{expected_revision?}` | 200 state (back to the latest version) | + 409 `NOTHING_TO_DISCARD`, 409 `STALE_REVISION` |
@@ -36,7 +36,7 @@ The state is: `verification_id, drawing_id, extraction_id, status, revision, ver
 missing_fields, can_confirm, warnings, checks, confirmed_version, verified_by, verified_at,
 created_at, updated_at`.
 The verification row is created by the first GET (PATCH and confirm also create it if
-called first). The bot never creates or changes anything.
+called first). The assistant never creates or changes anything.
 
 ## Editing rules
 - Operations: `add`, `replace`, `remove`. Paths start with one of the 10 list sections;
@@ -88,23 +88,28 @@ re-run on the draft (they need the image).
   (payload `version`; a point without it is version 1). `discard` restores version n; Qdrant is
   not touched.
 
-## Bot
-`backend/app/agents/verification_bot/`: LangGraph, stateless, one run per request:
-`load_draft → interpret_instruction → validate_ops → build_diff`.
+## Drawing assistant
+One assistant for this page and the Part model page: `backend/app/services/drawing_assistant/`,
+on the shared core `backend/app/services/assistant/` (at most 3 model calls a message and 4
+lookups a call). The process plan chat is separate. It replaced the LangGraph verification bot
+(`POST .../verification/bot`) in Dec 2026.
 
-Gemini returns structured output naming targets as `{op, section, item_id, field, value}`;
-the value sits in a typed slot chosen by `value_kind` (`number`, `string`, `boolean`, `null`,
-`json`). It never writes a JSON Patch path or list index: `convert.py` looks them up in the
-current draft. `metadata` and `unclassified` items have no id in the schema, so the bot sees
-handles such as `metadata-1`.
-
-`raw_text` is changed only if the instruction mentions "raw text", "text" or "wording",
-except in `metadata`, `notes` and `unclassified`, where it is the item's content. Otherwise
-the backend drops that operation. A value edit therefore leaves the original callout as read.
-
-An unknown `item_id` or field, an unreadable value or a proposal that doesn't validate
-becomes `clarification_needed` with a specific question, and the raw model output is logged
-(`raw_output`).
+- **Lookups** read the data on screen (`verification.py`, `part_model.py`); the model states
+  only what they returned. A model that cannot be reached gives a `status`, not an error.
+- **Checks** (`checks.py`): every number and id in a reply must come from that message's
+  lookups, a number must belong to the item it is put on, and no change may be worded as made.
+  A reply that fails is not shown; the looked-up facts are. Signs, units and statements without
+  a number or id are **not** checked.
+- **Proposals** (`propose.py`, `part_model.py`) name targets by section, item id and field;
+  `convert.py` turns them into JSON Patch. Nothing is saved until the user presses Accept.
+  `raw_text` is changed only if the message mentions "raw text", "text" or "wording", except in
+  `metadata`, `notes` and `unclassified`, where it is the item's content.
+- **Prompts:** `prompt.md` plus `prompt_verification.md` or `prompt_part_model.md`. Bump
+  `PROMPT_VERSION` in `assistant.py` when one changes. Terms explained: `terms.py`.
+- **On the Part model page** a proposal also carries the version, so it cannot land on a newer
+  one. A wrong drawing value is fixed on the Verify page, confirmed, and the part model
+  generated again; when a reply sends the user that way, code adds what was done by hand and
+  would be lost.
 
 ## Knowledge base
 - Qdrant collection `QDRANT_COLLECTION` (`drawings`), cosine, 768 dimensions.
@@ -134,17 +139,16 @@ Next.js pages in `frontend/`, calling the API from the browser (CORS: `CORS_ORIG
   `npm run gen:api`. After a backend schema change: `scripts/export_openapi.py`, then `npm run gen:api`.
 - The editor sends only the fields that changed. Clearing an optional field sends `null`
   (unset); a required field can't be cleared.
-- Bot proposals show before → after per change and highlight the affected rows. Accept sends
-  the proposal's operations as a PATCH with `expected_revision = based_on_revision`, so a
-  proposal made on an older draft is refused (409 `STALE_REVISION`) instead of applied to the
-  wrong item. On `STALE_REVISION` the page loads `details.current` and asks the reviewer to redo
-  the change.
+- Assistant proposals show the old and new value of each change and highlight the affected
+  rows. Accept sends the proposal's operations as a PATCH with `expected_revision =
+  based_on_revision`, so a proposal made on an older draft is refused (409 `STALE_REVISION`)
+  instead of applied to the wrong item.
 - The checks shown are re-run on the current draft by the backend (`checks`), not taken from the
   extraction.
 
 ## Setup
 - `cd backend && uv sync --extra dev && uv run alembic upgrade head` (migrations `0003`, `0004`).
-- New settings: `REQUIRED_FIELDS`, `GEMINI_EMBEDDING_MODEL`, `BOT_TIMEOUT_S`, `CORS_ORIGINS`.
+- New settings: `REQUIRED_FIELDS`, `GEMINI_EMBEDDING_MODEL`, `CORS_ORIGINS`.
 - After changing a route or schema: `uv run python scripts/export_openapi.py`, then
   `cd frontend && npm run gen:api`.
 - Frontend: `cd frontend && npm install && npm run dev`, open http://localhost:3000, create a project and upload into it
