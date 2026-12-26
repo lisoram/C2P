@@ -117,6 +117,9 @@ QDRANT_COLLECTION=drawings_copy`.
 - The session is a random token in an `HttpOnly`, `SameSite=Lax` cookie (`c2p_session`,
   7 days). The database holds only its hash. Passwords are Argon2id.
 - 5 wrong passwords for one email in 15 minutes: 429. Kept in Postgres.
+- `PATCH /auth/me` changes your name, company and email. A new email needs the current
+  password (wrong ones count towards the limit), must pass `SIGNUP_ALLOWED`, and logs out
+  your other sessions. Names already saved on plans and changes stay as they were.
 - **The name saved with a change comes from the session.** A new endpoint that records who
   did something takes `user: User = Depends(require_user)`, never a name from the request.
 - Who may sign up: `SIGNUP_ALLOWED` (`backend/.env`). Empty means anyone in development and
@@ -217,7 +220,7 @@ cut from `feature/projects`.
 Each needs a plan approved before building (see the working rules).
 
 1. ~~Separate data per user.~~ Done: see "Data per user" in section 4. The latest Alembic
-   migration is `0013` (`backend/alembic/versions/`).
+   migration is `0014` (`backend/alembic/versions/`).
 2. **Landing page.** (Projects and named plan versions, the other parts of this task, are
    done; names are on `feature/plan-names`. After pulling it, run
    `uv run alembic upgrade head`.) Landing page: Home `2:37` (its hero is the only light

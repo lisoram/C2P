@@ -5,6 +5,9 @@ POST /signup   create an account and log in   403 SIGNUP_NOT_ALLOWED | 409 EMAIL
 POST /login    log in                         401 INVALID_CREDENTIALS | 429 TOO_MANY_ATTEMPTS
 POST /logout   end this session               401 NOT_AUTHENTICATED
 GET  /me       who is logged in               401 NOT_AUTHENTICATED
+PATCH /me      change your name, email or company
+                                              403 PASSWORD_REQUIRED | WRONG_PASSWORD |
+                                              SIGNUP_NOT_ALLOWED, 409 EMAIL_TAKEN, 429
 
 public_router (signup, login) is the only part of the API that works without a login
 (guard.py).
@@ -16,7 +19,7 @@ from app.api.v1.errors import error_responses
 from app.core.config import settings
 from app.core.errors import AppError
 from app.models.user import User
-from app.schemas.auth import LoginRequest, SignupRequest, UserOut
+from app.schemas.auth import AccountUpdate, LoginRequest, SignupRequest, UserOut
 from app.services.auth import service
 from app.services.auth.service import Sessions, get_auth_sessions
 
@@ -46,7 +49,7 @@ async def require_user(
 
 
 def _user_out(user: User) -> UserOut:
-    return UserOut(id=user.id, name=user.name, email=user.email)
+    return UserOut(id=user.id, name=user.name, email=user.email, company=user.company)
 
 
 async def _logged_in(
@@ -107,3 +110,26 @@ async def log_out(
             summary="The logged-in user")
 async def me(user: User = Depends(require_user)) -> UserOut:
     return _user_out(user)
+
+
+@router.patch("/me", response_model=UserOut, responses=error_responses(401, 403, 409, 422, 429),
+              summary="Change your name, email or company")
+async def update_me(
+    body: AccountUpdate,
+    request: Request,
+    user: User = Depends(require_user),
+    sessions: Sessions = Depends(get_auth_sessions),
+) -> UserOut:
+    sent = body.model_fields_set
+    changes: dict = {}
+    if body.name is not None:
+        changes["name"] = body.name
+    if body.email is not None:
+        changes["email"] = body.email
+    if "company" in sent:
+        changes["company"] = body.company or None
+    password = body.current_password.get_secret_value() if body.current_password else None
+    updated = await service.update_account(
+        sessions, user, request.cookies.get(SESSION_COOKIE, ""), changes, password
+    )
+    return _user_out(updated)

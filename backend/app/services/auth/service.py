@@ -1,6 +1,9 @@
 """
 Sign-up, login and sessions.
 
+Changing the email (the login) needs the current password, counted by the same limit, and
+ends the user's other sessions; the one making the change stays.
+
 A session is a random token in the browser's cookie; the database stores only its
 SHA-256. 5 wrong passwords for one email within 15 minutes block that email's logins
 until the oldest of them is 15 minutes old. The failures are in Postgres, so a backend
@@ -89,34 +92,46 @@ async def sign_up(sessions: Sessions, name: str, email: str, password: str) -> t
     return user, token
 
 
+async def _lock_email(db: AsyncSession, email: str) -> str:
+    """One password check per email at a time, so parallel guesses can't slip past the limit.
+    Returns the email as the limit and the unique index know it."""
+    key = await db.scalar(select(func.lower(email)))  # Postgres' lower(), as the index uses
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"login:{key}"))))
+    return key
+
+
+async def _blocked(db: AsyncSession, key: str, now: datetime) -> AppError | None:
+    """429 when this email already has too many wrong passwords."""
+    await db.execute(delete(LoginFailure).where(LoginFailure.failed_at <= now - FAILURE_WINDOW))
+    recent = (
+        await db.scalars(
+            select(LoginFailure.failed_at)
+            .where(LoginFailure.email == key)
+            .order_by(LoginFailure.failed_at.desc())
+            .limit(MAX_FAILURES)
+        )
+    ).all()
+    if len(recent) < MAX_FAILURES:
+        return None
+    wait = (recent[-1] + FAILURE_WINDOW - now).total_seconds()
+    minutes = max(1, math.ceil(wait / 60))
+    return AppError(
+        429,
+        "TOO_MANY_ATTEMPTS",
+        f"Too many wrong passwords. Try again in {minutes} "
+        f"minute{'' if minutes == 1 else 's'}.",
+        {"retry_after_seconds": max(1, math.ceil(wait))},
+    )
+
+
 async def log_in(sessions: Sessions, email: str, password: str) -> tuple[User, str]:
     """(user, session token), or 401 INVALID_CREDENTIALS / 429 TOO_MANY_ATTEMPTS."""
     error: AppError | None = None
     async with sessions() as db, db.begin():
-        key = await db.scalar(select(func.lower(email)))  # Postgres' lower(), as the index uses
-        # one attempt per email at a time, so parallel guesses can't slip past the limit
-        await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"login:{key}"))))
+        key = await _lock_email(db, email)
         now = datetime.now(UTC)
-        await db.execute(delete(LoginFailure).where(LoginFailure.failed_at <= now - FAILURE_WINDOW))
-        recent = (
-            await db.scalars(
-                select(LoginFailure.failed_at)
-                .where(LoginFailure.email == key)
-                .order_by(LoginFailure.failed_at.desc())
-                .limit(MAX_FAILURES)
-            )
-        ).all()
-        if len(recent) >= MAX_FAILURES:
-            wait = (recent[-1] + FAILURE_WINDOW - now).total_seconds()
-            minutes = max(1, math.ceil(wait / 60))
-            error = AppError(
-                429,
-                "TOO_MANY_ATTEMPTS",
-                f"Too many wrong passwords. Try again in {minutes} "
-                f"minute{'' if minutes == 1 else 's'}.",
-                {"retry_after_seconds": max(1, math.ceil(wait))},
-            )
-        else:
+        error = await _blocked(db, key, now)
+        if error is None:
             user = await db.scalar(select(User).where(func.lower(User.email) == key))
             stored = user.password_hash if user else DUMMY_HASH
             if await verify_password(stored, password) and user:
@@ -133,6 +148,55 @@ async def log_in(sessions: Sessions, email: str, password: str) -> tuple[User, s
     if error:  # raised only now: inside the block it would roll the failure back
         raise error
     return user, token
+
+
+async def update_account(
+    sessions: Sessions, user: User, token: str, changes: dict, password: str | None
+) -> User:
+    """`changes`: the new name, email and company, only those sent. All are saved or none."""
+    error: AppError | None = None
+    try:
+        async with sessions() as db, db.begin():
+            email = changes.get("email")
+            key = await _lock_email(db, user.email) if email else None  # before touching rows
+            row = await db.get(User, user.id)
+            if email and await db.scalar(select(func.lower(email))) != key:
+                now = datetime.now(UTC)
+                error = await _blocked(db, key, now)
+                if error is None and not password:
+                    error = AppError(
+                        403,
+                        "PASSWORD_REQUIRED",
+                        "Type your current password to change your email.",
+                    )
+                elif error is None and not await verify_password(row.password_hash, password):
+                    db.add(LoginFailure(email=key, failed_at=now))
+                    error = AppError(403, "WRONG_PASSWORD", "That is not your current password.")
+                elif error is None and not may_sign_up(email):
+                    error = AppError(
+                        403,
+                        "SIGNUP_NOT_ALLOWED",
+                        "This email is not allowed to sign up. Ask your team to add it.",
+                    )
+                elif error is None:
+                    await db.execute(delete(LoginFailure).where(LoginFailure.email == key))
+                    await db.execute(
+                        delete(LoginSession).where(
+                            LoginSession.user_id == row.id,
+                            LoginSession.token_hash != _token_hash(token),
+                        )
+                    )
+            if error is None:
+                for field, value in changes.items():
+                    setattr(row, field, value)
+    except IntegrityError as exc:
+        if "ux_users_email_lower" not in str(exc.orig):
+            raise
+        raise AppError(409, "EMAIL_TAKEN", "There is already an account with this email.") from None
+    if error:  # raised only now: inside the block it would roll the failure back
+        raise error
+    logger.info("Account updated", extra={"user_id": str(user.id), "fields": sorted(changes)})
+    return row
 
 
 async def user_for_token(sessions: Sessions, token: str) -> User | None:

@@ -55,7 +55,28 @@ class LoginRequest(BaseModel):
     password: Annotated[SecretStr, AfterValidator(_is_text)] = Field(max_length=PASSWORD_MAX)
 
 
+# "Company or workshop": the column size (migration 0014), no control characters
+CompanyName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=100, pattern=r"^[^\x00-\x1f\x7f]*$"),
+]
+
+
+class AccountUpdate(BaseModel):
+    """What is left out stays as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: UserName | None = None
+    email: EmailStr | None = None
+    company: CompanyName | None = Field(None, description="Empty or null removes it")
+    current_password: Annotated[SecretStr, AfterValidator(_is_text)] | None = Field(
+        None, max_length=PASSWORD_MAX, description="Needed only to change the email"
+    )
+
+
 class UserOut(BaseModel):
     id: uuid.UUID
     name: str
     email: str
+    company: str | None = None

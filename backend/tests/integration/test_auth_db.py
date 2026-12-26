@@ -68,7 +68,7 @@ def test_signup_creates_the_account_and_logs_in(client, db):
     email = new_email()
     response = sign_up(client, email, name="  Asha  ")
     assert response.status_code == 201
-    assert set(response.json()) == {"id", "name", "email"}
+    assert set(response.json()) == {"id", "name", "email", "company"}
     assert response.json()["name"] == "Asha"
 
     cookie = response.headers["set-cookie"].lower()
@@ -322,3 +322,104 @@ def test_no_password_token_or_hash_in_logs_or_responses(client, db, caplog, monk
     for secret in (PASSWORD, WRONG, token, password_hash, hashlib.sha256(token.encode()).hexdigest()):
         assert secret not in logged
         assert all(secret not in response.text for response in responses)
+
+
+# ── changing your details (Profile) ──────────────────────────────────────────
+def second_browser():
+    from app.main import app
+
+    return TestClient(app, raise_server_exceptions=False, headers=OURS)
+
+
+def account(db, email):
+    return db.execute(
+        "SELECT name, email, company FROM users WHERE lower(email) = lower(%s)", (email,)
+    ).fetchone()
+
+
+def test_name_and_company_are_saved_without_a_password(client, db):
+    email = new_email()
+    sign_up(client, email)
+    response = client.patch(ME, json={"name": "  Ravi ", "company": " Sri Works ", "email": email})
+    assert response.status_code == 200, response.text
+    assert (response.json()["name"], response.json()["company"]) == ("Ravi", "Sri Works")
+    assert account(db, email) == ("Ravi", email, "Sri Works")
+    assert client.get(ME).json() == response.json()
+    assert client.patch(ME, json={"name": "Meena"}).json()["company"] == "Sri Works"  # not sent
+    for empty in ("   ", None):
+        client.patch(ME, json={"company": "x"})
+        assert client.patch(ME, json={"company": empty}).json()["company"] is None
+
+
+def test_a_new_email_needs_the_current_password_or_nothing_is_saved(client, db):
+    email = new_email()
+    sign_up(client, email)
+    body = {"email": new_email(), "name": "Changed", "company": "Changed"}
+    for password, expected in ((None, "PASSWORD_REQUIRED"), ("", "PASSWORD_REQUIRED"),
+                               (WRONG, "WRONG_PASSWORD")):
+        response = client.patch(ME, json={**body, "current_password": password})
+        assert (response.status_code, code(response)) == (403, expected)
+    assert account(db, email) == ("Asha", email, None)
+    assert client.get(ME).status_code == 200  # still logged in
+
+
+def test_a_new_email_keeps_this_browser_and_logs_out_the_others(client, db):
+    email, new = new_email(), new_email()
+    sign_up(client, email)
+    other = second_browser()
+    assert log_in(other, email).status_code == 200
+    response = client.patch(ME, json={"email": new, "current_password": PASSWORD})
+    assert response.status_code == 200, response.text
+    assert client.get(ME).json()["email"] == new
+    assert other.get(ME).status_code == 401
+    assert log_in(second_browser(), new).status_code == 200
+    assert log_in(second_browser(), email).status_code == 401
+
+
+def test_only_the_capitals_of_an_email_changing_ends_no_session(client):
+    email = new_email()
+    sign_up(client, email)
+    other = second_browser()
+    log_in(other, email)
+    response = client.patch(ME, json={"email": email.upper()})
+    assert response.status_code == 200, response.text
+    assert other.get(ME).status_code == 200
+
+
+def test_another_accounts_email_and_an_unlisted_one_are_refused(client, db, monkeypatch):
+    email, taken = new_email(), new_email()
+    sign_up(second_browser(), taken)
+    sign_up(client, email)
+    other = second_browser()
+    log_in(other, email)
+    response = client.patch(
+        ME, json={"email": taken.upper(), "name": "Changed", "current_password": PASSWORD})
+    assert (response.status_code, code(response)) == (409, "EMAIL_TAKEN")
+    monkeypatch.setattr(settings, "SIGNUP_ALLOWED", ["@college.example.com"])
+    response = client.patch(ME, json={"email": new_email(), "current_password": PASSWORD})
+    assert (response.status_code, code(response)) == (403, "SIGNUP_NOT_ALLOWED")
+    assert account(db, email) == ("Asha", email, None)
+    assert other.get(ME).status_code == 200  # a refused change logs nobody out
+
+
+def test_wrong_passwords_here_count_towards_the_login_limit(client):
+    email = new_email()
+    sign_up(client, email)
+    body = {"email": new_email(), "current_password": WRONG}
+    for _ in range(service.MAX_FAILURES):
+        assert client.patch(ME, json=body).status_code == 403
+    response = client.patch(ME, json={**body, "current_password": PASSWORD})
+    assert (response.status_code, code(response)) == (429, "TOO_MANY_ATTEMPTS")
+    assert log_in(second_browser(), email).status_code == 429
+
+
+@pytest.mark.parametrize("body", [
+    {"name": "   "}, {"name": "x" * 51}, {"email": "not-an-email"}, {"company": "x" * 101},
+    {"company": "two\nlines"}, {"password": "Sh0rt!x-and-more"},
+    {"current_password": "Sh0rt!x" * 30},
+])
+def test_bad_details_are_refused_without_sending_the_password_back(client, body):
+    sign_up(client)
+    response = client.patch(ME, json=body)
+    assert response.status_code == 422, response.text
+    assert "Sh0rt!x" not in response.text
