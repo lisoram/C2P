@@ -2,13 +2,14 @@
 Who may touch what: the one ownership check, used by every endpoint.
 
 own_resources is a dependency of the /api/v1 router, after the login guard: any path with
-{drawing_id} or {shop_code} is checked here, so a new endpoint under either is protected
+{drawing_id}, {shop_code} or {project_id} is checked here, so a new endpoint under either is protected
 without doing anything. Extractions, verifications, part models and process plans all hang
 off a drawing, so they follow its owner.
 
-A shop code can also arrive in a query or a body; those endpoints ask UserShops.
+A shop code can also arrive in a query or a body; those endpoints ask UserShops. A project
+id in a query or a form is checked by the endpoint with require_own_project.
 
-Someone else's drawing or shop answers exactly like one that does not exist (404), so an id
+Someone else's drawing, shop or project answers exactly like one that does not exist (404), so an id
 can't be used to find out what other people have. One with no owner belongs to nobody.
 """
 
@@ -22,6 +23,7 @@ from app.core.errors import AppError
 from app.db.tooling_tables import shops
 from app.services.auth.service import Sessions, get_auth_sessions
 from app.services.drawing_repository import DrawingRepository, get_drawing_repository
+from app.services.project_repository import ProjectRepository, get_project_repository
 from app.services.shop.common import ensure_user_shop, get_tooling_sessions
 
 
@@ -34,6 +36,17 @@ async def require_own_drawing(
         raise AppError(404, "DRAWING_NOT_FOUND", f"Drawing {drawing_id} does not exist",
                        {"drawing_id": str(drawing_id)})
     return drawing
+
+
+async def require_own_project(
+    projects: ProjectRepository, project_id: uuid.UUID, user_id: uuid.UUID
+):
+    """The project, if it is this user's; else 404 PROJECT_NOT_FOUND."""
+    project = await projects.get(project_id)
+    if project is None or project.owner_id != user_id:
+        raise AppError(404, "PROJECT_NOT_FOUND", f"Project {project_id} does not exist",
+                       {"project_id": str(project_id)})
+    return project
 
 
 async def require_own_shop(tooling: Sessions, shop_code: str, user_id: uuid.UUID) -> None:
@@ -76,7 +89,16 @@ async def own_resources(
     sessions: Sessions = Depends(get_auth_sessions),
     drawings: DrawingRepository = Depends(get_drawing_repository),
     tooling: Sessions = Depends(get_tooling_sessions),
+    projects: ProjectRepository = Depends(get_project_repository),
 ) -> None:
+    raw_project = request.path_params.get("project_id")
+    if raw_project is not None:
+        user = await require_user(request, sessions)
+        try:
+            project_id = uuid.UUID(raw_project)
+        except ValueError:
+            return  # the endpoint's own validation answers 422
+        await require_own_project(projects, project_id, user.id)
     shop_code = request.path_params.get("shop_code")
     if shop_code is not None:
         user = await require_user(request, sessions)

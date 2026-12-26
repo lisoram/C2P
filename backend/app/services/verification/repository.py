@@ -147,14 +147,17 @@ class VerificationRepository:
                     VerificationVersion.version == version))
             return result.scalar_one_or_none()
 
-    async def list_with_drawings(self, owner_id: uuid.UUID) -> list[tuple[Verification, Drawing]]:
+    async def list_with_drawings(
+        self, owner_id: uuid.UUID, project_id: uuid.UUID | None = None
+    ) -> list[tuple[Verification, Drawing]]:
         """The user's verifications with their drawings, most recently changed first."""
+        query = (select(Verification, Drawing)
+                 .join(Drawing, Drawing.id == Verification.drawing_id)
+                 .where(Drawing.owner_id == owner_id))
+        if project_id is not None:
+            query = query.where(Drawing.project_id == project_id)
         async with AsyncSessionLocal() as session:
-            result = await session.execute(
-                select(Verification, Drawing)
-                .join(Drawing, Drawing.id == Verification.drawing_id)
-                .where(Drawing.owner_id == owner_id)
-                .order_by(Verification.updated_at.desc()))
+            result = await session.execute(query.order_by(Verification.updated_at.desc()))
             return [(v, d) for v, d in result.all()]
 
     @asynccontextmanager

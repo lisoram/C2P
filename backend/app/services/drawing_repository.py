@@ -42,7 +42,8 @@ async def _earlier_drawings_project(session: AsyncSession, owner_id: uuid.UUID) 
 
 class DrawingRepository:
     async def create(
-        self, *, file_name: str, file_type: str, mongo_file_id: str, owner_id: uuid.UUID
+        self, *, file_name: str, file_type: str, mongo_file_id: str, owner_id: uuid.UUID,
+        project_id: uuid.UUID | None = None,
     ) -> Drawing:
         drawing = Drawing(
             id=uuid.uuid4(),
@@ -50,11 +51,12 @@ class DrawingRepository:
             file_type=file_type,
             mongo_file_id=mongo_file_id,
             owner_id=owner_id,
+            project_id=project_id,
             status="uploaded",
             created_at=now_ist(),
         )
         async with AsyncSessionLocal() as session:
-            if owner_id is not None:
+            if owner_id is not None and project_id is None:
                 drawing.project_id = await _earlier_drawings_project(session, owner_id)
             session.add(drawing)
             await session.commit()
@@ -64,13 +66,14 @@ class DrawingRepository:
         async with AsyncSessionLocal() as session:
             return await session.get(Drawing, drawing_id)
 
-    async def list_owned(self, owner_id: uuid.UUID) -> list[Drawing]:
+    async def list_owned(
+        self, owner_id: uuid.UUID, project_id: uuid.UUID | None = None
+    ) -> list[Drawing]:
+        query = select(Drawing).where(Drawing.owner_id == owner_id)
+        if project_id is not None:
+            query = query.where(Drawing.project_id == project_id)
         async with AsyncSessionLocal() as session:
-            result = await session.execute(
-                select(Drawing)
-                .where(Drawing.owner_id == owner_id)
-                .order_by(Drawing.created_at.desc())
-            )
+            result = await session.execute(query.order_by(Drawing.created_at.desc()))
             return list(result.scalars())
 
     async def get_latest_extraction(self, drawing_id: uuid.UUID) -> Extraction | None:

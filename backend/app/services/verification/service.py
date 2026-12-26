@@ -271,9 +271,11 @@ class VerificationService:
         return VersionOut(version=found.version, verified_by=found.verified_by,
                           verified_at=found.verified_at, verified_json=found.verified_json)
 
-    async def list_all(self, owner_id: uuid.UUID) -> list[VerifiedDrawing]:
+    async def list_all(
+        self, owner_id: uuid.UUID, project_id: uuid.UUID | None = None
+    ) -> list[VerifiedDrawing]:
         out = []
-        for row, drawing in await self.verifications.list_with_drawings(owner_id):
+        for row, drawing in await self.verifications.list_with_drawings(owner_id, project_id):
             state = to_out(row)
             out.append(VerifiedDrawing(
                 drawing_id=drawing.id, verification_id=row.id, file_name=drawing.file_name,

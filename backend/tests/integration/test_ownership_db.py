@@ -17,7 +17,7 @@ from starlette.testclient import TestClient
 from app.api.v1 import drawings as drawings_api
 from app.core.config import settings
 from app.main import app
-from app.services import drawing_repository
+from app.services import drawing_repository, project_repository
 from app.services.auth.service import get_auth_sessions
 from app.services.part_model.repository import get_part_model_sessions
 from app.services.process_plan.repository import get_process_plan_sessions
@@ -32,7 +32,7 @@ pytestmark = pytest.mark.real_auth
 SITE = "http://localhost:3000"
 API = "/api/v1"
 
-# every route that is not under /drawings/{drawing_id}, by what protects it
+# every route that is not under a drawing, a shop or a project, by what protects it
 NOT_PERSONAL = {  # open, your own session, or the same for everyone
     ("POST", "/auth/signup"), ("POST", "/auth/login"), ("POST", "/auth/logout"),
     ("GET", "/auth/me"), ("GET", "/health"), ("GET", "/upload-config"), ("GET", "/stock"),
@@ -43,6 +43,7 @@ NOT_PERSONAL = {  # open, your own session, or the same for everyone
 YOUR_OWN = {  # answers from your own drawings and shop only; each has a test below
     ("GET", "/drawings"), ("POST", "/drawings"), ("GET", "/verifications"), ("GET", "/shops"),
     ("GET", "/shops/default"), ("GET", "/catalog/tools"), ("GET", "/catalog/machines"),
+    ("GET", "/projects"), ("POST", "/projects"),
 }
 
 
@@ -54,6 +55,14 @@ def under_drawing(path):
     return "{drawing_id}" in path
 
 
+def under_project(path):
+    return path.startswith(API + "/projects/{project_id}")
+
+
+def project_routes():
+    return sorted((m, p) for m, p in routes_of(app) if under_project(p))
+
+
 def drawing_routes():
     return sorted((m, p) for m, p in routes_of(app) if under_drawing(p))
 
@@ -62,9 +71,9 @@ def shop_routes():
     return sorted((m, p) for m, p in routes_of(app) if under_shop(p))
 
 
-def fill(path, drawing_id="", shop_code=""):
+def fill(path, drawing_id="", shop_code="", project_id=""):
     values = {"drawing_id": str(drawing_id), "version": "1", "step_key": "F1.1",
-              "shop_code": shop_code, "tool_code:path": "ANY-TOOL", "machine_code": "ANY"}
+              "shop_code": shop_code, "project_id": str(project_id), "tool_code:path": "ANY-TOOL", "machine_code": "ANY"}
     for name, value in values.items():
         path = path.replace("{" + name + "}", value)
     return path
@@ -82,6 +91,7 @@ def world(tooling_db, monkeypatch):
     app.dependency_overrides[get_file_storage] = lambda: storage
     monkeypatch.setattr(drawing_repository, "AsyncSessionLocal", maker)
     monkeypatch.setattr(verification_repository, "AsyncSessionLocal", maker)
+    monkeypatch.setattr(project_repository, "AsyncSessionLocal", maker)
     monkeypatch.setattr(settings, "CORS_ORIGINS", [SITE])
 
     async def no_extraction(drawing_id):
@@ -135,10 +145,12 @@ def test_every_route_says_who_may_use_it():
     unlisted = {
         (m, p) for m, p in routes_of(app)
         if p not in DOCS and (m, p) not in listed and not under_drawing(p) and not under_shop(p)
+        and not under_project(p)
     }
     assert unlisted == set()
     assert len(drawing_routes()) >= 25  # the walks below really found them
     assert len(shop_routes()) >= 14
+    assert len(project_routes()) >= 3
 
 
 @pytest.mark.parametrize("which", ["drawing", "ownerless"])
@@ -174,6 +186,88 @@ def test_the_lists_hold_only_your_own(world):
     assert [v["drawing_id"] for v in asha.get(API + "/verifications").json()] == [drawing]
     assert ben.get(API + "/drawings").json() == []
     assert ben.get(API + "/verifications").json() == []
+
+
+# ── projects ─────────────────────────────────────────────────────────────────
+def new_project(client, name, **more):
+    r = client.post(API + "/projects", json={"name": name, **more})
+    assert r.status_code == 201, r.text
+    return r.json()["project_id"]
+
+
+def upload(client, name, project_id):
+    r = client.post(API + "/drawings", data={"project_id": project_id},
+                    files={"file": (name, b"x", "image/png")})
+    assert r.status_code == 202, r.text
+    return r.json()["drawing_id"]
+
+
+def test_each_project_holds_only_its_own_drawings(world):
+    asha = world["asha"]
+    pump, gear = new_project(asha, "  Pump  "), new_project(asha, "Gear", description="  ")
+    in_pump, in_gear = upload(asha, "p.png", pump), upload(asha, "g.png", gear)
+    for project, drawing in ((pump, in_pump), (gear, in_gear)):
+        rows = asha.get(f"{API}/projects/{project}/drawings").json()
+        assert [(d["drawing_id"], d["stage"], d["next_step"]) for d in rows] == [
+            (drawing, "reading", "wait")
+        ]
+        listed = asha.get(API + "/drawings", params={"project_id": project}).json()
+        assert [(d["drawing_id"], d["project_id"]) for d in listed] == [(drawing, project)]
+    found = {p["project_id"]: p for p in asha.get(API + "/projects").json()}
+    assert (found[pump]["name"], found[pump]["drawing_count"]) == ("Pump", 1)
+    assert found[gear]["description"] is None
+    # the upload that named no project (the fixture's) is in "Earlier drawings"
+    assert sorted(p["name"] for p in found.values()) == ["Earlier drawings", "Gear", "Pump"]
+
+    with psycopg.connect(world["dsn"]) as db:
+        db.execute("UPDATE drawings SET status = 'extracted' WHERE id = %s", (in_pump,))
+        db.execute("INSERT INTO extractions (id, drawing_id, raw_json, checks_json, extracted_at)"
+                   " VALUES (gen_random_uuid(), %s, '{}', '{}', now())", (in_pump,))
+    assert asha.get(f"{API}/drawings/{in_pump}/verification").status_code == 200
+    for project, expected in ((pump, [in_pump]), (gear, [])):
+        rows = asha.get(API + "/verifications", params={"project_id": project}).json()
+        assert [v["drawing_id"] for v in rows] == expected
+
+
+def test_a_project_can_be_renamed_and_starts_empty(world):
+    asha = world["asha"]
+    project = new_project(asha, "Pump", description="Spares")
+    made = asha.get(f"{API}/projects/{project}").json()
+    assert (made["drawing_count"], made["description"]) == (0, "Spares")
+    assert asha.get(f"{API}/projects/{project}/drawings").json() == []
+    renamed = asha.patch(f"{API}/projects/{project}", json={"name": " Pump 2 "})
+    assert renamed.status_code == 200, renamed.text
+    assert (renamed.json()["name"], renamed.json()["description"]) == ("Pump 2", "Spares")
+    assert renamed.json()["updated_at"] > made["updated_at"]
+    for bad in ("", "   ", "x" * 101, "a\nb"):
+        assert asha.post(API + "/projects", json={"name": bad}).status_code == 422, repr(bad)
+        assert asha.patch(f"{API}/projects/{project}", json={"name": bad}).status_code == 422
+    assert asha.delete(f"{API}/projects/{project}").status_code == 405
+
+
+def test_someone_elses_project_looks_like_no_project_at_all(world):
+    asha, ben, nothing = world["asha"], world["ben"], str(uuid.uuid4())
+    theirs = new_project(asha, "Pump")
+    for method, path in project_routes():
+        body = {"name": "Mine now"}
+        real = ben.request(method, fill(path, project_id=theirs), json=body)
+        missing = ben.request(method, fill(path, project_id=nothing), json=body)
+        assert real.status_code == 404, (method, path, real.status_code, real.text)
+        assert real.json()["error"]["code"] == "PROJECT_NOT_FOUND", (method, path)
+        assert real.text.replace(theirs, nothing) == missing.text, (method, path)
+    # and by query or form field
+    refused = [
+        ben.get(API + "/drawings", params={"project_id": theirs}),
+        ben.get(API + "/verifications", params={"project_id": theirs}),
+        ben.post(API + "/drawings", data={"project_id": theirs},
+                 files={"file": ("b.png", b"x", "image/png")}),
+    ]
+    for r in refused:
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "PROJECT_NOT_FOUND"), r.text
+    assert asha.get(f"{API}/projects/{theirs}").json()["name"] == "Pump"
+    assert asha.get(f"{API}/projects/{theirs}/drawings").json() == []
+    assert ben.get(API + "/projects").json() == []
+    assert ben.get(API + "/drawings").json() == []
 
 
 # ── shops ────────────────────────────────────────────────────────────────────
