@@ -15,7 +15,7 @@ const labels: Record<string, string> = {
 const badge: Record<string, { text: string; dot: string; label: string }> = {
   ok: { text: "text-ok", dot: "bg-ok", label: "Connected" },
   error: { text: "text-error", dot: "bg-error", label: "Unreachable" },
-  loading: { text: "text-muted", dot: "bg-muted animate-pulse", label: "Checking…" },
+  loading: { text: "text-muted", dot: "bg-muted animate-pulse motion-reduce:animate-none", label: "Checking…" },
   "fetch-error": { text: "text-caution", dot: "bg-caution", label: "Backend unreachable" },
 };
 

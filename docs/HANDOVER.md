@@ -242,8 +242,6 @@ Each needs a plan approved before building (see the working rules).
    - **Automatic spans:** two prompt attempts (v9, v10) failed, so the prompt stays at v8 and
      reviewers type spans by hand. Next to try: a separate second read only for spans, like
      the GD&T re-check (`02-5-module-2-5-part-model.md`, "Automatic spans did not work").
-   - **More frontend transitions** (the design's prototype animations), with the existing
-     reduced-motion rule.
    - **Known issues into the docs:** they are spread over several files today. Gather them in
      one place:
      - `04-module-4-process-plan.md`: "Open items", "Later items", "Module 2.5 errors seen on
