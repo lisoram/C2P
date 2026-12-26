@@ -25,6 +25,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.timeutils import ISTDatetime
+from app.models.process_plan import PLAN_NAME_MAX
 
 MachineKind = Literal["milling", "turning", "both", "external"]
 StepStatus = Literal["ready", "waiting", "outsource", "needs_review"]
@@ -343,6 +344,7 @@ class ProcessPlanOut(BaseModel):
     drawing_id: uuid.UUID
     version: int
     status: Literal["draft", "approved", "discarded"]
+    name: str | None = Field(None, description="The user's name for this version; null: none")
     based_on_version: int | None = None
     revision: int
     part_model_id: uuid.UUID
@@ -413,21 +415,34 @@ class ToolOptions(BaseModel):
 class PlanVersionSummary(BaseModel):
     version: int
     status: Literal["draft", "approved", "discarded"]
+    name: str | None = None
     based_on_version: int | None = None
     part_model_version: int
     shop_code: str
     created_at: ISTDatetime
+    created_by: str | None = None
     approved_at: ISTDatetime | None = None
     approved_by: str | None = None
     discarded_at: ISTDatetime | None = None
+    discarded_by: str | None = None
 
 
 StepKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 ToolCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+PlanName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, max_length=PLAN_NAME_MAX, pattern=r"^[^\x00-\x1f\x7f]*$"
+    ),
+]
 
 
 class PlanCreateRequest(_Request):
     shop_code: ToolCode | None = Field(None, description="Your shop (the default)")
+
+
+class PlanNameRequest(_Request):
+    name: PlanName | None = Field(description="Empty or null removes the name")
 
 
 class ChangeToolEdit(_Request):

@@ -13,6 +13,8 @@ GET   .../process-plan/versions/{n}/pdf
                                        the process sheet of an approved version (Phase E)
 PATCH .../process-plan                 edit (change a tool, move or delete a step); on the
                                        latest approved version this creates the next draft
+PATCH .../process-plan/versions/{n}/name
+                                       name a version, or remove its name (any status)
 POST  .../process-plan/approve         approve a draft (every review item acknowledged)
 POST  .../process-plan/discard         discard the draft (the row and its number stay)
 POST  .../process-plan/chat            a fixed question about a version (Phase F1): the
@@ -44,6 +46,7 @@ from app.schemas.process_plan import (
     PlanCreateRequest,
     PlanDiscardRequest,
     PlanEditRequest,
+    PlanNameRequest,
     PlanVersionSummary,
     ProcessPlanOut,
     ToolOptions,
@@ -174,6 +177,21 @@ async def get_process_sheet(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
     )
+
+
+@router.patch(
+    "/versions/{version}/name",
+    response_model=ProcessPlanOut,
+    responses=error_responses(404),
+    summary="Name a plan version, or remove its name (any status)",
+)
+async def rename_process_plan_version(
+    drawing_id: uuid.UUID,
+    version: int,
+    request: PlanNameRequest,
+    service: ProcessPlanService = Depends(get_process_plan_service),
+) -> ProcessPlanOut:
+    return await service.rename(drawing_id, version, request.name)
 
 
 @router.patch(

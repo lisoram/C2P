@@ -452,6 +452,95 @@ def test_availability_as_of_counts_removals(tooling_db, db, shop):
     assert after.isoformat().startswith("2026-02-01")
 
 
+# ── names (migration 0013) ───────────────────────────────────────────────────
+NAME_ROWS = (
+    "SELECT p.version, n.name FROM process_plan_names n JOIN process_plans p ON p.id = n.plan_id "
+    "WHERE p.drawing_id = %s ORDER BY 1"
+)
+
+
+def rename(client, drawing, version, name):
+    return client.patch(url(drawing, f"/versions/{version}/name"), json={"name": name})
+
+
+def test_an_approved_plan_can_be_renamed_without_touching_it(client, drawing, db):
+    v1 = approve(client, drawing, create(client, drawing))
+    assert v1["name"] is None
+    before = db.execute(ROW_SQL, (drawing[0], 1)).fetchone()[0]
+    pdf = client.get(url(drawing, "/versions/1/pdf")).content
+
+    r = rename(client, drawing, 1, "  Fewer setups ")
+    assert r.status_code == 200, r.text
+    assert r.json() == {**v1, "name": "Fewer setups"}  # revision and times too
+    assert rename(client, drawing, 1, "First plan").json()["name"] == "First plan"
+    assert client.get(url(drawing, "/versions/1")).json()["name"] == "First plan"
+
+    assert db.execute(ROW_SQL, (drawing[0], 1)).fetchone()[0] == before
+    assert client.get(url(drawing, "/versions/1/pdf")).content == pdf  # no name on the sheet
+    with pytest.raises(
+        psycopg.errors.IntegrityConstraintViolation, match="cannot be changed or deleted"
+    ):
+        db.execute("UPDATE process_plans SET revision = 99 WHERE drawing_id = %s", (drawing[0],))
+    assert db.execute(ROW_SQL, (drawing[0], 1)).fetchone()[0] == before
+
+
+def test_drafts_and_discarded_plans_can_be_named_and_a_name_removed(client, drawing, db):
+    plan = create(client, drawing)
+    assert rename(client, drawing, 1, "Try one").json()["revision"] == 1
+    client.post(url(drawing, "/discard"), json={"version": 1, "expected_revision": 1})
+    assert rename(client, drawing, 1, "Given up").json()["name"] == "Given up"
+    for empty in ("   ", None):
+        rename(client, drawing, 1, "x")
+        r = rename(client, drawing, 1, empty)
+        assert r.status_code == 200 and r.json()["name"] is None
+        assert db.execute(NAME_ROWS, (drawing[0],)).fetchall() == []
+    assert plan["name"] is None
+
+
+def test_bad_names_and_versions_are_refused(client, drawing, db):
+    create(client, drawing)
+    assert rename(client, drawing, 1, "n" * 60).status_code == 200
+    for bad in ("n" * 61, "two\nlines", 7):
+        assert rename(client, drawing, 1, bad).status_code == 422
+    assert client.patch(url(drawing, "/versions/1/name"), json={}).status_code == 422
+    assert code(rename(client, drawing, 9, "x")) == (404, "PLAN_VERSION_NOT_FOUND")
+    assert db.execute(NAME_ROWS, (drawing[0],)).fetchall() == [(1, "n" * 60)]
+
+
+def test_a_draft_from_an_approved_plan_copies_its_name_once(client, drawing, db):
+    v1 = approve(client, drawing, create(client, drawing))
+    rename(client, drawing, 1, "First plan")
+    v2 = edit(client, drawing, v1, {"op": "delete", "step": "F1.3"}).json()
+    assert (v2["version"], v2["name"]) == (2, "First plan")
+    rename(client, drawing, 2, "No countersink")
+    rename(client, drawing, 1, "Original")
+    assert db.execute(NAME_ROWS, (drawing[0],)).fetchall() == [
+        (1, "Original"), (2, "No countersink")
+    ]  # fmt: skip
+
+    # no name on the source: none on the draft; a plan made from scratch has none either
+    v2 = approve(client, drawing, client.get(url(drawing, "/versions/2")).json())
+    rename(client, drawing, 2, None)
+    v3 = edit(client, drawing, v2, {"op": "delete", "step": "F1.1"}).json()
+    assert (v3["version"], v3["name"]) == (3, None)
+    approve(client, drawing, v3)
+    assert create(client, drawing)["name"] is None
+
+
+def test_the_versions_list_gives_names_and_who(client, drawing):
+    act_as("asha")
+    v1 = approve(client, drawing, create(client, drawing))
+    v2 = edit(client, drawing, v1, {"op": "delete", "step": "F1.3"}, by="ravi").json()
+    act_as("meena")
+    client.post(url(drawing, "/discard"),
+                json={"version": 2, "expected_revision": v2["revision"]})  # fmt: skip
+    rename(client, drawing, 1, "First plan")
+    assert [
+        (v["version"], v["name"], v["created_by"], v["approved_by"], v["discarded_by"])
+        for v in client.get(url(drawing, "/versions")).json()
+    ] == [(1, "First plan", "asha", "asha", None), (2, None, "ravi", None, "meena")]
+
+
 # ── the table (migration 0008) ───────────────────────────────────────────────
 def _row(db, drawing, version, **overrides):
     values = {
@@ -524,7 +613,7 @@ def test_models_match_the_migration(tooling_db):
             diffs = compare_metadata(context, Base.metadata)
     finally:
         engine.dispose()
-    assert [d for d in diffs if "process_plans" in repr(d)] == []
+    assert [d for d in diffs if "process_plan" in repr(d)] == []
 
 
 def test_migration_0008_downgrades_and_upgrades(tooling_db):

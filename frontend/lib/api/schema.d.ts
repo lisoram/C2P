@@ -935,6 +935,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Name a plan version, or remove its name (any status) */
+        patch: operations["rename_process_plan_version_api_v1_drawings__drawing_id__process_plan_versions__version__name_patch"];
+        trace?: never;
+    };
     "/api/v1/drawings/{drawing_id}/process-plan/approve": {
         parameters: {
             query?: never;
@@ -3351,6 +3368,14 @@ export interface components {
              */
             tolerance?: string | null;
         };
+        /** PlanNameRequest */
+        PlanNameRequest: {
+            /**
+             * Name
+             * @description Empty or null removes the name
+             */
+            name: string | null;
+        };
         /**
          * PlanStep
          * @description One step of a saved plan (plan order). `step_key` is stable: feature id + its step.
@@ -3441,6 +3466,8 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "approved" | "discarded";
+            /** Name */
+            name?: string | null;
             /** Based On Version */
             based_on_version?: number | null;
             /** Part Model Version */
@@ -3449,12 +3476,16 @@ export interface components {
             shop_code: string;
             /** Created At */
             created_at: string;
+            /** Created By */
+            created_by?: string | null;
             /** Approved At */
             approved_at?: string | null;
             /** Approved By */
             approved_by?: string | null;
             /** Discarded At */
             discarded_at?: string | null;
+            /** Discarded By */
+            discarded_by?: string | null;
         };
         /** PreviewOut */
         PreviewOut: {
@@ -3494,6 +3525,11 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "approved" | "discarded";
+            /**
+             * Name
+             * @description The user's name for this version; null: none
+             */
+            name?: string | null;
             /** Based On Version */
             based_on_version?: number | null;
             /** Revision */
@@ -8197,6 +8233,60 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    rename_process_plan_version_api_v1_drawings__drawing_id__process_plan_versions__version__name_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanNameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessPlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

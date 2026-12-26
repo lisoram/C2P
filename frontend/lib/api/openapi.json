@@ -4807,6 +4807,88 @@
         }
       }
     },
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}/name": {
+      "patch": {
+        "tags": [
+          "process-plan"
+        ],
+        "summary": "Name a plan version, or remove its name (any status)",
+        "operationId": "rename_process_plan_version_api_v1_drawings__drawing_id__process_plan_versions__version__name_patch",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanNameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessPlanOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/v1/drawings/{drawing_id}/process-plan/approve": {
       "post": {
         "tags": [
@@ -11689,6 +11771,30 @@
         ],
         "title": "PlanFeature"
       },
+      "PlanNameRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Empty or null removes the name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PlanNameRequest"
+      },
       "PlanStep": {
         "properties": {
           "step_key": {
@@ -11977,6 +12083,17 @@
             ],
             "title": "Status"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "based_on_version": {
             "anyOf": [
               {
@@ -11999,6 +12116,17 @@
           "created_at": {
             "type": "string",
             "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
           },
           "approved_at": {
             "anyOf": [
@@ -12032,6 +12160,17 @@
               }
             ],
             "title": "Discarded At"
+          },
+          "discarded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discarded By"
           }
         },
         "type": "object",
@@ -12117,6 +12256,18 @@
               "discarded"
             ],
             "title": "Status"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "The user's name for this version; null: none"
           },
           "based_on_version": {
             "anyOf": [
