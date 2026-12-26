@@ -78,7 +78,7 @@ curl -i http://localhost:8000/api/v1/health
 ```
 
 Expected: `401`. That is correct: everything except sign-up and log in needs a login. The
-service status is on the app's **System status** page once you have logged in (step 6).
+service status is on the app's **System status** page (`/status`) once you have logged in (step 6).
 
 ---
 
@@ -101,9 +101,10 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. You should see **Log in**. Click **Sign up** and make your
-account (password of 8 to 128 characters); it is stored in your own database. The **System
-status** page then shows each service as `ok` or `error` (each visit makes one Gemini call).
+Open http://localhost:3000. You should see the landing page. Click **Get started** and make
+your account (password of 8 to 128 characters); it is stored in your own database. The
+**System status** page (http://localhost:3000/status) then shows each service as `ok` or
+`error` (each visit makes one Gemini call).
 
 Use `localhost` for both the site and the API. `127.0.0.1` for one of them breaks the login.
 

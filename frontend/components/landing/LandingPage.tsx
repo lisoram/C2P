@@ -2,6 +2,8 @@
  * The public landing page (Figma "Home · dark", 2:37). All its text is the design's; the
  * values in the preview card are the design's example, not a real reading.
  * Desktop as designed at 1440 px; narrower, the blocks stack (the design is desktop only).
+ * The hero fades in and rises once when the page opens, unless less motion is asked for; it
+ * can be clicked from the start.
  */
 
 import Link from "next/link";
@@ -39,7 +41,7 @@ export default function LandingPage() {
           id="top"
           className="flex flex-col items-center gap-11 bg-gradient-to-b from-hero-top via-hero-middle via-[26%] to-hero-bottom px-6 pb-[72px] pt-[129px] text-nav-ink"
         >
-          <div className="flex flex-col items-center gap-[22px] text-center">
+          <div className="flex flex-col items-center gap-[22px] text-center motion-safe:animate-enter-headline">
             <p className="flex items-center gap-2.5 text-[14px] font-semibold">
               <span className="size-2 shrink-0 bg-accent" />
               Computer-Aided Process Planning
@@ -60,7 +62,7 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          <div className="flex w-full max-w-[940px] flex-col gap-3.5 rounded-[18px] border border-line bg-canvas p-3 text-[14px] text-ink shadow-preview md:flex-row md:p-[18px]">
+          <div className="flex w-full max-w-[940px] flex-col gap-3.5 rounded-[18px] border border-line bg-canvas p-3 text-[14px] text-ink shadow-preview motion-safe:animate-enter-preview md:flex-row md:p-[18px]">
             <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-5 py-2">
               <table className="w-full">
                 <thead>

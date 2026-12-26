@@ -70,7 +70,7 @@ Things to know:
 - **One test already fails**, from the redesign and not from logins:
   `tests/unit/test_process_plan_sheet.py::test_the_short_name_and_the_shown_note_are_the_same_on_the_screen`
   looks for wording the process plan page no longer has.
-- **Opening System status (`/`) costs one Gemini call** each time: the backend's
+- **Opening System status (`/status`) costs one Gemini call** each time: the backend's
   `GET /api/v1/health` sends a short prompt to prove the key works
   (`backend/app/core/gemini.py`).
 - **Which steps call a model:** extraction (upload, plus the GD&T re-check), the drawing
@@ -152,12 +152,13 @@ something other than `development` (the cookie then needs https, and `/docs` is 
 | Report history | `/drawings/[id]/report`; `/reports` with no drawing | `frontend/app/drawings/[id]/report/page.tsx`, `frontend/app/reports/page.tsx` | `5:757` |
 | Verified drawings, Part models, Process plans | `/verified`, `/part-models`, `/process-plans`, each with `?project=` | `frontend/app/<route>/page.tsx` | none (styled like `5:255`) |
 | Profile (header button; Log out is here) | `/profile` | `frontend/app/profile/page.tsx`, `frontend/components/profile/` | `5:817` |
-| System status | `/` | `frontend/app/page.tsx` | none |
+| Landing page (public; a logged-in user goes to Projects) | `/` | `frontend/components/landing/` | `2:37`, entrance `2:109` |
+| System status (for testing) | `/status` | `frontend/app/status/page.tsx` | none |
 
 The icon bar's six steps open that step's page for the drawing on screen, or the project's
 list page when no drawing is chosen (`steps.ts`). With no project either, the list page
 shows an empty state; Shop setup is the user's own shop and always works. The design's Profile button is in the top header; its
-place in the bar has the System status link. Every difference from the design, page by page,
+place in the bar has the System status link, in the development server only. Every difference from the design, page by page,
 is listed in `docs/design/figma-design-notes.md`.
 
 ### Drawing panel
@@ -192,7 +193,7 @@ cut from `feature/projects`.
 
 ## 5. What is not done
 
-- **Figma screens not built:** Home (landing, `2:37`).
+- **Figma screens not built:** none.
 
 ## 6. Where the design lives
 
@@ -212,8 +213,9 @@ cut from `feature/projects`.
   - `Callout.tsx`: message boxes (warning, note, done, error), always icon + word;
   - `icons.tsx`: the state icons.
   - Also `frontend/components/StatusBadge.tsx` (status pills).
-- **Animation:** page and panel fade (0.25 s) and hover (0.2 s) in `tailwind.config.js`;
-  turned off for reduced motion in `globals.css`.
+- **Animation:** page and panel fade (0.25 s), hover (0.2 s) and the landing page's entrance
+  (0.6 s) in `tailwind.config.js`; off for reduced motion (`globals.css`, and `motion-safe:`
+  on the entrance).
 - **States are never shown by colour alone:** always an icon and a word.
 
 ## 7. Remaining tasks, in order
@@ -222,10 +224,9 @@ Each needs a plan approved before building (see the working rules).
 
 1. ~~Separate data per user.~~ Done: see "Data per user" in section 4. The latest Alembic
    migration is `0014` (`backend/alembic/versions/`).
-2. **Landing page.** (Projects and named plan versions, the other parts of this task, are
-   done; names are on `feature/plan-names`. After pulling it, run
-   `uv run alembic upgrade head`.) Landing page: Home `2:37` (its hero is the only light
-   part of the design).
+2. ~~Landing page, projects and named plan versions.~~ Done. The landing page is on
+   `feature/landing-page`, not yet reviewed or merged (see "Landing page" in the design
+   notes).
 3. ~~One assistant shared by the verification and part model pages.~~ Built on
    `feature/shared-assistant` (cut from `feature/drawing-panel`), not yet reviewed or merged.
    See "Drawing assistant" in `02-module-2-verification.md`. After pulling it, run

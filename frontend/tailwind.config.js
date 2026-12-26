@@ -51,11 +51,17 @@ module.exports = {
           from: { opacity: "0", transform: "translateX(16px)" },
           to: { opacity: "1", transform: "translateX(0)" },
         },
+        // the landing page's entrance (Figma 2:109 to 2:37): fade in while rising
+        "enter-headline": { from: { opacity: "0", transform: "translateY(72px)" } },
+        "enter-preview": { from: { opacity: "0", transform: "translateY(112px)" } },
       },
       animation: {
         // the design's page change: dissolve, 0.25 s, ease out
         "fade-in": "fade-in 0.25s ease-out",
         "panel-in": "panel-in 0.25s ease-out",
+        // no wait first (the design waits 0.3 s), so nothing is hidden and idle
+        "enter-headline": "enter-headline 0.6s ease-out",
+        "enter-preview": "enter-preview 0.6s ease-out",
       },
     },
   },
