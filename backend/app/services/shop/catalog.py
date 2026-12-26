@@ -43,7 +43,7 @@ from app.schemas.catalog import (
     ToolSummary,
     ToolTypeSummary,
 )
-from app.services.shop.common import Sessions, resolve_shop_code
+from app.services.shop.common import Sessions, resolve_shop_code, visible_machines
 
 # Category order and labels for the browser (the values of tool_types.category)
 CATEGORY_LABELS = {
@@ -249,10 +249,11 @@ class CatalogService:
                 MachineTypeOperation(operation=op["operation"], name=op["name"]))
         return [MachineTypeOut(**t, operations=by_type.get(t["machine_type"], [])) for t in types]
 
-    async def machines(self, machine_type: str | None) -> list[MachineOut]:
+    async def machines(self, machine_type: str | None, shop_code: str) -> list[MachineOut]:
         query = (select(machines, machine_types.c.name.label("machine_type_name"),
                         machine_types.c.machine_kind)
                  .join(machine_types, machine_types.c.machine_type == machines.c.machine_type)
+                 .where(visible_machines(shop_code))
                  .order_by(machines.c.origin, machines.c.machine_type, machines.c.machine_code))
         if machine_type:
             query = query.where(machines.c.machine_type == machine_type)

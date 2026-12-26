@@ -3,15 +3,17 @@ transaction and the one lock order."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from uuid import UUID
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import AsyncSessionLocal
 from app.core.errors import AppError
 from app.core.logging import get_logger
-from app.db.tooling_tables import shops
+from app.db.tooling_tables import machines, shops
 
 logger = get_logger(__name__)
 
@@ -59,6 +61,26 @@ async def write_transaction(sessions: Sessions) -> AsyncIterator[AsyncSession]:
 def get_tooling_sessions() -> Sessions:
     """FastAPI dependency. Tests override it to point at a temporary seeded database."""
     return AsyncSessionLocal
+
+
+def visible_machines(shop_code: str) -> ColumnElement:
+    """The machines a shop may see: the shared catalogue and the ones it entered itself."""
+    return or_(machines.c.origin != "user_entered", machines.c.owner_shop_code == shop_code)
+
+
+async def ensure_user_shop(session: AsyncSession, user_id: UUID) -> str:
+    """The user's shop, created empty if they have none (at sign-up; later only if a
+    tooling reload removed it). Caller holds the transaction."""
+    owned = select(shops.c.shop_code).where(shops.c.owner_id == user_id)
+    if found := await session.scalar(owned):
+        return found
+    code = f"U-{user_id.hex}"
+    await session.execute(
+        pg_insert(shops)
+        .values(shop_code=code, name="My shop", owner_id=user_id)
+        .on_conflict_do_update(index_elements=[shops.c.shop_code], set_={"owner_id": user_id})
+    )
+    return code
 
 
 async def resolve_shop_code(session: AsyncSession, shop_code: str | None) -> str:

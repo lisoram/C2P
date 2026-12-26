@@ -1,8 +1,8 @@
 """
 /api/v1/shops: Module 3. Step 1, what a shop owns; Step 2, what's free now.
 
-GET    /shops                                   all shops (default first)
-GET    /shops/default                           the shared DEV-SHARED shop
+GET    /shops                                   your shop (a list of one)
+GET    /shops/default                           your shop
 GET    /shops/{shop_code}/summary               counts, warnings, last availability update
 GET    /shops/{shop_code}/tools                 owned tools (paginated)
 PUT    /shops/{shop_code}/tools/{tool_code}     set the owned count (adds if new; code may have /)
@@ -23,6 +23,7 @@ from fastapi import APIRouter, Body, Depends, Query, Response
 
 from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
+from app.api.v1.ownership import UserShops, get_user_shops
 from app.models.user import User
 from app.schemas.shop import (
     ApplyKitRequest,
@@ -60,19 +61,25 @@ def get_availability_service(
     return AvailabilityService(sessions)
 
 
-@router.get("", response_model=list[ShopOut], summary="All shops, default first")
-async def list_shops(service: InventoryService = Depends(get_inventory_service)):
-    return await service.list_shops()
+@router.get("", response_model=list[ShopOut], summary="Your shop, as a list of one")
+async def list_shops(
+    service: InventoryService = Depends(get_inventory_service),
+    mine: UserShops = Depends(get_user_shops),
+):
+    return [await service.shop(await mine.mine())]
 
 
 @router.get(
     "/default",
     response_model=ShopOut,
     responses=error_responses(404),
-    summary="The default (shared) shop",
+    summary="Your shop",
 )
-async def default_shop(service: InventoryService = Depends(get_inventory_service)):
-    return await service.default_shop()
+async def default_shop(
+    service: InventoryService = Depends(get_inventory_service),
+    mine: UserShops = Depends(get_user_shops),
+):
+    return await service.shop(await mine.mine())
 
 
 @router.get(

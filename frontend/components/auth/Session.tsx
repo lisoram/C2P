@@ -23,8 +23,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session>(undefined);
 
   useEffect(() => {
-    // The name asked for before there were logins: no longer used, so not kept.
+    // No longer used, so not kept: the name asked for before there were logins, and the
+    // browser's own list of uploads (it showed one user's file names to the next).
     localStorage.removeItem("c2p.userName");
+    localStorage.removeItem("c2p.recentDrawings");
   }, []);
 
   useEffect(() => {

@@ -41,9 +41,15 @@ export function getUploadConfig(): Promise<UploadConfig> {
   return request("/upload-config");
 }
 
-export function uploadDrawing(file: File): Promise<Drawing> {
+/** Your own drawings, newest first. */
+export function listDrawings(): Promise<Drawing[]> {
+  return request("/drawings");
+}
+
+export function uploadDrawing(file: File, projectId: string): Promise<Drawing> {
   const form = new FormData();
   form.append("file", file);
+  form.append("project_id", projectId);
   return request("/drawings", { method: "POST", body: form });
 }
 
@@ -98,6 +104,6 @@ export function getVersion(id: string, version: number): Promise<Version> {
   return request(`${verification(id)}/versions/${version}`);
 }
 
-export function listVerifications(): Promise<VerifiedDrawing[]> {
-  return request("/verifications");
+export function listVerifications(projectId: string): Promise<VerifiedDrawing[]> {
+  return request(`/verifications?project_id=${encodeURIComponent(projectId)}`);
 }

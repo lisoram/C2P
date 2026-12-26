@@ -109,6 +109,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your projects */
+        get: operations["list_projects_api_v1_projects_get"];
+        put?: never;
+        /** Create an empty project */
+        post: operations["create_project_api_v1_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One project */
+        get: operations["get_project_api_v1_projects__project_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename a project */
+        patch: operations["rename_project_api_v1_projects__project_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/drawings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A project's drawings, newest first, with status and next step */
+        get: operations["list_project_drawings_api_v1_projects__project_id__drawings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drawings": {
         parameters: {
             query?: never;
@@ -116,7 +169,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Your drawings, newest first */
+        get: operations["list_drawings_api_v1_drawings_get"];
         put?: never;
         /** Upload a drawing and start extraction */
         post: operations["upload_drawing_api_v1_drawings_post"];
@@ -287,7 +341,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every verification with its drawing, most recently changed first */
+        /** Your verifications with their drawings, most recently changed first */
         get: operations["list_verifications_api_v1_verifications_get"];
         put?: never;
         post?: never;
@@ -372,7 +426,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Machine catalogue */
+        /** Machine catalogue, and the machines you entered yourself */
         get: operations["machines_api_v1_catalog_machines_get"];
         put?: never;
         post?: never;
@@ -423,7 +477,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** All shops, default first */
+        /** Your shop, as a list of one */
         get: operations["list_shops_api_v1_shops_get"];
         put?: never;
         post?: never;
@@ -440,7 +494,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The default (shared) shop */
+        /** Your shop */
         get: operations["default_shop_api_v1_shops_default_get"];
         put?: never;
         post?: never;
@@ -1059,6 +1113,11 @@ export interface components {
         Body_upload_drawing_api_v1_drawings_post: {
             /** File */
             file: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
         };
         /** BotClarification */
         BotClarification: {
@@ -1606,6 +1665,8 @@ export interface components {
             file_type: string;
             /** Mongo File Id */
             mongo_file_id: string;
+            /** Project Id */
+            project_id?: string | null;
             /**
              * Status
              * @enum {string}
@@ -3047,7 +3108,7 @@ export interface components {
         PlanCreateRequest: {
             /**
              * Shop Code
-             * @description Default: the shop marked is_default
+             * @description Your shop (the default)
              */
             shop_code?: string | null;
         };
@@ -3328,6 +3389,63 @@ export interface components {
             feature_labels?: {
                 [key: string]: string;
             };
+        };
+        /** ProjectCreate */
+        ProjectCreate: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+        };
+        /**
+         * ProjectDrawingOut
+         * @description One row of a project's table.
+         */
+        ProjectDrawingOut: {
+            /**
+             * Drawing Id
+             * Format: uuid
+             */
+            drawing_id: string;
+            /** File Name */
+            file_name: string;
+            /** File Type */
+            file_type: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "reading" | "failed" | "to_verify" | "verified" | "planned";
+            /**
+             * Next Step
+             * @enum {string}
+             */
+            next_step: "wait" | "upload_again" | "verify" | "part_model" | "process_plan" | "see_reports";
+            /** Created At */
+            created_at: string;
+        };
+        /** ProjectOut */
+        ProjectOut: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Drawing Count */
+            drawing_count: number;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** ProjectRename */
+        ProjectRename: {
+            /** Name */
+            name: string;
         };
         /**
          * ProposalRow
@@ -4739,6 +4857,286 @@ export interface operations {
             };
         };
     };
+    list_projects_api_v1_projects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"][];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_project_api_v1_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_project_api_v1_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    rename_project_api_v1_projects__project_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_project_drawings_api_v1_projects__project_id__drawings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDrawingOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_drawings_api_v1_drawings_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawingOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     upload_drawing_api_v1_drawings_post: {
         parameters: {
             query?: never;
@@ -4763,6 +5161,15 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5411,7 +5818,9 @@ export interface operations {
     };
     list_verifications_api_v1_verifications_get: {
         parameters: {
-            query?: never;
+            query?: {
+                project_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5425,6 +5834,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerifiedDrawing"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Default Response */
@@ -5492,7 +5919,7 @@ export interface operations {
                 iso_group?: ("P" | "M" | "K" | "N" | "S" | "H") | null;
                 /** @description Text in the tool code, name or vendor ordering code */
                 q?: string | null;
-                /** @description Shop for owned_qty (default shop if omitted) */
+                /** @description Your shop, for owned_qty (if omitted: your shop) */
                 shop_code?: string | null;
                 page?: number;
                 page_size?: number;

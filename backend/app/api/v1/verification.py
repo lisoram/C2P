@@ -9,7 +9,7 @@ POST  .../verification/confirm  check requirements, add to the knowledge base, f
 POST  .../verification/reopen   edit a confirmed verification again
 POST  .../verification/discard  drop those edits, back to the latest version
 GET   .../verification/versions[/{n}]  confirmed versions
-GET   /verifications            every verification, for the verified-drawings list
+GET   /verifications            the user's verifications, for the verified-drawings list
 """
 
 import uuid
@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends
 from app.agents.verification_bot.nodes import Interpreter, get_bot_interpreter
 from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
+from app.api.v1.ownership import require_own_project
 from app.models.user import User
 from app.schemas.verification import (
     BotRequest,
@@ -32,6 +33,7 @@ from app.schemas.verification import (
     VersionSummary,
 )
 from app.services.drawing_repository import DrawingRepository, get_drawing_repository
+from app.services.project_repository import ProjectRepository, get_project_repository
 from app.services.verification.knowledge_base import KnowledgeBase, get_knowledge_base
 from app.services.verification.repository import (
     VerificationRepository,
@@ -135,9 +137,14 @@ async def get_verification_version(
 list_router = APIRouter(prefix="/verifications", tags=["verification"])
 
 
-@list_router.get("", response_model=list[VerifiedDrawing],
-                 summary="Every verification with its drawing, most recently changed first")
+@list_router.get("", response_model=list[VerifiedDrawing], responses=error_responses(404, 422),
+                 summary="Your verifications with their drawings, most recently changed first")
 async def list_verifications(
+    project_id: uuid.UUID | None = None,
+    projects: ProjectRepository = Depends(get_project_repository),
     service: VerificationService = Depends(get_verification_service),
+    user: User = Depends(require_user),
 ) -> list[VerifiedDrawing]:
-    return await service.list_all()
+    if project_id is not None:
+        await require_own_project(projects, project_id, user.id)
+    return await service.list_all(user.id, project_id)

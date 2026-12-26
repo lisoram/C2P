@@ -1,18 +1,19 @@
 "use client";
 
 /**
- * Upload a drawing, wait for extraction, then go to its verification page.
+ * Upload a drawing into a project (?project=), wait for extraction, then go to its
+ * verification page. With no project chosen there is nothing to upload into.
  * Extraction runs in the background on the server; this page polls the status.
  *
  * Dark Figma design ("Upload" frame): title row, a drop zone with "Choose a file", then
- * "Upload and read". Below it, kept from before in the same style: the upload's status and
- * "Open a drawing" (by ID, and the drawings uploaded from this browser).
+ * "Upload and read". Below it, kept from before in the same style: the upload's status.
  */
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 
+import EmptyState from "@/components/projects/EmptyState";
 import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
@@ -24,25 +25,46 @@ import {
   type Drawing,
   type UploadConfig,
 } from "@/lib/api";
-import { forgetDrawing, loadRecent, rememberDrawing, type RecentDrawing } from "@/lib/recent";
+import { getProject, type Project } from "@/lib/api/projects";
 
 const POLL_MS = 2500;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function UploadPage() {
-  const router = useRouter();
+  return (
+    <Suspense>
+      <ForProject />
+    </Suspense>
+  );
+}
+
+/** A fresh form for each project: nothing chosen for one is carried to another. */
+function ForProject() {
+  const projectId = useSearchParams().get("project");
+  return <Upload key={projectId ?? ""} projectId={projectId} />;
+}
+
+function Upload({ projectId }: { projectId: string | null }) {
+  const [project, setProject] = useState<Project | null>(null);
+  const [missing, setMissing] = useState(false);
   const [config, setConfig] = useState<UploadConfig | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drawing, setDrawing] = useState<Drawing | null>(null);
-  const [recent, setRecent] = useState<RecentDrawing[]>([]);
-  const [openId, setOpenId] = useState("");
   const [dragging, setDragging] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setRecent(loadRecent());
+    if (projectId)
+      getProject(projectId)
+        .then(setProject)
+        .catch((e: ApiError) => {
+          if (e.code === "PROJECT_NOT_FOUND" || e.code === "VALIDATION_ERROR") setMissing(true);
+          else setError(e.message);
+        });
+  }, [projectId]);
+
+  useEffect(() => {
     getUploadConfig()
       .then(setConfig)
       .catch((e: ApiError) => setError(e.message));
@@ -81,17 +103,12 @@ export default function UploadPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return;
+    if (!file || !projectId) return;
     setBusy(true);
     setError(null);
     try {
-      const d = await uploadDrawing(file);
+      const d = await uploadDrawing(file, projectId);
       setDrawing(d);
-      setRecent(rememberDrawing({
-        drawing_id: d.drawing_id,
-        file_name: d.file_name,
-        uploaded_at: d.created_at,
-      }));
       poll(d.drawing_id);
     } catch (err) {
       const apiErr = err as ApiError;
@@ -101,22 +118,32 @@ export default function UploadPage() {
     }
   }
 
-  function openById(e: React.FormEvent) {
-    e.preventDefault();
-    const id = openId.trim();
-    if (!UUID.test(id)) {
-      setError("That is not a drawing ID (expected a UUID).");
-      return;
-    }
-    router.push(`/drawings/${id}`);
-  }
-
   const formats = config
     ? config.accepted_extensions.map((x) => x.replace(/^\./, "").toUpperCase())
     : [];
   const formatText = formats.length
     ? `${formats.slice(0, -1).join(", ")}${formats.length > 1 ? " or " : ""}${formats[formats.length - 1]}. Up to ${config?.max_upload_mb} MB.`
     : "";
+
+  if (!projectId || missing)
+    return (
+      <div className={ui.page}>
+        <main className={ui.content}>
+          <div className="space-y-1.5">
+            <h1 className={ui.title}>Upload a drawing</h1>
+            <p className={ui.subtitle}>Drawings are uploaded into a project.</p>
+          </div>
+          <EmptyState
+            title={missing ? "Project not found" : "No project chosen"}
+            message="Open a project, then upload drawings into it."
+          >
+            <Link href="/projects" className={ui.primary}>
+              Go to your projects
+            </Link>
+          </EmptyState>
+        </main>
+      </div>
+    );
 
   return (
     <div className={ui.page}>
@@ -161,7 +188,7 @@ export default function UploadPage() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={!file || busy || drawing?.status === "uploaded"} className={ui.primary}>
+            <button type="submit" disabled={!project || !file || busy || drawing?.status === "uploaded"} className={ui.primary}>
               {busy ? "Uploading…" : "Upload and read"}
             </button>
             <p className="text-[13px] text-muted">Reading usually takes under a minute.</p>
@@ -169,6 +196,13 @@ export default function UploadPage() {
         </form>
 
         {error && <Callout tone="error">{error}</Callout>}
+        {project && (
+          <p className="text-sm">
+            <Link href={`/projects/${project.project_id}`} className={ui.link}>
+              ← Back to {project.name}
+            </Link>
+          </p>
+        )}
 
         {drawing && (
           <div className={`${ui.card} space-y-2 p-5 animate-fade-in`}>
@@ -193,49 +227,6 @@ export default function UploadPage() {
             )}
           </div>
         )}
-
-        <section className={`${ui.card} overflow-hidden`}>
-          <div className={ui.cardHead}>
-            <h2 className={ui.cardTitle}>Open a drawing</h2>
-          </div>
-          <div className="space-y-3 p-4">
-            <form onSubmit={openById} className="flex gap-2">
-              <input
-                value={openId}
-                onChange={(e) => setOpenId(e.target.value)}
-                placeholder="Drawing ID"
-                aria-label="Drawing ID"
-                className={`min-w-0 flex-1 font-mono ${ui.input}`}
-              />
-              <button className={ui.secondary}>Open</button>
-            </form>
-            {recent.length > 0 && (
-              <ul className="divide-y divide-line text-sm">
-                {recent.map((d) => (
-                  <li key={d.drawing_id} className="flex items-center justify-between py-2">
-                    <Link href={`/drawings/${d.drawing_id}`} className={ui.link}>
-                      {d.file_name}
-                    </Link>
-                    <span className="flex items-center gap-3 text-xs text-muted">
-                      {new Date(d.uploaded_at).toLocaleString("en-IN")}
-                      <button
-                        onClick={() => setRecent(forgetDrawing(d.drawing_id))}
-                        className="transition-colors duration-200 ease-out hover:text-error"
-                        title="Remove from this list (does not delete the drawing)"
-                        aria-label={`Remove ${d.file_name} from this list`}
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {recent.length === 0 && (
-              <p className="text-xs text-muted">Drawings you upload from this browser are listed here.</p>
-            )}
-          </div>
-        </section>
       </main>
     </div>
   );

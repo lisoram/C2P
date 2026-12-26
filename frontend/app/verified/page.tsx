@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The shelf: every drawing that has a verification, newest change first.
+ * The shelf: every drawing of the project that has a verification, newest change first.
  * Open one to view its data, edit it again, or look at earlier versions.
  * No Figma screen; styled like the design's Project · drawings list (5:255).
  */
@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import InProject from "@/components/projects/InProject";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
 import { ApiError, listVerifications, type VerifiedDrawing } from "@/lib/api";
@@ -30,16 +31,20 @@ function state(d: VerifiedDrawing): { text: string; cls: string } {
 }
 
 export default function VerifiedPage() {
+  return <InProject title="Verified drawings">{(project) => <List projectId={project.project_id} />}</InProject>;
+}
+
+function List({ projectId }: { projectId: string }) {
   const [rows, setRows] = useState<VerifiedDrawing[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("verified");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    listVerifications()
+    listVerifications(projectId)
       .then(setRows)
       .catch((e: ApiError) => setError(`${e.message} (${e.code})`));
-  }, []);
+  }, [projectId]);
 
   const match = FILTERS.find((f) => f.key === filter)!.match;
   const shown = (rows ?? []).filter(
@@ -54,7 +59,7 @@ export default function VerifiedPage() {
             <h1 className={ui.title}>Verified drawings</h1>
             <p className={ui.subtitle}>Open a drawing to view it, edit its verified data, or see earlier versions.</p>
           </div>
-          <Link href="/upload" className={ui.primary}>
+          <Link href={`/upload?project=${projectId}`} className={ui.primary}>
             + Upload a drawing
           </Link>
         </div>
@@ -88,7 +93,7 @@ export default function VerifiedPage() {
               rows.length === 0 ? (
                 <div className="space-y-3 px-5 py-4 text-sm text-muted">
                   <p>No drawings yet.</p>
-                  <Link href="/upload" className={ui.primary}>
+                  <Link href={`/upload?project=${projectId}`} className={ui.primary}>
                     Upload a drawing
                   </Link>
                 </div>

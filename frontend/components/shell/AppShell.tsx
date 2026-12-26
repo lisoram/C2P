@@ -4,13 +4,17 @@
  * The signed-in frame of the Figma design: the app header (logo, breadcrumbs) and the left
  * icon bar ("App rail"). See docs/design/figma-design-notes.md.
  *
- * Icon bar: a step icon opens that step's page for the drawing on screen, or its list page
- * when no drawing is chosen (steps.ts). As in the design there is no separate toggle: a click
+ * Breadcrumb: Projects / project / drawing / step.
+ *
+ * Icon bar: a step icon opens that step's page for the drawing on screen, or the project's
+ * list page when no drawing is chosen (steps.ts). As in the design there is no separate toggle: a click
  * on the bar's empty space opens the "Workflow" panel (216 px, over the page) with the step
  * names; a step's chevron shows its description; a click outside, Escape or opening a page
  * closes it. Keyboard users get a "Show step names" button when they tab into the bar.
  * System status is a small link at the bottom (the design's Profile place: there is no
  * profile page yet). The header's right end has the user's name and Log out (UserMenu).
+ * The logo opens Projects. The project on screen comes from the address (/projects/{id} or
+ * ?project=) or, on a drawing's pages, from the drawing.
  * Log in and Sign up show without the header and the bar.
  */
 
@@ -20,6 +24,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { RequireLogin, SessionProvider, useSession } from "@/components/auth/Session";
 import { getDrawing } from "@/lib/api";
+import { getProject, PROJECT_RENAMED, type Project } from "@/lib/api/projects";
 import { AUTH_PATHS } from "@/lib/api/request";
 
 import { hrefOf, STEPS, where, type StepKey } from "./steps";
@@ -46,7 +51,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<Set<StepKey>>(new Set());
-  const [drawing, setDrawing] = useState<{ id: string; name: string } | null>(null);
+  const [drawing, setDrawing] = useState<{ id: string; name: string; projectId: string | null } | null>(null);
   const rail = useRef<HTMLElement>(null);
 
   // the query string (Shop setup opened from a drawing), read after the page changes
@@ -56,12 +61,39 @@ function Frame({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   const { step, drawingId } = where(pathname, search);
+  const inPath = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1];
+  const projectId = drawingId
+    ? drawing?.id === drawingId
+      ? drawing.projectId
+      : null
+    : inPath && inPath !== "new"
+      ? inPath
+      : new URLSearchParams(search).get("project");
+  const [project, setProject] = useState<Project | null>(null);
+  const [notFound, setNotFound] = useState<string | null>(null); // a project id with no project
+
+  useEffect(() => {
+    if (loggedOut || !projectId) return;
+    let live = true;
+    getProject(projectId)
+      .then((p) => live && setProject(p))
+      .catch(() => live && setNotFound(projectId));
+    return () => {
+      live = false;
+    };
+  }, [loggedOut, projectId]);
+
+  useEffect(() => {
+    const renamed = (e: Event) => setProject((e as CustomEvent<Project>).detail);
+    window.addEventListener(PROJECT_RENAMED, renamed);
+    return () => window.removeEventListener(PROJECT_RENAMED, renamed);
+  }, []);
 
   useEffect(() => {
     if (loggedOut || !drawingId || drawing?.id === drawingId) return;
     let live = true;
     getDrawing(drawingId)
-      .then((d) => live && setDrawing({ id: drawingId, name: d.file_name }))
+      .then((d) => live && setDrawing({ id: drawingId, name: d.file_name, projectId: d.project_id ?? null }))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -88,12 +120,25 @@ function Frame({ children }: { children: React.ReactNode }) {
   const current = STEPS.findIndex((s) => s.key === step);
   const name = drawingId && drawing?.id === drawingId ? drawing.name : drawingId ? "…" : null;
   const crumbs: { label: string; href?: string }[] = [];
+  const projectName = project && project.project_id === projectId ? project.name : notFound === projectId ? "Not found" : "…";
   if (pathname === "/") crumbs.push({ label: "System status" });
+  else if (pathname === "/projects") crumbs.push({ label: "Projects" });
+  else if (pathname === "/projects/new")
+    crumbs.push({ label: "Projects", href: "/projects" }, { label: "New project" });
+  else if (inPath) crumbs.push({ label: "Projects", href: "/projects" }, { label: projectName });
   else if (current >= 0) {
     const s = STEPS[current];
-    if (drawingId) crumbs.push({ label: s.listName, href: s.list }, { label: name ?? "" });
+    if (projectId || drawingId)
+      crumbs.push(
+        { label: "Projects", href: "/projects" },
+        { label: projectName, href: projectId ? `/projects/${projectId}` : undefined },
+      );
+    if (drawingId)
+      crumbs.push({ label: name ?? "", href: `/drawings/${drawingId}` }, { label: s.name });
     else crumbs.push({ label: s.listName });
   }
+
+  const stepHref = (s: (typeof STEPS)[number]) => hrefOf(s, drawingId, projectId);
 
   function toggleDetails(key: StepKey) {
     setDetails((prev) => {
@@ -110,7 +155,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         id="app-header"
         className="sticky top-0 z-40 flex h-[var(--app-header-h)] items-center gap-6 border-b border-line bg-surface px-8 font-sans"
       >
-        <Link href="/upload" className={`flex shrink-0 items-center gap-2.5 rounded-lg ${focus}`} aria-label="Rocetri, go to Upload">
+        <Link href="/projects" className={`flex shrink-0 items-center gap-2.5 rounded-lg ${focus}`} aria-label="Rocetri, go to your projects">
           <span className="relative block size-11 overflow-hidden rounded-lg">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/rocetri/rocetri-symbol.svg" width={40} height={40} alt="" className="absolute left-[2px] top-[2px]" />
@@ -171,7 +216,7 @@ function Frame({ children }: { children: React.ReactNode }) {
                     return (
                       <li key={s.key}>
                         <Link
-                          href={hrefOf(s, drawingId)}
+                          href={stepHref(s)}
                           tabIndex={open ? -1 : 0}
                           title={to}
                           aria-current={here ? "page" : undefined}
@@ -207,7 +252,7 @@ function Frame({ children }: { children: React.ReactNode }) {
                     const here = i === current;
                     const past = current >= 0 && i < current;
                     const shown = details.has(s.key);
-                    const href = hrefOf(s, drawingId);
+                    const href = stepHref(s);
                     return (
                       <div
                         key={s.key}

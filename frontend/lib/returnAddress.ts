@@ -3,7 +3,7 @@
  * anyone can write anything there: only a path inside our own site is accepted.
  */
 
-export const HOME = "/upload";
+export const HOME = "/projects";
 
 /** `next` if it is a path of this site, else HOME. */
 export function safeReturnAddress(next: string | null): string {

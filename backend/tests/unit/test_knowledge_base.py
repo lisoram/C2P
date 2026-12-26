@@ -35,6 +35,9 @@ def clients(vector):
     return gemini, qdrant
 
 
+OWNER = uuid.uuid4()
+
+
 async def upsert(gemini, qdrant):
     point = uuid.uuid4()
     with (patch.object(kb_module, "get_gemini_client", return_value=gemini),
@@ -42,7 +45,7 @@ async def upsert(gemini, qdrant):
         await kb_module.KnowledgeBase().upsert_verified(
             verification_id=point, drawing_id=uuid.uuid4(), file_name="part.png",
             file_type="png", verified_at="2026-12-03T22:00:00+05:30",
-            verified_json=sample_extraction())
+            verified_json=sample_extraction(), owner_id=OWNER)
     return point
 
 
@@ -56,6 +59,7 @@ async def test_point_id_payload_and_embedding_request():
     stored = qdrant.upsert.await_args.kwargs["points"][0]
     assert stored.id == str(point)
     assert stored.payload["kind"] == "verified_drawing"
+    assert stored.payload["owner_id"] == str(OWNER)
     assert stored.payload["embedding_model"] == "gemini-embedding-2"
     assert stored.payload["embedding_dims"] == 768
     assert {"drawing_id", "verification_id", "file_name", "file_type", "verified_at",
@@ -72,3 +76,20 @@ async def test_every_failure_is_a_knowledge_base_error(failure):
         qdrant.upsert.side_effect = ConnectionError("refused")
     with pytest.raises(kb_module.KnowledgeBaseError):
         await upsert(gemini, qdrant)
+
+
+async def test_search_only_asks_for_the_owners_points():
+    gemini, qdrant = clients([0.1] * 768)
+    qdrant.query_points.return_value = SimpleNamespace(points=[])
+    with (patch.object(kb_module, "get_gemini_client", return_value=gemini),
+          patch.object(kb_module, "get_qdrant_client", return_value=qdrant)):
+        kb = kb_module.KnowledgeBase()
+        assert await kb.search("M8 threads", OWNER) == []
+        wanted = qdrant.query_points.await_args.kwargs["query_filter"].must
+        assert {c.key: c.match.value for c in wanted} == {
+            "kind": "verified_drawing", "owner_id": str(OWNER)}
+        with pytest.raises(TypeError):
+            await kb.search("M8 threads")
+        with pytest.raises(ValueError):
+            await kb.search("M8 threads", None)
+    assert qdrant.query_points.await_count == 1

@@ -173,6 +173,7 @@ machines = Table(
     Column("positioning_accuracy_mm", Numeric),
     Column("source_id", Text),
     Column("note", Text),
+    Column("owner_shop_code", Text),
 )
 
 shops = Table(
@@ -183,6 +184,7 @@ shops = Table(
     Column("is_sample", Boolean),
     Column("is_default", Boolean),
     Column("created_at", DateTime(timezone=True)),
+    Column("owner_id", UUID(as_uuid=True)),
 )
 
 shop_tool_inventory = Table(

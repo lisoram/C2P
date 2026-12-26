@@ -14,6 +14,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 
 from app.api.v1.errors import error_responses
+from app.api.v1.ownership import UserShops, get_user_shops
 from app.schemas.catalog import (
     MachineOut,
     MachineTypeOut,
@@ -52,14 +53,16 @@ async def search_tools(
         None, description="Only tools rated first or good choice for this ISO 513 group"),
     q: str | None = Query(None, max_length=100,
                           description="Text in the tool code, name or vendor ordering code"),
-    shop_code: str | None = Query(None, description="Shop for owned_qty (default shop if omitted)"),
+    shop_code: str | None = Query(None, description="Your shop, for owned_qty (if omitted: your shop)"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     service: CatalogService = Depends(get_catalog_service),
+    mine: UserShops = Depends(get_user_shops),
 ):
     filters = ToolFilters(category=category, tool_type=tool_type, origin=origin, dc_min=dc_min,
                           dc_max=dc_max, thread=thread, iso_group=iso_group, q=q)
-    return await service.search_tools(filters, shop_code, page, page_size)
+    shop = await (mine.require(shop_code) if shop_code is not None else mine.mine())
+    return await service.search_tools(filters, shop, page, page_size)
 
 
 @router.get("/tools/{tool_code:path}", response_model=ToolDetail, responses=error_responses(404),
@@ -74,10 +77,11 @@ async def machine_types(service: CatalogService = Depends(get_catalog_service)):
     return await service.machine_types()
 
 
-@router.get("/machines", response_model=list[MachineOut], summary="Machine catalogue")
+@router.get("/machines", response_model=list[MachineOut], summary="Machine catalogue, and the machines you entered yourself")
 async def machines(machine_type: str | None = None,
-                   service: CatalogService = Depends(get_catalog_service)):
-    return await service.machines(machine_type)
+                   service: CatalogService = Depends(get_catalog_service),
+                   mine: UserShops = Depends(get_user_shops)):
+    return await service.machines(machine_type, await mine.mine())
 
 
 @router.get("/starter-kits", response_model=list[StarterKitSummary], summary="Starter kits")

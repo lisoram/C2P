@@ -67,7 +67,8 @@ async def test_repository_against_real_postgres(database):
           patch.object(repository, "AsyncSessionLocal", sessions)):
         drawings = drawing_repository.DrawingRepository()
         repo = repository.VerificationRepository()
-        drawing = await drawings.create(file_name="a.png", file_type="png", mongo_file_id="x")
+        drawing = await drawings.create(file_name="a.png", file_type="png", mongo_file_id="x",
+                                       owner_id=None)
         await drawings.save_extraction(drawing.id, {"dimensions": []}, {})
         extraction = await drawings.get_latest_extraction(drawing.id)
 
@@ -108,7 +109,8 @@ async def test_repository_against_real_postgres(database):
         assert (await drawings.get(drawing.id)).status == "verified"
 
         # the service on real rows: seed, edit, confirm, confirm again
-        second = await drawings.create(file_name="b.png", file_type="png", mongo_file_id="y")
+        second = await drawings.create(file_name="b.png", file_type="png", mongo_file_id="y",
+                                      owner_id=None)
         await drawings.save_extraction(second.id, sample_extraction(), {})
         service, kb = VerificationService(drawings, repo), FakeKnowledgeBase()
         assert (await service.get(second.id)).revision == 1

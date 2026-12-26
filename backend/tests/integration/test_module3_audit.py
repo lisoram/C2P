@@ -56,6 +56,7 @@ NO_ERROR_POSSIBLE = [
     "GET /api/v1/catalog/starter-kits",
     "GET /api/v1/catalog/tool-categories",
     "GET /api/v1/shops",
+    "GET /api/v1/shops/default",  # your shop is made if you have none
 ]
 
 

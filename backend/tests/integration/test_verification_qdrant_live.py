@@ -58,7 +58,8 @@ async def test_confirmed_drawing_is_found_by_similarity_search():
                 for drawing in (steel, other, steel):  # the repeat must not add a point
                     resp = await client.post(f"/api/v1/drawings/{drawing.id}/verification/confirm")
                     assert resp.status_code == 200, resp.text
-            found = await kb.search("EN8 harden and temper M8 threads deburr")
+            found = await kb.search("EN8 harden and temper M8 threads deburr",
+                                    steel.owner_id)
         assert found[0]["payload"]["drawing_id"] == str(steel.id)
         assert found[0]["payload"]["verified_json"] == sample_extraction()
         count = await qdrant_module.get_qdrant_client().count(kb.collection)

@@ -1,7 +1,9 @@
 # C2P – Local Development Setup
 
 Already have an older copy? See [upgrade-to-logins.md](upgrade-to-logins.md) (and, if yours is
-from before process plans, [upgrade-to-m4-m2.5.md](upgrade-to-m4-m2.5.md) first).
+from before process plans, [upgrade-to-m4-m2.5.md](upgrade-to-m4-m2.5.md) first), then
+[upgrade-to-per-user-data.md](upgrade-to-per-user-data.md), and
+[upgrade-to-projects.md](upgrade-to-projects.md).
 
 ## Prerequisites
 

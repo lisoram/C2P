@@ -22,6 +22,7 @@ from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.models.user import LoginFailure, LoginSession, User
 from app.services.auth.passwords import DUMMY_HASH, hash_password, verify_password
+from app.services.shop.common import ensure_user_shop
 
 logger = get_logger(__name__)
 
@@ -76,6 +77,7 @@ async def sign_up(sessions: Sessions, name: str, email: str, password: str) -> t
         async with sessions() as db, db.begin():
             db.add(user)
             await db.flush()  # the id, and the unique email
+            await ensure_user_shop(db, user.id)  # empty: the starter kit is their choice
             token = _new_session(db, user)
     except IntegrityError as exc:
         if "ux_users_email_lower" not in str(exc.orig):

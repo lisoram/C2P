@@ -2,8 +2,9 @@
  * The six workflow steps of the left icon bar (Figma "Step bar"), and where each one leads.
  *
  * With a drawing chosen (a /drawings/[id] page, or Shop setup opened from one), a step opens
- * that drawing's page. With none, it opens the step's list page; the list pages offer
- * "Upload a drawing" when they are empty. The Report step opens the drawing's Report history
+ * that drawing's page. With none, it opens the step's list page for the project on screen
+ * (?project=); with no project either, the list page shows its empty state. Upload always
+ * means "into the project on screen". The Report step opens the drawing's Report history
  * (its plan versions); with no drawing, a page that asks to choose one.
  */
 
@@ -92,6 +93,8 @@ export function where(pathname: string, search: string): { step: StepKey | null;
   const drawing = new URLSearchParams(search).get("drawing");
   if (pathname === "/shop") return { step: "shop", drawingId: drawing || null };
   if (pathname === "/upload") return { step: "upload", drawingId: null };
+  // the design highlights Upload on a project's page
+  if (/^\/projects\/(?!new\/?$)[^/]+\/?$/.test(pathname)) return { step: "upload", drawingId: null };
   if (pathname === "/verified") return { step: "verify", drawingId: null };
   if (pathname === "/part-models") return { step: "part-model", drawingId: null };
   if (pathname === "/process-plans") return { step: "process-plan", drawingId: null };
@@ -99,6 +102,7 @@ export function where(pathname: string, search: string): { step: StepKey | null;
   return { step: null, drawingId: null };
 }
 
-export function hrefOf(step: Step, drawingId: string | null): string {
-  return drawingId ? step.forDrawing(drawingId) : step.list;
+export function hrefOf(step: Step, drawingId: string | null, projectId: string | null): string {
+  if (drawingId && step.key !== "upload") return step.forDrawing(drawingId);
+  return projectId ? `${step.list}?project=${projectId}` : step.list;
 }

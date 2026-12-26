@@ -178,7 +178,8 @@ counts are translated here. No machine is chosen.
   the default shop, the shop's availability time, and `ShopTools` (tool search, partners,
   largest drill, owned machines).
 - `backend/app/services/process_plan/service.py`: `plan_for_drawing(repo, drawing_id,
-  shop_code=None)` (default: the shop marked `is_default`, `DEV-SHARED`).
+  shop_code=None)` (default: the shop marked `is_default`; the API always passes the user's own
+  shop).
 - `backend/app/schemas/process_plan.py`: `PlannedOperation` gains `size_mm`, `size_basis`,
   `status`, `tool` (code, name, type, origin, suitability, `substitute_for`), `partner` (code,
   name, type, status), `review_reason`; `OperationsResult` gains `shop_code`,

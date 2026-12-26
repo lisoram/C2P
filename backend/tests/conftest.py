@@ -106,21 +106,45 @@ def tooling_db():
 
 
 # ── logins: the API is locked, and most tests are not about the lock ─────────
+class _AnyShop:
+    """UserShops with the lock open: the test user's shop is DEV-SHARED, any code is theirs."""
+
+    async def mine(self):
+        return "DEV-SHARED"
+
+    async def require(self, shop_code):
+        return shop_code
+
+
 @_pytest.fixture(autouse=True)
 def logged_in(request):
-    """Every test calls the API as this user, with the lock open. Tests of the logins
-    themselves are marked `real_auth` and get the real thing."""
+    """Every test calls the API as this user, with the lock open. Tests of logins and
+    ownership are marked `real_auth` and get the real thing."""
     if request.node.get_closest_marker("real_auth"):
+        shared = (request.getfixturevalue("tooling_db")
+                  if "tooling_db" in request.fixturenames else None)
         yield None
+        if shared:  # signing up makes a shop; other tests count the seed's shops
+            import psycopg
+
+            with psycopg.connect(shared.dsn) as conn:
+                conn.execute("DELETE FROM shops WHERE owner_id IS NOT NULL")
         return
     from app.api.v1.auth import require_user
     from app.api.v1.guard import guard
+    from app.api.v1.ownership import get_user_shops, own_resources
     from app.main import app
     from app.models.user import User
 
-    user = User(id=_uuid.uuid4(), name="Test User", email="test.user@example.com")
+    from tests.logins import TEST_USER_ID
+
+    user = User(id=TEST_USER_ID, name="Test User", email="test.user@example.com")
     app.dependency_overrides[guard] = lambda: None
+    app.dependency_overrides[own_resources] = lambda: None
+    app.dependency_overrides[get_user_shops] = _AnyShop
     app.dependency_overrides[require_user] = lambda: user
     yield user
     app.dependency_overrides.pop(guard, None)
+    app.dependency_overrides.pop(own_resources, None)
+    app.dependency_overrides.pop(get_user_shops, None)
     app.dependency_overrides.pop(require_user, None)

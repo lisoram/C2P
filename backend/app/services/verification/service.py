@@ -200,7 +200,8 @@ class VerificationService:
                 await knowledge_base.upsert_verified(
                     verification_id=row.id, drawing_id=drawing.id, file_name=drawing.file_name,
                     file_type=drawing.file_type, verified_at=to_ist(verified_at).isoformat(),
-                    verified_json=row.verified_json, version=version)
+                    verified_json=row.verified_json, version=version,
+                    owner_id=drawing.owner_id)
                 await lock.confirm(verified_by=verified_by, verified_at=verified_at)
         except KnowledgeBaseError as exc:
             logger.error("Confirm failed: knowledge base unavailable",
@@ -270,9 +271,11 @@ class VerificationService:
         return VersionOut(version=found.version, verified_by=found.verified_by,
                           verified_at=found.verified_at, verified_json=found.verified_json)
 
-    async def list_all(self) -> list[VerifiedDrawing]:
+    async def list_all(
+        self, owner_id: uuid.UUID, project_id: uuid.UUID | None = None
+    ) -> list[VerifiedDrawing]:
         out = []
-        for row, drawing in await self.verifications.list_with_drawings():
+        for row, drawing in await self.verifications.list_with_drawings(owner_id, project_id):
             state = to_out(row)
             out.append(VerifiedDrawing(
                 drawing_id=drawing.id, verification_id=row.id, file_name=drawing.file_name,

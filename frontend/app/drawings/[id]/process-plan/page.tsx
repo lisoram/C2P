@@ -312,7 +312,7 @@ export default function ProcessPlanPage() {
                   ? "Every plan version of this drawing was discarded."
                   : "No process plan has been made for this drawing yet."}{" "}
                 <span className="text-muted">
-                  A plan is made from the drawing&apos;s latest confirmed part model, with the tools of the shared shop.
+                  A plan is made from the drawing&apos;s latest confirmed part model, with the tools of your shop.
                 </span>
               </p>
               <button className={ui.primary} disabled={busy} onClick={() => act(() => createPlan(id), "Plan created.")}>

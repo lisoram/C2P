@@ -108,6 +108,8 @@ becomes `clarification_needed` with a specific question, and the raw model outpu
 
 ## Knowledge base
 - Qdrant collection `QDRANT_COLLECTION` (`drawings`), cosine, 768 dimensions.
+- Each point's payload has its drawing owner's `owner_id`; `search()` requires one and returns
+  only that owner's points.
 - Point id = verification id.
 - Embedding: `gemini-embedding-2`. Text: `title: {file name} | text: {sections}`; search
   queries use `task: search result | query: {question}`. See `services/verification/serialize.py`.
@@ -123,7 +125,7 @@ Next.js pages in `frontend/`, calling the API from the browser (CORS: `CORS_ORIG
 
 | Page | What it does |
 |---|---|
-| `/upload` | Upload with the limits from `GET /upload-config`, poll until extraction ends, link to verify. Recent uploads are kept in the browser's localStorage (there is no list endpoint); a drawing can also be opened by ID. |
+| `/upload?project=` | Upload into that project with the limits from `GET /upload-config`, poll until extraction ends, link to verify. |
 | `/drawings/{id}` | The 10 sections as tables, with an editor per item (add, edit, delete) built from the schema; live checks on the items they concern (red = must fix, amber = check); a "must be fixed" list; dangling-reference warnings; the assistant panel; Confirm (disabled while anything blocks). Once confirmed: read-only, with "Edit verified data" (reopen), then "Confirm as version n+1" or "Discard changes"; the version list opens any version read-only. |
 | `/verified` | The shelf: every verification with filters (verified, being edited, not yet verified, all) and search by file name. |
 
@@ -145,7 +147,7 @@ Next.js pages in `frontend/`, calling the API from the browser (CORS: `CORS_ORIG
 - New settings: `REQUIRED_FIELDS`, `GEMINI_EMBEDDING_MODEL`, `BOT_TIMEOUT_S`, `CORS_ORIGINS`.
 - After changing a route or schema: `uv run python scripts/export_openapi.py`, then
   `cd frontend && npm run gen:api`.
-- Frontend: `cd frontend && npm install && npm run dev`, open http://localhost:3000/upload
+- Frontend: `cd frontend && npm install && npm run dev`, open http://localhost:3000, create a project and upload into it
   (use `localhost`, not `127.0.0.1`: that origin is the one allowed by `CORS_ORIGINS`).
 
 ## Tests

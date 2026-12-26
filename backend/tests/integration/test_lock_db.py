@@ -93,9 +93,10 @@ def test_the_walk_notices_an_open_endpoint(client):
 
 def test_an_endpoint_added_to_the_api_router_is_locked_by_itself(client):
     from app.api.v1.guard import guard
+    from app.api.v1.ownership import own_resources
     from app.api.v1.router import router
 
-    assert [d.dependency for d in router.dependencies] == [guard]
+    assert [d.dependency for d in router.dependencies] == [guard, own_resources]
     assert all(isinstance(r, APIRoute) or hasattr(r, "original_router") for r in router.routes)
 
 
@@ -138,8 +139,11 @@ def test_a_change_from_another_origin_is_refused(client, origin):
 
 def test_the_pdf_link_works_with_the_cookie_alone(client, monkeypatch):
     """A plain link sends no Origin header: it must get past the lock (404: no such plan)."""
+    from app.api.v1.ownership import own_resources
     from app.api.v1.process_plan import get_process_plan_service
 
+    # whose drawing it is, is test_ownership_db's subject; this one is about the cookie
+    app.dependency_overrides[own_resources] = lambda: None
     signed_up(client)
     client.headers.pop("Origin")
     url = f"/api/v1/drawings/{uuid.uuid4()}/process-plan/versions/1/pdf"
@@ -160,3 +164,4 @@ def test_the_pdf_link_works_with_the_cookie_alone(client, monkeypatch):
         assert client.get(url).status_code == 401
     finally:
         app.dependency_overrides.pop(get_process_plan_service, None)
+        app.dependency_overrides.pop(own_resources, None)
