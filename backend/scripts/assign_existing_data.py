@@ -1,7 +1,7 @@
 """
-Give the data from before per-user ownership to one account: every drawing with no owner,
-and the DEV-SHARED shop (saved process plans name it, and approved ones can't be changed),
-which is renamed "My shop".
+Give the data from before per-user ownership to one account: every drawing with no owner
+(into the account's "Earlier drawings" project), and the DEV-SHARED shop (saved process
+plans name it, and approved ones can't be changed), which is renamed "My shop".
 
     cd backend
     uv run python scripts/assign_existing_data.py name@example.com --dry-run
@@ -21,6 +21,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import Connection, create_engine, text  # noqa: E402
+
+from app.models.project import EARLIER_DRAWINGS  # noqa: E402
 
 SHARED_SHOP = "DEV-SHARED"
 # the seed's name for it, which stops being true once one account has it
@@ -63,14 +65,34 @@ def assign(db: Connection, email: str) -> Result:
     ).rowcount
     if renamed:
         shop += ', and is renamed "My shop"'
-    drawings = db.execute(
-        text("UPDATE drawings SET owner_id = :u WHERE owner_id IS NULL"), {"u": user_id}
-    ).rowcount
+    drawings = _give_drawings(db, user_id)
     ids = db.scalars(
         text("SELECT id::text FROM drawings WHERE owner_id = :u ORDER BY created_at"),
         {"u": user_id},
     ).all()
     return Result(drawings, shop, list(ids))
+
+
+def _give_drawings(db: Connection, user_id) -> int:
+    """Every drawing with no owner, into the account's "Earlier drawings" project."""
+    if not db.scalar(text("SELECT 1 FROM drawings WHERE owner_id IS NULL LIMIT 1")):
+        return 0
+    project = db.scalar(
+        text("SELECT id FROM projects WHERE owner_id = :u AND name = :n"
+             " ORDER BY created_at LIMIT 1"),
+        {"u": user_id, "n": EARLIER_DRAWINGS},
+    )
+    if project is None:
+        project = db.scalar(
+            text("INSERT INTO projects (id, owner_id, name)"
+                 " VALUES (gen_random_uuid(), :u, :n) RETURNING id"),
+            {"u": user_id, "n": EARLIER_DRAWINGS},
+        )
+    # owner and project together: the database refuses one without the other
+    return db.execute(
+        text("UPDATE drawings SET owner_id = :u, project_id = :p WHERE owner_id IS NULL"),
+        {"u": user_id, "p": project},
+    ).rowcount
 
 
 def _give_shared_shop(db: Connection, user_id) -> str:

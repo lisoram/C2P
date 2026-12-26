@@ -10,13 +10,34 @@ task after the request's session is gone.
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import AsyncSessionLocal
 from app.core.timeutils import now_ist
 from app.models.drawing import Drawing, Extraction
+from app.models.project import EARLIER_DRAWINGS, Project
 
 MAX_ERROR_DETAIL_CHARS = 2000
+
+
+async def _earlier_drawings_project(session: AsyncSession, owner_id: uuid.UUID) -> uuid.UUID:
+    """The user's "Earlier drawings" project, made if they have none. Where an upload goes
+    until uploading asks which project."""
+    # two first uploads at once must not make two projects; released at commit
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(str(owner_id)))))
+    found = await session.scalar(
+        select(Project.id)
+        .where(Project.owner_id == owner_id, Project.name == EARLIER_DRAWINGS)
+        .order_by(Project.created_at)
+        .limit(1)
+    )
+    if found is not None:
+        return found
+    project = Project(id=uuid.uuid4(), owner_id=owner_id, name=EARLIER_DRAWINGS)
+    session.add(project)
+    await session.flush()  # the drawing's foreign key needs the row
+    return project.id
 
 
 class DrawingRepository:
@@ -33,6 +54,8 @@ class DrawingRepository:
             created_at=now_ist(),
         )
         async with AsyncSessionLocal() as session:
+            if owner_id is not None:
+                drawing.project_id = await _earlier_drawings_project(session, owner_id)
             session.add(drawing)
             await session.commit()
         return drawing
