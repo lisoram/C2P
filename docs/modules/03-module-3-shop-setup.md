@@ -58,7 +58,7 @@ descriptions in `app/db/tooling_tables.py`. Sessions come from the dependency
 ## Step 1 API: what the shop owns (Phase B, under /api/v1)
 | Method & path | Body → result |
 |---|---|
-| `GET /shops` · `/shops/default` | shops (default first) · the shared `DEV-SHARED` shop |
+| `GET /shops` · `/shops/default` | your own shop (as a list of one) · your own shop. Another user's `{shop}` is 404 `SHOP_NOT_FOUND` |
 | `GET /shops/{shop}/summary` | `{tool_types_owned, tools_owned_qty, tools_available_qty, machines_owned, machines_available, warnings_count, last_availability_update: {at, by} \| null}` |
 | `GET /shops/{shop}/tools` | `{items, total, page, page_size}`; filters `category`, `tool_type`, `q` (code or name), `only_available`, `page`, `page_size` (1–200) |
 | `PUT /shops/{shop}/tools/{tool_code}` | `{qty_owned, location?, note?}` → the row + `clamped`. Adds the tool if new. `location`/`note` left out = unchanged, `null` = cleared. Codes may contain `/` |

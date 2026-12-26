@@ -109,7 +109,8 @@ uv run python scripts/tooling_db.py demo --check  # 24/24 scenarios
 Never run `load --reset --force`. It deletes every shop's tool selections. The stock
 catalogue needs no step, because a migration fills it.
 
-**Your shop.** Process plans pick machines and tools from the default shop, `DEV-SHARED`.
+**Your shop.** (Since per-user data, plans use your own account's shop instead; see
+[upgrade-to-per-user-data.md](upgrade-to-per-user-data.md).) Process plans pick machines and tools from the default shop, `DEV-SHARED`.
 On a freshly loaded catalogue that shop is empty, and every step of a plan then says "No
 machine owned in shop DEV-SHARED…". After you start C2P (step 5), open **Shop setup**. If
 the shop has no machines or tools, click **Apply starter kit: Typical small CNC job shop

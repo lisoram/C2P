@@ -348,8 +348,7 @@ Differences:
 - A dropped file is accepted (the design says "Drop"); the zone turns darker red while a
   file is held over it. The chosen file's name and size show under the button.
 - Extra, in the same style: the upload's status card (reading, failed, "Verify the
-  extraction →") and "Open a drawing" (by ID, and the drawings uploaded from this
-  browser).
+  extraction →") and "Open a drawing" (by ID, and the user's own drawings, listed by the server).
 - The drop zone has less padding than the design (48 px instead of 64 px on laptops) so
   the button stays on the first screen.
 

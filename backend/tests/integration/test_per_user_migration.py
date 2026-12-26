@@ -97,6 +97,7 @@ def test_assign_gives_the_old_rows_to_one_account_and_can_run_again(before):
     assert drawings == [(before["drawing"], asha)]
     assert dict(shops)["DEV-SHARED"] == asha
     assert f"U-{asha.hex}" not in dict(shops)
+    assert _all(before, "SELECT name FROM shops WHERE shop_code = 'DEV-SHARED'") == [("My shop",)]
     assert _all(before, "SELECT count(*) FROM shop_tool_inventory WHERE shop_code = 'DEV-SHARED'") == [(3,)]
 
     with before["engine"].begin() as db:

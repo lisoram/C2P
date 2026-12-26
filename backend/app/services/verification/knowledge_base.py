@@ -5,6 +5,9 @@ One point per verification, with point id = verification id, so a retried confir
 overwrites instead of duplicating, and confirming an edited version replaces the
 previous version's point (the payload's `version` says which one is stored).
 
+Each point carries its drawing owner's `owner_id`, and search() returns only the points of
+the owner it is given, so one user's drawings can't reach another's answers.
+
 gemini-embedding-2 has no task_type field; the task is written into the text:
   stored document:  "title: {file name} | text: {content}"
   search query:     "task: search result | query: {question}"
@@ -50,7 +53,8 @@ class KnowledgeBase:
 
     async def upsert_verified(
         self, *, verification_id: uuid.UUID, drawing_id: uuid.UUID, file_name: str,
-        file_type: str, verified_at: str, verified_json: dict, version: int = 1,
+        file_type: str, verified_at: str, verified_json: dict, owner_id: uuid.UUID | None,
+        version: int = 1,
     ) -> None:
         try:
             text = f"title: {file_name} | text: {to_embedding_text(verified_json)}"
@@ -65,6 +69,8 @@ class KnowledgeBase:
                     vector=vector,
                     payload={
                         "kind": POINT_KIND,
+                        # None: a drawing nobody owns, which no search returns
+                        "owner_id": str(owner_id) if owner_id else None,
                         "drawing_id": str(drawing_id),
                         "verification_id": str(verification_id),
                         "file_name": file_name,
@@ -82,16 +88,20 @@ class KnowledgeBase:
         except Exception as exc:
             raise KnowledgeBaseError(f"{type(exc).__name__}: {exc}") from exc
 
-    async def search(self, question: str, limit: int = 5) -> list[dict]:
-        """Verified drawings most similar to `question`: [{score, payload}]."""
+    async def search(self, question: str, owner_id: uuid.UUID, limit: int = 5) -> list[dict]:
+        """This owner's verified drawings most similar to `question`: [{score, payload}]."""
+        if owner_id is None:
+            raise ValueError("search() needs the owner whose drawings may be returned")
         try:
             vector = await self._embed(f"task: search result | query: {question}")
             found = await get_qdrant_client().query_points(
                 collection_name=self.collection,
                 query=vector,
                 limit=limit,
-                query_filter=Filter(
-                    must=[FieldCondition(key="kind", match=MatchValue(value=POINT_KIND))]),
+                query_filter=Filter(must=[
+                    FieldCondition(key="kind", match=MatchValue(value=POINT_KIND)),
+                    FieldCondition(key="owner_id", match=MatchValue(value=str(owner_id))),
+                ]),
                 with_payload=True,
             )
         except KnowledgeBaseError:

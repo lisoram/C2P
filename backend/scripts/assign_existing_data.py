@@ -1,6 +1,7 @@
 """
 Give the data from before per-user ownership to one account: every drawing with no owner,
-and the DEV-SHARED shop (saved process plans name it, and approved ones can't be changed).
+and the DEV-SHARED shop (saved process plans name it, and approved ones can't be changed),
+which is renamed "My shop".
 
     cd backend
     uv run python scripts/assign_existing_data.py name@example.com --dry-run
@@ -22,6 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import Connection, create_engine, text  # noqa: E402
 
 SHARED_SHOP = "DEV-SHARED"
+# the seed's name for it, which stops being true once one account has it
+SEED_NAME_START = "Shared development shop"
 
 # anything here means the shop has been used
 SHOP_CONTENTS = (
@@ -54,6 +57,12 @@ def assign(db: Connection, email: str) -> Result:
         raise Refused(f"No account has the email {email}. Sign up first.")
 
     shop = _give_shared_shop(db, user_id)
+    renamed = db.execute(
+        text("UPDATE shops SET name = 'My shop' WHERE shop_code = :s AND name LIKE :old"),
+        {"s": SHARED_SHOP, "old": SEED_NAME_START + "%"},
+    ).rowcount
+    if renamed:
+        shop += ', and is renamed "My shop"'
     drawings = db.execute(
         text("UPDATE drawings SET owner_id = :u WHERE owner_id IS NULL"), {"u": user_id}
     ).rowcount

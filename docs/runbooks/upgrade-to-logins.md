@@ -7,7 +7,8 @@ Setting up for the first time? Follow [local-dev-setup.md](local-dev-setup.md) i
 What changes for you:
 
 - Everyone creates an account. Accounts live in your own Postgres, so each laptop has its own.
-- Your data stays as it is and is still shared by everyone who logs in to the same database.
+- Your data stays as it is. To give each user their own, continue with
+  [upgrade-to-per-user-data.md](upgrade-to-per-user-data.md).
 - The "your name" boxes are gone. Changes are recorded under the name you signed up with.
   Names already saved on old records don't change.
 

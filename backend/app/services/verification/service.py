@@ -200,7 +200,8 @@ class VerificationService:
                 await knowledge_base.upsert_verified(
                     verification_id=row.id, drawing_id=drawing.id, file_name=drawing.file_name,
                     file_type=drawing.file_type, verified_at=to_ist(verified_at).isoformat(),
-                    verified_json=row.verified_json, version=version)
+                    verified_json=row.verified_json, version=version,
+                    owner_id=drawing.owner_id)
                 await lock.confirm(verified_by=verified_by, verified_at=verified_at)
         except KnowledgeBaseError as exc:
             logger.error("Confirm failed: knowledge base unavailable",

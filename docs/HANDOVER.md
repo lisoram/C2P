@@ -20,15 +20,18 @@ The app shows the name **Rocetri** to users; the code, repository and docs still
 
 - The frontend redesign is in `dev` (PR #7).
 - **`feature/auth-login`** adds sign-up, log in and log out. It was cut from `dev` at
-  `515a17f`. Until it is merged, cut new branches from it; after the merge, from `dev`.
+  `515a17f`.
+- **`feature/per-user-data`** separates the data per user. It was cut from
+  `feature/auth-login`. Until both are merged, cut new branches from it; after, from `dev`.
 - Start each new task on a **new branch**.
 - Flow: feature branch → pull request into `dev` (reviewed) → the team lead promotes `dev`
   to `main`. Never push to `main` or `dev` directly.
 
 ## 3. How to run it
 
-Full guide: `docs/runbooks/local-dev-setup.md`. Updating a copy from before logins:
-`docs/runbooks/upgrade-to-logins.md`. In short:
+Full guide: `docs/runbooks/local-dev-setup.md`. Updating an older copy:
+`docs/runbooks/upgrade-to-logins.md`, then `docs/runbooks/upgrade-to-per-user-data.md`.
+In short:
 
 ```bash
 # once
@@ -146,12 +149,24 @@ when no drawing is chosen (`steps.ts`). The design's Profile button is replaced 
 status link, as there are no profiles yet. Every difference from the design, page by page,
 is listed in `docs/design/figma-design-notes.md`.
 
+### Data per user
+
+- A drawing belongs to whoever uploaded it; extractions, verifications, part models and
+  plans follow their drawing. Every account has its own shop, empty at sign-up. The tool,
+  machine and stock catalogues and the starter kit are shared; a machine you enter yourself
+  is yours only.
+- Someone else's drawing or shop answers 404, like one that does not exist.
+- **One ownership check** (`backend/app/api/v1/ownership.py`) covers the whole `/api/v1`
+  router: any path with `{drawing_id}` or `{shop_code}` is checked without doing anything.
+  A shop code in a query or body goes through `UserShops`. A new list must filter by the
+  user, and `tests/integration/test_ownership_db.py` fails until a new route that is not
+  under a drawing or a shop is listed there.
+- Knowledge-base entries carry `owner_id`, and `KnowledgeBase.search()` requires one.
+- Rows with no owner (from before migration 0011) are seen by nobody until
+  `backend/scripts/assign_existing_data.py <email>` gives them to an account.
+
 ## 5. What is not done
 
-- **All data is shared.** Drawings, verifications, part models and plans have no owner
-  column. Everyone works on one shop, `DEV-SHARED` (`shops.is_default`, created empty; see
-  `backend/app/db/sql/001_tooling_reference.sql`). Any logged-in user sees and changes all
-  of it.
 - **Figma screens not built:** Home (landing, `2:37`), Projects (`5:198`), New project (`5:230`), Project · drawings (`5:255`), Project · empty
   (`48:1285`), Profile (`5:817`).
 - **Named reports:** the design names each report ("Report 3 · Fewer setups"); plan versions
@@ -186,11 +201,8 @@ is listed in `docs/design/figma-design-notes.md`.
 
 Each needs a plan approved before building (see the working rules).
 
-1. **Separate data per user.** A new user starts empty, including their tools and machines.
-   Today nothing has an owner and everyone shares the `DEV-SHARED` shop; the Module 3 shop
-   tables already key everything on `shop_code`, so a shop per user is one possible route.
-   Accounts are in `users` (`users.id`). Changes to the schema go through Alembic
-   (`backend/alembic/versions/`, latest `0010`).
+1. ~~Separate data per user.~~ Done: see "Data per user" in section 4. The latest Alembic
+   migration is `0011` (`backend/alembic/versions/`).
 2. **Projects, named reports, landing page.** A project is a folder of several drawings
    (Figma: Projects `5:198`, New project `5:230`, Project · drawings `5:255`, Project ·
    empty `48:1285`). Named reports: see the design notes, "Needs backend work". Landing page:

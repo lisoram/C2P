@@ -11,6 +11,10 @@ used unchanged: this wrapper only supplies --dsn and the repo's seed folder.
 
 Never run `load --reset --force` on a database the team shares: it deletes every
 shop's selections (DEV-SHARED included).
+
+Any `--reset` reloads the shops from the seed: DEV-SHARED comes back with no owner (run
+scripts/assign_existing_data.py again) and users' own empty shops are removed (each is made
+again, empty, when its user next needs it).
 """
 
 import os
