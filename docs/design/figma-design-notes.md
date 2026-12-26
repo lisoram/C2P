@@ -176,7 +176,10 @@ Buttons (from the Figma variants):
 - Primary: red; on hover light red with dark text.
 - Secondary: surface with a border; on hover the border turns red.
 - Hover changes take 0.2 s, ease out. Pages and panels fade in over 0.25 s, ease out
-  (the design's dissolve). Nothing animates for people who ask for reduced motion.
+  (the design's dissolve). Nothing moves for people who ask for reduced motion: animations and
+  sliding are turned off (`motion-reduce:`), and code that scrolls asks `lib/motion.ts`.
+- A page change fades the new page in; the old one is not faded out. Between Log in and Sign
+  up only the form fades, as the brand panel is the same on both.
 
 ### Not in the design (our choices)
 
