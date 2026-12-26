@@ -22,6 +22,10 @@ export const ui = {
   small: `inline-flex items-center justify-center whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-ink transition-colors duration-200 ease-out hover:border-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line ${focus}`,
   smallPrimary: `inline-flex items-center justify-center whitespace-nowrap rounded-md bg-accent px-3 py-1 text-xs font-semibold text-ink transition-colors duration-200 ease-out hover:bg-accent-light hover:text-canvas disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-accent disabled:hover:text-ink ${focus}`,
   link: `text-accent-light underline-offset-2 transition-colors duration-200 ease-out hover:underline ${focus}`,
+  /** The next-step button in a list row (Figma "Button / Next step", in a table row): red outline; hover red. */
+  outline: `group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-accent px-3.5 py-2 text-[13px] font-semibold text-ink transition-colors duration-200 ease-out hover:bg-accent ${focus}`,
+  /** A quiet grey link beside a row's next-step button ("Open"). */
+  quiet: `whitespace-nowrap rounded text-sm font-semibold text-muted transition-colors duration-200 ease-out hover:text-ink ${focus}`,
 
   /** Input field box (the design's: canvas background, border, radius 8). */
   input: `rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-muted disabled:opacity-50 ${focus}`,

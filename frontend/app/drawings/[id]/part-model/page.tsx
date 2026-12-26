@@ -35,6 +35,7 @@ import { Box, describeError, Panel, when, type Tone } from "@/components/part-mo
 import StatusBadge from "@/components/StatusBadge";
 import { ui } from "@/components/ui/design";
 import { ErrorIcon } from "@/components/ui/icons";
+import NextStep from "@/components/ui/NextStep";
 import { getDrawing, getVersion, type Drawing, type PatchOperation } from "@/lib/api";
 import { askPartModelAssistant, type PartAssistantProposal, type PartAssistantReply } from "@/lib/api/assistant";
 import {
@@ -82,6 +83,8 @@ export default function PartModelPage() {
   const [elapsed, setElapsed] = useState(0);
   const [waiting, setWaiting] = useState(false); // another request is generating
   const [busy, setBusy] = useState(false);
+  // the user's own confirm has just finished this step: NextStep tells them
+  const [justDone, setJustDone] = useState(false);
   const [adding, setAdding] = useState<Draft | null>(null);
   const poll = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -159,6 +162,7 @@ export default function PartModelPage() {
         : `Generate a new version? Version ${model.version} and your edits to it are kept, but the new version starts again from the drawing.`,
     )) return;
     const previous = model?.version ?? 0;
+    setJustDone(false);
     setNotice(null);
     setElapsed(0);
     setGeneratingSince(Date.now());
@@ -248,9 +252,11 @@ export default function PartModelPage() {
     if (!window.confirm(`Confirm part model version ${model.version}? It becomes read-only and is what process planning uses.`)) return;
     setBusy(true);
     setNotice(null);
+    setJustDone(false);
     try {
       const m = await confirmPartModel(id, model.revision);
       setModel(m);
+      setJustDone(m.status === "confirmed");
       setNotice({ tone: "ok", text: `Version ${m.version} confirmed.` });
     } catch (err) {
       const e = err as ApiError;
@@ -356,7 +362,7 @@ export default function PartModelPage() {
             {showDrawing ? "Hide drawing" : "Show drawing"}
           </button>
           {confirmed ? (
-            generateButton("Generate new version")
+            generateButton("Generate new version", false)
           ) : (
             <>
               {generateButton("Regenerate", false)}
@@ -370,6 +376,8 @@ export default function PartModelPage() {
               </button>
             </>
           )}
+          {/* the next step, once confirmed; not while a new version is being generated */}
+          <NextStep step="shop" drawingId={id} shown={confirmed && !generating && !waiting} announce={justDone} />
         </>
       }
     >
@@ -396,8 +404,7 @@ export default function PartModelPage() {
             {confirmed ? (
               <p className="text-ok">
                 Confirmed{model.confirmed_at ? ` on ${when(model.confirmed_at)}` : ""}
-                {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.{" "}
-                <Link href={`/drawings/${id}/process-plan`} className="font-semibold underline-offset-2 hover:underline">Process plan →</Link>
+                {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.
               </p>
             ) : issues.length > 0 ? (
               <p className="flex items-center gap-1.5 text-error">
@@ -587,7 +594,7 @@ function Shell({
               </p>
             )}
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+          {actions && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">{actions}</div>}
         </div>
         {children}
       </main>

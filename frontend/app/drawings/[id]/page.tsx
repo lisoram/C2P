@@ -19,6 +19,7 @@ import DrawingPanel from "@/components/drawing/DrawingPanel";
 import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
+import NextStep from "@/components/ui/NextStep";
 import { ErrorIcon, WarningIcon } from "@/components/ui/icons";
 import SectionTable from "@/components/verify/SectionTable";
 import {
@@ -58,6 +59,8 @@ export default function VerifyPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // the user's own confirm (or discard) has just made the drawing confirmed: NextStep tells them
+  const [justDone, setJustDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showDrawing, setShowDrawing] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -143,9 +146,11 @@ export default function VerifyPage() {
     if (question && !window.confirm(question)) return;
     setBusy(true);
     setNotice(null);
+    setJustDone(false);
     try {
       const next = await run();
       setState(next);
+      setJustDone(next.status === "confirmed");
       setViewing(null);
       setHighlight(new Set());
       if (next.status === "confirmed") setDrawing((d) => (d ? { ...d, status: "verified" } : d));
@@ -159,6 +164,7 @@ export default function VerifyPage() {
   }
 
   async function view(version: number) {
+    setJustDone(false);
     try {
       setViewing(await getVersion(id, version));
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -251,6 +257,8 @@ export default function VerifyPage() {
           {busy ? "Working…" : editingVerified ? `Confirm as version ${nextVersion}` : "Confirm drawing"}
         </button>
       )}
+      {/* the next step, once confirmed; not while an earlier version is on screen */}
+      <NextStep step="part-model" drawingId={id} shown={confirmed && !viewing} announce={justDone} />
     </>
   );
 
@@ -495,7 +503,7 @@ function Shell({
     <div className={ui.page}>
       <main className={`${ui.content} ${wide ? "" : "!max-w-3xl"}`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-0 flex-1 basis-80 space-y-1.5">
             <Link href={drawing ? `/verified?project=${drawing.project_id}` : "/verified"} className="text-[13px] text-muted transition-colors duration-200 ease-out hover:text-ink">
               ← Verified drawings
             </Link>
@@ -509,7 +517,7 @@ function Shell({
               </p>
             )}
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+          {actions && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">{actions}</div>}
         </div>
         {children}
       </main>

@@ -2,17 +2,22 @@
 
 /**
  * The shelf: every drawing of the project that has a verification, newest change first.
- * Open one to view its data, edit it again, or look at earlier versions.
- * No Figma screen; styled like the design's Project · drawings list (5:255).
+ * Open one to view its data, edit it again, or look at earlier versions. A confirmed drawing's
+ * row also has the next-step button "Go to part model" (Figma "Next step buttons", 2c).
+ * Styled like the design's Project · drawings list (5:255).
  */
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import InProject from "@/components/projects/InProject";
+import { STEPS } from "@/components/shell/steps";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
+import NextStep from "@/components/ui/NextStep";
 import { ApiError, listVerifications, type VerifiedDrawing } from "@/lib/api";
+
+const VERIFY = STEPS.find((s) => s.key === "verify")!;
 
 type Filter = "verified" | "editing" | "in_review" | "all";
 
@@ -88,7 +93,7 @@ function List({ projectId }: { projectId: string }) {
         {!rows && !error && <p className="text-sm text-muted">Loading…</p>}
 
         {rows && (
-          <div className={`${ui.card} overflow-hidden`}>
+          <div className={`${ui.card} overflow-x-auto`}>
             {shown.length === 0 ? (
               rows.length === 0 ? (
                 <div className="space-y-3 px-5 py-4 text-sm text-muted">
@@ -130,9 +135,18 @@ function List({ projectId }: { projectId: string }) {
                         </td>
                         <td className={`${ui.listTd} text-muted`}>{new Date(d.updated_at).toLocaleString("en-IN")}</td>
                         <td className={`${ui.listTd} text-right`}>
-                          <Link href={`/drawings/${d.drawing_id}`} className={ui.nextStep}>
-                            {d.status === "confirmed" ? "Open" : d.editing ? "Continue editing" : "Review"} →
-                          </Link>
+                          {d.status === "confirmed" ? (
+                            <div className="flex items-center justify-end gap-5">
+                              <Link href={VERIFY.forDrawing(d.drawing_id)} className={ui.quiet}>
+                                Open<span className="sr-only">: {d.file_name}</span>
+                              </Link>
+                              <NextStep step="part-model" drawingId={d.drawing_id} variant="row" context={d.file_name} />
+                            </div>
+                          ) : (
+                            <Link href={VERIFY.forDrawing(d.drawing_id)} className={ui.nextStep}>
+                              {d.editing ? "Continue editing" : "Review"} →
+                            </Link>
+                          )}
                         </td>
                       </tr>
                     );

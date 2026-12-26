@@ -4,7 +4,8 @@
  * Report history (Figma "Report history", 5:757): every plan version of one drawing, newest
  * first. Open shows the version on the process plan page; Download gives the process sheet
  * PDF of an approved version. A row reads "Version N", followed by the name the user gave it
- * on the process plan page (the design's "Report 3 · Fewer setups").
+ * on the process plan page (the design's "Report 3 · Fewer setups"). Once a version is approved,
+ * the work is finished: the title row's last button leads back to the project (secondary).
  */
 
 import Link from "next/link";
@@ -17,6 +18,9 @@ import { when } from "@/components/process-plan/parts";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
 import { OkIcon } from "@/components/ui/icons";
+import NextStep from "@/components/ui/NextStep";
+import { getDrawing } from "@/lib/api";
+import { getProject, type Project } from "@/lib/api/projects";
 import {
   ApiError,
   listPlanVersions,
@@ -46,8 +50,9 @@ export default function ReportPage() {
   const [none, setNone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [approved, setApproved] = useState<string | null>(null);
+  const [project, setProject] = useState<Project | null>(null);
 
-  // arriving from "Approve plan" on the process plan page (?approved=N)
+  // a link with ?approved=N shows that version's approval (Approve plan no longer comes here)
   useEffect(() => {
     setApproved(new URLSearchParams(window.location.search).get("approved"));
   }, []);
@@ -70,25 +75,41 @@ export default function ReportPage() {
     };
   }, [id]);
 
+  // the drawing's project, for "Back to <project>"; none found: no button
+  useEffect(() => {
+    let live = true;
+    getDrawing(id)
+      .then((d) => (d.project_id ? getProject(d.project_id) : null))
+      .then((p) => live && p && setProject(p))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
   const planPage = `/drawings/${id}/process-plan`;
+  const finished = !!versions?.some((v) => v.status === "approved");
 
   return (
     <div className={ui.page}>
       <main className={ui.content}>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
+          <div className="min-w-0 flex-1 basis-80 space-y-1.5">
             <h1 className={ui.title}>Reports</h1>
             <p className={ui.subtitle}>Every plan generated for this drawing. Only approved plans can be downloaded.</p>
           </div>
           {versions && versions.length > 0 && (
-            <>
+            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
               <Link href={planPage} className={ui.secondary}>
                 Go to process plan
               </Link>
               <Link href={`/shop?drawing=${id}`} className={ui.secondary}>
                 Plan again
               </Link>
-            </>
+              {finished && project && (
+                <NextStep href={`/projects/${project.project_id}`} label={`Back to ${project.name}`} variant="secondary" />
+              )}
+            </div>
           )}
         </div>
 

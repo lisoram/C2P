@@ -273,6 +273,47 @@ Our choices (not in the design):
   word beside its icon. The bottom of the bar keeps the small System status link (a pulse icon; its name shows when the panel is open).
 - Pages not yet redesigned keep their light background inside the dark frame.
 
+## Next step buttons
+
+Design: Figma file https://www.figma.com/design/w3E3jIbSWecKSGeNuvM0Rw, page "Next step
+buttons" (screens 1 to 6 and 2c; the component "Button / Next step" is on page "Parts").
+Code: `frontend/components/ui/NextStep.tsx`; the step names and links come from
+`components/shell/steps.ts` ("Go to " + the step's name), never typed on a page.
+
+Rules: after a step is done, a link to the next step sits at the far right of the page's title
+row. It is the only red button there, with the label and an arrow (`ArrowRightIcon`). Until the
+step is done, the page's own main button keeps that place. It is a normal link: nothing opens by
+itself, and no page jumps on after a step.
+
+| Page | Shown when | Button | Other changes |
+|---|---|---|---|
+| Upload | the drawing on screen has been read (`extracted` or `verified`) | Go to verify | "Upload and read" turns secondary; the old "Verify the extraction →" is gone |
+| Verify | the verification is confirmed, not while editing it again or viewing an older version | Go to part model | |
+| Part model | the latest version is confirmed, not while a new one is being generated | Go to shop setup | "Generate new version" turns secondary; the status box's "Process plan →" is gone |
+| Shop setup, opened from a drawing (`?drawing=`) | always | Go to process plan | was "Plan the process"; plain `/shop` has none |
+| Process plan | the version on screen is approved | Go to report | "Download process sheet (PDF)" turns secondary; approving stays on the page with its message |
+| Report | at least one version is approved | Back to <project name> (secondary: the work is finished) | |
+| Verified drawings list | a confirmed drawing's row | Go to part model (red outline, small) | "Open" is a quiet grey link beside it |
+
+- Variants: `primary` (red, `ui.primary`), `secondary` (`ui.secondary`), `row`
+  (`ui.outline`: red 1 px border, 13 px, 36 px high; hover red). `ui.quiet` is the grey
+  "Open".
+- Narrow windows and the assistant open: the title block keeps at least 320 px (`basis-80`)
+  and the buttons are in a block that wraps to its own line, at the right (`ml-auto
+  justify-end`), no wider than the row. A long label (a project name) is cut with "…"; the full
+  text stays the link's name and is its tooltip when longer than 40 characters. Below 1152 px
+  the assistant lies over the page (as before), title row included.
+- Screen readers and keyboard: when the user's own action finishes the step (Upload read,
+  Confirm, Discard on Verify, Confirm part model, Approve), the user is told once. If focus was
+  lost (the focused button or the approve dialog went away), it moves to the link, which is
+  read out; otherwise a polite status line says "Next step ready: …". That status line is in
+  the page (empty) before the button appears, so screen readers notice the change: those pages
+  render NextStep all the time and show the link only once the step is done (`shown`). A button
+  that is there when the page opens takes no focus and says nothing. Only those pages have the
+  status line (not the list rows).
+- Not used from the design: the faded "Not yet" state (the button is not shown before the step
+  is done).
+
 ## Other pages: what matches the design and what differs
 
 Shared parts for these pages are in `frontend/components/ui/design.ts` (tables, chips,
@@ -281,7 +322,8 @@ borders inside a dark page).
 
 ### Shop setup (`5:572`)
 
-Matches: title row with the red "Plan the process" button, the five totals as cards
+Matches: title row with the red "Go to process plan" button (the design's "Plan the process",
+renamed by the next-step buttons), the five totals as cards
 (Space Grotesk 22 numbers), the two steps as tabs (the chosen one red), the Tools and
 Machines tables as cards (15 px heading, 11 px header row, 13 px rows), "+ Add tools from
 the catalogue" in the Tools heading, "0" free in light red.
@@ -291,7 +333,7 @@ Differences:
 - Subtitle: the design says "Check what is free today. Your last selection is already
   filled in."; the app has no saved selection, so it keeps the shop name and "Availability
   last updated …".
-- "Plan the process" shows only when the page is opened from a drawing (it opens that
+- "Go to process plan" shows only when the page is opened from a drawing (it opens that
   drawing's process plan); without a drawing there is nothing to plan.
 - The design shows read-only numbers. The app keeps its controls in the same style: owned
   number boxes and Remove, the free −/+ buttons with the reason and "all free", search and
@@ -339,7 +381,9 @@ Differences:
   wide windows (1152 px and up), and under the table on narrower ones.
 - When something blocks confirming, the button reads "Confirm (N problems)" and is a
   secondary button (it still opens the list of problems); "Confirm part model" is red only
-  when nothing blocks it. A confirmed model shows "Generate new version".
+  when nothing blocks it. A confirmed model shows "Generate new version" (secondary) and the
+  red next-step button "Go to shop setup" (see "Next step buttons"); the status box no longer
+  has a "Process plan →" link.
 - The design's stock card shows one large line ("Round bar Ø46 × 16, C45") and two buttons;
   the app's stock card keeps its fields (suggest, allowance, choose from catalogue, enter
   by hand).
@@ -363,7 +407,8 @@ bubble, proposed changes in a bordered box with red "Accept" and grey "Reject", 
 Differences:
 
 - "Confirm drawing" is red when it can be used and faded when it can't (the design shows
-  only the faded state). Confirmed drawings show "✎ Edit verified data"; while editing
+  only the faded state). Confirmed drawings show "✎ Edit verified data" and the red next-step
+  button "Go to part model" (not while editing again or viewing an older version); while editing
   verified data there is also "Discard changes".
 - The "Must fix" box is in the error colour (light pink) with an icon and the words
   "Must fix:", not the design's brand light red with a square, so it does not look like
@@ -390,8 +435,9 @@ Differences:
   DWG, DWT, STEP or STP. Up to 25 MB." (the design leaves out JPEG and STP).
 - A dropped file is accepted (the design says "Drop"); the zone turns darker red while a
   file is held over it. The chosen file's name and size show under the button.
-- Extra, in the same style: the upload's status card (reading, failed, "Verify the
-  extraction →") and "Open a drawing" (by ID, and the user's own drawings, listed by the server).
+- Extra, in the same style: the upload's status card (reading, failed, read). Once the
+  drawing is read, the title row shows the red "Go to verify" and "Upload and read" turns
+  secondary (see "Next step buttons"); the card's old "Verify the extraction →" is gone.
 - The drop zone has less padding than the design (48 px instead of 64 px on laptops) so
   the button stays on the first screen.
 
@@ -459,8 +505,12 @@ Text, columns and behaviour are the app's own and unchanged.
   search box sits at the right of the chips.
 - State pills: verified white (the design's "Verified"), editing amber, problems to fix
   pink, in review light red (the design's "To verify").
-- Columns: Drawing (with file type), State, Last verified, Last change, then the Open /
-  Continue editing / Review link.
+- Columns: Drawing (with file type), State, Last verified, Last change, then the links. A
+  confirmed drawing has a quiet grey "Open" and the red-outlined next-step button "Go to part
+  model →" (the design's "In a table row" state); the others keep "Continue editing →" or
+  "Review →".
+- The card scrolls sideways when the window is too narrow for the table (it used to cut the
+  right-hand columns off).
 
 ### Part models (`/part-models`)
 
@@ -495,9 +545,10 @@ Matches: title "Reports" and its subtitle, "Plan again" (secondary, leads to Sho
 the title row, one card with a row per report: name, date line, outlined status pill
 (approved white, draft grey), "Open" (secondary) and "Download" (red; faded when it
 can't be used). Newest first. The design's "Go to process plan" (red) is the next action
-when there is no plan yet. "Approve plan" on the process plan page leads here, as in the
-design's prototype (after the approve dialog, and only when the approval worked; the page
-then says "vN approved. The process sheet can be downloaded.").
+when there is no plan yet. "Approve plan" on the process plan page no longer leads here, as
+the design's prototype did: the process plan page stays and shows "Go to report" (see "Next
+step buttons"). The page still shows "vN approved. The process sheet can be downloaded." when
+opened with `?approved=N`, but nothing links there now.
 
 Differences:
 
@@ -511,6 +562,8 @@ Differences:
 - A faded Download has the reason under the row: "Needs approval to download." (draft) or
   "Discarded: it can't be approved or downloaded."
 - "Go to process plan" is also in the title row (secondary) when there are versions.
+- Once a version is approved, the title row ends with "Back to <project name> →" (secondary),
+  leading to the project (the next-step button's "Finish" state).
 - "Open" shows that version on the process plan page (`?version=N`); an older one is
   read-only there, as before.
 - With no drawing chosen, `/reports` says so and offers "Choose a drawing" (Process plans).
