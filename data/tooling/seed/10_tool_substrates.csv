@@ -1,0 +1,9 @@
+substrate_code,name,description,iso513_code
+HSS,High-speed steel,"Conventional HSS (M2). Cheap, tough, low speed.",HS
+HSS-E,Cobalt high-speed steel,HSS with ~5 % Co (M35/M42); better hot hardness than HSS.,HS
+HSS-E-PM,Powder-metallurgy HSS-E,Powder-metallurgy cobalt HSS; standard for production taps.,HS
+HM,Cemented carbide (coated),"Tungsten-carbide; usually PVD/CVD coated (TiAlN, AlCrN, TiCN/Al2O3).",HC
+HM-UNCOATED,Cemented carbide (uncoated / polished),Sharp polished carbide for aluminium and non-ferrous.,HW
+CERMET,Cermet,TiC/TiN-based; finishing steel with excellent surface finish.,HT
+CBN,Cubic boron nitride,For hardened steel 45-65 HRC and chilled cast iron.,BN
+PCD,Polycrystalline diamond,"For high-Si aluminium, composites, non-ferrous; not for steel.",DP

@@ -1,0 +1,449 @@
+# Design notes (from Figma)
+
+Source: Figma file "C2P-Design", key `BXo2GVkChoEwOEaf5SJCPa`
+(https://www.figma.com/design/BXo2GVkChoEwOEaf5SJCPa/C2P-Design).
+Everything here was read from that file. Values marked *(frame X)* were
+measured on that frame only. Check the other frames before relying on them.
+
+The design uses the brand name **Rocetri**. Decided: the app shows **Rocetri** to users;
+the code, repository and docs keep the name C2P.
+
+## Colours
+
+Figma variables (names as in the file):
+
+| Variable | Value | Used for |
+|---|---|---|
+| `--bg-dark` | `#0f0e15` | page background, input boxes |
+| `--surface-dark` | `#1a1921` | cards, header, panels |
+| `--border-dark` | `#2b2a35` | card, input, table-row and header borders |
+| `--text-light` | `#f2f0f7` | main text, text on red buttons |
+| `--text-muted` | `#9a98a8` | subtitles, labels, table headers, breadcrumbs, placeholders |
+| `--accent-red` | `#dc2626` | primary buttons ("Approve plan", "Log in"), logo red, the accent squares |
+| `--accent-red-light` | `#ff6b63` | links ("Sign up"), "Waiting" status, warning box border, "You stay in control" |
+| `--button-black` | `#111111` | landing-page "Get started" button |
+| `--nav-text` | `#14131a` | dark text on the light landing hero |
+| `--hero-top` | `#ee9a92` | landing hero gradient, top |
+| `--hero-middle` | `#f6dedf` | landing hero gradient, at 26% |
+| `--hero-bottom` | `#f4e2e8` | landing hero gradient, bottom |
+
+Other values in the design without a variable:
+
+- Active rail item: background `#342227`, border `#733a41`.
+- Landing product-preview card shadow: `0 30px 45px #ff6b638c`.
+
+The signed-in app is dark throughout. Only the landing hero is light.
+
+## Fonts
+
+- **Space Grotesk Bold**: logo, page titles, card and form headings.
+- **Inter**: everything else (Regular, Medium, Semi Bold).
+
+| Role | Font | Size | Weight | Where measured |
+|---|---|---|---|---|
+| Logo word | Space Grotesk | 22 | Bold | *(Process plan)* |
+| Page title | Space Grotesk | 30 | Bold | *(Process plan)* |
+| Form card title ("Welcome back") | Space Grotesk | 28 | Bold | *(Log in)* |
+| Landing headline | Space Grotesk | 76, line-height 1.02, tracking −3% | Bold | *(Home)* |
+| Landing intro paragraph | Inter | 19, line-height 1.55 | Regular | *(Home)* |
+| Landing eyebrow | Inter | 14 | Semi Bold | *(Home)* |
+| Subtitle under page title | Inter | 14 | Regular, muted | *(Process plan)* |
+| Breadcrumbs | Inter | 13 | Regular, muted | *(Process plan)* |
+| Button label | Inter | 14 | Semi Bold | *(Process plan, Log in)* |
+| Landing "Get started" label | Inter | 16 | Semi Bold | *(Home)* |
+| Card heading (setup name) | Inter | 15 | Semi Bold | *(Process plan)* |
+| Table header | Inter | 11 | Semi Bold, muted | *(Process plan)* |
+| Table row | Inter | 13 | Regular | *(Process plan)* |
+| Status text ("Ready", "Waiting") | Inter | 13 | Semi Bold | *(Process plan)* |
+| Input label | Inter | 13 | Medium, muted | *(Log in)* |
+| Input text / placeholder | Inter | 14 | Regular | *(Log in)* |
+| Small link line ("New to Rocetri? Sign up") | Inter | 13 | Regular | *(Log in)* |
+
+Line height is "normal" unless given above.
+
+## Spacing, sizes and corners (px)
+
+App shell *(Process plan)*:
+
+- Frames are 1440 wide.
+- Header: padding 32 horizontal, 10 vertical; gap 24; bottom border `--border-dark`.
+- Left icon rail: 68 wide. Icon buttons 44 × 44, radius 8, gap 6.
+  Profile button at the bottom of the rail: 44 × 44, radius 10.
+- Content area: padding 32 horizontal, 28 vertical; gap 20 between blocks.
+- Title block (title + subtitle): gap 6.
+
+Buttons:
+
+- Action button (red primary / secondary): padding 20 × 12, radius 8.
+- Landing "Get started": padding left 28, right 22, vertical 17; radius 8;
+  gap 22 to a 10 × 10 red square.
+
+Cards and tables *(Process plan)*:
+
+- Card: radius 12, 1 px border `--border-dark`, background `--surface-dark`.
+- Card heading: padding 16 × 12.
+- Table header row: padding 16 × 8.
+- Table rows: padding 16 × 11, gap 8 between columns, 1 px row borders.
+- Process-plan step table columns: Step 60, Operation flexible, Feature 190,
+  Tool 280, Status 130.
+- Warning box ("Check before approving"): radius 10, 1 px border
+  `--accent-red-light`, padding 16 × 12.
+
+Forms *(Log in)*:
+
+- Form card: 424 wide, padding 32, gap 18, radius 16, background
+  `--surface-dark`, border `--border-dark`.
+- Input field: label above with gap 6; box padding 14 × 13, radius 8,
+  background `--bg-dark`, border `--border-dark`.
+- Submit button full width.
+
+Landing *(Home)*:
+
+- Hero: padding top 129, bottom 72, sides 24; gap 44.
+- Headline block gap 22. Intro paragraph 640 wide.
+- Product preview card: 940 wide, padding 18, gap 14, radius 18,
+  background `--bg-dark`. Inner cards radius 12; rows padding 14 vertical.
+
+## Components in the file
+
+Section "Components" (node `2:36`): Logo, Button/Nav, Button/Primary,
+Nav link, Step card, Button/Action (Primary, Secondary), Input field,
+App header (`5:63`), Step bar (`5:149`), Workflow icons (Upload, Verify,
+Part model, Shop setup, Process plan, Report), Step disclosure,
+Symbol/Gear (`33:1078`), Empty state (`57:1235`), Landing navigation
+(`90:1009`), App sidebar (`90:1224`), Profile controls.
+
+Notes written on the components in Figma:
+
+- App header: the signed-in header sits on the dark surface; the profile
+  button lives in the rail.
+- Gear symbol: use the small version below about 64 px, the full version above.
+- Profile icon button: opens Profile from the rail.
+
+Behaviour shown in the prototype:
+
+- Buttons change to a hover variant (smart animate, 0.2 s, ease out).
+- Page changes dissolve (0.25 s, ease out).
+- Clicking the icon rail opens a wider "Workflow" sidebar with the step
+  list; clicking the workspace or header closes it.
+
+## Screens
+
+All on "Page 1". "Page 2" is empty.
+
+| Screen | Node |
+|---|---|
+| Home · dark | `2:37` |
+| Home · dark (entrance) | `2:109` |
+| Log in | `5:150` |
+| Sign up | `5:172` |
+| Projects | `5:198` |
+| New project | `5:230` |
+| Project · drawings | `5:255` |
+| Project · empty | `48:1285` |
+| Upload | `5:321` |
+| Verify | `5:357` |
+| Part model | `5:496` |
+| Shop setup | `5:572` |
+| Process plan | `5:670` |
+| Report history | `5:757` |
+| Profile | `5:817` |
+
+## How the app uses these
+
+Code: `frontend/tailwind.config.js` (colours, fonts, transitions),
+`frontend/app/globals.css` (font files), `frontend/components/ui/` (buttons, inputs,
+cards, dialogs, message boxes, icons).
+
+Tailwind colour names:
+
+| Tailwind | Figma variable |
+|---|---|
+| `canvas` | `--bg-dark` |
+| `surface` | `--surface-dark` |
+| `line` | `--border-dark` |
+| `ink` | `--text-light` |
+| `muted` | `--text-muted` |
+| `accent`, `accent-light` | `--accent-red`, `--accent-red-light` |
+| `button-black`, `nav-ink`, `hero-*`, `rail-*` | as named |
+
+Fonts: `font-sans` is Inter, `font-display` is Space Grotesk Bold. Both are stored in
+`frontend/app/fonts/` (latin and latin-ext, from Google Fonts, SIL Open Font
+License; licence files beside them), so a build needs no network.
+
+Buttons (from the Figma variants):
+
+- Primary: red; on hover light red with dark text.
+- Secondary: surface with a border; on hover the border turns red.
+- Hover changes take 0.2 s, ease out. Pages and panels fade in over 0.25 s, ease out
+  (the design's dissolve). Nothing animates for people who ask for reduced motion.
+
+### Not in the design (our choices)
+
+States, chosen to look clearly different from the brand red, and always shown with an
+icon and a word, never by colour alone:
+
+| State | Colour | Icon and word |
+|---|---|---|
+| Warning, needs review | `caution` amber `#fbbf24` | triangle, "Warning" / "Needs review" |
+| Note | `info` sky `#7dd3fc` | circle "i", "Note" |
+| Done | `ok` green `#6ee7b7` | circle with tick |
+| Error | `error` `#fca5a5` | octagon "×", "Error" |
+
+Process plan page:
+
+- The step status follows the design: "Ready" in white, "Waiting" in light red.
+  "Needs review" is amber with an icon.
+- A step with something to check has an amber bar and "⚠ N to check" under its number.
+  On an approved plan those items were acknowledged at approval: the step shows a grey
+  "✓ N checked" and no bar (the bar stays only if its status is still "Needs review").
+- The design's "Check before approving" box is the "Needs review" list. It sits below the
+  steps as in the design, but amber instead of light red. A one-line amber summary at the
+  top gives the count and jumps to the list.
+- Extra columns not in the design: "Tolerance to check" and "Notes". To make room for them
+  on a laptop, the design's column widths are a little narrower (Step 84, Operation 170,
+  Feature 170, Tool 240, Status 124). Below the minimum width the card scrolls sideways
+  instead of squeezing the text.
+- The design's "Edit steps" button turns on the edit controls of each step (move, move to
+  another setup, change tool, delete).
+- Chat panel (not in the design): it keeps its layout, in the new colours. It starts below
+  the title row, and never above the app header, so it never covers "Approve plan", the
+  header or the icon bar. On windows 1680 px or wider, the page moves left to make room for
+  it; on narrower windows it lies over the right part of the table.
+
+## App frame: header and icon bar
+
+Code: `frontend/components/shell/AppShell.tsx` (in `app/layout.tsx`) and
+`frontend/components/shell/steps.ts`. Icons: `frontend/public/rocetri/` (exported from
+Figma); the favicon is `frontend/app/icon.svg` (the Rocetri symbol).
+
+From the design ("App header" `5:63`, "App rail" `71:1489`, "Step bar" `86:2430`):
+
+- Header: surface, bottom border, 65 px high (`--app-header-h` in `globals.css`), 32 px
+  sides. Logo: the symbol in a 44 px box and "Rocetri" in Space Grotesk Bold 22. Then the
+  breadcrumb in 13 px muted text. It stays at the top when the page scrolls.
+- Icon bar: surface, 68 px wide, full height under the header. Six 44 px icon tiles
+  (canvas, 8 px corners, 18 px icons, 6 px apart). The current step: `rail-active`
+  background with a `rail-active-line` border.
+- Workflow panel: no separate toggle; a click on the bar's empty space opens it to 216 px
+  (width animates 0.2 s ease out). Header "WORKFLOW" 11 px semibold, 1.2 px tracking,
+  with "05 / 06". Rows 44 px: a 28 px icon tile, the name in 13 px semibold, a chevron
+  that shows the step's description (12 px muted; opens in 0.18 s ease out), and for steps
+  before the current one a "↵" Return link. A click outside, Escape or opening a page
+  closes it.
+
+Where the icons lead (`steps.ts`): on a drawing, that drawing's pages (Verify = the
+drawing page, Part model, Shop setup with `?drawing=`, Process plan, Report history at
+`/drawings/[id]/report`). With no drawing, the list pages (Upload, Verified drawings, Part
+models, Shop setup, Process plans) and `/reports`, which asks to choose a drawing. Empty
+list pages show an "Upload a drawing" button.
+
+Our choices (not in the design):
+
+- The open panel lies over the page instead of pushing it, so the step table does not
+  reflow each time it opens.
+- Keyboard: tabbing into the bar shows a "Show step names" button.
+- The logo opens Upload (the design's Projects page does not exist yet).
+- The design's Profile button is left out (no profiles yet). Its place at the bottom has a
+  small System status link (a pulse icon; its name shows when the panel is open).
+- Pages not yet redesigned keep their light background inside the dark frame.
+
+## Other pages: what matches the design and what differs
+
+Shared parts for these pages are in `frontend/components/ui/design.ts` (tables, chips,
+heading actions) and `globals.css` (`.dark-page`: dark form controls, scrollbars and
+borders inside a dark page).
+
+### Shop setup (`5:572`)
+
+Matches: title row with the red "Plan the process" button, the five totals as cards
+(Space Grotesk 22 numbers), the two steps as tabs (the chosen one red), the Tools and
+Machines tables as cards (15 px heading, 11 px header row, 13 px rows), "+ Add tools from
+the catalogue" in the Tools heading, "0" free in light red.
+
+Differences:
+
+- Subtitle: the design says "Check what is free today. Your last selection is already
+  filled in."; the app has no saved selection, so it keeps the shop name and "Availability
+  last updated …".
+- "Plan the process" shows only when the page is opened from a drawing (it opens that
+  drawing's process plan); without a drawing there is nothing to plan.
+- The design shows read-only numbers. The app keeps its controls in the same style: owned
+  number boxes and Remove, the free −/+ buttons with the reason and "all free", search and
+  category filters, the save bar (Discard, Mark everything free, Save changes), the starter
+  kit button, the warnings box, the catalogue, the tool detail panel and the "machine isn't
+  in the list" form.
+- Extra columns: "Why not free" on step 2; tool codes under the names. Category names are
+  the catalogue's own (for example "boring").
+- Partly free counts are amber (not in the design); a changed, unsaved row is blue with the
+  words "changed, not saved".
+- The Machines heading has no "+ Add a machine" link: the add row is at the bottom of the
+  card, with the custom machine form under it.
+- The "Editing as …" name chip (needed to record who changed what) sits in the title row.
+
+### Part model (`5:496`)
+
+Matches: title "Part model" with the subtitle "The features to be machined, and the stock
+they are cut from. Draft version N.", "Regenerate" (secondary) and "Confirm part model"
+(red) in the title row, the Features table as a card with "+ Add feature" in its heading
+and the design's columns (Feature, Params, Tolerances: drawing text, Surface finish,
+Location, Confidence, Edit), the Stock card.
+
+Differences:
+
+- Layout: the design has the features table full width with the Stock card under it. The
+  app keeps Material, Bounding box, Stock and Generation notes in a column on the right on
+  wide windows (1280 px and up), and under the table on narrower ones.
+- When something blocks confirming, the button reads "Confirm (N problems)" and is a
+  secondary button (it still opens the list of problems); "Confirm part model" is red only
+  when nothing blocks it. A confirmed model shows "Generate new version".
+- The design's stock card shows one large line ("Round bar Ø46 × 16, C45") and two buttons;
+  the app's stock card keeps its fields (suggest, allowance, choose from catalogue, enter
+  by hand).
+- Extra, in the same style: a status card (version, source, revision, what blocks
+  confirming), the inch-drawing warning, low-confidence rows (red bar), problems and
+  warnings under each feature (icon and word: "Blocks confirming:", "Warning:"), feature
+  ids and type codes, "Built from N verified facts", the edit row, the add-feature form,
+  rejected features, unassigned facts and generation notes.
+- Confidence is a small badge ("⚠ low" in red, "medium" in amber, "high" in green) instead
+  of plain text, so low confidence stands out.
+
+### Verify (`5:357`)
+
+Matches: title "Verify drawing" with "Check what was read from the drawing, fix mistakes,
+then confirm.", "Confirm drawing" in the title row, the "Must fix" box, section chips with
+counts, one card per section (15 px heading, "+ Add", 11 px header row, 13 px rows, "Edit"
+and "Delete" in semibold), the Assistant card on the right (your messages in a grey
+bubble, proposed changes in a bordered box with red "Accept" and grey "Reject", the
+"Describe a correction…" box with "Send").
+
+Differences:
+
+- "Confirm drawing" is red when it can be used and faded when it can't (the design shows
+  only the faded state). Confirmed drawings show "✎ Edit verified data"; while editing
+  verified data there is also "Discard changes".
+- The "Must fix" box is in the error colour (light pink) with an icon and the words
+  "Must fix:", not the design's brand light red with a square, so it does not look like
+  the brand or a button.
+- Section chips that hold problems get an icon and a coloured border (red ⊗ if something
+  blocks confirming, amber ⚠ otherwise); the design marks the chosen chip in red. Chips are
+  links that jump to the section.
+- Columns are the extractor's own fields (for example "key", "raw text", "source"), so
+  they differ from the design's example columns (ID, Type, Value, Unit, On the drawing).
+- Extra, in the same style: file name, id and status under the title; a status card
+  (version, revision, what blocks confirming); the "Worth checking" and "References to
+  check" boxes; flags and messages under rows; rows the assistant's proposal touches in
+  blue; the row editor; "Verified versions"; "Extractor's own check".
+
+### Upload (`5:321`)
+
+Matches: title and subtitle, the dashed red drop zone (surface, radius 16) with "Drop your
+drawing here", the formats line and "Choose a file", then "Upload and read" (red) with
+"Reading usually takes under a minute."
+
+Differences:
+
+- The formats line is built from the server's list, so it reads "JPEG, JPG, PNG, PDF, DXF,
+  DWG, DWT, STEP or STP. Up to 25 MB." (the design leaves out JPEG and STP).
+- A dropped file is accepted (the design says "Drop"); the zone turns darker red while a
+  file is held over it. The chosen file's name and size show under the button.
+- Extra, in the same style: the upload's status card (reading, failed, "Verify the
+  extraction →") and "Open a drawing" (by ID, and the user's own drawings, listed by the server).
+- The drop zone has less padding than the design (48 px instead of 64 px on laptops) so
+  the button stays on the first screen.
+
+
+### Log in (`5:150`) and Sign up (`5:172`, `/login`, `/signup`)
+
+Built as designed, with the design's text. Added or different:
+
+- The logo on the light half uses the design's light-background symbol
+  (`public/rocetri/rocetri-symbol-light.svg`).
+- Below the large breakpoint the two halves stack (the design is desktop only).
+- States the design doesn't have: an error under each field, a message box above the button
+  (wrong email or password, too many tries, no backend) and a loading button.
+- No app header or icon bar. On every other page the header shows the user's name and
+  **Log out**; the Profile screen (`5:817`) is not built.
+
+## Pages with no design
+
+These pages have no Figma screen. They use the same dark style, following the design's
+list screen "Project · drawings" (`5:255`): title row with the red button on the right,
+then a card holding the table. Header row 12 px semibold grey, rows 14 px with the file
+name semibold, outlined status pills, and a light red "Next step" link at the end of the
+row (`ui.listTh`, `ui.listTd`, `ui.pill`, `ui.nextStep` in `components/ui/design.ts`).
+Text, columns and behaviour are the app's own and unchanged.
+
+### Verified drawings (`/verified`)
+
+- Filter chips above the table (red when chosen, like the design's tabs), with counts; the
+  search box sits at the right of the chips.
+- State pills: verified white (the design's "Verified"), editing amber, problems to fix
+  pink, in review light red (the design's "To verify").
+- Columns: Drawing (with file type), State, Last verified, Last change, then the Open /
+  Continue editing / Review link.
+
+### Part models (`/part-models`)
+
+- The list is now a table in a card: Drawing (with "verified version N" and "being
+  edited" under it), Part model (status badge and version, "not generated" or "could not
+  load"), then "Open →".
+- The empty state (no verified drawings) is a card with the "Upload one" link and the red
+  "Upload a drawing" button.
+
+### Process plans (`/process-plans`)
+
+- Same table: Drawing (with the latest part model's version and status badge), Process
+  plan (pill: approved green with who approved it, draft amber; "no plan yet", "…" while
+  loading, "could not load"), then "Open →".
+- The empty state is a card with the "Confirm one" link and the red "Upload a drawing"
+  button.
+
+### System status (`/`)
+
+- Left-aligned title and subtitle like the other pages (the old page was centred), then
+  the overall banner (green all working, pink degraded, amber backend unreachable), the
+  four services as rows in one card (name, coloured dot and state), the red "Upload and
+  verify a drawing →" button and the fetch time.
+- Every load of this page makes the backend send one small request to Gemini (its health
+  check). The screenshots for the redesign were taken from a scratch build pointed at a
+  fake health answer, so they cost no model calls.
+- With this page done, the page body is dark too: no light page is left.
+
+### Report history (`5:757`, `/drawings/[id]/report`)
+
+Matches: title "Reports" and its subtitle, "Plan again" (secondary, leads to Shop setup) in
+the title row, one card with a row per report: name, date line, outlined status pill
+(approved white, draft grey), "Open" (secondary) and "Download" (red; faded when it
+can't be used). Newest first. The design's "Go to process plan" (red) is the next action
+when there is no plan yet. "Approve plan" on the process plan page leads here, as in the
+design's prototype (after the approve dialog, and only when the approval worked; the page
+then says "vN approved. The process sheet can be downloaded.").
+
+Differences:
+
+- Rows are named "Version N" (with "edited from vM" when it was), not the design's named
+  reports such as "Report 3 · Fewer setups": plans have no name or reason today (see
+  below).
+- The date line also says who planned it, who approved or discarded it and when, and the
+  part model version it was made from.
+- Discarded versions are listed too, with a struck-through "Discarded" pill.
+- A faded Download has the reason under the row: "Needs approval to download." (draft) or
+  "Discarded: it can't be approved or downloaded."
+- "Go to process plan" is also in the title row (secondary) when there are versions.
+- "Open" shows that version on the process plan page (`?version=N`); an older one is
+  read-only there, as before.
+- With no drawing chosen, `/reports` says so and offers "Choose a drawing" (Process plans).
+- Who planned a version is only in the full version, so the page reads each version once
+  (read only) after the list.
+
+## Needs backend work (for the handover)
+
+- **Named reports** (Report history): the design names each report ("Fewer setups", "Use
+  only free tools", "First plan"). A plan version has no name, and no record of the
+  preference it was planned with, so the Report page shows "Version N". It needs a name
+  (or the planning preference) stored with each plan version and returned by
+  `GET /drawings/{id}/process-plan/versions`.
+- **Who planned** is only returned by the full version (`created_by`), not by the version
+  list, so the Report page makes one extra request per version. Adding `created_by` and
+  `discarded_by` to the version list would remove those requests.

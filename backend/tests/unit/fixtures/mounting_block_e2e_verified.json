@@ -1,0 +1,480 @@
+{
+ "gdt": [
+  {
+   "id": "g1",
+   "kind": "frame",
+   "value": 0.2,
+   "box_2d": [
+    188,
+    597,
+    235,
+    715
+   ],
+   "datums": [
+    "A",
+    "B",
+    "C"
+   ],
+   "source": "drawing_area",
+   "symbol": "position",
+   "modifier": "none",
+   "raw_text": "Ø0.2 A B C",
+   "feature_ref": "f1",
+   "diameter_zone": true
+  },
+  {
+   "id": "g2",
+   "kind": "datum",
+   "source": "drawing_area",
+   "raw_text": "C",
+   "datum_label": "C"
+  },
+  {
+   "id": "g3",
+   "kind": "frame",
+   "value": 0.05,
+   "box_2d": [
+    770,
+    203,
+    810,
+    269
+   ],
+   "datums": [],
+   "source": "drawing_area",
+   "symbol": "flatness",
+   "modifier": "none",
+   "raw_text": "0.05",
+   "diameter_zone": false
+  },
+  {
+   "id": "g4",
+   "kind": "datum",
+   "source": "drawing_area",
+   "raw_text": "A",
+   "datum_label": "A"
+  },
+  {
+   "id": "g5",
+   "kind": "datum",
+   "source": "drawing_area",
+   "raw_text": "B",
+   "datum_label": "B"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "source": "notes_area",
+   "raw_text": "ALL DIMENSIONS IN MM",
+   "note_type": "general"
+  },
+  {
+   "id": "n2",
+   "source": "notes_area",
+   "raw_text": "CHAMFER 1 x 45° ON ALL OUTER EDGES",
+   "note_type": "manufacturing"
+  },
+  {
+   "id": "n3",
+   "source": "notes_area",
+   "raw_text": "REMOVE ALL BURRS AND SHARP EDGES",
+   "note_type": "manufacturing"
+  }
+ ],
+ "threads": [
+  {
+   "id": "th1",
+   "kind": "internal",
+   "depth": 12.0,
+   "pitch": 1.0,
+   "source": "drawing_area",
+   "raw_text": "2X M6x1.0-6H x 12 DEEP",
+   "standard": "metric",
+   "tol_class": "6H",
+   "feature_ref": "f3",
+   "nominal_diameter": 6.0
+  }
+ ],
+ "features": [
+  {
+   "id": "f1",
+   "count": 4,
+   "source": "drawing_area",
+   "raw_text": "4X Ø6.6 THRU",
+   "feature_type": "hole"
+  },
+  {
+   "id": "f2",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "POCKET 40 x 20 x 8 DEEP R5 ALL CORNERS FLOOR Ra 1.6",
+   "feature_type": "pocket"
+  },
+  {
+   "id": "f3",
+   "count": 2,
+   "source": "drawing_area",
+   "raw_text": "2X M6x1.0-6H x 12 DEEP DRILL Ø5 x 15 DEEP",
+   "feature_type": "threaded_hole"
+  },
+  {
+   "id": "f4",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø10 H7 x 20 DEEP Ra 0.8",
+   "feature_type": "bore"
+  },
+  {
+   "id": "f5",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "SLOT 12 x 6 THRU",
+   "feature_type": "slot"
+  }
+ ],
+ "material": [
+  {
+   "id": "m1",
+   "grade": "6061-T6",
+   "family": "aluminium",
+   "source": "notes_area",
+   "raw_text": "ALUMINIUM 6061-T6",
+   "item_kind": "base_material"
+  }
+ ],
+ "metadata": [
+  {
+   "key": "part_name",
+   "source": "title_block",
+   "raw_text": "MOUNTING BLOCK"
+  },
+  {
+   "key": "drawing_number",
+   "source": "title_block",
+   "raw_text": "C2P-TEST-001"
+  },
+  {
+   "key": "revision",
+   "source": "title_block",
+   "raw_text": "REV A"
+  },
+  {
+   "key": "scale",
+   "source": "title_block",
+   "raw_text": "2:1"
+  },
+  {
+   "key": "units",
+   "source": "title_block",
+   "raw_text": "mm"
+  },
+  {
+   "key": "projection",
+   "source": "title_block",
+   "raw_text": "THIRD ANGLE"
+  }
+ ],
+ "p1_check": {
+  "gdt": "found",
+  "threads": "found",
+  "features": "found",
+  "material": "found",
+  "dimensions": "found",
+  "tolerances": "found",
+  "heat_treatment": "not_present",
+  "manufacturing_notes": "found"
+ },
+ "dimensions": [
+  {
+   "id": "d1",
+   "unit": "mm",
+   "value": 10.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "10"
+  },
+  {
+   "id": "d2",
+   "unit": "mm",
+   "value": 60.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "60"
+  },
+  {
+   "id": "d3",
+   "unit": "mm",
+   "value": 10.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "10"
+  },
+  {
+   "id": "d4",
+   "unit": "mm",
+   "value": 80.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "80"
+  },
+  {
+   "id": "d5",
+   "unit": "mm",
+   "value": 10.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "10"
+  },
+  {
+   "id": "d6",
+   "unit": "mm",
+   "value": 30.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "30"
+  },
+  {
+   "id": "d7",
+   "unit": "mm",
+   "value": 10.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "10"
+  },
+  {
+   "id": "d8",
+   "unit": "mm",
+   "value": 50.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "50"
+  },
+  {
+   "id": "d9",
+   "unit": "mm",
+   "value": 20.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "20"
+  },
+  {
+   "id": "d10",
+   "unit": "mm",
+   "value": 40.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "40",
+   "feature_ref": "f2"
+  },
+  {
+   "id": "d11",
+   "unit": "mm",
+   "value": 15.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "15"
+  },
+  {
+   "id": "d12",
+   "unit": "mm",
+   "value": 20.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "20 +0.1/0",
+   "feature_ref": "f2"
+  },
+  {
+   "id": "d13",
+   "unit": "mm",
+   "value": 6.6,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø6.6",
+   "feature_ref": "f1"
+  },
+  {
+   "id": "d14",
+   "unit": "mm",
+   "value": 30.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "30"
+  },
+  {
+   "id": "d15",
+   "unit": "mm",
+   "value": 34.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "34"
+  },
+  {
+   "id": "d16",
+   "unit": "mm",
+   "value": 12.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "12",
+   "feature_ref": "f5"
+  },
+  {
+   "id": "d17",
+   "unit": "mm",
+   "value": 22.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "22"
+  },
+  {
+   "id": "d18",
+   "unit": "mm",
+   "value": 18.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "18"
+  },
+  {
+   "id": "d19",
+   "unit": "mm",
+   "value": 18.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "18"
+  },
+  {
+   "id": "d20",
+   "unit": "mm",
+   "value": 6.0,
+   "source": "drawing_area",
+   "dim_type": "depth",
+   "raw_text": "6",
+   "feature_ref": "f5"
+  },
+  {
+   "id": "d21",
+   "unit": "mm",
+   "value": 15.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "15"
+  },
+  {
+   "id": "d22",
+   "unit": "mm",
+   "value": 12.0,
+   "source": "drawing_area",
+   "dim_type": "depth",
+   "raw_text": "12 DEEP",
+   "feature_ref": "f3"
+  },
+  {
+   "id": "d23",
+   "unit": "mm",
+   "value": 15.0,
+   "source": "drawing_area",
+   "dim_type": "depth",
+   "raw_text": "15 DEEP",
+   "feature_ref": "f3"
+  },
+  {
+   "id": "d24",
+   "unit": "mm",
+   "value": 5.0,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø5",
+   "feature_ref": "f3"
+  },
+  {
+   "id": "d25",
+   "unit": "mm",
+   "value": 20.0,
+   "source": "drawing_area",
+   "dim_type": "depth",
+   "raw_text": "20 DEEP",
+   "feature_ref": "f4"
+  },
+  {
+   "id": "d26",
+   "unit": "mm",
+   "value": 8.0,
+   "source": "drawing_area",
+   "dim_type": "depth",
+   "raw_text": "8 DEEP",
+   "feature_ref": "f2"
+  },
+  {
+   "id": "d27",
+   "unit": "mm",
+   "value": 5.0,
+   "source": "drawing_area",
+   "dim_type": "radius",
+   "raw_text": "R5",
+   "feature_ref": "f2"
+  },
+  {
+   "id": "d-6a247678",
+   "unit": "mm",
+   "value": 10.0,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø10",
+   "feature_ref": "f4"
+  }
+ ],
+ "tolerances": [
+  {
+   "id": "tol1",
+   "source": "notes_area",
+   "raw_text": "ISO 2768-m",
+   "standard": "ISO 2768-m",
+   "tol_type": "general"
+  },
+  {
+   "id": "tol2",
+   "lower": 0.0,
+   "upper": 0.1,
+   "source": "drawing_area",
+   "raw_text": "+0.1/0",
+   "tol_type": "plus_minus",
+   "dimension_ref": "d12"
+  },
+  {
+   "id": "tol3",
+   "source": "drawing_area",
+   "fit_code": "H7",
+   "raw_text": "Ø10 H7",
+   "tol_type": "fit",
+   "dimension_ref": "d-6a247678"
+  }
+ ],
+ "unclassified": [],
+ "surface_finish": [
+  {
+   "id": "s1",
+   "scope": "surface",
+   "value": 1.6,
+   "source": "drawing_area",
+   "raw_text": "Ra 1.6",
+   "parameter": "Ra",
+   "feature_ref": "f2"
+  },
+  {
+   "id": "s2",
+   "scope": "surface",
+   "value": 0.8,
+   "source": "drawing_area",
+   "raw_text": "Ra 0.8",
+   "parameter": "Ra",
+   "feature_ref": "f4"
+  },
+  {
+   "id": "s3",
+   "scope": "general",
+   "value": 3.2,
+   "source": "notes_area",
+   "raw_text": "Ra 3.2",
+   "parameter": "Ra"
+  }
+ ]
+}

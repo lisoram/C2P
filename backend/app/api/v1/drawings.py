@@ -1,11 +1,14 @@
 """
 /api/v1/drawings: upload a drawing and read its extraction.
 
+GET  /drawings                    the user's own drawings, newest first
 POST /drawings                    multipart upload -> 202, extraction runs in background
 GET  /drawings/{id}               metadata + status
 GET  /drawings/{id}/extraction    200 only when an extraction exists, otherwise:
                                   404 DRAWING_NOT_FOUND | 409 EXTRACTION_NOT_READY |
                                   409 EXTRACTION_FAILED
+
+A drawing belongs to whoever uploaded it; ownership.py hides it from everyone else.
 """
 
 import uuid
@@ -13,9 +16,12 @@ from pathlib import PurePath
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile, status
 
+from app.api.v1.auth import require_user
+from app.api.v1.errors import error_responses
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.logging import get_logger
+from app.models.user import User
 from app.schemas.drawing import DrawingOut, ExtractionOut
 from app.services.drawing_repository import DrawingRepository, get_drawing_repository
 from app.services.extraction.file_types import ACCEPTED_EXTENSIONS, detect_file_type
@@ -34,13 +40,23 @@ async def _get_drawing_or_404(drawing_id: uuid.UUID, repo: DrawingRepository):
     return await expire_if_stale(drawing, repo)
 
 
+@router.get("", response_model=list[DrawingOut], summary="Your drawings, newest first")
+async def list_drawings(
+    repo: DrawingRepository = Depends(get_drawing_repository),
+    user: User = Depends(require_user),
+) -> list[DrawingOut]:
+    return [DrawingOut.from_orm_drawing(await expire_if_stale(d, repo))
+            for d in await repo.list_owned(user.id)]
+
+
 @router.post("", status_code=status.HTTP_202_ACCEPTED, response_model=DrawingOut,
-             summary="Upload a drawing and start extraction")
+             responses=error_responses(400, 413), summary="Upload a drawing and start extraction")
 async def upload_drawing(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     repo: DrawingRepository = Depends(get_drawing_repository),
     storage: FileStorage = Depends(get_file_storage),
+    user: User = Depends(require_user),
 ) -> DrawingOut:
     file_name = PurePath(file.filename or "").name
     info = detect_file_type(file_name)
@@ -61,7 +77,7 @@ async def upload_drawing(
     mongo_file_id = await storage.save(file_name, data, file.content_type)
     try:
         drawing = await repo.create(file_name=file_name, file_type=info.file_type,
-                                    mongo_file_id=mongo_file_id)
+                                    mongo_file_id=mongo_file_id, owner_id=user.id)
     except Exception:
         await storage.delete(mongo_file_id)  # don't leave an orphan file in GridFS
         raise
@@ -72,7 +88,8 @@ async def upload_drawing(
     return DrawingOut.from_orm_drawing(drawing)
 
 
-@router.get("/{drawing_id}", response_model=DrawingOut, summary="Drawing metadata and status")
+@router.get("/{drawing_id}", response_model=DrawingOut, responses=error_responses(404),
+            summary="Drawing metadata and status")
 async def get_drawing(
     drawing_id: uuid.UUID,
     repo: DrawingRepository = Depends(get_drawing_repository),
@@ -81,6 +98,7 @@ async def get_drawing(
 
 
 @router.get("/{drawing_id}/extraction", response_model=ExtractionOut,
+            responses=error_responses(404, 409),
             summary="Raw extraction result (200 only when it exists)")
 async def get_extraction(
     drawing_id: uuid.UUID,

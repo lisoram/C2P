@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
+
+import AppShell from "@/components/shell/AppShell";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "C2P – System Status",
-  description: "Computer-Aided Process Planning – infrastructure health dashboard",
+  title: "Rocetri",
+  description: "Computer-Aided Process Planning",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-100 font-sans antialiased">{children}</body>
+      {/* every page is on the dark Figma design */}
+      <body className="min-h-screen bg-canvas font-sans text-ink antialiased">
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }

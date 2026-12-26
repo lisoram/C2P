@@ -5,6 +5,8 @@ An AI-powered platform for engineering drawing intelligence.
 ## Quick start
 
 See [docs/runbooks/local-dev-setup.md](docs/runbooks/local-dev-setup.md) for the full setup and run guide.
+Updating an older copy? See [docs/runbooks/upgrade-to-logins.md](docs/runbooks/upgrade-to-logins.md), then
+[docs/runbooks/upgrade-to-per-user-data.md](docs/runbooks/upgrade-to-per-user-data.md).
 
 **TL;DR:**
 
@@ -43,6 +45,9 @@ C2P/
 ## Documentation
 
 - [Local dev setup](docs/runbooks/local-dev-setup.md)
+- [Updating an older copy (logins)](docs/runbooks/upgrade-to-logins.md)
+- [Updating an older copy (your own data)](docs/runbooks/upgrade-to-per-user-data.md)
+- [Updating an older copy (Module 4 + 2.5 fixes)](docs/runbooks/upgrade-to-m4-m2.5.md)
 - [Architecture overview](docs/architecture/00-overview.md)
 - [Module 0 notes](docs/modules/00-module-0-skeleton.md)
 - [Tech stack decision](docs/decisions/001-tech-stack.md)

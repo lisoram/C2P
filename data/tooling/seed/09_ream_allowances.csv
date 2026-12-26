@@ -1,0 +1,13 @@
+dia_over_mm,dia_upto_mm,material_scope,allowance_min_mm,allowance_max_mm,source_id
+0,6,general,0.1,0.2,HARTNER-REAMERS
+6,10,general,0.2,0.2,HARTNER-REAMERS
+10,16,general,0.2,0.3,HARTNER-REAMERS
+16,25,general,0.3,0.3,HARTNER-REAMERS
+25,40,general,0.3,0.4,HARTNER-REAMERS
+40,60,general,0.4,0.5,HARTNER-REAMERS
+0,6,hardened_H,0.1,0.2,HARTNER-REAMERS
+6,10,hardened_H,0.2,0.2,HARTNER-REAMERS
+10,16,hardened_H,0.2,0.2,HARTNER-REAMERS
+16,25,hardened_H,0.2,0.2,HARTNER-REAMERS
+25,40,hardened_H,0.3,0.3,HARTNER-REAMERS
+40,60,hardened_H,0.3,0.3,HARTNER-REAMERS

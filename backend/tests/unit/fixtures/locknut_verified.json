@@ -1,0 +1,635 @@
+{
+ "gdt": [
+  {
+   "id": "g1",
+   "kind": "frame",
+   "value": 0.001,
+   "box_2d": [
+    233,
+    215,
+    268,
+    352
+   ],
+   "datums": [
+    "A"
+   ],
+   "source": "drawing_area",
+   "symbol": "perpendicularity",
+   "raw_text": "⟂ 0.001 [0.02] A"
+  },
+  {
+   "id": "g2",
+   "kind": "frame",
+   "value": 0.001,
+   "box_2d": [
+    479,
+    185,
+    513,
+    317
+   ],
+   "datums": [
+    "A"
+   ],
+   "source": "drawing_area",
+   "symbol": "perpendicularity",
+   "raw_text": "⟂ 0.001 [0.02] A"
+  },
+  {
+   "id": "g3",
+   "kind": "frame",
+   "value": 0.001,
+   "box_2d": [
+    218,
+    478,
+    253,
+    609
+   ],
+   "datums": [
+    "A"
+   ],
+   "source": "drawing_area",
+   "symbol": "perpendicularity",
+   "raw_text": "⟂ 0.001 [0.03] A"
+  },
+  {
+   "id": "g4",
+   "kind": "frame",
+   "value": 0.002,
+   "box_2d": [
+    681,
+    677,
+    715,
+    808
+   ],
+   "datums": [
+    "A"
+   ],
+   "source": "drawing_area",
+   "symbol": "flatness",
+   "raw_text": "⏥ 0.002 [0.05] A"
+  },
+  {
+   "id": "g5",
+   "kind": "datum",
+   "source": "drawing_area",
+   "raw_text": "A",
+   "datum_label": "A"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "source": "notes_area",
+   "raw_text": "1) DIMENSIONS RELATED TO MULTIPLE DATUM REFERENCES SHALL FOLLOW A PRIMARY(DATUM A) SECONDARY(DATUM B) & TERTIARY(DATUM C) ORDER OF PRECEDENCE.",
+   "note_type": "general"
+  },
+  {
+   "id": "n2",
+   "source": "notes_area",
+   "raw_text": "2) ALL DIMENSIONS AND TOLERANCES APPLY IN A FREE STATE CONDITION UNLESS OTHERWISE SPECIFIED",
+   "note_type": "general"
+  },
+  {
+   "id": "n3",
+   "source": "notes_area",
+   "raw_text": "3) BREAK CORNERS .01 - .02 X 45°",
+   "note_type": "manufacturing"
+  },
+  {
+   "id": "n4",
+   "source": "notes_area",
+   "raw_text": "4) 3/64 R MAX. TOOL RADIUS",
+   "note_type": "manufacturing"
+  },
+  {
+   "id": "n5",
+   "source": "notes_area",
+   "raw_text": "5) REMOVE ALL BURRS",
+   "note_type": "manufacturing"
+  },
+  {
+   "id": "n6",
+   "source": "notes_area",
+   "raw_text": "6) DIMENSIONS IN () ARE REFERENCE",
+   "note_type": "general"
+  },
+  {
+   "id": "n7",
+   "source": "notes_area",
+   "raw_text": "7) 125 (MICROINCHES)",
+   "note_type": "coating"
+  },
+  {
+   "id": "n8",
+   "source": "drawing_area",
+   "raw_text": "BREAK EDGE BOTH SIDES TYP",
+   "note_type": "manufacturing"
+  }
+ ],
+ "threads": [
+  {
+   "id": "th1",
+   "tpi": 16.0,
+   "kind": "internal",
+   "source": "drawing_area",
+   "raw_text": "3/8-16 UNC-2B",
+   "standard": "unified",
+   "tol_class": "2B",
+   "feature_ref": "f3",
+   "nominal_diameter": 0.375
+  },
+  {
+   "id": "th2",
+   "tpi": 12.0,
+   "kind": "internal",
+   "source": "drawing_area",
+   "raw_text": "2-7/8-12 UN-2B",
+   "standard": "unified",
+   "tol_class": "2B",
+   "feature_ref": "f4",
+   "nominal_diameter": 2.875
+  }
+ ],
+ "features": [
+  {
+   "id": "f1",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø3.524-3.525 [89.51-89.53]",
+   "feature_type": "external_diameter"
+  },
+  {
+   "id": "f2",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø2.766-2.770 [70.26-70.35]",
+   "feature_type": "bore"
+  },
+  {
+   "id": "f3",
+   "count": 3,
+   "source": "drawing_area",
+   "raw_text": "3 X 3/8-16 UNC-2B TAP THRU EQUALLY SPACED",
+   "feature_type": "threaded_hole"
+  },
+  {
+   "id": "f4",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "2-7/8-12 UN-2B",
+   "feature_type": "external_thread"
+  },
+  {
+   "id": "f5",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø2.893-2.894 [73.49-73.50]",
+   "feature_type": "bore"
+  },
+  {
+   "id": "f6",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø2.90-2.92 [73.7-74.1]",
+   "feature_type": "bore"
+  },
+  {
+   "id": "f7",
+   "count": 1,
+   "source": "drawing_area",
+   "raw_text": "Ø3.499-3.500 [88.88-88.90]",
+   "feature_type": "external_diameter"
+  },
+  {
+   "id": "f8",
+   "count": 19,
+   "source": "drawing_area",
+   "raw_text": "19X GROOVES",
+   "feature_type": "groove"
+  }
+ ],
+ "material": [
+  {
+   "id": "m1",
+   "family": "steel",
+   "source": "title_block",
+   "raw_text": "STEEL",
+   "item_kind": "base_material"
+  }
+ ],
+ "metadata": [
+  {
+   "key": "drawing_number",
+   "source": "title_block",
+   "raw_text": "K00995A"
+  },
+  {
+   "key": "revision",
+   "source": "title_block",
+   "raw_text": "0"
+  },
+  {
+   "key": "scale",
+   "source": "title_block",
+   "raw_text": "3:4"
+  },
+  {
+   "key": "projection",
+   "source": "title_block",
+   "raw_text": "THIRD ANGLE"
+  },
+  {
+   "key": "units",
+   "source": "title_block",
+   "raw_text": "INCH [MM]"
+  },
+  {
+   "key": "part_name",
+   "source": "title_block",
+   "raw_text": "LOCKNUT, IMPELLER"
+  }
+ ],
+ "p1_check": {
+  "gdt": "found",
+  "threads": "found",
+  "features": "found",
+  "material": "found",
+  "dimensions": "found",
+  "tolerances": "found",
+  "heat_treatment": "not_present",
+  "manufacturing_notes": "found"
+ },
+ "dimensions": [
+  {
+   "id": "d1",
+   "unit": "inch",
+   "value": 3.524,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø3.524-3.525 [89.51-89.53]",
+   "feature_ref": "f1"
+  },
+  {
+   "id": "d2",
+   "unit": "inch",
+   "value": 0.03,
+   "source": "drawing_area",
+   "dim_type": "chamfer",
+   "raw_text": ".03 X 45° 3 PLACES",
+   "secondary_value": 45.0
+  },
+  {
+   "id": "d3",
+   "unit": "inch",
+   "value": 3.0,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø2.766-2.770 [70.26-70.35]",
+   "feature_ref": "f2"
+  },
+  {
+   "id": "d4",
+   "unit": "inch",
+   "value": 1.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "1.00 [25.4]"
+  },
+  {
+   "id": "d5",
+   "unit": "inch",
+   "value": 2.0,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "2.00 [50.8]"
+  },
+  {
+   "id": "d6",
+   "unit": "inch",
+   "value": 1.62,
+   "source": "drawing_area",
+   "dim_type": "location",
+   "raw_text": "1.62 [41.1]",
+   "feature_ref": "f3"
+  },
+  {
+   "id": "d7",
+   "unit": "inch",
+   "value": 5.19,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "5.19 [131.8]"
+  },
+  {
+   "id": "d8",
+   "unit": "inch",
+   "value": 8.54,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "8.54-8.56 [216.8-217.2]"
+  },
+  {
+   "id": "d9",
+   "unit": "inch",
+   "value": 2.75,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "2.75 [69.9]"
+  },
+  {
+   "id": "d10",
+   "unit": "inch",
+   "value": 0.63,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": ".63 [15.9]"
+  },
+  {
+   "id": "d11",
+   "unit": "inch",
+   "value": 2.893,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø2.893-2.894 [73.49-73.50]",
+   "feature_ref": "f5"
+  },
+  {
+   "id": "d12",
+   "unit": "inch",
+   "value": 2.9,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø2.90-2.92 [73.7-74.1]",
+   "feature_ref": "f6"
+  },
+  {
+   "id": "d13",
+   "unit": "inch",
+   "value": 3.499,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø3.499-3.500 [88.88-88.90]",
+   "feature_ref": "f7"
+  },
+  {
+   "id": "d14",
+   "unit": "inch",
+   "value": 0.06,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": ".06 [1.5]"
+  },
+  {
+   "id": "d15",
+   "unit": "inch",
+   "value": 0.06,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": ".06 [1.5] TYP"
+  },
+  {
+   "id": "d16",
+   "unit": "inch",
+   "value": 0.06,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": ".06 [1.5] TYP"
+  },
+  {
+   "id": "d17",
+   "unit": "inch",
+   "value": 0.06,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": ".06 [1.5]"
+  },
+  {
+   "id": "d18",
+   "unit": "inch",
+   "value": 0.01,
+   "source": "drawing_area",
+   "dim_type": "chamfer",
+   "raw_text": ".01 X 45° MAX [0.3]",
+   "secondary_value": 45.0
+  },
+  {
+   "id": "d19",
+   "unit": "inch",
+   "value": 2.785,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "2.7850 [70.739] MINOR Ø",
+   "feature_ref": "f4"
+  },
+  {
+   "id": "d20",
+   "unit": "inch",
+   "value": 2.803,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "2.8030 [71.196]",
+   "feature_ref": "f4"
+  },
+  {
+   "id": "d21",
+   "unit": "inch",
+   "value": 2.8209,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "2.8209 [71.651] PITCH Ø",
+   "feature_ref": "f4"
+  },
+  {
+   "id": "d22",
+   "unit": "inch",
+   "value": 2.8291,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "2.8291 [71.859]",
+   "feature_ref": "f4"
+  },
+  {
+   "id": "d23",
+   "unit": "inch",
+   "value": 0.03,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": ".03 [0.8]"
+  },
+  {
+   "id": "d24",
+   "unit": "inch",
+   "value": 3.06,
+   "source": "drawing_area",
+   "dim_type": "length",
+   "raw_text": "3.06 [77.7]"
+  },
+  {
+   "id": "d25",
+   "unit": "inch",
+   "value": 0.38,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø.38 [9.7]"
+  },
+  {
+   "id": "d26",
+   "unit": "inch",
+   "value": 0.25,
+   "source": "drawing_area",
+   "dim_type": "diameter",
+   "raw_text": "Ø.25 [6.4]"
+  },
+  {
+   "id": "d27",
+   "unit": "inch",
+   "value": 0.19,
+   "source": "drawing_area",
+   "dim_type": "depth",
+   "raw_text": ".19 [4.8]"
+  }
+ ],
+ "tolerances": [
+  {
+   "id": "t1",
+   "lower": 3.524,
+   "upper": 3.525,
+   "source": "drawing_area",
+   "raw_text": "3.524-3.525 [89.51-89.53]",
+   "tol_type": "limits",
+   "dimension_ref": "d1"
+  },
+  {
+   "id": "t2",
+   "lower": 2.766,
+   "upper": 2.77,
+   "source": "drawing_area",
+   "raw_text": "2.766-2.770 [70.26-70.35]",
+   "tol_type": "limits",
+   "dimension_ref": "d3"
+  },
+  {
+   "id": "t3",
+   "lower": 8.54,
+   "upper": 8.56,
+   "source": "drawing_area",
+   "raw_text": "8.54-8.56 [216.8-217.2]",
+   "tol_type": "limits",
+   "dimension_ref": "d8"
+  },
+  {
+   "id": "t4",
+   "lower": 2.893,
+   "upper": 2.894,
+   "source": "drawing_area",
+   "raw_text": "Ø2.893-2.894 [73.49-73.50]",
+   "tol_type": "limits",
+   "dimension_ref": "d11"
+  },
+  {
+   "id": "t5",
+   "lower": 2.9,
+   "upper": 2.92,
+   "source": "drawing_area",
+   "raw_text": "Ø2.90-2.92 [73.7-74.1]",
+   "tol_type": "limits",
+   "dimension_ref": "d12"
+  },
+  {
+   "id": "t6",
+   "lower": 3.499,
+   "upper": 3.5,
+   "source": "drawing_area",
+   "raw_text": "Ø3.499-3.500 [88.88-88.90]",
+   "tol_type": "limits",
+   "dimension_ref": "d13"
+  },
+  {
+   "id": "t7",
+   "source": "title_block",
+   "raw_text": "DIMENSION AND TOLERANCE PREPARED IN ACCORDANCE WITH CURRENT VERSIONS OF ASME Y14.5M",
+   "standard": "ASME Y14.5M",
+   "tol_type": "general"
+  },
+  {
+   "id": "t8",
+   "lower": -0.005,
+   "upper": 0.005,
+   "source": "title_block",
+   "raw_text": ".XXX = ±.005",
+   "tol_type": "general"
+  },
+  {
+   "id": "t9",
+   "lower": -0.015,
+   "upper": 0.015,
+   "source": "title_block",
+   "raw_text": ".XX = ±.015",
+   "tol_type": "general"
+  },
+  {
+   "id": "t10",
+   "lower": -0.1,
+   "upper": 0.1,
+   "source": "title_block",
+   "raw_text": ".X = ±.1",
+   "tol_type": "general"
+  },
+  {
+   "id": "t11",
+   "lower": -0.5,
+   "upper": 0.5,
+   "source": "title_block",
+   "raw_text": "ANGLE ±0.5°",
+   "tol_type": "general"
+  }
+ ],
+ "unclassified": [],
+ "surface_finish": [
+  {
+   "id": "s1",
+   "unit": "uin",
+   "scope": "surface",
+   "value": 63.0,
+   "source": "drawing_area",
+   "raw_text": "63",
+   "parameter": "Ra"
+  },
+  {
+   "id": "s2",
+   "unit": "uin",
+   "scope": "surface",
+   "value": 63.0,
+   "source": "drawing_area",
+   "raw_text": "63",
+   "parameter": "Ra"
+  },
+  {
+   "id": "s3",
+   "unit": "uin",
+   "scope": "surface",
+   "value": 63.0,
+   "source": "drawing_area",
+   "raw_text": "63",
+   "parameter": "Ra"
+  },
+  {
+   "id": "s4",
+   "unit": "uin",
+   "scope": "surface",
+   "value": 250.0,
+   "source": "drawing_area",
+   "raw_text": "250",
+   "parameter": "Ra"
+  },
+  {
+   "id": "s5",
+   "unit": "uin",
+   "scope": "surface",
+   "value": 63.0,
+   "source": "drawing_area",
+   "raw_text": "63",
+   "parameter": "Ra"
+  }
+ ]
+}

@@ -21,7 +21,7 @@ from app.core.logging import get_logger
 from app.core.timeutils import now_ist, to_ist
 from app.models.drawing import Drawing
 from app.services.drawing_repository import DrawingRepository
-from app.services.extraction import checks, gemini_extractor
+from app.services.extraction import checks, gemini_extractor, recheck
 from app.services.extraction.errors import ExtractionError
 from app.services.extraction.file_types import info_for, sniff_vision_mime
 from app.services.extraction.parsers import dwg, dxf, step
@@ -86,6 +86,16 @@ async def _extract(drawing_id: uuid.UUID, repo: DrawingRepository, storage: File
     # Traceability: which prompt and model produced raw_json (rules_version is set by checks)
     checks_json["prompt_version"] = gemini_extractor.PROMPT_VERSION
     checks_json["model"] = output.model
+    # Optional second read of the GD&T symbols (images/PDFs only). Never raises: on any
+    # problem it adds a flag and the first-pass result is stored as usual.
+    info = info_for(drawing.file_type)
+    if settings.GDT_RECHECK_ENABLED and info.route == "vision":
+        try:
+            await recheck.apply(checks_json, raw_json, data,
+                                sniff_vision_mime(data, info.mime_type), output.deadline)
+        except Exception as exc:  # apply() guards itself; this is the last line of defence
+            logger.exception("GD&T re-check crashed; keeping first-pass result")
+            checks_json["flags"].append(recheck.failed_flag(f"{type(exc).__name__}: {exc}"[:300]))
     if not await repo.save_extraction(drawing_id, raw_json, checks_json):
         logger.warning("Extraction finished after drawing left 'uploaded'; result discarded",
                        extra={"drawing_id": str(drawing_id)})

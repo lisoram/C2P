@@ -1,5 +1,9 @@
 # C2P – Local Development Setup
 
+Already have an older copy? See [upgrade-to-logins.md](upgrade-to-logins.md) (and, if yours is
+from before process plans, [upgrade-to-m4-m2.5.md](upgrade-to-m4-m2.5.md) first), then
+[upgrade-to-per-user-data.md](upgrade-to-per-user-data.md).
+
 ## Prerequisites
 
 | Tool | Version | Install |
@@ -21,7 +25,7 @@ cd C2P
 # Backend env
 cp backend/.env.example backend/.env
 # Edit backend/.env and fill in your GEMINI_API_KEY.
-# The other values match docker-compose defaults and don't need changing.
+# The other values match the docker compose ports (Postgres 5433, MongoDB 27018).
 
 # Frontend env
 cp frontend/.env.local.example frontend/.env.local
@@ -51,11 +55,12 @@ All three should show `healthy`.
 ```bash
 cd backend
 
-# Create virtual environment and install dependencies
-uv sync
+# Create virtual environment and install dependencies (--extra dev: pytest and other test tools)
+uv sync --extra dev
 
-# Apply Alembic migration (creates the drawings table)
+# Apply the Alembic migrations (creates all tables), then load the tooling catalogue once
 uv run alembic upgrade head
+uv run python scripts/tooling_db.py load
 
 # Start the server
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
@@ -65,27 +70,14 @@ The API is now at http://localhost:8000.
 
 ---
 
-## 4. Verify the health endpoint
+## 4. Check that the API is up
 
 ```bash
-curl http://localhost:8000/api/v1/health
+curl -i http://localhost:8000/api/v1/health
 ```
 
-Expected response (all services up):
-
-```json
-{
-  "status": "ok",
-  "services": {
-    "postgres": "ok",
-    "mongodb": "ok",
-    "qdrant": "ok",
-    "gemini": "ok"
-  }
-}
-```
-
-If a service is down, its value will be `"error"` and `status` will be `"degraded"`.
+Expected: `401`. That is correct: everything except sign-up and log in needs a login. The
+service status is on the app's **System status** page once you have logged in (step 6).
 
 ---
 
@@ -108,7 +100,16 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. You should see live per-service status.
+Open http://localhost:3000. You should see **Log in**. Click **Sign up** and make your
+account (password of 8 to 128 characters); it is stored in your own database. The **System
+status** page then shows each service as `ok` or `error` (each visit makes one Gemini call).
+
+Use `localhost` for both the site and the API. `127.0.0.1` for one of them breaks the login.
+
+Forgot your password? `cd backend && uv run python scripts/reset_password.py <email>`.
+
+The API's own `/docs` page works for reading once you are logged in on the site. Saving from
+it is refused unless `CORS_ORIGINS` also lists `http://localhost:8000`.
 
 ---
 

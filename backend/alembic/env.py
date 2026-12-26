@@ -15,7 +15,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.core.config import settings  # noqa: E402
 from app.core.db import Base  # noqa: E402
-import app.models.drawing  # noqa: E402, F401  — register model with Base.metadata
+import app.models.drawing  # noqa: E402, F401  — register models with Base.metadata
+import app.models.verification  # noqa: E402, F401
+import app.models.part_model  # noqa: E402, F401
+import app.models.process_plan  # noqa: E402, F401
+import app.models.user  # noqa: E402, F401
 
 config = context.config
 
@@ -27,6 +31,10 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
+# Module 3's tooling tables come from a SQL file (migration 0005), not from models:
+# without this filter, `alembic revision --autogenerate` would propose dropping them.
+from app.db.tooling import include_object  # noqa: E402
+
 
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
@@ -34,6 +42,7 @@ def run_migrations_offline() -> None:
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
+        include_object=include_object,
         dialect_opts={"paramstyle": "named"},
     )
     with context.begin_transaction():
@@ -47,7 +56,8 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(connection=connection, target_metadata=target_metadata,
+                          include_object=include_object)
         with context.begin_transaction():
             context.run_migrations()
 

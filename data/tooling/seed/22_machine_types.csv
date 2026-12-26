@@ -1,0 +1,8 @@
+machine_type,name,machine_kind,description
+VMC_3AX,"Vertical machining centre, 3-axis",milling,The standard job-shop VMC (BT40).
+VMC_4AX,Vertical machining centre with 4th axis,milling,VMC with rotary table for multi-face work.
+VMC_5AX,5-axis machining centre,milling,Simultaneous 5-axis; needed for undercut / freeform work.
+HMC_4AX,Horizontal machining centre,milling,Pallet-changing HMC for production prismatic parts.
+CNC_LATHE_2AX,"CNC turning centre, 2-axis",turning,X/Z lathe with turret.
+TURN_MILL,Turn-mill centre (live tooling / Y-axis),both,"Lathe with driven tools; cross holes, flats on shafts."
+DRILL_TAP_CENTER,Drill-tap centre (BT30),milling,"Fast, light machining centre for holes and light milling."

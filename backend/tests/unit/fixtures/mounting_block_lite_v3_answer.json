@@ -1,0 +1,174 @@
+{
+ "bounding_box": {
+  "x": 80.0,
+  "y": 50.0,
+  "z": 30.0,
+  "source_refs": [
+   "dimensions[3]",
+   "dimensions[7]",
+   "dimensions[17]"
+  ]
+ },
+ "features": [
+  {
+   "type": "HOLE",
+   "params": {
+    "diameter": 6.6,
+    "through": true,
+    "position_tol": 0.2
+   },
+   "face": "top",
+   "face_view": "TOP VIEW",
+   "location_note": "4X Ø6.6 THRU pattern",
+   "source_refs": [
+    "features[0]",
+    "dimensions[12]",
+    "gdt[0]",
+    "dimensions[0]",
+    "dimensions[1]",
+    "dimensions[2]",
+    "dimensions[4]",
+    "dimensions[5]",
+    "dimensions[6]"
+   ],
+   "position_refs": [
+    "dimensions[0]",
+    "dimensions[1]",
+    "dimensions[2]",
+    "dimensions[4]",
+    "dimensions[5]",
+    "dimensions[6]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "POCKET",
+   "params": {
+    "length": 40.0,
+    "width": 20.0,
+    "angle": null,
+    "corner_radius": 5.0,
+    "floor_ra": 1.6,
+    "flatness": null,
+    "position_tol": null
+   },
+   "face": "top",
+   "face_view": "TOP VIEW",
+   "location_note": "Pocket 40 x 20 x 8 DEEP",
+   "source_refs": [
+    "features[1]",
+    "dimensions[13]",
+    "dimensions[14]",
+    "dimensions[15]",
+    "dimensions[16]",
+    "surface_finish[0]",
+    "dimensions[11]",
+    "tolerances[0]"
+   ],
+   "position_refs": [
+    "dimensions[11]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "THREADED_HOLE",
+   "params": {
+    "thread_designation": "M6x1.0-6H",
+    "thread_class": "6H",
+    "floor_ra": null
+   },
+   "face": "front",
+   "face_view": "FRONT VIEW",
+   "source_refs": [
+    "features[2]",
+    "threads[0]",
+    "dimensions[23]"
+   ],
+   "position_refs": [
+    "dimensions[20]",
+    "dimensions[29]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "HOLE",
+   "params": {
+    "diameter": 5.0,
+    "depth": 15.0,
+    "through": false
+   },
+   "face": "front",
+   "face_view": "FRONT VIEW",
+   "source_refs": [
+    "features[2]",
+    "dimensions[24]",
+    "dimensions[25]"
+   ],
+   "position_refs": [
+    "dimensions[20]",
+    "dimensions[29]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "ID_BORE",
+   "params": {
+    "diameter": 10.0,
+    "depth": 20.0,
+    "it_grade": 7,
+    "ra": 0.8,
+    "flatness": null
+   },
+   "face": "front",
+   "face_view": "FRONT VIEW",
+   "source_refs": [
+    "features[3]",
+    "dimensions[26]",
+    "dimensions[27]",
+    "tolerances[2]",
+    "surface_finish[1]"
+   ],
+   "position_refs": [
+    "dimensions[21]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "SLOT",
+   "params": {
+    "width": 12.0,
+    "through": true,
+    "open": true,
+    "flatness": null,
+    "position_tol": null
+   },
+   "face": "front",
+   "face_view": "FRONT VIEW",
+   "source_refs": [
+    "features[4]",
+    "dimensions[19]",
+    "dimensions[28]"
+   ],
+   "position_refs": [
+    "dimensions[22]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "CHAMFER_EDGE",
+   "params": {
+    "size": 1.0,
+    "angle": 45.0
+   },
+   "face": "unknown",
+   "face_view": null,
+   "location_note": "ON ALL OUTER EDGES",
+   "source_refs": [
+    "notes[2]",
+    "dimensions[30]"
+   ],
+   "position_refs": [],
+   "confidence": "medium"
+  }
+ ]
+}

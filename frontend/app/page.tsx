@@ -1,16 +1,23 @@
+"use client";
+
 /**
  * Home page – live backend health dashboard.
  *
- * This is a Next.js Server Component (the default).
- * It fetches /api/v1/health on every request (cache: "no-store" in lib/api.ts)
- * so the status is always live, not cached.
+ * It asks /api/v1/health from the browser: the call needs the user's session cookie, which
+ * the Next.js server does not have. Each call costs one Gemini request, so it is made once
+ * per visit (not twice under React's development double run).
  *
  * If the backend is unreachable, every service shows "fetch-error"
  * rather than crashing the page.
+ * No Figma screen; dark like the rest of the app.
  */
 
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+
 import ServiceStatus from "@/components/ServiceStatus";
-import { fetchHealth, type ServiceStatuses } from "@/lib/api";
+import { ui } from "@/components/ui/design";
+import { fetchHealth, type HealthResponse, type ServiceStatuses } from "@/lib/api";
 
 const SERVICE_KEYS: (keyof ServiceStatuses)[] = [
   "postgres",
@@ -19,66 +26,76 @@ const SERVICE_KEYS: (keyof ServiceStatuses)[] = [
   "gemini",
 ];
 
-export default async function HomePage() {
-  let data: Awaited<ReturnType<typeof fetchHealth>> | null = null;
-  let fetchFailed = false;
+export default function HomePage() {
+  // undefined: asking; null: no answer
+  const [data, setData] = useState<HealthResponse | null | undefined>(undefined);
+  const [fetchedAt, setFetchedAt] = useState("");
+  const asked = useRef(false);
 
-  try {
-    data = await fetchHealth();
-  } catch {
-    fetchFailed = true;
-  }
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    fetchHealth()
+      .then(setData)
+      .catch(() => setData(null))
+      .finally(() => setFetchedAt(new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })));
+  }, []);
 
-  const overallOk = !fetchFailed && data?.status === "ok";
+  const checking = data === undefined;
+  const fetchFailed = data === null;
+  const overallOk = data?.status === "ok";
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-md space-y-6">
-        {/* Header */}
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-slate-900">C2P — System Status</h1>
-          <p className="mt-1 text-sm text-slate-500">Module 0 — Infrastructure health</p>
-        </div>
+    <div className={ui.page}>
+      <main className={ui.content}>
+        <div className="max-w-xl space-y-5">
+          {/* Header */}
+          <div className="space-y-1.5">
+            <h1 className={ui.title}>Rocetri — System Status</h1>
+            <p className={ui.subtitle}>Module 0 — Infrastructure health</p>
+          </div>
 
-        {/* Overall banner */}
-        <div
-          className={`rounded-xl border-2 p-4 text-center font-semibold ${
-            fetchFailed
-              ? "border-yellow-400 bg-yellow-50 text-yellow-800"
+          {/* Overall banner */}
+          <div
+            role="status"
+            className={`rounded-xl border-2 p-4 text-center font-semibold ${
+              checking
+                ? "border-line bg-surface text-muted"
+                : fetchFailed
+                ? "border-caution/60 bg-caution/[0.07] text-caution"
+                : overallOk
+                ? "border-ok/50 bg-ok/[0.06] text-ok"
+                : "border-error/60 bg-error/[0.07] text-error"
+            }`}
+          >
+            {checking
+              ? "Checking…"
+              : fetchFailed
+              ? "⚠ Cannot reach backend"
               : overallOk
-              ? "border-green-400 bg-green-50 text-green-800"
-              : "border-red-400 bg-red-50 text-red-800"
-          }`}
-        >
-          {fetchFailed
-            ? "⚠ Cannot reach backend"
-            : overallOk
-            ? "✓ All systems operational"
-            : "✗ One or more services degraded"}
-        </div>
+              ? "✓ All systems operational"
+              : "✗ One or more services degraded"}
+          </div>
 
-        {/* Per-service rows */}
-        <div className="space-y-3">
-          {SERVICE_KEYS.map((key) => (
-            <ServiceStatus
-              key={key}
-              name={key}
-              state={
-                fetchFailed
-                  ? "fetch-error"
-                  : data
-                  ? data.services[key]
-                  : "loading"
-              }
-            />
-          ))}
-        </div>
+          {/* Per-service rows */}
+          <div className={`${ui.card} overflow-hidden`}>
+            {SERVICE_KEYS.map((key) => (
+              <ServiceStatus
+                key={key}
+                name={key}
+                state={fetchFailed ? "fetch-error" : data ? data.services[key] : "loading"}
+              />
+            ))}
+          </div>
 
-        {/* Footer */}
-        <p className="text-center text-xs text-slate-400">
-          Fetched at {new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST
-        </p>
-      </div>
-    </main>
+          <Link href="/upload" className={`${ui.primary} w-full`}>
+            Upload and verify a drawing →
+          </Link>
+
+          {/* Footer */}
+          {fetchedAt && <p className="text-xs text-muted">Fetched at {fetchedAt} IST</p>}
+        </div>
+      </main>
+    </div>
   );
 }
