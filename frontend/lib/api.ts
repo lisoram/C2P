@@ -104,6 +104,6 @@ export function getVersion(id: string, version: number): Promise<Version> {
   return request(`${verification(id)}/versions/${version}`);
 }
 
-export function listVerifications(): Promise<VerifiedDrawing[]> {
-  return request("/verifications");
+export function listVerifications(projectId: string): Promise<VerifiedDrawing[]> {
+  return request(`/verifications?project_id=${encodeURIComponent(projectId)}`);
 }

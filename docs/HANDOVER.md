@@ -22,7 +22,10 @@ The app shows the name **Rocetri** to users; the code, repository and docs still
 - **`feature/auth-login`** adds sign-up, log in and log out. It was cut from `dev` at
   `515a17f`.
 - **`feature/per-user-data`** separates the data per user. It was cut from
-  `feature/auth-login`. Until both are merged, cut new branches from it; after, from `dev`.
+  `feature/auth-login`.
+- **`feature/projects`** puts drawings into projects. It was cut from
+  `feature/per-user-data`. Until all three are merged, cut new branches from it; after, from
+  `dev`.
 - Start each new task on a **new branch**.
 - Flow: feature branch → pull request into `dev` (reviewed) → the team lead promotes `dev`
   to `main`. Never push to `main` or `dev` directly.
@@ -30,7 +33,8 @@ The app shows the name **Rocetri** to users; the code, repository and docs still
 ## 3. How to run it
 
 Full guide: `docs/runbooks/local-dev-setup.md`. Updating an older copy:
-`docs/runbooks/upgrade-to-logins.md`, then `docs/runbooks/upgrade-to-per-user-data.md`.
+`docs/runbooks/upgrade-to-logins.md`, `docs/runbooks/upgrade-to-per-user-data.md`, then
+`docs/runbooks/upgrade-to-projects.md`.
 In short:
 
 ```bash
@@ -135,17 +139,20 @@ something other than `development` (the cookie then needs https, and `/docs` is 
 |---|---|---|---|
 | Log in, Sign up | `/login`, `/signup` | `frontend/components/auth/AuthScreen.tsx`, `AuthForm.tsx` | `5:150`, `5:172` |
 | App header and left icon bar | all other pages | `frontend/components/shell/AppShell.tsx`, `steps.ts` | `5:63`, app rail |
-| Upload | `/upload` | `frontend/app/upload/page.tsx` | `5:321` |
+| Projects, New project | `/projects`, `/projects/new` | `frontend/app/projects/` | `5:198`, `5:230` |
+| A project's drawings, or the empty folder | `/projects/[projectId]` | `frontend/app/projects/[projectId]/page.tsx` | `5:255`, `48:1285` |
+| Upload | `/upload?project=` | `frontend/app/upload/page.tsx` | `5:321` |
 | Verify | `/drawings/[id]` | `frontend/app/drawings/[id]/page.tsx` | `5:357` |
 | Part model | `/drawings/[id]/part-model` | `frontend/app/drawings/[id]/part-model/page.tsx` | `5:496` |
 | Shop setup | `/shop` (`?drawing=` when opened from a drawing) | `frontend/app/shop/page.tsx` | `5:572` |
 | Process plan | `/drawings/[id]/process-plan` (`?version=N` opens one version) | `frontend/app/drawings/[id]/process-plan/page.tsx` | `5:670` |
 | Report history | `/drawings/[id]/report`; `/reports` with no drawing | `frontend/app/drawings/[id]/report/page.tsx`, `frontend/app/reports/page.tsx` | `5:757` |
-| Verified drawings, Part models, Process plans | `/verified`, `/part-models`, `/process-plans` | `frontend/app/<route>/page.tsx` | none (styled like `5:255`) |
+| Verified drawings, Part models, Process plans | `/verified`, `/part-models`, `/process-plans`, each with `?project=` | `frontend/app/<route>/page.tsx` | none (styled like `5:255`) |
 | System status | `/` | `frontend/app/page.tsx` | none |
 
-The icon bar's six steps open that step's page for the drawing on screen, or its list page
-when no drawing is chosen (`steps.ts`). The design's Profile button is replaced by a System
+The icon bar's six steps open that step's page for the drawing on screen, or the project's
+list page when no drawing is chosen (`steps.ts`). With no project either, the list page
+shows an empty state; Shop setup is the user's own shop and always works. The design's Profile button is replaced by a System
 status link, as there are no profiles yet. Every difference from the design, page by page,
 is listed in `docs/design/figma-design-notes.md`.
 
@@ -156,8 +163,13 @@ is listed in `docs/design/figma-design-notes.md`.
   machine and stock catalogues and the starter kit are shared; a machine you enter yourself
   is yours only.
 - Someone else's drawing or shop answers 404, like one that does not exist.
+- **Projects** (migration 0012): a project is one user's folder of drawings. A drawing with
+  an owner is always in one of that owner's projects (the database enforces it), and an
+  upload must name one. Projects can be renamed, not deleted; names need not be unique.
+  Someone else's project answers 404. A description is saved but no screen shows it.
+  A drawing's status and next step are worked out in `backend/app/api/v1/projects.py`.
 - **One ownership check** (`backend/app/api/v1/ownership.py`) covers the whole `/api/v1`
-  router: any path with `{drawing_id}` or `{shop_code}` is checked without doing anything.
+  router: any path with `{drawing_id}`, `{shop_code}` or `{project_id}` is checked without doing anything.
   A shop code in a query or body goes through `UserShops`. A new list must filter by the
   user, and `tests/integration/test_ownership_db.py` fails until a new route that is not
   under a drawing or a shop is listed there.
@@ -167,8 +179,7 @@ is listed in `docs/design/figma-design-notes.md`.
 
 ## 5. What is not done
 
-- **Figma screens not built:** Home (landing, `2:37`), Projects (`5:198`), New project (`5:230`), Project · drawings (`5:255`), Project · empty
-  (`48:1285`), Profile (`5:817`).
+- **Figma screens not built:** Home (landing, `2:37`), Profile (`5:817`).
 - **Named reports:** the design names each report ("Report 3 · Fewer setups"); plan versions
   have no name, so the Report page shows "Version N". Needs backend work (see the design
   notes, "Needs backend work").
@@ -202,11 +213,10 @@ is listed in `docs/design/figma-design-notes.md`.
 Each needs a plan approved before building (see the working rules).
 
 1. ~~Separate data per user.~~ Done: see "Data per user" in section 4. The latest Alembic
-   migration is `0011` (`backend/alembic/versions/`).
-2. **Projects, named reports, landing page.** A project is a folder of several drawings
-   (Figma: Projects `5:198`, New project `5:230`, Project · drawings `5:255`, Project ·
-   empty `48:1285`). Named reports: see the design notes, "Needs backend work". Landing page:
-   Home `2:37` (its hero is the only light part of the design).
+   migration is `0012` (`backend/alembic/versions/`).
+2. **Named reports and landing page.** (Projects, the other part of this task, is done.)
+   Named reports: see the design notes, "Needs backend work". Landing page: Home `2:37` (its
+   hero is the only light part of the design).
 3. **One assistant shared by the verification and part model pages.** It explains, edits and
    fixes features; nothing changes until the user accepts; a large side panel; typing only;
    the drawing shown beside it, with zoom. Reuse `backend/app/services/assistant/`: the core

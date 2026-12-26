@@ -4,15 +4,17 @@
  * The signed-in frame of the Figma design: the app header (logo, breadcrumbs) and the left
  * icon bar ("App rail"). See docs/design/figma-design-notes.md.
  *
- * Icon bar: a step icon opens that step's page for the drawing on screen, or its list page
- * when no drawing is chosen (steps.ts). As in the design there is no separate toggle: a click
+ * Breadcrumb: Projects / project / drawing / step.
+ *
+ * Icon bar: a step icon opens that step's page for the drawing on screen, or the project's
+ * list page when no drawing is chosen (steps.ts). As in the design there is no separate toggle: a click
  * on the bar's empty space opens the "Workflow" panel (216 px, over the page) with the step
  * names; a step's chevron shows its description; a click outside, Escape or opening a page
  * closes it. Keyboard users get a "Show step names" button when they tab into the bar.
  * System status is a small link at the bottom (the design's Profile place: there is no
  * profile page yet). The header's right end has the user's name and Log out (UserMenu).
- * The logo opens Projects; on a project's pages the breadcrumb starts there and the Upload
- * step uploads into that project.
+ * The logo opens Projects. The project on screen comes from the address (/projects/{id} or
+ * ?project=) or, on a drawing's pages, from the drawing.
  * Log in and Sign up show without the header and the bar.
  */
 
@@ -49,7 +51,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<Set<StepKey>>(new Set());
-  const [drawing, setDrawing] = useState<{ id: string; name: string } | null>(null);
+  const [drawing, setDrawing] = useState<{ id: string; name: string; projectId: string | null } | null>(null);
   const rail = useRef<HTMLElement>(null);
 
   // the query string (Shop setup opened from a drawing), read after the page changes
@@ -60,12 +62,13 @@ function Frame({ children }: { children: React.ReactNode }) {
 
   const { step, drawingId } = where(pathname, search);
   const inPath = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1];
-  const projectId =
-    inPath && inPath !== "new"
+  const projectId = drawingId
+    ? drawing?.id === drawingId
+      ? drawing.projectId
+      : null
+    : inPath && inPath !== "new"
       ? inPath
-      : pathname === "/upload"
-        ? new URLSearchParams(search).get("project")
-        : null;
+      : new URLSearchParams(search).get("project");
   const [project, setProject] = useState<Project | null>(null);
   const [notFound, setNotFound] = useState<string | null>(null); // a project id with no project
 
@@ -90,7 +93,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     if (loggedOut || !drawingId || drawing?.id === drawingId) return;
     let live = true;
     getDrawing(drawingId)
-      .then((d) => live && setDrawing({ id: drawingId, name: d.file_name }))
+      .then((d) => live && setDrawing({ id: drawingId, name: d.file_name, projectId: d.project_id ?? null }))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -122,20 +125,20 @@ function Frame({ children }: { children: React.ReactNode }) {
   else if (pathname === "/projects") crumbs.push({ label: "Projects" });
   else if (pathname === "/projects/new")
     crumbs.push({ label: "Projects", href: "/projects" }, { label: "New project" });
-  else if (projectId) {
-    crumbs.push({ label: "Projects", href: "/projects" });
-    if (pathname === "/upload")
-      crumbs.push({ label: projectName, href: `/projects/${projectId}` }, { label: "Upload" });
-    else crumbs.push({ label: projectName });
-  }
+  else if (inPath) crumbs.push({ label: "Projects", href: "/projects" }, { label: projectName });
   else if (current >= 0) {
     const s = STEPS[current];
-    if (drawingId) crumbs.push({ label: s.listName, href: s.list }, { label: name ?? "" });
+    if (projectId || drawingId)
+      crumbs.push(
+        { label: "Projects", href: "/projects" },
+        { label: projectName, href: projectId ? `/projects/${projectId}` : undefined },
+      );
+    if (drawingId)
+      crumbs.push({ label: name ?? "", href: `/drawings/${drawingId}` }, { label: s.name });
     else crumbs.push({ label: s.listName });
   }
 
-  const stepHref = (s: (typeof STEPS)[number]) =>
-    s.key === "upload" && projectId ? `/upload?project=${projectId}` : hrefOf(s, drawingId);
+  const stepHref = (s: (typeof STEPS)[number]) => hrefOf(s, drawingId, projectId);
 
   function toggleDetails(key: StepKey) {
     setDetails((prev) => {

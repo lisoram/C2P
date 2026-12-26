@@ -419,7 +419,7 @@ function Shell({
       <main className={`${ui.content} ${wide ? "" : "!max-w-3xl"}`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
           <div className="min-w-0 flex-1 space-y-1.5">
-            <Link href="/verified" className="text-[13px] text-muted transition-colors duration-200 ease-out hover:text-ink">
+            <Link href={drawing ? `/verified?project=${drawing.project_id}` : "/verified"} className="text-[13px] text-muted transition-colors duration-200 ease-out hover:text-ink">
               ← Verified drawings
             </Link>
             <h1 className={ui.title}>Verify drawing</h1>

@@ -243,7 +243,9 @@ Our choices (not in the design):
 - The open panel lies over the page instead of pushing it, so the step table does not
   reflow each time it opens.
 - Keyboard: tabbing into the bar shows a "Show step names" button.
-- The logo opens Upload (the design's Projects page does not exist yet).
+- The logo opens Projects. The breadcrumb reads project, drawing, step.
+- The design's Projects and New project screens show no step icons; the app keeps the bar
+  on every page.
 - The design's Profile button is left out (no profiles yet). Its place at the bottom has a
   small System status link (a pulse icon; its name shows when the panel is open).
 - Pages not yet redesigned keep their light background inside the dark frame.
@@ -364,6 +366,21 @@ Built as designed, with the design's text. Added or different:
   (wrong email or password, too many tries, no backend) and a loading button.
 - No app header or icon bar. On every other page the header shows the user's name and
   **Log out**; the Profile screen (`5:817`) is not built.
+
+## Projects (`5:198`, `5:230`, `5:255`, `48:1285`)
+
+Built from the design, with its text. The empty Projects page uses the design's hidden
+"Empty state · Projects". Differences and additions:
+
+- "Rename" (secondary) beside a project's title, opening a small dialog. No delete.
+- Status "Failed" (with an icon) and next step "Upload again" for a drawing that could not
+  be read; next step "Process plan" for a verified drawing with a confirmed part model and no
+  approved plan. "Wait" is not a link.
+- "Planned" means the drawing has an approved plan.
+- A card's "Updated …" is the latest rename, upload or work on any of its drawings.
+- The description is saved but not shown.
+- Upload (`/upload?project=`) has a "Back to" link. The "Open a drawing" box is gone: the
+  project page lists the drawings.
 
 ## Pages with no design
 

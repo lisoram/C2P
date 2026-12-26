@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Module 4 (interim UI): every drawing with a confirmed part model, and the state of its
+ * Module 4 (interim UI): every drawing of the project with a confirmed part model, and the state of its
  * process plan. Open one to create, edit, approve or download it. Built from the existing
  * list calls, like the part-models page.
  * No Figma screen; styled like the design's Project · drawings list (5:255).
@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import InProject from "@/components/projects/InProject";
 import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
@@ -20,13 +21,17 @@ import { ApiError, listPlanVersions, type VersionSummary } from "@/lib/api/proce
 type Row = { drawing: VerifiedDrawing; model: PartModel | null; plans: VersionSummary[] | "error" | null };
 
 export default function ProcessPlansPage() {
+  return <InProject title="Process plans">{(project) => <List projectId={project.project_id} />}</InProject>;
+}
+
+function List({ projectId }: { projectId: string }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       try {
-        const verified = (await listVerifications()).filter((d) => d.confirmed_version != null);
+        const verified = (await listVerifications(projectId)).filter((d) => d.confirmed_version != null);
         const models = await Promise.all(verified.map((d) => getPartModel(d.drawing_id).catch(() => null)));
         const withModel = verified
           .map((drawing, i) => ({ drawing, model: models[i] }))
@@ -45,7 +50,7 @@ export default function ProcessPlansPage() {
         setError(`${err.message} (${err.code})`);
       }
     })();
-  }, []);
+  }, [projectId]);
 
   return (
     <div className={ui.page}>
@@ -63,12 +68,12 @@ export default function ProcessPlansPage() {
           <div className={`${ui.card} space-y-3 px-5 py-4 text-sm text-muted`}>
             <p>
               No confirmed part models yet.{" "}
-              <Link href="/part-models" className={ui.link}>
+              <Link href={`/part-models?project=${projectId}`} className={ui.link}>
                 Confirm one
               </Link>{" "}
               first.
             </p>
-            <Link href="/upload" className={ui.primary}>
+            <Link href={`/upload?project=${projectId}`} className={ui.primary}>
               Upload a drawing
             </Link>
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Module 2.5 (interim UI): every drawing with a confirmed verification, and the state of its
+ * Module 2.5 (interim UI): every drawing of the project with a confirmed verification, and the state of its
  * part model. Open one to generate, review and confirm it.
  * No Figma screen; styled like the design's Project · drawings list (5:255).
  */
@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import InProject from "@/components/projects/InProject";
 import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
@@ -18,13 +19,17 @@ import { ApiError, getPartModel, type PartModel } from "@/lib/api/partModel";
 type Row = { drawing: VerifiedDrawing; model: PartModel | null | "error" };
 
 export default function PartModelsPage() {
+  return <InProject title="Part models">{(project) => <List projectId={project.project_id} />}</InProject>;
+}
+
+function List({ projectId }: { projectId: string }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       try {
-        const verified = (await listVerifications()).filter((d) => d.confirmed_version != null);
+        const verified = (await listVerifications(projectId)).filter((d) => d.confirmed_version != null);
         setRows(verified.map((drawing) => ({ drawing, model: null })));
         const models = await Promise.all(
           verified.map((d) =>
@@ -37,7 +42,7 @@ export default function PartModelsPage() {
         setError(`${err.message} (${err.code})`);
       }
     })();
-  }, []);
+  }, [projectId]);
 
   return (
     <div className={ui.page}>
@@ -55,12 +60,12 @@ export default function PartModelsPage() {
           <div className={`${ui.card} space-y-3 px-5 py-4 text-sm text-muted`}>
             <p>
               No verified drawings yet.{" "}
-              <Link href="/upload" className={ui.link}>
+              <Link href={`/upload?project=${projectId}`} className={ui.link}>
                 Upload one
               </Link>{" "}
               and confirm its verification first.
             </p>
-            <Link href="/upload" className={ui.primary}>
+            <Link href={`/upload?project=${projectId}`} className={ui.primary}>
               Upload a drawing
             </Link>
           </div>
