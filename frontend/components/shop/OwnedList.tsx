@@ -9,6 +9,8 @@
 import { useMemo, useState } from "react";
 
 import QtyInput from "@/components/shop/QtyInput";
+import { ui } from "@/components/ui/design";
+import { ErrorIcon, OkIcon } from "@/components/ui/icons";
 import {
   addCustomMachine,
   applyKit,
@@ -27,16 +29,28 @@ import CustomMachineForm from "./CustomMachineForm";
 
 type Common = { shopCode: string; userName: string; onChanged: () => void };
 
-function Notice({ notice, onClose }: { notice: { ok: boolean; text: string } | null; onClose: () => void }) {
+function Notice({
+  notice,
+  onClose,
+  className = "",
+}: {
+  notice: { ok: boolean; text: string } | null;
+  onClose: () => void;
+  className?: string;
+}) {
   if (!notice) return null;
+  const Icon = notice.ok ? OkIcon : ErrorIcon;
   return (
     <div
-      className={`flex items-start justify-between gap-2 rounded-md p-2 text-sm ${
-        notice.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"
-      }`}
+      role={notice.ok ? "status" : "alert"}
+      className={`flex items-start gap-2 rounded-[10px] border px-3 py-2 text-sm text-ink animate-fade-in ${
+        notice.ok ? "border-ok/30 bg-ok/[0.06]" : "border-error/50 bg-error/[0.07]"
+      } ${className}`}
     >
-      <span>{notice.text}</span>
-      <button onClick={onClose} className="leading-none opacity-60 hover:opacity-100">
+      <Icon className={`mt-0.5 ${notice.ok ? "text-ok" : "text-error"}`} />
+      {!notice.ok && <span className="font-semibold text-error">Error:</span>}
+      <span className="min-w-0 flex-1">{notice.text}</span>
+      <button onClick={onClose} aria-label="Close" className="leading-none text-muted hover:text-ink">
         ×
       </button>
     </div>
@@ -45,7 +59,7 @@ function Notice({ notice, onClose }: { notice: { ok: boolean; text: string } | n
 
 function FreeCell({ owned, free }: { owned: number; free: number }) {
   return (
-    <span className={free < owned ? "text-amber-700" : "text-slate-500"}>
+    <span className={free === 0 && owned > 0 ? "font-semibold text-accent-light" : free < owned ? "text-caution" : "text-ink"}>
       {free} of {owned} free
     </span>
   );
@@ -89,7 +103,7 @@ export function StarterKitButton({ kits, shopCode, userName, onChanged }: Common
       <button
         onClick={apply}
         disabled={busy}
-        className="rounded-md border border-slate-900 px-3 py-1.5 text-sm font-medium hover:bg-slate-50 disabled:opacity-40"
+        className={ui.secondary}
         title={kit.description}
       >
         {busy ? "Applying…" : `Apply starter kit: ${kit.name}`}
@@ -157,12 +171,12 @@ export function OwnedTools({
   };
 
   if (tools.length === 0) {
-    return <p className="rounded-lg border bg-white p-4 text-sm text-slate-400">No tools yet. Add some from the catalogue below, or apply the starter kit.</p>;
+    return <p className="p-4 text-sm text-muted">No tools yet. Add some from the catalogue (above), or apply the starter kit.</p>;
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 text-sm">
         <input
           value={q}
           onChange={(e) => {
@@ -170,7 +184,7 @@ export function OwnedTools({
             setPage(1);
           }}
           placeholder="Search owned tools"
-          className="min-w-[200px] flex-1 rounded-md border px-3 py-1.5"
+          className={`min-w-[200px] flex-1 ${ui.input}`}
         />
         <select
           value={category}
@@ -178,7 +192,7 @@ export function OwnedTools({
             setCategory(e.target.value);
             setPage(1);
           }}
-          className="rounded-md border px-2 py-1.5"
+          className={ui.input}
         >
           <option value="">All categories</option>
           {categories.map((c) => (
@@ -188,27 +202,29 @@ export function OwnedTools({
           ))}
         </select>
       </div>
-      <Notice notice={notice} onClose={() => setNotice(null)} />
-      <div className="overflow-x-auto rounded-lg border bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+      <Notice notice={notice} onClose={() => setNotice(null)} className="mx-4 mt-3" />
+      <div className="overflow-x-auto">
+        <table className={ui.table}>
+          <thead className={ui.thead}>
             <tr>
-              <th className="px-3 py-2">Tool</th>
-              <th className="px-3 py-2">Owned</th>
-              <th className="px-3 py-2">Free now</th>
-              <th className="px-3 py-2" />
+              <th className={ui.th}>Tool</th>
+              <th className={`${ui.th} w-[220px]`}>Category</th>
+              <th className={`${ui.th} w-[120px]`}>Owned</th>
+              <th className={`${ui.th} w-[130px]`}>Free now</th>
+              <th className={`${ui.th} w-[90px]`} />
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody>
             {shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE).map((t) => (
-              <tr key={t.tool_code}>
-                <td className="px-3 py-1.5">
-                  <button onClick={() => onOpenTool(t.tool_code)} className="text-left hover:underline">
-                    <span className="block text-slate-900">{t.name}</span>
-                    <span className="font-mono text-xs text-slate-500">{t.tool_code}</span>
+              <tr key={t.tool_code} className={ui.row}>
+                <td className={ui.td}>
+                  <button onClick={() => onOpenTool(t.tool_code)} className="text-left transition-colors duration-200 ease-out hover:text-accent-light">
+                    <span className="block">{t.name}</span>
+                    <span className="font-mono text-xs text-muted">{t.tool_code}</span>
                   </button>
                 </td>
-                <td className="px-3 py-1.5">
+                <td className={ui.td}>{t.category.replace(/_/g, " ")}</td>
+                <td className={ui.td}>
                   <QtyInput
                     label={`Owned ${t.tool_code}`}
                     value={t.qty_owned}
@@ -216,14 +232,14 @@ export function OwnedTools({
                     onCommit={(n) => setOwned(t, n)}
                   />
                 </td>
-                <td className="px-3 py-1.5 text-xs">
+                <td className={ui.td}>
                   <FreeCell owned={t.qty_owned} free={t.qty_available} />
                 </td>
-                <td className="px-3 py-1.5 text-right">
+                <td className={`${ui.td} text-right`}>
                   <button
                     onClick={() => remove(t)}
                     disabled={busy === t.tool_code}
-                    className="text-xs text-red-600 hover:underline disabled:opacity-40"
+                    className="rounded text-xs text-error transition-colors duration-200 ease-out hover:underline disabled:opacity-40"
                   >
                     Remove
                   </button>
@@ -232,15 +248,15 @@ export function OwnedTools({
             ))}
           </tbody>
         </table>
-        {shown.length === 0 && <p className="p-4 text-sm text-slate-400">No owned tools match.</p>}
+        {shown.length === 0 && <p className="p-4 text-sm text-muted">No owned tools match.</p>}
       </div>
       {shown.length > PAGE_SIZE && (
-        <div className="flex items-center justify-end gap-2 text-xs text-slate-500">
-          <button disabled={current <= 1} onClick={() => setPage(current - 1)} className="rounded border px-2 py-0.5 disabled:opacity-40">
+        <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-2 text-xs text-muted">
+          <button disabled={current <= 1} onClick={() => setPage(current - 1)} className={ui.small}>
             ← Prev
           </button>
           page {current} of {pages}
-          <button disabled={current >= pages} onClick={() => setPage(current + 1)} className="rounded border px-2 py-0.5 disabled:opacity-40">
+          <button disabled={current >= pages} onClick={() => setPage(current + 1)} className={ui.small}>
             Next →
           </button>
         </div>
@@ -309,36 +325,36 @@ export function OwnedMachines({
   };
 
   return (
-    <div className="space-y-3">
-      <Notice notice={notice} onClose={() => setNotice(null)} />
+    <div>
+      <Notice notice={notice} onClose={() => setNotice(null)} className="mx-4 mt-3" />
       {machines.length === 0 ? (
-        <p className="rounded-lg border bg-white p-4 text-sm text-slate-400">No machines yet.</p>
+        <p className="p-4 text-sm text-muted">No machines yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+        <div className="overflow-x-auto">
+          <table className={ui.table}>
+            <thead className={ui.thead}>
               <tr>
-                <th className="px-3 py-2">Machine</th>
-                <th className="px-3 py-2">Type</th>
-                <th className="px-3 py-2">Owned</th>
-                <th className="px-3 py-2">Free now</th>
-                <th className="px-3 py-2" />
+                <th className={ui.th}>Machine</th>
+                <th className={`${ui.th} w-[220px]`}>Type</th>
+                <th className={`${ui.th} w-[120px]`}>Owned</th>
+                <th className={`${ui.th} w-[130px]`}>Free now</th>
+                <th className={`${ui.th} w-[90px]`} />
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody>
               {machines.map((m) => (
-                <tr key={m.machine_code}>
-                  <td className="px-3 py-1.5">
-                    <span className="block text-slate-900">{label(m)}</span>
-                    <span className="font-mono text-xs text-slate-500">{m.machine_code}</span>
+                <tr key={m.machine_code} className={ui.row}>
+                  <td className={ui.td}>
+                    <span className="block">{label(m)}</span>
+                    <span className="font-mono text-xs text-muted">{m.machine_code}</span>
                     {m.origin === "user_entered" && (
-                      <span className="ml-2 rounded bg-amber-100 px-1 text-xs text-amber-800" title="C2P hasn't verified these specs">
+                      <span className="ml-2 rounded bg-caution/15 px-1 text-xs text-caution" title="Rocetri hasn't verified these specs">
                         user entered
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-1.5 text-xs text-slate-600">{m.machine_type_name}</td>
-                  <td className="px-3 py-1.5">
+                  <td className={ui.td}>{m.machine_type_name}</td>
+                  <td className={ui.td}>
                     <QtyInput
                       label={`Owned ${m.machine_code}`}
                       value={m.qty_owned}
@@ -346,14 +362,14 @@ export function OwnedMachines({
                       onCommit={(n) => setOwned(m, n)}
                     />
                   </td>
-                  <td className="px-3 py-1.5 text-xs">
+                  <td className={ui.td}>
                     <FreeCell owned={m.qty_owned} free={m.qty_available} />
                   </td>
-                  <td className="px-3 py-1.5 text-right">
+                  <td className={`${ui.td} text-right`}>
                     <button
                       onClick={() => remove(m)}
                       disabled={busy === m.machine_code}
-                      className="text-xs text-red-600 hover:underline disabled:opacity-40"
+                      className="rounded text-xs text-error transition-colors duration-200 ease-out hover:underline disabled:opacity-40"
                     >
                       Remove
                     </button>
@@ -365,9 +381,9 @@ export function OwnedMachines({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-3 text-sm">
-        <span className="text-slate-600">Add a machine:</span>
-        <select value={pick} onChange={(e) => setPick(e.target.value)} className="min-w-[240px] rounded-md border px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-sm">
+        <span className="text-[13px] font-semibold text-ink">+ Add a machine:</span>
+        <select value={pick} onChange={(e) => setPick(e.target.value)} className={`min-w-[240px] ${ui.input}`}>
           <option value="">Choose from the list…</option>
           {catalogue.map((m) => (
             <option key={m.machine_code} value={m.machine_code}>
@@ -382,16 +398,16 @@ export function OwnedMachines({
           aria-label="How many machines to add"
           value={pickQty}
           onChange={(e) => setPickQty(e.target.value)}
-          className="w-16 rounded-md border px-2 py-1.5 text-right"
+          className={`w-16 text-right ${ui.input}`}
         />
         <button
           onClick={addFromCatalogue}
           disabled={!pick || busy !== null}
-          className="rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-700 disabled:opacity-40"
+          className={ui.smallPrimary + " !px-4 !py-2 !text-sm"}
         >
           Add
         </button>
-        <button onClick={() => setCustom(!custom)} className="ml-auto text-xs text-blue-700 hover:underline">
+        <button onClick={() => setCustom(!custom)} className={`ml-auto text-xs ${ui.link}`}>
           {custom ? "Hide" : "My machine isn't in the list"}
         </button>
       </div>

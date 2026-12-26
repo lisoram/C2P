@@ -1,47 +1,59 @@
 /**
- * Small shared pieces of the part-model review screen (interim UI, Module 2.5).
+ * Small shared pieces of the part-model review screen (Module 2.5), on the dark Figma
+ * design: message boxes with an icon and a word, cards with the design's heading row.
  */
 
+import Callout from "@/components/ui/Callout";
+import { ui } from "@/components/ui/design";
+import { ErrorIcon, WarningIcon } from "@/components/ui/icons";
 import type { ApiError, PatchOperation } from "@/lib/api";
 import type { GateIssue } from "@/lib/api/partModel";
 
 export type Tone = "error" | "warn" | "ok" | "info";
 
 export function Box({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  const cls = {
-    error: "border-red-200 bg-red-50 text-red-700",
-    warn: "border-amber-200 bg-amber-50 text-amber-800",
-    ok: "border-green-200 bg-green-50 text-green-800",
-    info: "border-blue-200 bg-blue-50 text-blue-800",
-  }[tone];
-  return <div className={`rounded-lg border p-3 text-sm ${cls}`}>{children}</div>;
+  return (
+    <Callout tone={tone} label={tone === "ok" ? "" : undefined}>
+      {children}
+    </Callout>
+  );
 }
 
+/** A card with the design's heading row (15 px title, border under it). `flush`: the body
+ * has no padding (a table that runs to the card's edges). */
 export function Panel({
   title,
   issues,
   right,
   children,
   id,
+  flush = false,
 }: {
   title: string;
   issues?: GateIssue[];
   right?: React.ReactNode;
   children: React.ReactNode;
   id?: string;
+  flush?: boolean;
 }) {
   const blocked = (issues?.length ?? 0) > 0;
   return (
     <section
       id={id}
-      className={`rounded-xl border bg-white p-4 text-sm shadow-sm ${blocked ? "border-red-300 ring-1 ring-red-200" : ""}`}
+      className={`scroll-mt-[calc(var(--app-header-h)+1rem)] overflow-hidden text-sm ${ui.card} ${blocked ? "border-error/50 ring-1 ring-error/40" : ""}`}
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="font-semibold text-slate-900">{title}</h2>
+      <div className={ui.cardHead}>
+        <h2 className={ui.cardTitle}>{title}</h2>
         {right}
       </div>
-      {blocked && <IssueList issues={issues!} />}
-      {children}
+      <div className={flush ? "" : "p-4"}>
+        {blocked && (
+          <div className={flush ? "px-4 pt-3" : ""}>
+            <IssueList issues={issues!} />
+          </div>
+        )}
+        {children}
+      </div>
     </section>
   );
 }
@@ -52,9 +64,11 @@ export function IssueList({ issues, warning = false }: { issues: GateIssue[]; wa
   return (
     <ul className="mb-2 space-y-0.5">
       {issues.map((i, n) => (
-        <li key={n} className={`flex gap-1.5 text-xs ${warning ? "text-amber-800" : "text-red-700"}`}>
-          <span aria-hidden>{warning ? "⚠" : "⛔"}</span>
-          <span>{i.message}</span>
+        <li key={n} className={`flex gap-1.5 text-xs ${warning ? "text-caution" : "text-error"}`}>
+          {warning ? <WarningIcon className="mt-px" /> : <ErrorIcon className="mt-px" />}
+          <span>
+            <span className="font-semibold">{warning ? "Warning:" : "Blocks confirming:"}</span> {i.message}
+          </span>
         </li>
       ))}
     </ul>
@@ -62,9 +76,9 @@ export function IssueList({ issues, warning = false }: { issues: GateIssue[]; wa
 }
 
 const CONFIDENCE: Record<string, string> = {
-  high: "border-green-200 bg-green-50 text-green-800",
-  medium: "border-amber-200 bg-amber-50 text-amber-800",
-  low: "border-red-300 bg-red-100 text-red-800 font-semibold",
+  high: "border-ok/30 bg-ok/[0.06] text-ok",
+  medium: "border-caution/50 bg-caution/[0.07] text-caution",
+  low: "border-error/50 bg-error/15 text-error font-semibold",
 };
 
 export function ConfidenceBadge({ value }: { value: string }) {
@@ -77,7 +91,7 @@ export function ConfidenceBadge({ value }: { value: string }) {
 
 export function Pill({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <span className={`inline-block rounded-full border bg-slate-50 px-2 py-0.5 text-xs text-slate-600 ${className}`}>
+    <span className={`inline-block rounded-full border bg-canvas px-2 py-0.5 text-xs text-ink/80 ${className}`}>
       {children}
     </span>
   );
@@ -104,6 +118,6 @@ export function describeError(err: unknown): string {
 }
 
 export const inputCls =
-  "rounded border border-slate-300 px-1.5 py-0.5 text-sm disabled:bg-slate-100 disabled:text-slate-500";
+  "rounded-md border border-line bg-canvas px-1.5 py-0.5 text-sm text-ink disabled:opacity-50 disabled:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-light";
 export const buttonCls =
-  "rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-md border border-line bg-surface px-3 py-1 text-sm font-medium text-ink transition-colors duration-200 ease-out hover:border-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line";

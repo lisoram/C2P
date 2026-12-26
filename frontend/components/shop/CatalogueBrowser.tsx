@@ -138,10 +138,10 @@ export default function CatalogueBrowser({
   return (
     <div className="grid gap-4 md:grid-cols-[230px_1fr]">
       {/* category tree */}
-      <nav className="max-h-[560px] overflow-y-auto rounded-lg border bg-white p-2 text-sm">
+      <nav className="max-h-[560px] overflow-y-auto rounded-lg border bg-surface p-2 text-sm">
         <button
           onClick={() => set({ category: "", toolType: "" })}
-          className={`block w-full rounded px-2 py-1 text-left ${!filters.category ? "bg-slate-900 text-white" : "hover:bg-slate-50"}`}
+          className={`block w-full rounded px-2 py-1 text-left ${!filters.category ? "bg-accent text-white" : "hover:bg-white/[0.04]"}`}
         >
           All tools
         </button>
@@ -153,7 +153,7 @@ export default function CatalogueBrowser({
                 set({ category: c.category, toolType: "" });
               }}
               className={`mt-1 block w-full rounded px-2 py-1 text-left font-medium ${
-                filters.category === c.category && !filters.toolType ? "bg-slate-900 text-white" : "hover:bg-slate-50"
+                filters.category === c.category && !filters.toolType ? "bg-accent text-white" : "hover:bg-white/[0.04]"
               }`}
             >
               {open === c.category ? "▾" : "▸"} {c.label}
@@ -166,10 +166,10 @@ export default function CatalogueBrowser({
                     key={t.tool_type}
                     onClick={() => set({ category: c.category, toolType: t.tool_type })}
                     className={`block w-full rounded py-0.5 pl-6 pr-2 text-left text-xs ${
-                      filters.toolType === t.tool_type ? "bg-slate-200 font-medium" : "hover:bg-slate-50"
-                    } ${count === 0 ? "text-slate-400" : "text-slate-700"}`}
+                      filters.toolType === t.tool_type ? "bg-line font-medium" : "hover:bg-white/[0.04]"
+                    } ${count === 0 ? "text-muted" : "text-ink/80"}`}
                   >
-                    {t.name} <span className="text-slate-400">({count})</span>
+                    {t.name} <span className="text-muted">({count})</span>
                   </button>
                 );
               })}
@@ -217,23 +217,23 @@ export default function CatalogueBrowser({
               </option>
             ))}
           </select>
-          <label className="flex items-center gap-1 text-xs text-slate-600">
+          <label className="flex items-center gap-1 text-xs text-ink/80">
             <input type="checkbox" checked={filters.sandvik} onChange={(e) => set({ sandvik: e.target.checked })} />
             Show Sandvik products
           </label>
           {JSON.stringify(filters) !== JSON.stringify(EMPTY) && (
-            <button onClick={() => setFilters(EMPTY)} className="text-xs text-slate-500 hover:underline">
+            <button onClick={() => setFilters(EMPTY)} className="text-xs text-muted hover:underline">
               Clear filters
             </button>
           )}
         </div>
 
-        {error && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+        {error && <p className="rounded-md bg-error/[0.07] p-2 text-sm text-error">{error}</p>}
 
         {/* results */}
-        <div className="overflow-x-auto rounded-lg border bg-white">
+        <div className="overflow-x-auto rounded-lg border bg-surface">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <thead className="border-b border-line text-[11px] font-semibold text-muted">
               <tr>
                 <th className="px-3 py-2">Tool</th>
                 <th className="px-3 py-2">Ø / thread</th>
@@ -243,21 +243,21 @@ export default function CatalogueBrowser({
             </thead>
             <tbody className="divide-y">
               {result?.items.map((t) => (
-                <tr key={t.tool_code} className={t.owned_qty > 0 ? "bg-green-50/40" : ""}>
+                <tr key={t.tool_code} className={t.owned_qty > 0 ? "bg-ok/[0.06]" : ""}>
                   <td className="px-3 py-1.5">
                     <button onClick={() => onOpenTool(t.tool_code)} className="text-left hover:underline">
-                      <span className="block font-medium text-slate-900">{t.name}</span>
-                      <span className="font-mono text-xs text-slate-500">{t.tool_code}</span>
+                      <span className="block font-medium text-ink">{t.name}</span>
+                      <span className="font-mono text-xs text-muted">{t.tool_code}</span>
                       {t.origin === "vendor" && (
-                        <span className="ml-2 rounded bg-slate-100 px-1 text-xs text-slate-600">{t.vendor}</span>
+                        <span className="ml-2 rounded bg-line/60 px-1 text-xs text-ink/80">{t.vendor}</span>
                       )}
                     </button>
                   </td>
-                  <td className="px-3 py-1.5 text-slate-600">
+                  <td className="px-3 py-1.5 text-ink/80">
                     {t.thread_designation ?? (t.dc_mm != null ? `Ø${t.dc_mm}` : t.insert_iso_code ?? "—")}
                   </td>
                   <td className="px-3 py-1.5">
-                    {t.owned_qty > 0 ? <span className="font-medium text-green-700">{t.owned_qty}</span> : "—"}
+                    {t.owned_qty > 0 ? <span className="font-medium text-ok">{t.owned_qty}</span> : "—"}
                   </td>
                   <td className="px-3 py-1.5">
                     <div className="flex items-center justify-end gap-1">
@@ -272,7 +272,7 @@ export default function CatalogueBrowser({
                       <button
                         onClick={() => add(t.tool_code, t.owned_qty)}
                         disabled={busy !== null}
-                        className="rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-40"
+                        className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-light hover:text-canvas disabled:opacity-40"
                       >
                         {busy === t.tool_code ? "…" : "Add"}
                       </button>
@@ -283,13 +283,13 @@ export default function CatalogueBrowser({
             </tbody>
           </table>
           {result && result.items.length === 0 && (
-            <p className="p-4 text-sm text-slate-400">No tools match these filters.</p>
+            <p className="p-4 text-sm text-muted">No tools match these filters.</p>
           )}
-          {!result && !error && <p className="p-4 text-sm text-slate-400">Loading…</p>}
+          {!result && !error && <p className="p-4 text-sm text-muted">Loading…</p>}
         </div>
 
         {result && result.total > 0 && (
-          <div className="flex items-center justify-between text-xs text-slate-500">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span>
               {result.total.toLocaleString("en-IN")} tool{result.total === 1 ? "" : "s"}
             </span>

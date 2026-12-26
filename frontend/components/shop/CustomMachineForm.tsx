@@ -110,17 +110,17 @@ export default function CustomMachineForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-lg border bg-white p-4 text-sm">
+    <form onSubmit={submit} className="space-y-3 border-t border-line bg-canvas/40 p-4 text-sm animate-fade-in">
       <div>
-        <h3 className="font-medium text-slate-900">Add a machine that isn&apos;t in the list</h3>
-        <p className="text-xs text-slate-500">
-          Saved as &ldquo;user entered&rdquo;: C2P can&apos;t check these specs, so plans that use this
+        <h3 className="font-medium text-ink">Add a machine that isn&apos;t in the list</h3>
+        <p className="text-xs text-muted">
+          Saved as &ldquo;user entered&rdquo;: Rocetri can&apos;t check these specs, so plans that use this
           machine will carry a warning.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1">
-          <span className="text-xs text-slate-500">Machine type *</span>
+          <span className="text-xs text-muted">Machine type *</span>
           <select
             required
             value={machineType}
@@ -136,7 +136,7 @@ export default function CustomMachineForm({
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-slate-500">How many *</span>
+          <span className="text-xs text-muted">How many *</span>
           <input
             type="number"
             min={1}
@@ -147,11 +147,11 @@ export default function CustomMachineForm({
           />
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-slate-500">Make</span>
+          <span className="text-xs text-muted">Make</span>
           <input value={make} maxLength={100} onChange={(e) => setMake(e.target.value)} className="w-full rounded-md border px-2 py-1.5" />
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-slate-500">Model *</span>
+          <span className="text-xs text-muted">Model *</span>
           <input
             required
             value={model}
@@ -164,10 +164,10 @@ export default function CustomMachineForm({
 
       {machineType && (
         <fieldset className="grid gap-2 sm:grid-cols-3">
-          <legend className="mb-1 text-xs font-medium text-slate-600">Key specs (optional)</legend>
+          <legend className="mb-1 text-xs font-medium text-ink/80">Key specs (optional)</legend>
           {fields.map((f) =>
             f.kind === "bool" ? (
-              <label key={f.key} className="flex items-center gap-2 text-xs text-slate-600">
+              <label key={f.key} className="flex items-center gap-2 text-xs text-ink/80">
                 <input
                   type="checkbox"
                   checked={values[f.key] === true}
@@ -177,7 +177,7 @@ export default function CustomMachineForm({
               </label>
             ) : (
               <label key={f.key} className="space-y-0.5">
-                <span className="text-xs text-slate-500">{f.label}</span>
+                <span className="text-xs text-muted">{f.label}</span>
                 <input
                   value={(values[f.key] as string) ?? ""}
                   inputMode={f.kind === "text" ? "text" : "decimal"}
@@ -190,16 +190,16 @@ export default function CustomMachineForm({
         </fieldset>
       )}
 
-      {error && <p className="rounded-md bg-red-50 p-2 text-red-700">{error}</p>}
+      {error && <p className="rounded-md bg-error/[0.07] p-2 text-error">{error}</p>}
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="rounded-md border px-3 py-1.5 hover:bg-slate-50">
+        <button type="button" onClick={onCancel} className="rounded-md border px-3 py-1.5 hover:bg-white/[0.04]">
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving || !machineType || !model.trim()}
-          className="rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-700 disabled:opacity-40"
+          className="rounded-md bg-accent px-3 py-1.5 font-medium text-white hover:bg-accent-light hover:text-canvas disabled:opacity-40"
         >
           {saving ? "Saving…" : "Add machine"}
         </button>

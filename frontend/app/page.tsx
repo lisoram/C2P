@@ -7,11 +7,13 @@
  *
  * If the backend is unreachable, every service shows "fetch-error"
  * rather than crashing the page.
+ * No Figma screen; dark like the rest of the app.
  */
 
 import Link from "next/link";
 
 import ServiceStatus from "@/components/ServiceStatus";
+import { ui } from "@/components/ui/design";
 import { fetchHealth, type ServiceStatuses } from "@/lib/api";
 
 const SERVICE_KEYS: (keyof ServiceStatuses)[] = [
@@ -34,60 +36,60 @@ export default async function HomePage() {
   const overallOk = !fetchFailed && data?.status === "ok";
 
   return (
-    <main className="flex items-center justify-center p-6">
-      <div className="w-full max-w-md space-y-6">
-        {/* Header */}
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-slate-900">C2P — System Status</h1>
-          <p className="mt-1 text-sm text-slate-500">Module 0 — Infrastructure health</p>
-        </div>
+    <div className={ui.page}>
+      <main className={ui.content}>
+        <div className="max-w-xl space-y-5">
+          {/* Header */}
+          <div className="space-y-1.5">
+            <h1 className={ui.title}>Rocetri — System Status</h1>
+            <p className={ui.subtitle}>Module 0 — Infrastructure health</p>
+          </div>
 
-        {/* Overall banner */}
-        <div
-          className={`rounded-xl border-2 p-4 text-center font-semibold ${
-            fetchFailed
-              ? "border-yellow-400 bg-yellow-50 text-yellow-800"
+          {/* Overall banner */}
+          <div
+            role="status"
+            className={`rounded-xl border-2 p-4 text-center font-semibold ${
+              fetchFailed
+                ? "border-caution/60 bg-caution/[0.07] text-caution"
+                : overallOk
+                ? "border-ok/50 bg-ok/[0.06] text-ok"
+                : "border-error/60 bg-error/[0.07] text-error"
+            }`}
+          >
+            {fetchFailed
+              ? "⚠ Cannot reach backend"
               : overallOk
-              ? "border-green-400 bg-green-50 text-green-800"
-              : "border-red-400 bg-red-50 text-red-800"
-          }`}
-        >
-          {fetchFailed
-            ? "⚠ Cannot reach backend"
-            : overallOk
-            ? "✓ All systems operational"
-            : "✗ One or more services degraded"}
+              ? "✓ All systems operational"
+              : "✗ One or more services degraded"}
+          </div>
+
+          {/* Per-service rows */}
+          <div className={`${ui.card} overflow-hidden`}>
+            {SERVICE_KEYS.map((key) => (
+              <ServiceStatus
+                key={key}
+                name={key}
+                state={
+                  fetchFailed
+                    ? "fetch-error"
+                    : data
+                    ? data.services[key]
+                    : "loading"
+                }
+              />
+            ))}
+          </div>
+
+          <Link href="/upload" className={`${ui.primary} w-full`}>
+            Upload and verify a drawing →
+          </Link>
+
+          {/* Footer */}
+          <p className="text-xs text-muted">
+            Fetched at {new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+          </p>
         </div>
-
-        {/* Per-service rows */}
-        <div className="space-y-3">
-          {SERVICE_KEYS.map((key) => (
-            <ServiceStatus
-              key={key}
-              name={key}
-              state={
-                fetchFailed
-                  ? "fetch-error"
-                  : data
-                  ? data.services[key]
-                  : "loading"
-              }
-            />
-          ))}
-        </div>
-
-        <Link
-          href="/upload"
-          className="block rounded-xl bg-slate-900 p-3 text-center text-sm font-medium text-white hover:bg-slate-700"
-        >
-          Upload and verify a drawing →
-        </Link>
-
-        {/* Footer */}
-        <p className="text-center text-xs text-slate-400">
-          Fetched at {new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST
-        </p>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

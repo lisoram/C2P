@@ -26,19 +26,19 @@ export function GenerationNotes({ notes }: { notes: string[] }) {
     <Panel title="Generation notes">
       {cleared.length > 0 && (
         <div className="mb-2">
-          <div className="mb-1 text-xs font-medium text-red-700">
+          <div className="mb-1 text-xs font-medium text-error">
             Cleared by the checks (the number was not in the facts the feature cites):
           </div>
           <ul className="space-y-1">
             {cleared.map((n, i) => (
-              <li key={i} className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-800">
+              <li key={i} className="rounded border border-error/50 bg-error/[0.07] px-2 py-1 text-xs text-error">
                 {n}
               </li>
             ))}
           </ul>
         </div>
       )}
-      <ul className="list-disc space-y-0.5 pl-5 text-xs text-slate-700">
+      <ul className="list-disc space-y-0.5 pl-5 text-xs text-ink/80">
         {other.map((n, i) => (
           <li key={i}>{n}</li>
         ))}
@@ -59,7 +59,7 @@ export function RejectedFeatures({
   if (rejected.length === 0) return null;
   return (
     <Panel title={`Rejected features (${rejected.length})`}>
-      <p className="mb-2 text-xs text-slate-500">
+      <p className="mb-2 text-xs text-muted">
         Gemini proposed these, but they failed the checks and were not stored. Add one by hand if it is real.
       </p>
       <ul className="space-y-2">
@@ -70,15 +70,15 @@ export function RejectedFeatures({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="font-medium">{String(f.type ?? "?")}</span>{" "}
-                  <span className="font-mono text-xs text-slate-500">{JSON.stringify(f.params ?? {})}</span>
+                  <span className="font-mono text-xs text-muted">{JSON.stringify(f.params ?? {})}</span>
                 </div>
                 {!readOnly && (
-                  <button onClick={() => onAddByHand(r)} className="shrink-0 text-xs text-blue-700 hover:underline">
+                  <button onClick={() => onAddByHand(r)} className="shrink-0 text-xs text-accent-light hover:underline">
                     Add by hand…
                   </button>
                 )}
               </div>
-              <ul className="mt-1 list-disc pl-5 text-xs text-red-700">
+              <ul className="mt-1 list-disc pl-5 text-xs text-error">
                 {r.reasons.map((x, n) => (
                   <li key={n}>{x}</li>
                 ))}
@@ -145,7 +145,7 @@ export function UnassignedFacts({
   }
 
   const row = (ref: string, mark: "required" | "other") => (
-    <li key={ref} className={`flex items-center gap-2 py-1 ${mark === "required" ? "bg-red-50" : ""}`}>
+    <li key={ref} className={`flex items-center gap-2 py-1 ${mark === "required" ? "bg-error/[0.07]" : ""}`}>
       {!readOnly && (
         <input
           type="checkbox"
@@ -154,7 +154,7 @@ export function UnassignedFacts({
           aria-label={`select ${ref} to set aside`}
         />
       )}
-      <span className={`w-28 shrink-0 font-mono ${mark === "required" ? "text-red-700" : "text-slate-500"}`}>{ref}</span>
+      <span className={`w-28 shrink-0 font-mono ${mark === "required" ? "text-error" : "text-muted"}`}>{ref}</span>
       <span className="flex-1">{factText(facts, ref)}</span>
       {!readOnly && features.length > 0 && (
         <>
@@ -190,13 +190,13 @@ export function UnassignedFacts({
 
   return (
     <Panel id="panel-unassigned" title={`Unassigned facts (${refs.length})`}>
-      <p className="mb-2 text-xs text-slate-500">
+      <p className="mb-2 text-xs text-muted">
         Verified facts no feature uses. Attach one to a feature if it belongs to it, or tick facts and set them aside
         with a reason.
       </p>
       {mustDo.length > 0 && (
         <>
-          <div className="mb-1 text-xs font-medium text-red-700">
+          <div className="mb-1 text-xs font-medium text-error">
             Required ({mustDo.length}): each blocks confirming until it is attached to a feature or set aside.
           </div>
           <ul className="mb-3 max-h-80 divide-y overflow-y-auto text-xs">{mustDo.map((r) => row(r, "required"))}</ul>
@@ -204,12 +204,12 @@ export function UnassignedFacts({
       )}
       {other.length > 0 && (
         <>
-          {mustDo.length > 0 && <div className="mb-1 text-xs font-medium text-slate-600">Other ({other.length})</div>}
+          {mustDo.length > 0 && <div className="mb-1 text-xs font-medium text-ink/80">Other ({other.length})</div>}
           <ul className="mb-3 max-h-80 divide-y overflow-y-auto text-xs">{other.map((r) => row(r, "other"))}</ul>
         </>
       )}
       {!readOnly && chosen.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded border bg-slate-50 p-2 text-xs">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded border bg-canvas p-2 text-xs">
           <span>
             Set aside {chosen.length} fact{chosen.length > 1 ? "s" : ""} because
           </span>
@@ -227,20 +227,20 @@ export function UnassignedFacts({
       )}
       {setAside.length > 0 && (
         <>
-          <div className="mb-1 text-xs font-medium text-slate-600">Set aside ({setAside.length})</div>
+          <div className="mb-1 text-xs font-medium text-ink/80">Set aside ({setAside.length})</div>
           <ul className="max-h-60 divide-y overflow-y-auto text-xs">
             {setAside.map((a) => (
               <li key={a.ref} className="flex items-center gap-2 py-1">
-                <span className="w-28 shrink-0 font-mono text-slate-500">{a.ref}</span>
+                <span className="w-28 shrink-0 font-mono text-muted">{a.ref}</span>
                 <span className="flex-1">
-                  {factText(facts, a.ref)} <span className="text-slate-500">· {a.reason}</span>
+                  {factText(facts, a.ref)} <span className="text-muted">· {a.reason}</span>
                 </span>
                 {!readOnly && (
                   <button
                     onClick={() =>
                       onPatch([{ op: "remove", path: `/set_aside/${aside.get(a.ref)}` }], `${a.ref} is no longer set aside.`)
                     }
-                    className="text-xs text-blue-700 hover:underline"
+                    className="text-xs text-accent-light hover:underline"
                   >
                     Undo
                   </button>
@@ -336,7 +336,7 @@ export function AddFeatureForm({
   }
 
   return (
-    <Panel title="Add a feature by hand" right={<button onClick={onClose} className="text-xs text-slate-500 hover:underline">Close</button>}>
+    <Panel title="Add a feature by hand" right={<button onClick={onClose} className="text-xs text-muted hover:underline">Close</button>}>
       <div className="space-y-2">
         <select value={d.type} onChange={(e) => setD({ ...d, type: e.target.value })} className={inputCls}>
           {vocab.feature_types.map((t) => (
@@ -348,9 +348,9 @@ export function AddFeatureForm({
         <div className="grid gap-1.5 sm:grid-cols-2">
           {names.map((p) => (
             <label key={p} className="flex items-center gap-2 text-xs">
-              <span className="w-36 text-slate-600">
+              <span className="w-36 text-ink/80">
                 {p}
-                {info?.required_params.includes(p) && <span className="text-red-600"> *</span>}
+                {info?.required_params.includes(p) && <span className="text-error"> *</span>}
               </span>
               <input
                 value={d.params[p] ?? ""}
@@ -396,7 +396,7 @@ export function AddFeatureForm({
         </div>
         {d.source_refs.length > 0 && (
           <div className="text-xs">
-            <div className="mb-0.5 text-slate-600">
+            <div className="mb-0.5 text-ink/80">
               Built from these verified facts (their tolerances and finishes come with them); untick one that does not
               belong:
             </div>
@@ -416,14 +416,14 @@ export function AddFeatureForm({
                     }
                     aria-label={`keep ${ref}`}
                   />
-                  <span className="w-28 shrink-0 font-mono text-slate-500">{ref}</span>
+                  <span className="w-28 shrink-0 font-mono text-muted">{ref}</span>
                   <span>{factText(facts, ref)}</span>
                 </li>
               ))}
             </ul>
           </div>
         )}
-        <button onClick={add} className="rounded-md bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-500">
+        <button onClick={add} className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-white hover:bg-accent-light hover:text-canvas">
           Add feature
         </button>
       </div>

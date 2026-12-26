@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 
+import { ui } from "@/components/ui/design";
 import { ApiError, askBot, type BotProposal, type ExtractionResult, type PatchOperation } from "@/lib/api";
 import { hasIds, show, type Section } from "@/lib/fields";
 
@@ -101,42 +102,42 @@ export default function BotPanel({ drawingId, revision, draft, readOnly, onAccep
   }
 
   return (
-    <aside className="flex flex-col rounded-xl border bg-white shadow-sm lg:max-h-[calc(100vh-7rem)]">
-      <header className="border-b px-4 py-2">
-        <h2 className="font-semibold text-slate-900">Assistant</h2>
-        <p className="text-xs text-slate-500">
+    <aside className={`flex flex-col ${ui.card} lg:max-h-[calc(100vh-7rem)]`}>
+      <header className="border-b border-line px-[18px] py-3">
+        <h2 className={ui.cardTitle}>Assistant</h2>
+        <p className="text-xs text-muted">
           Describe a correction, e.g. &ldquo;d3 should be 35&rdquo; or &ldquo;material grade is C45&rdquo;.
           You review every change before it is applied.
         </p>
       </header>
 
       <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
-        {messages.length === 0 && <p className="text-slate-400">No messages yet.</p>}
+        {messages.length === 0 && <p className="text-muted">No messages yet.</p>}
         {messages.map((msg, i) => {
           if (msg.kind === "user")
-            return <div key={i} className="ml-8 rounded-lg bg-slate-900 px-3 py-2 text-white">{msg.text}</div>;
+            return <div key={i} className="ml-8 rounded-[10px] bg-line px-3 py-[9px] text-[13px] text-ink">{msg.text}</div>;
           if (msg.kind === "question")
-            return <div key={i} className="mr-8 rounded-lg bg-slate-100 px-3 py-2">{msg.text}</div>;
+            return <div key={i} className="mr-8 rounded-[10px] border border-line bg-canvas px-3 py-[9px] text-[13px]">{msg.text}</div>;
           if (msg.kind === "error")
-            return <div key={i} className="mr-8 rounded-lg bg-red-50 px-3 py-2 text-red-700">{msg.text}</div>;
+            return <div key={i} className="mr-8 rounded-[10px] border border-error/50 bg-error/[0.07] px-3 py-[9px] text-[13px] text-error">{msg.text}</div>;
           if (msg.kind === "info")
-            return <div key={i} className="mr-8 rounded-lg bg-amber-50 px-3 py-2 text-amber-800">{msg.text}</div>;
+            return <div key={i} className="mr-8 rounded-[10px] border border-caution/50 bg-caution/[0.07] px-3 py-[9px] text-[13px] text-caution">{msg.text}</div>;
           const { proposal, base, state } = msg;
           return (
-            <div key={i} className="mr-8 space-y-2 rounded-lg border px-3 py-2">
-              <p className="font-medium">Proposed change{proposal.changes.length > 1 ? "s" : ""}:</p>
+            <div key={i} className="space-y-2 rounded-[10px] border border-line p-[14px] animate-fade-in">
+              <p className="text-[13px] font-semibold">Proposed change{proposal.changes.length > 1 ? "s" : ""}:</p>
               <ul className="space-y-1">
                 {proposal.changes.map((c, j) => (
                   <li key={j} className="text-xs">
-                    <span className="font-mono text-slate-500">{describePath(c.path, base)}</span>
+                    <span className="font-mono text-muted">{describePath(c.path, base)}</span>
                     <div>
                       {c.before !== null && c.before !== undefined && (
-                        <span className="text-red-700 line-through">{show(c.before)}</span>
+                        <span className="text-error line-through">{show(c.before)}</span>
                       )}
                       {c.before !== null && c.before !== undefined && c.after !== undefined && " → "}
                       {c.after !== undefined && c.after !== null
-                        ? <span className="font-medium text-green-700">{show(c.after)}</span>
-                        : <span className="italic text-slate-500">removed</span>}
+                        ? <span className="font-medium text-ok">{show(c.after)}</span>
+                        : <span className="italic text-muted">removed</span>}
                     </div>
                   </li>
                 ))}
@@ -145,35 +146,35 @@ export default function BotPanel({ drawingId, revision, draft, readOnly, onAccep
                 <div className="flex gap-2">
                   <button
                     onClick={() => accept(i, proposal)}
-                    className="rounded-md bg-green-600 px-3 py-1 text-xs font-medium text-white hover:bg-green-500"
+                    className={ui.primary}
                   >
                     Accept
                   </button>
-                  <button onClick={() => update(i, "rejected")} className="rounded-md border px-3 py-1 text-xs hover:bg-slate-50">
+                  <button onClick={() => update(i, "rejected")} className={ui.secondary}>
                     Reject
                   </button>
                 </div>
               )}
-              {state === "accepted" && <p className="text-xs text-green-700">✓ Applied</p>}
-              {state === "rejected" && <p className="text-xs text-slate-400">Not applied</p>}
+              {state === "accepted" && <p className="text-xs text-ok">✓ Applied</p>}
+              {state === "rejected" && <p className="text-xs text-muted">Not applied</p>}
             </div>
           );
         })}
-        {busy && <p className="text-slate-400">Thinking…</p>}
+        {busy && <p className="text-muted">Thinking…</p>}
       </div>
 
       {!readOnly && (
-        <form onSubmit={send} className="flex gap-2 border-t p-3">
+        <form onSubmit={send} className="flex gap-2 border-t border-line p-[14px]">
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={2000}
             placeholder="Describe a correction…"
-            className="flex-1 rounded-md border px-3 py-1.5 text-sm"
+            className={`min-w-0 flex-1 ${ui.input}`}
           />
           <button
             disabled={busy || !text.trim()}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+            className={ui.secondary}
           >
             Send
           </button>

@@ -5,12 +5,12 @@ export default function LastUpdated({ summary }: { summary: ShopSummary | null }
   if (!summary) return null;
   const last = summary.last_availability_update;
   return (
-    <p className="text-sm text-slate-500">
+    <p className="text-sm text-muted">
       {last ? (
         <>
           Availability last updated{" "}
-          <span className="font-medium text-slate-800">{formatIst(last.at)}</span> by{" "}
-          <span className="font-medium text-slate-800">{last.by}</span>
+          <span className="font-medium text-ink">{formatIst(last.at)}</span> by{" "}
+          <span className="font-medium text-ink">{last.by}</span>
         </>
       ) : (
         "Nothing owned yet, so there's no availability to show."

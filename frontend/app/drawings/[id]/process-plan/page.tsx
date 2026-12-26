@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Module 4 process plan screen (interim UI, same approach as the part-model page): create a
+ * Module 4 process plan screen, on the dark Figma design ("Process plan" frame): create a
  * plan from the confirmed part model, see its setups and steps, edit (change a tool, move or
  * delete a step), approve with every review item acknowledged, versions, and the process
  * sheet PDF of an approved version.
@@ -13,24 +13,32 @@
  * The backend owns every rule: this page sends one edit at a time with the revision it last
  * saw and shows what comes back. No RPM / feed, cost or machining time (not in v1).
  *
+ * Layout (docs/design/figma-design-notes.md): title row with the actions (the design's "Edit
+ * steps" and "Approve plan"; the others are kept beside them), then the plan header, notices,
+ * how many items need review, one card per setup, and the "Needs review" list (the design's
+ * "Check before approving" box, below the steps). "Edit steps" shows the edit controls.
+ *
  * The plan chat (Phase F, ChatPanel) is folded away by default (a small icon). Open, it is a
- * panel over the right of the page; on screens wide enough for the page and the panel side by
- * side, the page moves left to make room, so the step table is never narrowed.
+ * panel down the right of the page that starts below the title row (and never above the app
+ * header), so it never covers the Approve button; on screens wide enough for the page and the panel side by side, the page
+ * moves left to make room, so the step table is not narrowed.
  */
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Box, describeError, type Tone } from "@/components/part-model/ui";
+import { describeError, type Tone } from "@/components/part-model/ui";
 import ApproveDialog from "@/components/process-plan/ApproveDialog";
 import ChatPanel from "@/components/process-plan/ChatPanel";
 import { buttonCls, when } from "@/components/process-plan/parts";
-import ReviewPanel from "@/components/process-plan/ReviewPanel";
+import ReviewPanel, { ReviewSummary } from "@/components/process-plan/ReviewPanel";
 import StepTable from "@/components/process-plan/StepTable";
 import NamePrompt, { ANONYMOUS, useUserName } from "@/components/shop/NamePrompt";
 import StatusBadge from "@/components/StatusBadge";
-import { getDrawing, type Drawing } from "@/lib/api";
+import Callout from "@/components/ui/Callout";
+import { ui } from "@/components/ui/design";
+import { InfoIcon, OkIcon } from "@/components/ui/icons";
 import {
   ApiError,
   approvePlan,
@@ -49,16 +57,16 @@ import {
 
 type Notice = { tone: Tone; text: React.ReactNode } | null;
 
-const PLAN_STATUS: Record<string, string> = {
-  draft: "border-amber-300 bg-amber-50 text-amber-800",
-  approved: "border-green-300 bg-green-50 text-green-800",
-  discarded: "border-slate-300 bg-slate-100 text-slate-500",
+const PLAN_STATUS: Record<string, { cls: string; text: string }> = {
+  draft: { cls: "border-line bg-line text-ink", text: "Draft" },
+  approved: { cls: "border-ok/40 text-ok", text: "Approved" },
+  discarded: { cls: "border-line text-muted line-through", text: "Discarded" },
 };
 
 export default function ProcessPlanPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [name, saveName, nameLoaded] = useUserName();
-  const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [latest, setLatest] = useState<ProcessPlan | null>(null);
   const [shown, setShown] = useState<ProcessPlan | null>(null);
   const [versions, setVersions] = useState<VersionSummary[]>([]);
@@ -71,31 +79,75 @@ export default function ProcessPlanPage() {
   const [chatOpen, setChatOpen] = useState(false);
   const [proposed, setProposed] = useState<string[]>([]);
   const [chatChanged, setChatChanged] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState(false);
+  const [chatTop, setChatTop] = useState(0);
+  const titleRow = useRef<HTMLDivElement>(null);
   const by = name && name !== ANONYMOUS ? name : undefined;
 
   const load = useCallback(async () => {
+    // "Open" on the Report page asks for one version (?version=N)
+    const asked = Number(new URLSearchParams(window.location.search).get("version")) || null;
     try {
       const plan = await getPlan(id);
       setLatest(plan);
-      setShown(plan);
+      setShown(asked && asked !== plan.version ? await getPlanVersion(id, asked).catch(() => plan) : plan);
       setNone(false);
       setVersions(await listPlanVersions(id));
     } catch (e) {
       if (e instanceof ApiError && e.code === "PROCESS_PLAN_NOT_FOUND") {
         setNone(true);
         setLatest(null);
-        setShown(null);
-        setVersions(await listPlanVersions(id).catch(() => []));
+        const all = await listPlanVersions(id).catch(() => []);
+        setShown(asked && all.some((v) => v.version === asked) ? await getPlanVersion(id, asked).catch(() => null) : null);
+        setVersions(all);
       } else setLoadError(describeError(e));
     }
   }, [id]);
 
   useEffect(() => {
-    getDrawing(id).then(setDrawing).catch(() => undefined);
     load();
   }, [id, load]);
 
-  async function act(run: () => Promise<ProcessPlan | void>, ok?: string) {
+  // the open chat starts below the title row, or below the app header once the row has
+  // scrolled away
+  useEffect(() => {
+    const row = titleRow.current;
+    if (!chatOpen || !row) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const appHeader = document.getElementById("app-header")?.getBoundingClientRect().bottom ?? 0;
+        setChatTop(Math.round(Math.max(0, appHeader, row.getBoundingClientRect().bottom + 12)));
+      });
+    };
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(row);
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      resized.disconnect();
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, [chatOpen, shown]);
+
+  // older links open this page at the plan versions (#plan-versions)
+  const loaded = !!shown;
+  useEffect(() => {
+    if (!loaded) return;
+    const go = () => {
+      if (window.location.hash === "#plan-versions") document.getElementById("plan-versions")?.scrollIntoView({ block: "start" });
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, [loaded]);
+
+  /** Runs a change; true when it worked. */
+  async function act(run: () => Promise<ProcessPlan | void>, ok?: string): Promise<boolean> {
     setBusy(true);
     setNotice(null);
     try {
@@ -107,11 +159,13 @@ export default function ProcessPlanPage() {
         setVersions(await listPlanVersions(id));
       }
       if (ok) setNotice({ tone: "ok", text: ok });
+      return true;
     } catch (e) {
       if (e instanceof ApiError && e.code === "STALE_REVISION") {
         await load();
         setNotice({ tone: "warn", text: "Someone else changed this plan in the meantime. It has been reloaded; please check it and try again." });
       } else setNotice({ tone: "error", text: describeError(e) });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -132,6 +186,8 @@ export default function ProcessPlanPage() {
   const editable =
     !!shown && (shown.status === "draft" || (shown.status === "approved" && !draft && shown.version === latestApproved));
   const viewingOld = !!shown && !!latest && shown.version !== latest.version;
+  const canEdit = editable && !viewingOld;
+  const editMode = editing && canEdit;
 
   function edit(e: PlanEdit, describe: string) {
     if (!shown) return;
@@ -165,81 +221,136 @@ export default function ProcessPlanPage() {
   }
 
   // ── rendering ───────────────────────────────────────────────────────────
+  const subtitle = !shown
+    ? null
+    : shown.status === "draft"
+      ? `Draft version ${shown.version}. Review each step, then approve.`
+      : shown.status === "approved"
+        ? `Approved version ${shown.version}.`
+        : `Discarded version ${shown.version}.`;
+
+  const actions = shown && (
+    <>
+      {shown.status === "draft" && (
+        <button
+          className={ui.secondary}
+          disabled={busy}
+          onClick={() => window.confirm(`Discard draft v${shown.version}? It is kept as discarded and its number is not reused.`) && act(() => discardPlan(id, shown, by), `Draft v${shown.version} discarded.`).then(load)}
+        >
+          Discard draft
+        </button>
+      )}
+      {shown.status === "approved" && !draft && !viewingOld && (
+        <button className={ui.secondary} disabled={busy} onClick={() => window.confirm("Plan again from the latest confirmed part model? This makes a new draft; the approved version stays.") && act(() => createPlan(id, by), "New draft planned.")}>
+          Plan again
+        </button>
+      )}
+      {canEdit && (
+        <button className={`${ui.secondary} ${editMode ? "border-accent" : ""}`} aria-pressed={editMode} onClick={() => setEditing((e) => !e)}>
+          {editMode ? "Done editing" : "Edit steps"}
+        </button>
+      )}
+      {shown.status === "draft" && (
+        <button className={ui.primary} disabled={busy} onClick={() => setApproving(true)}>
+          Approve plan
+        </button>
+      )}
+      {shown.status === "approved" && (
+        <a href={sheetUrl(id, shown.version)} className={ui.primary}>
+          Download process sheet (PDF)
+        </a>
+      )}
+    </>
+  );
+
   const header = (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <Link href={`/drawings/${id}/part-model`} className="text-sm text-blue-700 hover:underline">
-          ← Part model
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-900">
-          Process plan <span className="text-slate-500">· {drawing?.file_name ?? id}</span>
-        </h1>
+    <div ref={titleRow} className="flex flex-wrap items-center gap-x-3 gap-y-4">
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <nav className="flex flex-wrap items-center gap-2 text-[13px] text-muted" aria-label="Breadcrumb">
+          <Link href={`/drawings/${id}/part-model`} className="transition-colors duration-200 ease-out hover:text-ink">
+            ← Part model
+          </Link>
+        </nav>
+        <h1 className={ui.title}>Process plan</h1>
+        {subtitle && <p className={ui.subtitle}>{subtitle}</p>}
       </div>
-      <NamePrompt name={name} loaded={nameLoaded} onSave={saveName} />
+      <div className="flex flex-wrap items-center gap-3">
+        <NamePrompt name={name} loaded={nameLoaded} onSave={saveName} dark />
+        {actions}
+      </div>
     </div>
   );
 
   if (loadError) {
     return (
-      <main className="mx-auto max-w-7xl space-y-4 p-6">
-        {header}
-        <Box tone="error">{loadError}</Box>
-      </main>
+      <div className={ui.page}>
+        <main className={ui.content}>
+          {header}
+          <Callout tone="error">{loadError}</Callout>
+        </main>
+      </div>
     );
   }
   if (!shown && !none) {
     return (
-      <main className="mx-auto max-w-7xl space-y-4 p-6">
-        {header}
-        <p className="text-slate-500">Loading…</p>
-      </main>
+      <div className={ui.page}>
+        <main className={ui.content}>
+          {header}
+          <p className="text-sm text-muted">Loading…</p>
+        </main>
+      </div>
     );
   }
 
   return (
-    <div className={chatOpen && shown ? "min-[1780px]:pr-[480px]" : ""}>
-      <main className="mx-auto max-w-7xl space-y-4 p-6">
-        {header}
-        {notice && <Box tone={notice.tone}>{notice.text}</Box>}
+    <div className={ui.page}>
+      <div className={`transition-[padding] duration-200 ease-out ${chatOpen && shown ? "min-[1680px]:pr-[440px]" : ""}`}>
+        <main className={ui.content}>
+          {header}
+          {notice && <Callout tone={notice.tone} label={notice.tone === "ok" ? "" : undefined}>{notice.text}</Callout>}
 
-        {none && (
-          <section className="space-y-2 rounded-xl border bg-white p-4 text-sm shadow-sm">
-            <p className="text-slate-700">
-              {versions.length > 0
-                ? "Every plan version of this drawing was discarded."
-                : "No process plan has been made for this drawing yet."}{" "}
-              A plan is made from the drawing&apos;s latest confirmed part model, with the tools of the shared shop.
-            </p>
-            <button className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40" disabled={busy} onClick={() => act(() => createPlan(id, by), "Plan created.")}>
-              {busy ? "Planning…" : "Create plan"}
-            </button>
-          </section>
-        )}
+          {none && (
+            <section className={`${ui.card} space-y-4 p-5 text-sm`}>
+              <p className="text-ink">
+                {versions.length > 0
+                  ? "Every plan version of this drawing was discarded."
+                  : "No process plan has been made for this drawing yet."}{" "}
+                <span className="text-muted">
+                  A plan is made from the drawing&apos;s latest confirmed part model, with the tools of the shared shop.
+                </span>
+              </p>
+              <button className={ui.primary} disabled={busy} onClick={() => act(() => createPlan(id, by), "Plan created.")}>
+                {busy ? "Planning…" : "Create plan"}
+              </button>
+            </section>
+          )}
 
-        {shown && (
-          <>
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 text-sm shadow-sm">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold uppercase ${PLAN_STATUS[shown.status]}`}>{shown.status}</span>
-                  <span className="font-semibold">Plan v{shown.version}</span>
-                  {shown.based_on_version && <span className="text-slate-500">(edited from v{shown.based_on_version})</span>}
-                  <span className="text-slate-500">
-                    · shop {shown.shop_code} · material {shown.plan.material_code ?? "not known"}
-                    {shown.plan.iso_group ? ` (ISO ${shown.plan.iso_group})` : ""}
-                  </span>
+          {shown && (
+            <>
+              <section id="plan-versions" className={`${ui.card} flex scroll-mt-[calc(var(--app-header-h)+1rem)] flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px]`}>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${PLAN_STATUS[shown.status]?.cls ?? "border-line text-muted"}`}>
+                      {shown.status === "approved" && <OkIcon />}
+                      {PLAN_STATUS[shown.status]?.text ?? shown.status}
+                    </span>
+                    <span className="font-semibold text-ink">Plan v{shown.version}</span>
+                    {shown.based_on_version && <span className="text-muted">(edited from v{shown.based_on_version})</span>}
+                    <span className="text-muted">
+                      · shop {shown.shop_code} · material {shown.plan.material_code ?? "not known"}
+                      {shown.plan.iso_group ? ` (ISO ${shown.plan.iso_group})` : ""}
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted">
+                    Planned {when(shown.planned_at)}
+                    {shown.created_by ? ` by ${shown.created_by}` : ""} · tool status as of {when(shown.availability_as_of) || "not known"}
+                    {shown.approval && ` · approved by ${shown.approval.approved_by} on ${when(shown.approval.approved_at)}`}
+                    {shown.discarded_at && ` · discarded ${when(shown.discarded_at)}${shown.discarded_by ? ` by ${shown.discarded_by}` : ""}`}
+                  </div>
                 </div>
-                <div className="text-xs text-slate-500">
-                  Planned {when(shown.planned_at)}
-                  {shown.created_by ? ` by ${shown.created_by}` : ""} · tool status as of {when(shown.availability_as_of) || "not known"}
-                  {shown.approval && ` · approved by ${shown.approval.approved_by} on ${when(shown.approval.approved_at)}`}
-                  {shown.discarded_at && ` · discarded ${when(shown.discarded_at)}${shown.discarded_by ? ` by ${shown.discarded_by}` : ""}`}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="text-xs text-slate-600">
-                  Version{" "}
-                  <select className="rounded border border-slate-300 px-1 py-0.5 text-sm" value={shown.version} disabled={busy} onChange={(e) => showVersion(Number(e.target.value))}>
+                <label className={`flex items-center gap-2 ${ui.label}`}>
+                  Version
+                  <select className={ui.input} value={shown.version} disabled={busy} onChange={(e) => showVersion(Number(e.target.value))}>
                     {versions.map((v) => (
                       <option key={v.version} value={v.version}>
                         v{v.version} · {v.status}
@@ -248,91 +359,77 @@ export default function ProcessPlanPage() {
                     ))}
                   </select>
                 </label>
-                {shown.status === "approved" && (
-                  <a href={sheetUrl(id, shown.version)} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
-                    Download process sheet (PDF)
-                  </a>
-                )}
-                {shown.status === "draft" && (
-                  <>
-                    <button
-                      className={buttonCls}
-                      disabled={busy}
-                      onClick={() => window.confirm(`Discard draft v${shown.version}? It is kept as discarded and its number is not reused.`) && act(() => discardPlan(id, shown, by), `Draft v${shown.version} discarded.`).then(load)}
-                    >
-                      Discard draft
-                    </button>
-                    <button className="rounded-md bg-green-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-green-500 disabled:opacity-40" disabled={busy} onClick={() => setApproving(true)}>
-                      Approve v{shown.version}…
-                    </button>
-                  </>
-                )}
-                {shown.status === "approved" && !draft && !viewingOld && (
-                  <button className={buttonCls} disabled={busy} onClick={() => window.confirm("Plan again from the latest confirmed part model? This makes a new draft; the approved version stays.") && act(() => createPlan(id, by), "New draft planned.")}>
-                    Plan again
-                  </button>
-                )}
-              </div>
-            </section>
+              </section>
 
-            {viewingOld && (
-              <Box tone="info">
-                You are looking at v{shown.version} ({shown.status}), which is not the latest. It is read-only.{" "}
-                <button className="underline" onClick={() => latest && setShown(latest)}>Show v{latest?.version}</button>
-              </Box>
-            )}
-            {shown.status === "approved" && editable && (
-              <Box tone="info">This version is approved and locked. An edit below creates draft v{nextVersion}; v{shown.version} stays unchanged.</Box>
-            )}
+              {viewingOld && (
+                <Callout tone="info">
+                  You are looking at v{shown.version} ({shown.status}), which is not the latest. It is read-only.{" "}
+                  <button className={ui.link} onClick={() => latest && setShown(latest)}>Show v{latest?.version}</button>
+                </Callout>
+              )}
+              {shown.status === "approved" && canEdit && (
+                <Callout tone="info">
+                  This version is approved and locked. An edit (Edit steps) creates draft v{nextVersion}; v{shown.version} stays unchanged.
+                </Callout>
+              )}
 
-            <Notices plan={shown} hasDraft={!!draft} />
-            <ReviewPanel plan={shown} fresh={fresh} />
-            <StepTable
-              drawingId={id}
-              plan={shown}
-              items={shown.status === "approved" && shown.approval ? shown.approval.acknowledged : shown.review_items}
-              editable={editable && !viewingOld}
-              busy={busy}
-              onEdit={edit}
-              proposed={chatOpen ? new Set(proposed) : undefined}
-              changed={chatChanged}
+              <Notices plan={shown} hasDraft={!!draft} />
+              <ReviewSummary plan={shown} fresh={fresh} />
+              <StepTable
+                drawingId={id}
+                plan={shown}
+                items={shown.status === "approved" && shown.approval ? shown.approval.acknowledged : shown.review_items}
+                editable={editMode}
+                busy={busy}
+                onEdit={edit}
+                proposed={chatOpen ? new Set(proposed) : undefined}
+                changed={chatChanged}
               />
-            {shown.edit_log.length > 0 && (
-              <details className="rounded-xl border bg-white p-3 text-xs text-slate-600 shadow-sm">
-                <summary className="cursor-pointer font-medium text-slate-800">Edit history ({shown.edit_log.length})</summary>
-                <ul className="mt-2 space-y-1">
-                  {shown.edit_log.map((e, n) => (
-                    <li key={n}>
-                      {when(e.at)} · {e.by ?? "anonymous"} · {e.op} {e.step}
-                      {(e.warnings_raised ?? []).length > 0 && <span className="text-amber-800"> · raised: {e.warnings_raised?.join("; ")}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </>
-        )}
+              <ReviewPanel plan={shown} fresh={fresh} />
+              {shown.edit_log.length > 0 && (
+                <details className={`${ui.card} px-4 py-3 text-xs text-muted`}>
+                  <summary className="cursor-pointer text-sm font-semibold text-ink">Edit history ({shown.edit_log.length})</summary>
+                  <ul className="mt-2 space-y-1">
+                    {shown.edit_log.map((e, n) => (
+                      <li key={n}>
+                        {when(e.at)} · {e.by ?? "anonymous"} · {e.op} {e.step}
+                        {(e.warnings_raised ?? []).length > 0 && <span className="text-caution"> · ⚠ raised: {e.warnings_raised?.join("; ")}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </>
+          )}
 
-        {approving && shown && (
-          <ApproveDialog
-            plan={shown}
-            name={by ?? ""}
-            busy={busy}
-            onCancel={() => setApproving(false)}
-            onApprove={(who, acknowledged) => {
-              if (who !== name) saveName(who);
-              act(() => approvePlan(id, shown, who, acknowledged), `v${shown.version} approved. The process sheet can be downloaded.`).then(() => setApproving(false));
-            }}
-          />
-        )}
-      </main>
+          {approving && shown && (
+            <ApproveDialog
+              plan={shown}
+              name={by ?? ""}
+              busy={busy}
+              onCancel={() => setApproving(false)}
+              onApprove={(who, acknowledged) => {
+                if (who !== name) saveName(who);
+                const v = shown.version;
+                act(() => approvePlan(id, shown, who, acknowledged), `v${v} approved. The process sheet can be downloaded.`).then((ok) => {
+                  setApproving(false);
+                  setEditing(false);
+                  // as in the design, an approved plan leads to the Report page
+                  if (ok) router.push(`/drawings/${id}/report?approved=${v}`);
+                });
+              }}
+            />
+          )}
+        </main>
+      </div>
       {shown && (
         <ChatPanel
           drawingId={id}
           plan={shown}
-          canAccept={editable && !viewingOld}
+          canAccept={canEdit}
           name={by ?? ""}
           open={chatOpen}
+          top={chatTop}
           onOpen={() => setChatOpen(true)}
           onClose={() => setChatOpen(false)}
           onHighlight={setProposed}
@@ -350,38 +447,43 @@ function Notices({ plan, hasDraft }: { plan: ProcessPlan; hasDraft: boolean }) {
   ).length;
   const newer = plan.newer_draft_part_model;
   return (
-    <section className="space-y-1 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-      <p>
-        Planned from part model v{plan.part_model_version} (confirmed).
-        {newer && (
-          <>
-            {" "}
-            <b>
-              v{newer.version} is {newer.status === "draft" ? "a draft" : <StatusBadge status={newer.status} />} and is not used
-            </b>{" "}
-            until it is confirmed.
-          </>
-        )}
-      </p>
+    <>
+      <section className="flex gap-2.5 rounded-[10px] border border-info/30 bg-info/[0.06] px-4 py-3 text-sm text-ink" aria-label="Notes">
+        <InfoIcon className="mt-0.5 text-base text-info" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p>
+            Planned from part model v{plan.part_model_version} (confirmed).
+            {newer && (
+              <>
+                {" "}
+                <b>
+                  v{newer.version} is {newer.status === "draft" ? "a draft" : <StatusBadge status={newer.status} dark />} and is not used
+                </b>{" "}
+                until it is confirmed.
+              </>
+            )}
+          </p>
+          {plan.availability_changed_at && (
+            <p>
+              ⟳ Tool availability in {plan.shop_code} changed on {when(plan.availability_changed_at)}, after this plan was made
+              ({when(plan.availability_as_of) || "no earlier change"}).{" "}
+              {differ > 0
+                ? `${differ} step(s) would now have a different status (marked ⟳). The plan keeps its statuses; change the tool on those steps or plan again.`
+                : "No step's status would change."}
+            </p>
+          )}
+        </div>
+      </section>
       {plan.part_model_outdated && (
-        <p className="font-semibold text-red-800">
-          ▲ Part model v{plan.latest_part_model_version} is confirmed and newer: this plan may not match the part.{" "}
+        <Callout tone="warn">
+          Part model v{plan.latest_part_model_version} is confirmed and newer: this plan may not match the part.{" "}
           {plan.status === "draft"
             ? "Discard this draft and create a new plan, or acknowledge it at approval."
             : hasDraft
               ? "A draft exists: finish or discard it first."
               : "Use \"Plan again\" to plan from it."}
-        </p>
+        </Callout>
       )}
-      {plan.availability_changed_at && (
-        <p>
-          ⟳ Tool availability in {plan.shop_code} changed on {when(plan.availability_changed_at)}, after this plan was made
-          ({when(plan.availability_as_of) || "no earlier change"}).{" "}
-          {differ > 0
-            ? `${differ} step(s) would now have a different status (marked ⟳). The plan keeps its statuses; change the tool on those steps or plan again.`
-            : "No step's status would change."}
-        </p>
-      )}
-    </section>
+    </>
   );
 }

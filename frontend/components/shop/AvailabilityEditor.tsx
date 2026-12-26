@@ -21,6 +21,12 @@ import {
   type ToolReason,
 } from "@/lib/api/shop";
 
+import Callout from "@/components/ui/Callout";
+import { ui } from "@/components/ui/design";
+
+const stepBtn =
+  "h-7 w-7 rounded-md border border-line bg-canvas text-ink transition-colors duration-200 ease-out hover:border-accent disabled:opacity-30 disabled:hover:border-line";
+
 type Kind = "tool" | "machine";
 type Item = {
   kind: Kind;
@@ -165,56 +171,73 @@ export default function AvailabilityEditor({
     const rows = visible(kind);
     const reasons = kind === "tool" ? TOOL_REASONS : MACHINE_REASONS;
     return (
-      <section className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-800">
-          {title} <span className="font-normal text-slate-400">({rows.length})</span>
-        </h3>
+      <section className={`${ui.card} overflow-hidden`}>
+        <div className={ui.cardHead}>
+          <h3 className={ui.cardTitle}>
+            {title} <span className="text-[13px] font-normal text-muted">({rows.length})</span>
+          </h3>
+        </div>
         {rows.length === 0 ? (
-          <p className="rounded-lg border bg-white p-3 text-sm text-slate-400">Nothing to show.</p>
+          <p className="p-4 text-sm text-muted">Nothing to show.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border bg-white">
-            <table className="w-full text-left text-sm">
-              <tbody className="divide-y">
+          <div className="overflow-x-auto">
+            <table className={ui.table}>
+              <thead className={ui.thead}>
+                <tr>
+                  <th className={ui.th}>{kind === "tool" ? "Tool" : "Machine"}</th>
+                  <th className={`${ui.th} w-[200px]`}>{kind === "tool" ? "Category" : "Type"}</th>
+                  <th className={`${ui.th} w-[80px]`}>Owned</th>
+                  <th className={`${ui.th} w-[190px]`}>Free now</th>
+                  <th className={`${ui.th} w-[200px]`}>Why not free</th>
+                  <th className={`${ui.th} w-[80px]`} />
+                </tr>
+              </thead>
+              <tbody>
                 {rows.map((i) => {
                   const e = current(i);
                   const edited = Boolean(edits[key(i.kind, i.code)]);
                   return (
-                    <tr key={i.code} className={edited ? "bg-blue-50" : e.free < i.owned ? "bg-amber-50/40" : ""}>
-                      <td className="px-3 py-1.5">
-                        <span className="block text-slate-900">{i.name}</span>
-                        <span className="font-mono text-xs text-slate-500">{i.code}</span>
-                        <span className="ml-2 text-xs text-slate-400">{i.group}</span>
+                    <tr
+                      key={i.code}
+                      className={`${ui.row} ${edited ? "bg-info/[0.06]" : e.free < i.owned ? "bg-caution/[0.07]" : ""}`}
+                    >
+                      <td className={ui.td}>
+                        <span className="block">{i.name}</span>
+                        <span className="font-mono text-xs text-muted">{i.code}</span>
+                        {edited && <span className="ml-2 text-xs font-semibold text-info">changed, not saved</span>}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-1.5">
-                        <span className="inline-flex items-center gap-1">
+                      <td className={ui.td}>{i.group.replace(/_/g, " ")}</td>
+                      <td className={ui.td}>{i.owned}</td>
+                      <td className={`${ui.td} whitespace-nowrap`}>
+                        <span className="inline-flex items-center gap-1.5">
                           <button
                             aria-label={`One fewer free ${i.code}`}
                             disabled={e.free <= 0}
                             onClick={() => change(i, { ...e, free: e.free - 1 })}
-                            className="h-7 w-7 rounded border hover:bg-slate-50 disabled:opacity-30"
+                            className={stepBtn}
                           >
                             −
                           </button>
-                          <span className="w-24 text-center">
-                            free <b>{e.free}</b> of {i.owned}
+                          <span className={`w-20 text-center ${e.free === 0 ? "font-semibold text-accent-light" : ""}`}>
+                            <b>{e.free}</b> of {i.owned}
                           </span>
                           <button
                             aria-label={`One more free ${i.code}`}
                             disabled={e.free >= i.owned}
                             onClick={() => change(i, { ...e, free: e.free + 1 })}
-                            className="h-7 w-7 rounded border hover:bg-slate-50 disabled:opacity-30"
+                            className={stepBtn}
                           >
                             +
                           </button>
                         </span>
                       </td>
-                      <td className="px-3 py-1.5">
+                      <td className={ui.td}>
                         {e.free < i.owned && (
                           <select
                             aria-label={`Why some ${i.code} aren't free`}
                             value={e.reason ?? ""}
                             onChange={(ev) => change(i, { ...e, reason: ev.target.value || null })}
-                            className="rounded-md border px-2 py-1 text-xs"
+                            className={ui.inputSmall}
                           >
                             <option value="">Reason (other)</option>
                             {reasons.map((r) => (
@@ -225,12 +248,9 @@ export default function AvailabilityEditor({
                           </select>
                         )}
                       </td>
-                      <td className="px-3 py-1.5 text-right">
+                      <td className={`${ui.td} text-right`}>
                         {e.free < i.owned && (
-                          <button
-                            onClick={() => change(i, { free: i.owned, reason: null })}
-                            className="text-xs text-slate-500 hover:underline"
-                          >
+                          <button onClick={() => change(i, { free: i.owned, reason: null })} className={`text-xs ${ui.link}`}>
                             all free
                           </button>
                         )}
@@ -248,50 +268,38 @@ export default function AvailabilityEditor({
 
   if (items.length === 0) {
     return (
-      <p className="rounded-lg border bg-white p-4 text-sm text-slate-400">
+      <p className={`${ui.card} p-4 text-sm text-muted`}>
         The shop owns nothing yet. Add tools and machines in &ldquo;1 · What we own&rdquo; first.
       </p>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-white/95 p-2 text-sm shadow-sm backdrop-blur">
+    <div className="space-y-5">
+      <div className="sticky top-[var(--app-header-h)] z-10 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/95 p-3 text-sm shadow-lg shadow-black/30 backdrop-blur">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search tools and machines"
-          className="min-w-[200px] flex-1 rounded-md border px-3 py-1.5"
+          className={`min-w-[200px] flex-1 ${ui.input}`}
         />
-        <label className="flex items-center gap-1 text-xs text-slate-600">
-          <input type="checkbox" checked={onlyBusy} onChange={(e) => setOnlyBusy(e.target.checked)} />
+        <label className="flex items-center gap-1.5 text-xs text-muted">
+          <input type="checkbox" checked={onlyBusy} onChange={(e) => setOnlyBusy(e.target.checked)} className="accent-accent" />
           Only items not fully free
         </label>
-        <button
-          onClick={() => setEdits({})}
-          disabled={!pending || saving}
-          className="rounded-md border px-3 py-1.5 hover:bg-slate-50 disabled:opacity-40"
-        >
+        <button onClick={() => setEdits({})} disabled={!pending || saving} className={ui.secondary}>
           Discard
         </button>
-        <button
-          onClick={save}
-          disabled={!pending || saving}
-          className="rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-700 disabled:opacity-40"
-        >
-          {saving ? "Saving…" : `Save changes${pending ? ` (${pending})` : ""}`}
-        </button>
-        <button
-          onClick={reset}
-          disabled={saving}
-          className="rounded-md border border-green-700 px-3 py-1.5 text-green-800 hover:bg-green-50 disabled:opacity-40"
-        >
+        <button onClick={reset} disabled={saving} className={ui.secondary}>
           Mark everything free
+        </button>
+        <button onClick={save} disabled={!pending || saving} className={ui.primary}>
+          {saving ? "Saving…" : `Save changes${pending ? ` (${pending})` : ""}`}
         </button>
       </div>
 
       {message && (
-        <div className={`rounded-md p-2 text-sm ${message.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>
+        <Callout tone={message.ok ? "ok" : "error"} label={message.ok ? "" : undefined}>
           {message.text}
           {message.rows && message.rows.length > 0 && (
             <ul className="mt-1 list-disc pl-5">
@@ -300,11 +308,11 @@ export default function AvailabilityEditor({
               ))}
             </ul>
           )}
-        </div>
+        </Callout>
       )}
 
-      {renderSection("machine", "Machines")}
       {renderSection("tool", "Tools")}
+      {renderSection("machine", "Machines")}
     </div>
   );
 }

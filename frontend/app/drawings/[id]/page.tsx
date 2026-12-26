@@ -15,6 +15,9 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import StatusBadge from "@/components/StatusBadge";
+import Callout from "@/components/ui/Callout";
+import { ui } from "@/components/ui/design";
+import { ErrorIcon, WarningIcon } from "@/components/ui/icons";
 import BotPanel from "@/components/verify/BotPanel";
 import SectionTable from "@/components/verify/SectionTable";
 import {
@@ -160,7 +163,7 @@ export default function VerifyPage() {
 
   // ── states before the draft exists ────────────────────────────────────────
   if (loadError) return <Shell><Box tone="error">{loadError}</Box></Shell>;
-  if (!drawing) return <Shell><p className="text-slate-500">Loading…</p></Shell>;
+  if (!drawing) return <Shell><p className="text-muted">Loading…</p></Shell>;
   if (drawing.status === "uploaded")
     return <Shell drawing={drawing}><Box tone="warn">Extraction is still running. This page updates by itself.</Box></Shell>;
   if (drawing.status === "failed")
@@ -172,7 +175,7 @@ export default function VerifyPage() {
         </Box>
       </Shell>
     );
-  if (!state) return <Shell drawing={drawing}><p className="text-slate-500">Loading the draft…</p></Shell>;
+  if (!state) return <Shell drawing={drawing}><p className="text-muted">Loading the draft…</p></Shell>;
 
   const confirmed = state.status === "confirmed";
   const editingVerified = !confirmed && !!state.confirmed_version;
@@ -183,73 +186,76 @@ export default function VerifyPage() {
   const drawingLevel = checks.filter((c) => !c.item_id);
   const nextVersion = (state.confirmed_version ?? 0) + 1;
 
+  const actions = (
+    <>
+      {confirmed && (
+        <button
+          onClick={() => act(() => reopenVerification(id, state.revision), "You can edit the verified data now.")}
+          disabled={busy}
+          className={ui.secondary}
+        >
+          ✎ Edit verified data
+        </button>
+      )}
+      {editingVerified && (
+        <button
+          onClick={() => act(() => discardEdits(id, state.revision),
+            `Changes discarded; back to version ${state.confirmed_version}.`,
+            `Discard all changes since version ${state.confirmed_version}?`)}
+          disabled={busy}
+          className={`${ui.secondary} text-error`}
+        >
+          Discard changes
+        </button>
+      )}
+      {!confirmed && (
+        <button
+          onClick={() => act(() => confirmVerification(id, state.revision),
+            `Confirmed as version ${nextVersion} and added to the knowledge base.`,
+            editingVerified
+              ? `Confirm these changes as version ${nextVersion}? It replaces version ${state.confirmed_version} in the knowledge base.`
+              : "Confirm this drawing? It is stored as version 1 and added to the knowledge base.")}
+          disabled={!state.can_confirm || busy}
+          title={state.can_confirm ? undefined : "Fix the problems listed below first"}
+          className={ui.primary}
+        >
+          {busy ? "Working…" : editingVerified ? `Confirm as version ${nextVersion}` : "Confirm drawing"}
+        </button>
+      )}
+    </>
+  );
+
   return (
-    <Shell drawing={drawing} wide>
-      {/* status and actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-sm">
-        <div className="space-y-1 text-sm">
+    <Shell drawing={drawing} wide actions={actions}>
+      {/* status */}
+      <div className={`${ui.card} px-4 py-3 text-[13px]`}>
+        <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={state.status} />
+            <StatusBadge status={state.status} dark />
             {state.confirmed_version && (
-              <span className="rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-xs text-green-800">
+              <span className="rounded-full border border-ok/30 bg-ok/[0.06] px-2 py-0.5 text-xs text-ok">
                 verified version {state.confirmed_version}
               </span>
             )}
-            <span className="text-slate-400">revision {state.revision}</span>
+            <span className="text-muted">revision {state.revision}</span>
           </div>
           {confirmed && (
-            <p className="text-green-700">
+            <p className="text-ok">
               Confirmed{state.verified_at ? ` on ${when(state.verified_at)}` : ""}. Read-only.
             </p>
           )}
           {editingVerified && (
-            <p className="text-amber-800">
+            <p className="text-caution">
               Editing verified data. Version {state.confirmed_version} stays the valid one until you confirm these
               changes as version {nextVersion}, or discard them.
             </p>
           )}
           {!confirmed && (state.missing_fields.length > 0 || blocking.length > 0) && (
-            <p className="text-red-700">
+            <p className="text-error">
               {blocking.length + state.missing_fields.length} problem(s) to fix before confirming (listed below).
             </p>
           )}
-          {!confirmed && state.can_confirm && <p className="text-slate-500">Nothing blocks confirming.</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {confirmed && (
-            <button
-              onClick={() => act(() => reopenVerification(id, state.revision), "You can edit the verified data now.")}
-              disabled={busy}
-              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
-            >
-              ✎ Edit verified data
-            </button>
-          )}
-          {editingVerified && (
-            <button
-              onClick={() => act(() => discardEdits(id, state.revision),
-                `Changes discarded; back to version ${state.confirmed_version}.`,
-                `Discard all changes since version ${state.confirmed_version}?`)}
-              disabled={busy}
-              className="rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-            >
-              Discard changes
-            </button>
-          )}
-          {!confirmed && (
-            <button
-              onClick={() => act(() => confirmVerification(id, state.revision),
-                `Confirmed as version ${nextVersion} and added to the knowledge base.`,
-                editingVerified
-                  ? `Confirm these changes as version ${nextVersion}? It replaces version ${state.confirmed_version} in the knowledge base.`
-                  : "Confirm this drawing? It is stored as version 1 and added to the knowledge base.")}
-              disabled={!state.can_confirm || busy}
-              title={state.can_confirm ? undefined : "Fix the problems listed below first"}
-              className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {busy ? "Working…" : editingVerified ? `Confirm as version ${nextVersion}` : "Confirm drawing"}
-            </button>
-          )}
+          {!confirmed && state.can_confirm && <p className="text-muted">Nothing blocks confirming.</p>}
         </div>
       </div>
 
@@ -263,8 +269,8 @@ export default function VerifyPage() {
       )}
 
       {!viewing && !confirmed && (state.missing_fields.length > 0 || blocking.length > 0) && (
-        <Box tone="error">
-          <p className="font-medium">Must be fixed before confirming (P1 data missing):</p>
+        <Box tone="error" label="Must fix">
+          <p className="font-medium">Before confirming (P1 data missing):</p>
           <ul className="list-disc pl-5">
             {state.missing_fields.map((f) => <li key={f}>Section “{f}” is empty.</li>)}
             {blocking.map((c, i) => (
@@ -279,8 +285,8 @@ export default function VerifyPage() {
       )}
 
       {!viewing && drawingLevel.some((c) => !c.blocking) && (
-        <Box tone="warn">
-          <p className="font-medium">Worth checking (does not block confirming):</p>
+        <Box tone="warn" label="Worth checking">
+          <p className="font-medium">Does not block confirming:</p>
           <ul className="list-disc pl-5">
             {drawingLevel.filter((c) => !c.blocking).map((c, i) => <li key={i}>{c.message}</li>)}
           </ul>
@@ -288,7 +294,7 @@ export default function VerifyPage() {
       )}
 
       {!viewing && state.warnings.length > 0 && (
-        <Box tone="warn">
+        <Box tone="warn" label="Warning">
           <p className="font-medium">References to check:</p>
           <ul className="list-disc pl-5">
             {state.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
@@ -296,15 +302,31 @@ export default function VerifyPage() {
         </Box>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="min-w-0 space-y-4">
-          <nav className="flex flex-wrap gap-2 text-xs">
-            {SECTIONS.map((s) => (
-              <a key={s} href={`#section-${s}`} className="rounded-full border bg-white px-2 py-0.5 hover:bg-slate-50">
-                {SECTION_LABELS[s]} ({sections[s]?.length ?? 0})
-              </a>
-            ))}
-          </nav>
+      <nav className="flex flex-wrap gap-2" aria-label="Sections">
+        {SECTIONS.map((s) => {
+          const flags = viewing
+            ? []
+            : (sections[s] ?? []).flatMap((it) => checksByItem.get(String((it as { id?: unknown }).id ?? "")) ?? []);
+          const blocks = flags.some((f) => f.blocking);
+          return (
+            <a
+              key={s}
+              href={`#section-${s}`}
+              title={flags.length ? `${flags.length} item(s) to check${blocks ? ", some block confirming" : ""}` : undefined}
+              className={`${ui.chip} inline-flex items-center gap-1.5 font-medium ${
+                blocks ? "border-error/60 text-ink hover:border-accent" : flags.length ? "border-caution/50 text-ink hover:border-accent" : ui.chipOff
+              }`}
+            >
+              {blocks ? <ErrorIcon className="text-error" /> : flags.length > 0 && <WarningIcon className="text-caution" />}
+              {SECTION_LABELS[s]} {sections[s]?.length ?? 0}
+              {flags.length > 0 && <span className="sr-only"> ({blocks ? "has problems that block confirming" : "has items to check"})</span>}
+            </a>
+          );
+        })}
+      </nav>
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+        <div className="min-w-0 space-y-[14px]">
           {SECTIONS.map((s) => (
             <SectionTable
               key={s}
@@ -318,7 +340,7 @@ export default function VerifyPage() {
           ))}
           <P1Check check={shown.p1_check as unknown as Record<string, string>} />
         </div>
-        <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+        <div className="space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)] lg:self-start">
           {!readOnly && (
             <BotPanel
               drawingId={id}
@@ -330,20 +352,22 @@ export default function VerifyPage() {
             />
           )}
           {versions.length > 0 && (
-            <section className="rounded-xl border bg-white p-4 text-sm shadow-sm">
-              <h2 className="mb-2 font-semibold text-slate-900">Verified versions</h2>
-              <ul className="divide-y">
+            <section className={`${ui.card} overflow-hidden text-sm`}>
+              <div className={ui.cardHead}>
+                <h2 className={ui.cardTitle}>Verified versions</h2>
+              </div>
+              <ul className="divide-y px-4">
                 {versions.map((v) => (
                   <li key={v.version} className="flex items-center justify-between py-1.5">
                     <span>
                       <span className="font-medium">v{v.version}</span>
-                      {v.version === state.confirmed_version && <span className="ml-1 text-xs text-green-700">(current)</span>}
-                      <span className="ml-2 text-xs text-slate-400">{when(v.verified_at)}</span>
+                      {v.version === state.confirmed_version && <span className="ml-1 text-xs text-ok">(current)</span>}
+                      <span className="ml-2 text-xs text-muted">{when(v.verified_at)}</span>
                     </span>
                     {viewing?.version === v.version ? (
-                      <button onClick={() => setViewing(null)} className="text-xs text-slate-500 hover:underline">Close</button>
+                      <button onClick={() => setViewing(null)} className="text-xs text-muted hover:underline">Close</button>
                     ) : (
-                      <button onClick={() => view(v.version)} className="text-xs text-blue-700 hover:underline">View</button>
+                      <button onClick={() => view(v.version)} className={`text-xs ${ui.link}`}>View</button>
                     )}
                   </li>
                 ))}
@@ -359,14 +383,16 @@ export default function VerifyPage() {
 function P1Check({ check }: { check: Record<string, string> | undefined }) {
   if (!check) return null;
   return (
-    <section className="rounded-xl border bg-white p-4 text-sm shadow-sm">
-      <h2 className="mb-2 font-semibold text-slate-900">Extractor&apos;s own check (read-only)</h2>
-      <div className="flex flex-wrap gap-2">
+    <section className={`${ui.card} overflow-hidden text-sm`}>
+      <div className={ui.cardHead}>
+        <h2 className={ui.cardTitle}>Extractor&apos;s own check (read-only)</h2>
+      </div>
+      <div className="flex flex-wrap gap-2 p-4">
         {Object.entries(check).map(([k, v]) => (
           <span
             key={k}
             className={`rounded-full border px-2 py-0.5 text-xs ${
-              v === "unreadable" ? "border-red-200 bg-red-50 text-red-700" : "bg-slate-50 text-slate-600"
+              v === "unreadable" ? "border-error/50 bg-error/[0.07] text-error" : "bg-canvas text-ink/80"
             }`}
           >
             {k.replace(/_/g, " ")}: {v.replace(/_/g, " ")}
@@ -377,27 +403,47 @@ function P1Check({ check }: { check: Record<string, string> | undefined }) {
   );
 }
 
-function Shell({ drawing, wide, children }: { drawing?: Drawing; wide?: boolean; children: React.ReactNode }) {
+function Shell({
+  drawing,
+  wide,
+  actions,
+  children,
+}: {
+  drawing?: Drawing;
+  wide?: boolean;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <main className={`mx-auto space-y-4 p-6 ${wide ? "max-w-7xl" : "max-w-2xl"}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <Link href="/verified" className="text-sm text-blue-700 hover:underline">← Verified drawings</Link>
-          <h1 className="text-2xl font-bold text-slate-900">{drawing ? drawing.file_name : "Drawing"}</h1>
-          {drawing && <p className="font-mono text-xs text-slate-400">{drawing.drawing_id}</p>}
+    <div className={ui.page}>
+      <main className={`${ui.content} ${wide ? "" : "!max-w-3xl"}`}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Link href="/verified" className="text-[13px] text-muted transition-colors duration-200 ease-out hover:text-ink">
+              ← Verified drawings
+            </Link>
+            <h1 className={ui.title}>Verify drawing</h1>
+            <p className={ui.subtitle}>Check what was read from the drawing, fix mistakes, then confirm.</p>
+            {drawing && (
+              <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                <span className="font-medium text-ink">{drawing.file_name}</span>
+                <span className="font-mono">{drawing.drawing_id}</span>
+                <StatusBadge status={drawing.status} dark />
+              </p>
+            )}
+          </div>
+          {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
         </div>
-        {drawing && <StatusBadge status={drawing.status} />}
-      </div>
-      {children}
-    </main>
+        {children}
+      </main>
+    </div>
   );
 }
 
-function Box({ tone, children }: { tone: "error" | "warn" | "ok"; children: React.ReactNode }) {
-  const cls = {
-    error: "border-red-200 bg-red-50 text-red-700",
-    warn: "border-amber-200 bg-amber-50 text-amber-800",
-    ok: "border-green-200 bg-green-50 text-green-800",
-  }[tone];
-  return <div className={`rounded-lg border p-3 text-sm ${cls}`}>{children}</div>;
+function Box({ tone, label, children }: { tone: "error" | "warn" | "ok"; label?: string; children: React.ReactNode }) {
+  return (
+    <Callout tone={tone} label={tone === "ok" ? "" : label}>
+      {children}
+    </Callout>
+  );
 }

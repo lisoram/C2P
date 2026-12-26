@@ -3,9 +3,14 @@
 /**
  * There are no logins yet: ask "Your name?" once, remember it in localStorage and send
  * it as `updated_by` with every change, so the change log says who did what.
+ *
+ * `dark` styles it for a page already on the dark Figma design; the other pages keep the
+ * light look until they move.
  */
 
 import { useEffect, useState } from "react";
+
+import { ui } from "@/components/ui/design";
 
 const KEY = "c2p.userName";
 export const ANONYMOUS = "anonymous";
@@ -31,11 +36,14 @@ export default function NamePrompt({
   name,
   loaded,
   onSave,
+  dark = false,
 }: {
   name: string | null;
   loaded: boolean;
   onSave: (name: string) => void;
+  dark?: boolean;
 }) {
+  const c = dark ? DARK : LIGHT;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const open = loaded && (name === null || editing);
@@ -54,24 +62,24 @@ export default function NamePrompt({
             setDraft(name === ANONYMOUS ? "" : name);
             setEditing(true);
           }}
-          className="rounded-full border bg-white px-3 py-1 text-xs text-slate-600 hover:bg-slate-50"
+          className={c.chip}
           title="Your name goes into the change log"
         >
-          Editing as <span className="font-medium text-slate-900">{name}</span> · change
+          Editing as <span className={c.chipName}>{name}</span> · change
         </button>
       )}
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <div className={c.overlay}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (trimmed) submit(trimmed);
             }}
-            className="w-full max-w-sm space-y-3 rounded-xl bg-white p-5 shadow-xl"
+            className={c.form}
           >
-            <h2 className="text-lg font-semibold text-slate-900">Your name?</h2>
-            <p className="text-sm text-slate-500">
+            <h2 className={c.title}>Your name?</h2>
+            <p className={c.text}>
               Everyone edits the same shared shop. Your name is saved with each change so the
               team can see who changed what. It&apos;s remembered on this computer.
             </p>
@@ -81,13 +89,13 @@ export default function NamePrompt({
               maxLength={50}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="e.g. Prags"
-              className="w-full rounded-md border px-3 py-2 text-sm"
+              className={c.input}
             />
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => submit(ANONYMOUS)}
-                className="text-xs text-slate-500 hover:underline"
+                className={c.skip}
               >
                 Continue without a name
               </button>
@@ -96,7 +104,7 @@ export default function NamePrompt({
                   <button
                     type="button"
                     onClick={() => setEditing(false)}
-                    className="rounded-md border px-3 py-1.5 text-sm hover:bg-slate-50"
+                    className={c.cancel}
                   >
                     Cancel
                   </button>
@@ -104,7 +112,7 @@ export default function NamePrompt({
                 <button
                   type="submit"
                   disabled={!trimmed}
-                  className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
+                  className={c.save}
                 >
                   Save
                 </button>
@@ -116,3 +124,29 @@ export default function NamePrompt({
     </>
   );
 }
+
+const LIGHT = {
+  chip: "rounded-full border bg-surface px-3 py-1 text-xs text-ink/80 hover:bg-white/[0.04]",
+  chipName: "font-medium text-ink",
+  overlay: "fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 p-4",
+  form: "w-full max-w-sm space-y-3 rounded-xl bg-surface p-5 shadow-xl",
+  title: "text-lg font-semibold text-ink",
+  text: "text-sm text-muted",
+  input: "w-full rounded-md border px-3 py-2 text-sm",
+  skip: "text-xs text-muted hover:underline",
+  cancel: "rounded-md border px-3 py-1.5 text-sm hover:bg-white/[0.04]",
+  save: "rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-light hover:text-canvas disabled:opacity-40",
+};
+
+const DARK = {
+  chip: "rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-muted transition-colors duration-200 ease-out hover:border-accent",
+  chipName: "font-medium text-ink",
+  overlay: ui.overlay,
+  form: "w-full max-w-sm space-y-4 rounded-2xl border border-line bg-surface p-6 text-ink shadow-2xl",
+  title: ui.dialogTitle,
+  text: "text-sm text-muted",
+  input: `w-full ${ui.input}`,
+  skip: "text-xs text-muted hover:text-ink hover:underline",
+  cancel: ui.small,
+  save: ui.smallPrimary,
+};

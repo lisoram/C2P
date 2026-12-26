@@ -36,16 +36,16 @@ export function MaterialPanel({
           {m.material_code ? (
             <>
               <span className="font-mono font-medium">{m.material_code}</span>
-              {known && <span className="text-slate-500"> — {known.common_name}</span>}
+              {known && <span className="text-muted"> — {known.common_name}</span>}
             </>
           ) : (
-            <span className="text-red-700">not resolved</span>
+            <span className="text-error">not resolved</span>
           )}
         </div>
-        {m.raw_text && <div className="text-xs text-slate-500">On the drawing: “{m.raw_text}”</div>}
+        {m.raw_text && <div className="text-xs text-muted">On the drawing: “{m.raw_text}”</div>}
         {candidates.length > 0 && (
-          <div className="rounded border border-amber-200 bg-amber-50 p-2 text-xs">
-            <div className="mb-1 text-amber-900">Several tooling materials match the drawing. Pick one:</div>
+          <div className="rounded border border-caution/50 bg-caution/[0.07] p-2 text-xs">
+            <div className="mb-1 text-caution">Several tooling materials match the drawing. Pick one:</div>
             <div className="flex flex-wrap gap-1.5">
               {candidates.map((c) => (
                 <button
@@ -55,7 +55,7 @@ export function MaterialPanel({
                   className={buttonCls}
                 >
                   {c}
-                  {nameOf(c) && <span className="text-slate-500"> — {nameOf(c)}</span>}
+                  {nameOf(c) && <span className="text-muted"> — {nameOf(c)}</span>}
                 </button>
               ))}
             </div>
@@ -122,27 +122,27 @@ export function BoundingBoxPanel({
       {box && !editing ? (
         <div className="space-y-1">
           <div className="font-medium">
-            {num(box.x)} × {num(box.y)} × {num(box.z)} mm <span className="text-xs text-slate-400">(x × y × z)</span>
+            {num(box.x)} × {num(box.y)} × {num(box.z)} mm <span className="text-xs text-muted">(x × y × z)</span>
           </div>
           {roundPart && (
-            <div className="text-xs text-slate-600">
+            <div className="text-xs text-ink/80">
               Turned part · turning axis:{" "}
-              {box.turning_axis ? <b>{box.turning_axis} (picked by the user)</b> : unclear ? <b className="text-red-700">unclear</b> : "from the two equal sides"}
+              {box.turning_axis ? <b>{box.turning_axis} (picked by the user)</b> : unclear ? <b className="text-error">unclear</b> : "from the two equal sides"}
             </div>
           )}
           {!readOnly && (
-            <button onClick={() => setEditing(true)} className="text-xs text-blue-700 hover:underline">
+            <button onClick={() => setEditing(true)} className="text-xs text-accent-light hover:underline">
               Edit size
             </button>
           )}
         </div>
       ) : readOnly ? (
-        <p className="text-red-700">No bounding box.</p>
+        <p className="text-error">No bounding box.</p>
       ) : (
         <div className="flex flex-wrap items-center gap-1.5">
           {AXES.map((a) => (
             <label key={a} className="flex items-center gap-1">
-              <span className="text-slate-600">{a}</span>
+              <span className="text-ink/80">{a}</span>
               <input
                 value={size[a]}
                 onChange={(e) => setSize({ ...size, [a]: e.target.value })}
@@ -151,12 +151,12 @@ export function BoundingBoxPanel({
               />
             </label>
           ))}
-          <span className="text-slate-500">mm</span>
+          <span className="text-muted">mm</span>
           <button disabled={!size.x || !size.y || !size.z} onClick={saveSize} className={buttonCls}>
             Save
           </button>
           {box && (
-            <button onClick={() => setEditing(false)} className="text-xs text-slate-500 hover:underline">
+            <button onClick={() => setEditing(false)} className="text-xs text-muted hover:underline">
               Cancel
             </button>
           )}
@@ -164,8 +164,8 @@ export function BoundingBoxPanel({
       )}
 
       {box && roundPart && !readOnly && (unclear || box.turning_axis) && (
-        <div className={`mt-3 rounded-lg border p-2 ${unclear ? "border-red-300 bg-red-50" : "bg-slate-50"}`}>
-          <div className="mb-1 text-xs font-medium text-slate-700">
+        <div className={`mt-3 rounded-lg border p-2 ${unclear ? "border-error/50 bg-error/[0.07]" : "bg-canvas"}`}>
+          <div className="mb-1 text-xs font-medium text-ink/80">
             Turning axis: which side of the box is the bar length?
           </div>
           <div className="flex gap-2">
@@ -174,7 +174,7 @@ export function BoundingBoxPanel({
                 key={a}
                 onClick={() => onPatch([{ op: "add", path: "/bounding_box/turning_axis", value: a }], `Turning axis set to ${a}.`)}
                 className={`rounded-md border px-3 py-1 text-sm font-medium ${
-                  box.turning_axis === a ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white hover:bg-slate-50"
+                  box.turning_axis === a ? "border-accent bg-accent text-white" : "border-line bg-surface hover:bg-white/[0.04]"
                 }`}
               >
                 {a} <span className="text-xs opacity-75">({num(box[a])} mm)</span>

@@ -15,6 +15,7 @@
 import { useState } from "react";
 
 import type { PatchOperation } from "@/lib/api";
+import { ui } from "@/components/ui/design";
 import type { Face, Feature, FeatureTypeInfo, GateIssue, Recess, Vocabulary } from "@/lib/api/partModel";
 
 import { allRefs, factText, type Facts } from "./facts";
@@ -59,26 +60,26 @@ export default function FeatureTable({
   const types = new Map(vocab.feature_types.map((t) => [t.code, t]));
   const low = features.filter((f) => f.confidence === "low").length;
 
-  if (features.length === 0) return <p className="text-slate-500">No features yet. Add one by hand below.</p>;
+  if (features.length === 0) return <p className="p-4 text-muted">No features yet. Add one by hand below.</p>;
 
   return (
-    <div className="space-y-2">
+    <div>
       {low > 0 && (
-        <p className="text-xs text-red-700">
+        <p className="px-4 pt-3 text-xs text-error">
           {low} low-confidence feature(s), highlighted in red: check them against the drawing first.
         </p>
       )}
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b text-xs uppercase text-slate-500">
+        <table className="w-full border-collapse text-left text-[13px] text-ink">
+          <thead className="border-b border-line text-[11px] text-muted">
             <tr>
-              <th className="p-2">Feature</th>
-              <th className="p-2">Params</th>
-              <th className="p-2">Tolerances — drawing text</th>
-              <th className="p-2">Surface finish</th>
-              <th className="p-2">Location</th>
-              <th className="p-2">Confidence</th>
-              <th className="p-2" />
+              <th className="px-4 py-2 font-semibold">Feature</th>
+              <th className="px-4 py-2 font-semibold">Params</th>
+              <th className="px-4 py-2 font-semibold">Tolerances: drawing text</th>
+              <th className="px-4 py-2 font-semibold">Surface finish</th>
+              <th className="px-4 py-2 font-semibold">Location</th>
+              <th className="px-4 py-2 font-semibold">Confidence</th>
+              <th className="px-4 py-2 font-semibold" />
             </tr>
           </thead>
           <tbody>
@@ -150,9 +151,9 @@ function FeatureRows({
   onPatch: ApplyPatch;
 }) {
   const rowCls = lowRow
-    ? "bg-red-50/70 border-l-4 border-l-red-400"
+    ? "bg-error/[0.07] border-l-4 border-l-error"
     : issues.length || warnings.length
-      ? "bg-amber-50/40"
+      ? "bg-caution/[0.07]"
       : "";
   const params = f.params as Record<string, unknown>;
   const missing = new Set(issues.filter((x) => x.code === "PARAM_MISSING").map((x) => x.param));
@@ -164,26 +165,26 @@ function FeatureRows({
   return (
     <>
       <tr className={`border-b align-top ${rowCls}`}>
-        <td className="p-2">
-          <div className="font-mono text-xs text-slate-500">{f.id}</div>
-          <div className="font-medium text-slate-900">
-            {(f.quantity ?? 1) > 1 && <span className="mr-1 rounded bg-slate-800 px-1.5 text-xs font-semibold text-white">{f.quantity}×</span>}
+        <td className="px-4 py-[11px]">
+          <div className="font-mono text-xs text-muted">{f.id}</div>
+          <div className="font-medium text-ink">
+            {(f.quantity ?? 1) > 1 && <span className="mr-1 rounded bg-line px-1.5 text-xs font-semibold text-ink">{f.quantity}×</span>}
             {info?.name ?? f.type}
           </div>
-          <div className="font-mono text-[11px] text-slate-400">{f.type}</div>
+          <div className="font-mono text-[11px] text-muted">{f.type}</div>
           <div className="mt-1 flex flex-wrap gap-1">
             <Pill>{f.origin === "user" ? "added by user" : "generated"}</Pill>
-            {f.user_edited && <Pill className="border-blue-200 bg-blue-50 text-blue-700">edited</Pill>}
+            {f.user_edited && <Pill className="border-info/30 bg-info/[0.06] text-info">edited</Pill>}
           </div>
         </td>
-        <td className="p-2">
+        <td className="px-4 py-[11px]">
           <ul className="space-y-0.5">
             {shownParams.map((p) => {
               const v = params[p];
               const absent = v == null;
               return (
-                <li key={p} className={(absent && missing.has(p)) || (!absent && !allowed.has(p)) ? "font-medium text-red-700" : ""}>
-                  <span className="text-slate-500">{p}</span>{" "}
+                <li key={p} className={(absent && missing.has(p)) || (!absent && !allowed.has(p)) ? "font-medium text-error" : ""}>
+                  <span className="text-muted">{p}</span>{" "}
                   {absent ? (missing.has(p) ? "missing" : "–") : `${typeof v === "number" ? num(v) : String(v)} ${unitOf(p)}`}
                   {!absent && !allowed.has(p) && <span className="text-xs"> (not a {f.type} param)</span>}
                 </li>
@@ -191,32 +192,32 @@ function FeatureRows({
             })}
           </ul>
         </td>
-        <td className="p-2">
-          {(f.tolerances ?? []).length === 0 && <span className="text-slate-400">none</span>}
+        <td className="px-4 py-[11px]">
+          {(f.tolerances ?? []).length === 0 && <span className="text-muted">none</span>}
           <ul className="space-y-1.5">
             {(f.tolerances ?? []).map((t, n) => (
-              <li key={n} className="rounded border border-amber-200 bg-amber-50 px-1.5 py-1">
-                <div className="font-medium text-slate-900">
-                  {t.text ? `“${t.text}”` : <span className="text-slate-400">(no drawing text)</span>}{" "}
+              <li key={n} className="rounded border border-caution/50 bg-caution/[0.07] px-1.5 py-1">
+                <div className="font-medium text-ink">
+                  {t.text ? `“${t.text}”` : <span className="text-muted">(no drawing text)</span>}{" "}
                   {t.text_unit && (
-                    <span className="rounded bg-white px-1 text-[11px] font-semibold uppercase text-amber-800">
+                    <span className="rounded bg-surface px-1 text-[11px] font-semibold uppercase text-caution">
                       {t.text_unit}
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-slate-600">
+                <div className="text-xs text-ink/80">
                   {t.fit_code ? `${t.fit_code} ` : ""}
                   {t.upper_mm != null || t.lower_mm != null
                     ? `${num(t.upper_mm)} / ${num(t.lower_mm)} mm`
                     : t.tol_type ?? ""}
-                  {t.source_ref && <span className="ml-1 font-mono text-slate-400">{t.source_ref}</span>}
+                  {t.source_ref && <span className="ml-1 font-mono text-muted">{t.source_ref}</span>}
                 </div>
               </li>
             ))}
           </ul>
         </td>
-        <td className="p-2">
-          {(f.surface_finishes ?? []).length === 0 && <span className="text-slate-400">none</span>}
+        <td className="px-4 py-[11px]">
+          {(f.surface_finishes ?? []).length === 0 && <span className="text-muted">none</span>}
           <ul className="space-y-1">
             {(f.surface_finishes ?? []).map((s, n) => (
               <li key={n}>
@@ -224,7 +225,7 @@ function FeatureRows({
                   {s.parameter ?? ""} {s.value != null ? `${num(s.value)} ${s.unit === "um" ? "µm" : ""}` : ""}
                 </div>
                 {s.text && (
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-muted">
                     “{s.text}” {s.text_unit && <span className="uppercase">({s.text_unit === "uin" ? "µin" : "µm"})</span>}
                   </div>
                 )}
@@ -232,15 +233,15 @@ function FeatureRows({
             ))}
           </ul>
         </td>
-        <td className="p-2">
+        <td className="px-4 py-[11px]">
           <LocationText feature={f} facts={facts} rotational={!!info?.rotational} roundPart={roundPart} recess={recess} />
         </td>
-        <td className="p-2">
+        <td className="px-4 py-[11px]">
           <ConfidenceBadge value={f.confidence} />
         </td>
-        <td className="p-2 text-right">
+        <td className="px-4 py-[11px] text-right">
           {!readOnly && (
-            <button onClick={onToggle} className="text-xs text-blue-700 hover:underline">
+            <button onClick={onToggle} aria-expanded={open} className={ui.headAction}>
               {open ? "Close" : "Edit"}
             </button>
           )}
@@ -248,11 +249,11 @@ function FeatureRows({
       </tr>
       {(issues.length > 0 || warnings.length > 0 || (f.source_refs ?? []).length > 0) && (
         <tr className={`border-b ${rowCls}`}>
-          <td colSpan={7} className="px-2 pb-2">
+          <td colSpan={7} className="px-4 pb-3">
             <IssueList issues={issues} />
             <IssueList issues={warnings} warning />
             {(f.source_refs ?? []).length > 0 && (
-              <details className="text-xs text-slate-500">
+              <details className="text-xs text-muted">
                 <summary className="cursor-pointer">Built from {f.source_refs!.length} verified fact(s)</summary>
                 <ul className="mt-1 space-y-0.5">
                   {f.source_refs!.map((r) => (
@@ -267,8 +268,8 @@ function FeatureRows({
         </tr>
       )}
       {open && !readOnly && (
-        <tr className="border-b bg-slate-50">
-          <td colSpan={7} className="p-3">
+        <tr className="border-b bg-canvas/60">
+          <td colSpan={7} className="p-4">
             <FeatureEditor feature={f} index={index} vocab={vocab} facts={facts} roundPart={roundPart} onPatch={onPatch} />
           </td>
         </tr>
@@ -295,7 +296,7 @@ function LocationText({
   const ap = loc.axial_position;
   const axial = ap ? `${num(ap.distance_mm)} mm from the ${ap.from_end} end` : null;
   const basis = ap ? (
-    <div className={`text-xs ${ap.basis === "model" ? "text-amber-700" : "text-slate-500"}`}>
+    <div className={`text-xs ${ap.basis === "model" ? "text-caution" : "text-muted"}`}>
       {ap.basis === "dimensions"
         ? `from the drawing's dimensions${ap.formula ? `: ${ap.formula}` : ""}`
         : ap.basis === "reviewer"
@@ -308,37 +309,37 @@ function LocationText({
     <div className="space-y-0.5">
       {rotational ? (
         <>
-          <div>{axial ?? <span className="text-red-700">axial position missing</span>}</div>
+          <div>{axial ?? <span className="text-error">axial position missing</span>}</div>
           {basis}
         </>
       ) : (
         <>
           <div>
-            face: <span className={loc.face === "unknown" ? "text-amber-700" : ""}>{loc.face}</span>
-            {loc.face === "unknown" && loc.face_acknowledged && <span className="text-xs text-slate-500"> (acknowledged)</span>}
+            face: <span className={loc.face === "unknown" ? "text-caution" : ""}>{loc.face}</span>
+            {loc.face === "unknown" && loc.face_acknowledged && <span className="text-xs text-muted"> (acknowledged)</span>}
           </div>
           {loc.face !== "unknown" && (
-            <div className="text-xs text-slate-500">
+            <div className="text-xs text-muted">
               {loc.view ? (
                 <>
                   read from: {loc.view}
                   {loc.view_edge && <> ({loc.view_edge} edge)</>}
                 </>
-              ) : <span className="text-amber-700">no view given for this face</span>}
+              ) : <span className="text-caution">no view given for this face</span>}
             </div>
           )}
-          {axial && <div className={roundPart ? "" : "text-slate-400"}>{axial}</div>}
+          {axial && <div className={roundPart ? "" : "text-muted"}>{axial}</div>}
         </>
       )}
       {recess && (
-        <div className="text-xs font-medium text-violet-800">
+        <div className="text-xs font-medium text-violet-300">
           recess: wider than its neighbours, reached through {recess.left.feature_id} (Ø
           {num(recess.left.opening_mm)}) or {recess.right.feature_id} (Ø{num(recess.right.opening_mm)})
         </div>
       )}
-      {loc.note && <div className="text-xs italic text-slate-500">{loc.note}</div>}
+      {loc.note && <div className="text-xs italic text-muted">{loc.note}</div>}
       {positions.length > 0 && (
-        <details className="text-xs text-slate-500">
+        <details className="text-xs text-muted">
           <summary className="cursor-pointer">placed by {positions.length} dimension(s)</summary>
           <ul className="mt-0.5 space-y-0.5">
             {positions.map((r) => (
@@ -454,7 +455,7 @@ function FeatureEditor({
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="text-slate-600">Type</label>
+        <label className="text-ink/80">Type</label>
         <select value={type} onChange={(e) => setType(e.target.value)} className={inputCls}>
           {vocab.feature_types.map((t) => (
             <option key={t.code} value={t.code}>
@@ -463,7 +464,7 @@ function FeatureEditor({
           ))}
         </select>
         <label className="ml-3 flex items-center gap-1.5">
-          <span className="text-slate-600">Quantity</span>
+          <span className="text-ink/80">Quantity</span>
           <input
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
@@ -476,11 +477,11 @@ function FeatureEditor({
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {names.map((p) => (
           <label key={p} className="flex items-center gap-2">
-            <span className="w-40 text-slate-600">
+            <span className="w-40 text-ink/80">
               {p}
-              {info?.required_params.includes(p) && <span className="text-red-600"> *</span>}
-              {!allowedNow.has(p) && <span className="block text-xs text-red-700">not a {type} param: removed on save</span>}
-              {unitOf(p) && <span className="text-xs text-slate-400"> ({unitOf(p)})</span>}
+              {info?.required_params.includes(p) && <span className="text-error"> *</span>}
+              {!allowedNow.has(p) && <span className="block text-xs text-error">not a {type} param: removed on save</span>}
+              {unitOf(p) && <span className="text-xs text-muted"> ({unitOf(p)})</span>}
             </span>
             {BOOL_PARAMS.has(p) ? (
               <select value={values[p] ?? ""} onChange={(e) => setValues({ ...values, [p]: e.target.value })} className={inputCls}>
@@ -504,7 +505,7 @@ function FeatureEditor({
       <div className="flex flex-wrap items-center gap-3 border-t pt-2">
         {!rotational && (
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-600">Face</span>
+            <span className="text-ink/80">Face</span>
             <select value={face} onChange={(e) => setFace(e.target.value as Face)} className={inputCls}>
               {vocab.faces.map((x) => (
                 <option key={x} value={x}>{x}</option>
@@ -520,8 +521,8 @@ function FeatureEditor({
         )}
         {(rotational || roundPart) && (
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-600">
-              Axial position{rotational ? <span className="text-red-600"> *</span> : " (or a face)"}
+            <span className="text-ink/80">
+              Axial position{rotational ? <span className="text-error"> *</span> : " (or a face)"}
             </span>
             <input
               value={axialDist}
@@ -539,16 +540,16 @@ function FeatureEditor({
           </label>
         )}
         <label className="flex flex-1 items-center gap-1.5">
-          <span className="text-slate-600">Note</span>
+          <span className="text-ink/80">Note</span>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} className={`${inputCls} min-w-40 flex-1`} />
         </label>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t pt-2">
-        <button onClick={save} className="rounded-md bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-500">
+        <button onClick={save} className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-white hover:bg-accent-light hover:text-canvas">
           Save {f.id}
         </button>
-        <span className="mx-2 text-slate-300">|</span>
+        <span className="mx-2 text-muted/60">|</span>
         <select value={attach} onChange={(e) => setAttach(e.target.value)} className={`${inputCls} max-w-xs`}>
           <option value="">Attach a verified fact…</option>
           {unused.map((r) => (
@@ -570,7 +571,7 @@ function FeatureEditor({
             if (window.confirm(`Remove ${f.id} (${f.type}) from the part model?`))
               onPatch([{ op: "remove", path }], `${f.id} removed.`);
           }}
-          className="rounded-md border border-red-200 bg-white px-3 py-1 text-sm font-medium text-red-700 hover:bg-red-50"
+          className="rounded-md border border-error/50 bg-surface px-3 py-1 text-sm font-medium text-error hover:bg-error/10"
         >
           Remove feature
         </button>

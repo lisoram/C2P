@@ -67,10 +67,10 @@ export default function StockPanel({
   const fit = !stock
     ? null
     : axisUnclear
-      ? { tone: "text-amber-700", text: "Fit not checked: pick the turning axis first." }
+      ? { tone: "text-caution", text: "Fit not checked: pick the turning axis first." }
       : stockIssues.some((i) => ["STOCK_TOO_SMALL", "STOCK_MATERIAL_MISMATCH", "STOCK_SHAPE_MISMATCH"].includes(i.code))
-        ? { tone: "text-red-700", text: "Does not pass (see above)." }
-        : { tone: "text-green-700", text: "Fits the part (bounding box, strictly larger on every axis)." };
+        ? { tone: "text-error", text: "Does not pass (see above)." }
+        : { tone: "text-ok", text: "Fits the part (bounding box, strictly larger on every axis)." };
 
   function pickItem(item: StockCatalogItem) {
     const value: Stock = {
@@ -128,11 +128,11 @@ export default function StockPanel({
           )}
         </div>
       ) : (
-        <p className="text-red-700">No stock yet.</p>
+        <p className="text-error">No stock yet.</p>
       )}
 
       {suggestion && (
-        <div className={`mt-2 rounded border p-2 text-xs ${suggestion.status === "suggested" ? "bg-slate-50" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+        <div className={`mt-2 rounded border p-2 text-xs ${suggestion.status === "suggested" ? "bg-canvas" : "border-caution/50 bg-caution/[0.07] text-caution"}`}>
           <b>{STATUS[suggestion.status] ?? suggestion.status}</b>
           {suggestion.reason && <div>{suggestion.reason}</div>}
           {suggestion.required_dimensions && <div>Needed: {dims(suggestion.required_dimensions)}</div>}
@@ -145,7 +145,7 @@ export default function StockPanel({
             <button onClick={() => onSuggest(allowance ? Number(allowance) : undefined)} className={buttonCls}>
               Suggest stock
             </button>
-            <span className="text-xs text-slate-500">allowance</span>
+            <span className="text-xs text-muted">allowance</span>
             <input
               value={allowance}
               onChange={(e) => setAllowance(e.target.value)}
@@ -153,31 +153,31 @@ export default function StockPanel({
               inputMode="decimal"
               className={`${inputCls} w-14`}
             />
-            <span className="text-xs text-slate-500">mm/side</span>
+            <span className="text-xs text-muted">mm/side</span>
           </div>
           <div className="flex gap-3 text-xs">
-            <button onClick={() => setMode(mode === "catalogue" ? "none" : "catalogue")} className="text-blue-700 hover:underline">
+            <button onClick={() => setMode(mode === "catalogue" ? "none" : "catalogue")} className="text-accent-light hover:underline">
               Choose from catalogue
             </button>
-            <button onClick={() => setMode(mode === "hand" ? "none" : "hand")} className="text-blue-700 hover:underline">
+            <button onClick={() => setMode(mode === "hand" ? "none" : "hand")} className="text-accent-light hover:underline">
               Enter by hand
             </button>
           </div>
 
           {mode === "catalogue" && (
             <div className="max-h-56 overflow-y-auto rounded border">
-              {catalogue === null && <p className="p-2 text-xs text-slate-500">Loading…</p>}
+              {catalogue === null && <p className="p-2 text-xs text-muted">Loading…</p>}
               {catalogue?.length === 0 && (
-                <p className="p-2 text-xs text-slate-500">No catalogue stock{materialCode ? ` in ${materialCode}` : ""}.</p>
+                <p className="p-2 text-xs text-muted">No catalogue stock{materialCode ? ` in ${materialCode}` : ""}.</p>
               )}
               <ul className="divide-y text-xs">
                 {catalogue?.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-2 p-1.5">
                     <span>
                       {item.shape.replace("_", " ")} {dims(item.dimensions)}
-                      {!item.available && <span className="ml-1 text-amber-700">(not available)</span>}
+                      {!item.available && <span className="ml-1 text-caution">(not available)</span>}
                     </span>
-                    <button onClick={() => pickItem(item)} className="text-blue-700 hover:underline">Use</button>
+                    <button onClick={() => pickItem(item)} className="text-accent-light hover:underline">Use</button>
                   </li>
                 ))}
               </ul>

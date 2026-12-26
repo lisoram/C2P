@@ -1,20 +1,27 @@
 /**
- * Small shared pieces of the process plan screen (interim UI, Module 4).
+ * Small shared pieces of the process plan screen (Module 4), on the dark Figma design.
  */
 
+import { ui } from "@/components/ui/design";
+import { WarningIcon } from "@/components/ui/icons";
 import type { PlanStep, ProcessPlan, ReviewItem } from "@/lib/api/processPlan";
 
-const STATUS: Record<string, { cls: string; text: string }> = {
-  ready: { cls: "border-green-200 bg-green-50 text-green-800", text: "ready" },
-  waiting: { cls: "border-amber-300 bg-amber-50 text-amber-800", text: "waiting" },
-  outsource: { cls: "border-slate-300 bg-slate-100 text-slate-700", text: "outsource" },
-  needs_review: { cls: "border-red-400 bg-red-100 text-red-800 font-bold", text: "NEEDS REVIEW" },
+/** A step's status, as the design: a word in semibold. "Needs review" is amber with an icon,
+ * never the brand red; "waiting" is the design's light red. */
+const STATUS: Record<string, { cls: string; text: string; icon?: boolean }> = {
+  ready: { cls: "text-ink", text: "Ready" },
+  waiting: { cls: "text-accent-light", text: "Waiting" },
+  outsource: { cls: "text-muted", text: "Outsource" },
+  needs_review: { cls: "text-caution", text: "Needs review", icon: true },
 };
 
 export function StepStatus({ status }: { status: string | null | undefined }) {
-  const s = STATUS[status ?? ""] ?? { cls: "border-slate-200 bg-white text-slate-500", text: status ?? "–" };
+  const s = STATUS[status ?? ""] ?? { cls: "text-muted", text: status ?? "–" };
   return (
-    <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-xs ${s.cls}`}>{s.text}</span>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-semibold ${s.cls}`}>
+      {s.icon && <WarningIcon />}
+      {s.text}
+    </span>
   );
 }
 
@@ -105,16 +112,13 @@ export function scrollTo(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
   el.scrollIntoView({ behavior: "smooth", block: "center" });
-  el.classList.add("ring-2", "ring-red-400");
-  setTimeout(() => el.classList.remove("ring-2", "ring-red-400"), 1500);
+  el.classList.add("ring-2", "ring-inset", "ring-caution");
+  setTimeout(() => el.classList.remove("ring-2", "ring-inset", "ring-caution"), 1500);
 }
 
 export const when = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
 
-export const buttonCls =
-  "rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
-export const smallButtonCls =
-  "rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40";
-export const inputCls =
-  "rounded border border-slate-300 px-1.5 py-0.5 text-sm disabled:bg-slate-100 disabled:text-slate-500";
+export const buttonCls = ui.small;
+export const smallButtonCls = ui.small;
+export const inputCls = ui.inputSmall;
