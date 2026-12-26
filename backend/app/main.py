@@ -128,6 +128,8 @@ async def log_requests(request: Request, call_next):
 # ── Standard error envelope for validation errors (422) ──────────────────────
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    # "input" is what was sent, at times the whole body: it would send a password back
+    errors = [{k: v for k, v in error.items() if k != "input"} for error in exc.errors()]
     return JSONResponse(
         status_code=422,
         content={
@@ -136,7 +138,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
                 "message": "Request payload validation failed",
                 # a validator's ValueError sits in ctx.error; send its message, not the object
                 "details": {
-                    "errors": jsonable_encoder(exc.errors(), custom_encoder={Exception: str})
+                    "errors": jsonable_encoder(errors, custom_encoder={Exception: str})
                 },
             }
         },

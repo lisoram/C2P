@@ -5,6 +5,7 @@ Mounts all v1 sub-routers under /api/v1/.
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    auth,
     catalog,
     drawings,
     health,
@@ -19,6 +20,8 @@ from app.api.v1.errors import error_responses
 # "default" documents the error envelope for any other failure; 422 replaces
 # FastAPI's own validation-error shape, which main.py never returns.
 router = APIRouter(prefix="/api/v1", responses=error_responses("default"))
+router.include_router(auth.public_router)
+router.include_router(auth.router)
 router.include_router(health.router)
 router.include_router(upload_config.router)
 router.include_router(drawings.router, responses=error_responses(422))

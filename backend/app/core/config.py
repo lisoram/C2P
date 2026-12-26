@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     LOG_LEVEL: str = "INFO"
 
+    # ── Logins ───────────────────────────────────────────
+    # Who may sign up: full emails and "@domain" entries, comma-separated (or a JSON list).
+    # Empty = anyone in development and tests, nobody anywhere else.
+    SIGNUP_ALLOWED: Annotated[list[str], NoDecode] = []
+
     # ── Module 1: upload & extraction ────────────────────
     MAX_UPLOAD_MB: int = 25
     # Full path to the ODA File Converter executable (needed for .dwg/.dwt).
@@ -102,7 +107,7 @@ class Settings(BaseSettings):
     def _plan_chat_empty_is_none(cls, v):
         return v or None
 
-    @field_validator("REQUIRED_FIELDS", "CORS_ORIGINS", mode="before")
+    @field_validator("REQUIRED_FIELDS", "CORS_ORIGINS", "SIGNUP_ALLOWED", mode="before")
     @classmethod
     def _split_list(cls, v):
         if isinstance(v, str):
@@ -127,7 +132,22 @@ class Settings(BaseSettings):
             raise ValueError('CORS_ORIGINS must list exact origins; "*" is not allowed')
         return [origin.rstrip("/") for origin in v]
 
+    @field_validator("SIGNUP_ALLOWED")
+    @classmethod
+    def _emails_or_domains(cls, v):
+        wrong = [entry for entry in v if "@" not in entry]
+        if wrong:  # "college.edu" would match nobody without saying so
+            raise ValueError(
+                f"SIGNUP_ALLOWED takes emails or '@domain' entries, not: {', '.join(wrong)}"
+            )
+        return [entry.strip().lower() for entry in v]
+
     # ── Derived helpers ──────────────────────────────────
+    @property
+    def is_local(self) -> bool:
+        """A developer's machine or the tests: plain http, open sign-up."""
+        return self.APP_ENV in ("development", "test")
+
     @property
     def postgres_dsn_async(self) -> str:
         """Async DSN for SQLAlchemy (asyncpg driver)."""
