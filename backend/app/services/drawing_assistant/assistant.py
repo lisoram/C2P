@@ -19,7 +19,7 @@ from app.services.drawing_assistant.verification import Draft, known_ids, verifi
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompt.md"
-PROMPT_VERSION = "2"  # bump whenever prompt.md changes; logged with each message
+PROMPT_VERSION = "3"  # bump whenever prompt.md changes; logged with each message
 
 
 @lru_cache(maxsize=1)
