@@ -67,6 +67,13 @@
   --app-header-h: 65px;
 }
 
+/* The landing page's links scroll to their section, smoothly unless less motion is asked for. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(#landing) {
+    scroll-behavior: smooth;
+  }
+}
+
 /* Transitions are kept short; people who ask for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
