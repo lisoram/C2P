@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import DrawingPanel from "@/components/drawing/DrawingPanel";
 import FeatureTable from "@/components/part-model/FeatureTable";
 import type { Facts } from "@/components/part-model/facts";
 import {
@@ -66,6 +67,8 @@ export default function PartModelPage() {
   const [vocab, setVocab] = useState<Vocabulary | null>(null);
   const [model, setModel] = useState<PartModel | null>(null);
   const [none, setNone] = useState(false); // GET 404: nothing generated yet
+  const [showDrawing, setShowDrawing] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [facts, setFacts] = useState<Facts | null>(null);
   const [suggestion, setSuggestion] = useState<StockSuggestion | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -308,144 +311,170 @@ export default function PartModelPage() {
   const readOnly = confirmed || generating || waiting;
   const inch = model.generation_notes.find((n) => n.startsWith("Inch drawing"));
 
+  function closeDrawing() {
+    setShowDrawing(false);
+    toggle.current?.focus();
+  }
+
   return (
     <Shell
       drawing={drawing}
       wide
       subtitle={`The features to be machined, and the stock they are cut from. ${confirmed ? "Confirmed" : "Draft"} version ${model.version}.`}
       actions={
-        confirmed ? (
-          generateButton("Generate new version")
-        ) : (
-          <>
-            {generateButton("Regenerate", false)}
-            <button
-              onClick={confirm}
-              disabled={busy || readOnly}
-              title={issues.length ? `Blocked: ${issues.map((i) => i.message).join(" · ")}` : undefined}
-              className={issues.length ? ui.secondary : ui.primary}
-            >
-              {busy ? "Working…" : issues.length ? `Confirm (${issues.length} problem${issues.length > 1 ? "s" : ""})` : "Confirm part model"}
-            </button>
-          </>
-        )
+        <>
+          <button
+            ref={toggle}
+            onClick={() => (showDrawing ? closeDrawing() : setShowDrawing(true))}
+            aria-expanded={showDrawing}
+            className={ui.secondary}
+          >
+            {showDrawing ? "Hide drawing" : "Show drawing"}
+          </button>
+          {confirmed ? (
+            generateButton("Generate new version")
+          ) : (
+            <>
+              {generateButton("Regenerate", false)}
+              <button
+                onClick={confirm}
+                disabled={busy || readOnly}
+                title={issues.length ? `Blocked: ${issues.map((i) => i.message).join(" · ")}` : undefined}
+                className={issues.length ? ui.secondary : ui.primary}
+              >
+                {busy ? "Working…" : issues.length ? `Confirm (${issues.length} problem${issues.length > 1 ? "s" : ""})` : "Confirm part model"}
+              </button>
+            </>
+          )}
+        </>
       }
     >
-      {/* status */}
-      <div className={`${ui.card} space-y-1 px-4 py-3 text-[13px]`}>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={model.status} dark />
-          <span className="font-semibold text-ink">Part model v{model.version}</span>
-          <span className="text-muted">
-            from verified version {model.verification_version} · revision {model.revision} · {model.generation_model ?? model.generated_by}
-          </span>
-        </div>
-        {confirmed ? (
-          <p className="text-ok">
-            Confirmed{model.confirmed_at ? ` on ${when(model.confirmed_at)}` : ""}
-            {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.{" "}
-            <Link href={`/drawings/${id}/process-plan`} className="font-semibold underline-offset-2 hover:underline">Process plan →</Link>
-          </p>
-        ) : issues.length > 0 ? (
-          <p className="flex items-center gap-1.5 text-error">
-            <ErrorIcon />
-            <span>
-              <span className="font-semibold">Blocks confirming:</span> {issues.length} problem(s); each is shown in red next to its feature or field.
-            </span>
-          </p>
-        ) : (
-          <p className="text-muted">Nothing blocks confirming.</p>
-        )}
-      </div>
+      {/* One tree whether the drawing is open or not, so an open form keeps what was typed */}
+      <div className={showDrawing ? "grid gap-5 xl:grid-cols-[minmax(0,1fr)_32.5rem]" : undefined}>
+        <div className={`min-w-0 space-y-5 ${showDrawing ? "pin-actions" : ""}`}>
+          {/* status */}
+          <div className={`${ui.card} space-y-1 px-4 py-3 text-[13px]`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={model.status} dark />
+              <span className="font-semibold text-ink">Part model v{model.version}</span>
+              <span className="text-muted">
+                from verified version {model.verification_version} · revision {model.revision} · {model.generation_model ?? model.generated_by}
+              </span>
+            </div>
+            {confirmed ? (
+              <p className="text-ok">
+                Confirmed{model.confirmed_at ? ` on ${when(model.confirmed_at)}` : ""}
+                {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.{" "}
+                <Link href={`/drawings/${id}/process-plan`} className="font-semibold underline-offset-2 hover:underline">Process plan →</Link>
+              </p>
+            ) : issues.length > 0 ? (
+              <p className="flex items-center gap-1.5 text-error">
+                <ErrorIcon />
+                <span>
+                  <span className="font-semibold">Blocks confirming:</span> {issues.length} problem(s); each is shown in red next to its feature or field.
+                </span>
+              </p>
+            ) : (
+              <p className="text-muted">Nothing blocks confirming.</p>
+            )}
+          </div>
 
-      {progress}
-      {waiting && <Box tone="info">Waiting for the other generation to finish…</Box>}
-      {notice && <Box tone={notice.tone}>{notice.text}</Box>}
-      {inch && (
-        <Box tone="warn">
-          <b>Inch drawing.</b> {inch.replace(/^Inch drawing:\s*/, "")}
-        </Box>
-      )}
-
-      <div className="grid gap-5 xl:grid-cols-[1fr_22rem]">
-        <div className="min-w-0 space-y-5">
-          <Panel
-            title={`Features (${features.length})`}
-            issues={of(FIELD_CODES.features)}
-            id="panel-features"
-            flush
-            right={
-              !readOnly && (
-                <button onClick={() => setAdding(draftFrom(null, vocab))} className={ui.headAction}>
-                  + Add feature
-                </button>
-              )
-            }
-          >
-            <FeatureTable
-              features={features}
-              issues={issues}
-              warnings={model.warnings ?? []}
-              recesses={part.recesses ?? []}
-              vocab={vocab}
-              facts={facts}
-              roundPart={roundPart}
-              readOnly={readOnly}
-              onPatch={applyPatch}
-            />
-          </Panel>
-          {adding && !readOnly && (
-            <AddFeatureForm
-              key={JSON.stringify(adding)}
-              initial={adding}
-              vocab={vocab}
-              facts={facts}
-              roundPart={roundPart}
-              onPatch={applyPatch}
-              onClose={() => setAdding(null)}
-            />
+          {progress}
+          {waiting && <Box tone="info">Waiting for the other generation to finish…</Box>}
+          {notice && <Box tone={notice.tone}>{notice.text}</Box>}
+          {inch && (
+            <Box tone="warn">
+              <b>Inch drawing.</b> {inch.replace(/^Inch drawing:\s*/, "")}
+            </Box>
           )}
-          <RejectedFeatures
-            rejected={model.rejected_features}
-            readOnly={readOnly}
-            onAddByHand={(r) => {
-              setAdding(draftFrom(r, vocab, facts));
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          />
-          <UnassignedFacts
-            refs={part.unassigned_facts ?? []}
-            required={part.unassigned_required ?? []}
-            setAside={part.set_aside ?? []}
-            facts={facts}
-            features={features}
-            readOnly={readOnly}
-            onPatch={applyPatch}
-          />
+
+          {/* with the drawing open, material, box and stock go under the features */}
+          <div className={`grid gap-5 ${showDrawing ? "" : "xl:grid-cols-[1fr_22rem]"}`}>
+            <div className="min-w-0 space-y-5">
+              <Panel
+                title={`Features (${features.length})`}
+                issues={of(FIELD_CODES.features)}
+                id="panel-features"
+                flush
+                right={
+                  !readOnly && (
+                    <button onClick={() => setAdding(draftFrom(null, vocab))} className={ui.headAction}>
+                      + Add feature
+                    </button>
+                  )
+                }
+              >
+                <FeatureTable
+                  features={features}
+                  issues={issues}
+                  warnings={model.warnings ?? []}
+                  recesses={part.recesses ?? []}
+                  vocab={vocab}
+                  facts={facts}
+                  roundPart={roundPart}
+                  readOnly={readOnly}
+                  onPatch={applyPatch}
+                />
+              </Panel>
+              {adding && !readOnly && (
+                <AddFeatureForm
+                  key={JSON.stringify(adding)}
+                  initial={adding}
+                  vocab={vocab}
+                  facts={facts}
+                  roundPart={roundPart}
+                  onPatch={applyPatch}
+                  onClose={() => setAdding(null)}
+                />
+              )}
+              <RejectedFeatures
+                rejected={model.rejected_features}
+                readOnly={readOnly}
+                onAddByHand={(r) => {
+                  setAdding(draftFrom(r, vocab, facts));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
+              <UnassignedFacts
+                refs={part.unassigned_facts ?? []}
+                required={part.unassigned_required ?? []}
+                setAside={part.set_aside ?? []}
+                facts={facts}
+                features={features}
+                readOnly={readOnly}
+                onPatch={applyPatch}
+              />
+            </div>
+            <div className="space-y-5">
+              <MaterialPanel part={part} issues={of(FIELD_CODES.material)} vocab={vocab} readOnly={readOnly} onPatch={applyPatch} />
+              <BoundingBoxPanel
+                key={JSON.stringify(part.bounding_box)}
+                part={part}
+                issues={of(FIELD_CODES.box)}
+                roundPart={roundPart}
+                readOnly={readOnly}
+                onPatch={applyPatch}
+              />
+              <StockPanel
+                stock={model.stock_json ?? null}
+                materialCode={part.material?.material_code ?? null}
+                suggestion={suggestion}
+                issues={of(FIELD_CODES.stock)}
+                axisUnclear={issues.some((i) => i.code === "TURNING_AXIS_UNCLEAR")}
+                vocab={vocab}
+                readOnly={readOnly}
+                onPatch={applyPatch}
+                onSuggest={suggest}
+              />
+              <GenerationNotes notes={model.generation_notes.filter((n) => n !== inch)} />
+            </div>
+          </div>
         </div>
-        <div className="space-y-5">
-          <MaterialPanel part={part} issues={of(FIELD_CODES.material)} vocab={vocab} readOnly={readOnly} onPatch={applyPatch} />
-          <BoundingBoxPanel
-            key={JSON.stringify(part.bounding_box)}
-            part={part}
-            issues={of(FIELD_CODES.box)}
-            roundPart={roundPart}
-            readOnly={readOnly}
-            onPatch={applyPatch}
-          />
-          <StockPanel
-            stock={model.stock_json ?? null}
-            materialCode={part.material?.material_code ?? null}
-            suggestion={suggestion}
-            issues={of(FIELD_CODES.stock)}
-            axisUnclear={issues.some((i) => i.code === "TURNING_AXIS_UNCLEAR")}
-            vocab={vocab}
-            readOnly={readOnly}
-            onPatch={applyPatch}
-            onSuggest={suggest}
-          />
-          <GenerationNotes notes={model.generation_notes.filter((n) => n !== inch)} />
-        </div>
+        {showDrawing && (
+          <div className="order-first h-[70vh] xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start">
+            <DrawingPanel drawingId={id} onClose={closeDrawing} />
+          </div>
+        )}
       </div>
     </Shell>
   );

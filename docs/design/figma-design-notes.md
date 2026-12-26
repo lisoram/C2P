@@ -367,6 +367,27 @@ Built as designed, with the design's text. Added or different:
 - No app header or icon bar. On every other page the header shows the user's name and
   **Log out**; the Profile screen (`5:817`) is not built.
 
+### Drawing panel (Verify and Part model, not in these frames)
+
+"Show drawing" in the title row opens the uploaded file beside the data, to compare them.
+Code: `frontend/components/drawing/DrawingPanel.tsx` (one component for both pages),
+`frontend/lib/api/preview.ts`; backend `app/api/v1/preview.py`, `app/services/preview.py`.
+
+- Zoom (buttons, mouse wheel, `+` `-`), Fit (`0`), drag or arrow keys to move, and for a PDF
+  with several pages `‹` `›` or Page Up / Page Down. Escape closes it and returns to the
+  button.
+- From 1280 px wide it is a 520 px column that stays on screen; narrower, it sits above the
+  data. On Verify it shares the column with the assistant as two tabs ("Drawing",
+  "Assistant"; "New reply" marks an answer that arrived behind the drawing). On Part model,
+  Material, Bounding box, Stock and notes move under the features.
+- The tables are narrower then and may scroll sideways; a row's Edit and Delete stay at the
+  right edge.
+- JPEG and PNG are shown as uploaded: zooming can't add detail to them, or to a scanned PDF.
+  A PDF page is drawn by the server, and the part on screen is drawn again, larger, after a
+  zoom or move. The PDF itself is never sent to the browser.
+- DWG, DXF, DWT and STEP say "There is no preview for … files."
+- On Part model the button appears once there is a part model.
+
 ## Projects (`5:198`, `5:230`, `5:255`, `48:1285`)
 
 Built from the design, with its text. The empty Projects page uses the design's hidden

@@ -37,6 +37,8 @@ def test_every_route_has_a_response_model_and_the_error_envelope():
                 assert "content" not in success, (method, path)
             elif path.endswith("/pdf"):                       # Module 4 process sheet: a file
                 assert list(success["content"]) == ["application/pdf"], (method, path)
+            elif path.endswith("/preview/pages/{page}"):      # a drawing page: a picture
+                assert sorted(success["content"]) == ["image/jpeg", "image/png"], (method, path)
             else:
                 assert success["content"]["application/json"]["schema"], (method, path)
             for code, response in responses.items():

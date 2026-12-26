@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import DrawingPanel from "@/components/drawing/DrawingPanel";
 import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
@@ -57,6 +58,13 @@ export default function VerifyPage() {
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // the drawing panel: open or not, and which of the right column's two tabs is in front
+  const [showDrawing, setShowDrawing] = useState(false);
+  const [tab, setTab] = useState<"drawing" | "assistant">("drawing");
+  const [unread, setUnread] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const assistantHidden = useRef(false); // read when a reply arrives
+  assistantHidden.current = showDrawing && tab === "drawing";
 
   const refreshVersions = useCallback(async (v: Verification) => {
     setVersions(v.confirmed_version ? await listVersions(id).catch(() => []) : []);
@@ -186,8 +194,30 @@ export default function VerifyPage() {
   const drawingLevel = checks.filter((c) => !c.item_id);
   const nextVersion = (state.confirmed_version ?? 0) + 1;
 
+  // what the other tab holds: the assistant, or only the versions on a read-only drawing
+  const otherTab = !readOnly ? "Assistant" : versions.length > 0 ? "Versions" : null;
+  const front = otherTab ? tab : "drawing";
+
+  function closeDrawing() {
+    setShowDrawing(false);
+    setUnread(false);
+    toggle.current?.focus();
+  }
+
   const actions = (
     <>
+      <button
+        ref={toggle}
+        onClick={() => {
+          if (showDrawing) return closeDrawing();
+          setTab("drawing");
+          setShowDrawing(true);
+        }}
+        aria-expanded={showDrawing}
+        className={ui.secondary}
+      >
+        {showDrawing ? "Hide drawing" : "Show drawing"}
+      </button>
       {confirmed && (
         <button
           onClick={() => act(() => reopenVerification(id, state.revision), "You can edit the verified data now.")}
@@ -227,106 +257,114 @@ export default function VerifyPage() {
 
   return (
     <Shell drawing={drawing} wide actions={actions}>
-      {/* status */}
-      <div className={`${ui.card} px-4 py-3 text-[13px]`}>
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={state.status} dark />
-            {state.confirmed_version && (
-              <span className="rounded-full border border-ok/30 bg-ok/[0.06] px-2 py-0.5 text-xs text-ok">
-                verified version {state.confirmed_version}
-              </span>
-            )}
-            <span className="text-muted">revision {state.revision}</span>
+      {/* One tree whether the drawing is open or not, so the assistant keeps its conversation.
+          Closed: the status and messages span the page, then tables | assistant. Open: they sit
+          above the tables, and the drawing's column starts right under the title. */}
+      <div
+        className={`grid gap-5 ${
+          showDrawing ? "xl:grid-cols-[minmax(0,1fr)_32.5rem] xl:grid-rows-[auto_1fr]" : "lg:grid-cols-[1fr_20rem]"
+        }`}
+      >
+        <div className={`min-w-0 space-y-5 ${showDrawing ? "xl:col-start-1" : "lg:col-span-2"}`}>
+          {/* status */}
+          <div className={`${ui.card} px-4 py-3 text-[13px]`}>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={state.status} dark />
+                {state.confirmed_version && (
+                  <span className="rounded-full border border-ok/30 bg-ok/[0.06] px-2 py-0.5 text-xs text-ok">
+                    verified version {state.confirmed_version}
+                  </span>
+                )}
+                <span className="text-muted">revision {state.revision}</span>
+              </div>
+              {confirmed && (
+                <p className="text-ok">
+                  Confirmed{state.verified_at ? ` on ${when(state.verified_at)}` : ""}. Read-only.
+                </p>
+              )}
+              {editingVerified && (
+                <p className="text-caution">
+                  Editing verified data. Version {state.confirmed_version} stays the valid one until you confirm these
+                  changes as version {nextVersion}, or discard them.
+                </p>
+              )}
+              {!confirmed && (state.missing_fields.length > 0 || blocking.length > 0) && (
+                <p className="text-error">
+                  {blocking.length + state.missing_fields.length} problem(s) to fix before confirming (listed below).
+                </p>
+              )}
+              {!confirmed && state.can_confirm && <p className="text-muted">Nothing blocks confirming.</p>}
+            </div>
           </div>
-          {confirmed && (
-            <p className="text-ok">
-              Confirmed{state.verified_at ? ` on ${when(state.verified_at)}` : ""}. Read-only.
-            </p>
+
+          {notice && <Box tone={notice.tone}>{notice.text}</Box>}
+
+          {viewing && (
+            <Box tone="warn">
+              Viewing version {viewing.version} (confirmed {when(viewing.verified_at)}), read-only.{" "}
+              <button onClick={() => setViewing(null)} className="font-medium underline">Back to the current data</button>
+            </Box>
           )}
-          {editingVerified && (
-            <p className="text-caution">
-              Editing verified data. Version {state.confirmed_version} stays the valid one until you confirm these
-              changes as version {nextVersion}, or discard them.
-            </p>
+
+          {!viewing && !confirmed && (state.missing_fields.length > 0 || blocking.length > 0) && (
+            <Box tone="error" label="Must fix">
+              <p className="font-medium">Before confirming (P1 data missing):</p>
+              <ul className="list-disc pl-5">
+                {state.missing_fields.map((f) => <li key={f}>Section “{f}” is empty.</li>)}
+                {blocking.map((c, i) => (
+                  <li key={i}>
+                    {c.item_id && <span className="font-mono text-xs">{c.item_id}: </span>}
+                    {c.message}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-xs">Fix them in the tables (or ask the assistant); each fix is re-checked at once.</p>
+            </Box>
           )}
-          {!confirmed && (state.missing_fields.length > 0 || blocking.length > 0) && (
-            <p className="text-error">
-              {blocking.length + state.missing_fields.length} problem(s) to fix before confirming (listed below).
-            </p>
+
+          {!viewing && drawingLevel.some((c) => !c.blocking) && (
+            <Box tone="warn" label="Worth checking">
+              <p className="font-medium">Does not block confirming:</p>
+              <ul className="list-disc pl-5">
+                {drawingLevel.filter((c) => !c.blocking).map((c, i) => <li key={i}>{c.message}</li>)}
+              </ul>
+            </Box>
           )}
-          {!confirmed && state.can_confirm && <p className="text-muted">Nothing blocks confirming.</p>}
+
+          {!viewing && state.warnings.length > 0 && (
+            <Box tone="warn" label="Warning">
+              <p className="font-medium">References to check:</p>
+              <ul className="list-disc pl-5">
+                {state.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
+              </ul>
+            </Box>
+          )}
+
+          <nav className="flex flex-wrap gap-2" aria-label="Sections">
+            {SECTIONS.map((s) => {
+              const flags = viewing
+                ? []
+                : (sections[s] ?? []).flatMap((it) => checksByItem.get(String((it as { id?: unknown }).id ?? "")) ?? []);
+              const blocks = flags.some((f) => f.blocking);
+              return (
+                <a
+                  key={s}
+                  href={`#section-${s}`}
+                  title={flags.length ? `${flags.length} item(s) to check${blocks ? ", some block confirming" : ""}` : undefined}
+                  className={`${ui.chip} inline-flex items-center gap-1.5 font-medium ${
+                    blocks ? "border-error/60 text-ink hover:border-accent" : flags.length ? "border-caution/50 text-ink hover:border-accent" : ui.chipOff
+                  }`}
+                >
+                  {blocks ? <ErrorIcon className="text-error" /> : flags.length > 0 && <WarningIcon className="text-caution" />}
+                  {SECTION_LABELS[s]} {sections[s]?.length ?? 0}
+                  {flags.length > 0 && <span className="sr-only"> ({blocks ? "has problems that block confirming" : "has items to check"})</span>}
+                </a>
+              );
+            })}
+          </nav>
         </div>
-      </div>
-
-      {notice && <Box tone={notice.tone}>{notice.text}</Box>}
-
-      {viewing && (
-        <Box tone="warn">
-          Viewing version {viewing.version} (confirmed {when(viewing.verified_at)}), read-only.{" "}
-          <button onClick={() => setViewing(null)} className="font-medium underline">Back to the current data</button>
-        </Box>
-      )}
-
-      {!viewing && !confirmed && (state.missing_fields.length > 0 || blocking.length > 0) && (
-        <Box tone="error" label="Must fix">
-          <p className="font-medium">Before confirming (P1 data missing):</p>
-          <ul className="list-disc pl-5">
-            {state.missing_fields.map((f) => <li key={f}>Section “{f}” is empty.</li>)}
-            {blocking.map((c, i) => (
-              <li key={i}>
-                {c.item_id && <span className="font-mono text-xs">{c.item_id}: </span>}
-                {c.message}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1 text-xs">Fix them in the tables (or ask the assistant); each fix is re-checked at once.</p>
-        </Box>
-      )}
-
-      {!viewing && drawingLevel.some((c) => !c.blocking) && (
-        <Box tone="warn" label="Worth checking">
-          <p className="font-medium">Does not block confirming:</p>
-          <ul className="list-disc pl-5">
-            {drawingLevel.filter((c) => !c.blocking).map((c, i) => <li key={i}>{c.message}</li>)}
-          </ul>
-        </Box>
-      )}
-
-      {!viewing && state.warnings.length > 0 && (
-        <Box tone="warn" label="Warning">
-          <p className="font-medium">References to check:</p>
-          <ul className="list-disc pl-5">
-            {state.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
-          </ul>
-        </Box>
-      )}
-
-      <nav className="flex flex-wrap gap-2" aria-label="Sections">
-        {SECTIONS.map((s) => {
-          const flags = viewing
-            ? []
-            : (sections[s] ?? []).flatMap((it) => checksByItem.get(String((it as { id?: unknown }).id ?? "")) ?? []);
-          const blocks = flags.some((f) => f.blocking);
-          return (
-            <a
-              key={s}
-              href={`#section-${s}`}
-              title={flags.length ? `${flags.length} item(s) to check${blocks ? ", some block confirming" : ""}` : undefined}
-              className={`${ui.chip} inline-flex items-center gap-1.5 font-medium ${
-                blocks ? "border-error/60 text-ink hover:border-accent" : flags.length ? "border-caution/50 text-ink hover:border-accent" : ui.chipOff
-              }`}
-            >
-              {blocks ? <ErrorIcon className="text-error" /> : flags.length > 0 && <WarningIcon className="text-caution" />}
-              {SECTION_LABELS[s]} {sections[s]?.length ?? 0}
-              {flags.length > 0 && <span className="sr-only"> ({blocks ? "has problems that block confirming" : "has items to check"})</span>}
-            </a>
-          );
-        })}
-      </nav>
-
-      <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
-        <div className="min-w-0 space-y-[14px]">
+        <div className={`min-w-0 space-y-[14px] ${showDrawing ? "pin-actions xl:col-start-1" : "lg:col-start-1"}`}>
           {SECTIONS.map((s) => (
             <SectionTable
               key={s}
@@ -340,40 +378,78 @@ export default function VerifyPage() {
           ))}
           <P1Check check={shown.p1_check as unknown as Record<string, string>} />
         </div>
-        <div className="space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)] lg:self-start">
-          {!readOnly && (
-            <BotPanel
-              drawingId={id}
-              revision={state.revision}
-              draft={state.verified_json}
-              readOnly={readOnly}
-              onAccept={(ops, basedOn) => applyPatch(ops, basedOn)}
-              onHighlight={setHighlight}
-            />
+        <div
+          className={
+            showDrawing
+              ? "order-first flex h-[70vh] min-h-0 flex-col gap-3 xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start"
+              : "space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)] lg:col-start-2 lg:row-start-2 lg:self-start"
+          }
+        >
+          {showDrawing && otherTab && (
+            <div className="flex gap-2" role="group" aria-label="Side panel">
+              {(["drawing", "assistant"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => {
+                    setTab(t);
+                    if (t === "assistant") setUnread(false);
+                  }}
+                  aria-pressed={front === t}
+                  className={`${ui.chip} inline-flex items-center gap-2 ${front === t ? ui.chipOn : ui.chipOff}`}
+                >
+                  {t === "drawing" ? "Drawing" : otherTab}
+                  {t === "assistant" && unread && (
+                    <span className="rounded-full bg-info px-1.5 text-[10px] text-canvas">New reply</span>
+                  )}
+                </button>
+              ))}
+            </div>
           )}
-          {versions.length > 0 && (
-            <section className={`${ui.card} overflow-hidden text-sm`}>
-              <div className={ui.cardHead}>
-                <h2 className={ui.cardTitle}>Verified versions</h2>
-              </div>
-              <ul className="divide-y px-4">
-                {versions.map((v) => (
-                  <li key={v.version} className="flex items-center justify-between py-1.5">
-                    <span>
-                      <span className="font-medium">v{v.version}</span>
-                      {v.version === state.confirmed_version && <span className="ml-1 text-xs text-ok">(current)</span>}
-                      <span className="ml-2 text-xs text-muted">{when(v.verified_at)}</span>
-                    </span>
-                    {viewing?.version === v.version ? (
-                      <button onClick={() => setViewing(null)} className="text-xs text-muted hover:underline">Close</button>
-                    ) : (
-                      <button onClick={() => view(v.version)} className={`text-xs ${ui.link}`}>View</button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {showDrawing && (
+            <div className={front === "drawing" ? "min-h-0 flex-1" : "hidden"}>
+              <DrawingPanel drawingId={id} onClose={closeDrawing} />
+            </div>
           )}
+          <div
+            className={
+              !showDrawing ? "space-y-4" : front === "assistant" ? "min-h-0 flex-1 space-y-4 overflow-y-auto" : "hidden"
+            }
+          >
+            {!readOnly && (
+              <BotPanel
+                drawingId={id}
+                revision={state.revision}
+                draft={state.verified_json}
+                readOnly={readOnly}
+                onAccept={(ops, basedOn) => applyPatch(ops, basedOn)}
+                onHighlight={setHighlight}
+                onReply={() => assistantHidden.current && setUnread(true)}
+              />
+            )}
+            {versions.length > 0 && (
+              <section className={`${ui.card} overflow-hidden text-sm`}>
+                <div className={ui.cardHead}>
+                  <h2 className={ui.cardTitle}>Verified versions</h2>
+                </div>
+                <ul className="divide-y px-4">
+                  {versions.map((v) => (
+                    <li key={v.version} className="flex items-center justify-between py-1.5">
+                      <span>
+                        <span className="font-medium">v{v.version}</span>
+                        {v.version === state.confirmed_version && <span className="ml-1 text-xs text-ok">(current)</span>}
+                        <span className="ml-2 text-xs text-muted">{when(v.verified_at)}</span>
+                      </span>
+                      {viewing?.version === v.version ? (
+                        <button onClick={() => setViewing(null)} className="text-xs text-muted hover:underline">Close</button>
+                      ) : (
+                        <button onClick={() => view(v.version)} className={`text-xs ${ui.link}`}>View</button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
         </div>
       </div>
     </Shell>

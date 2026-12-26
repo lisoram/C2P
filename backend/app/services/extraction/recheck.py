@@ -27,6 +27,7 @@ from pydantic import ValidationError
 
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.core.pdfium import PDFIUM_LOCK
 from app.schemas.extraction import GdtRecheckResult
 from app.services.extraction import checks, gemini_extractor
 from app.services.extraction.errors import ModelError
@@ -132,16 +133,17 @@ def load_page_image(data: bytes, mime: str) -> Image.Image:
     if mime == "application/pdf":
         import pypdfium2 as pdfium
 
-        pdf = pdfium.PdfDocument(data)
-        try:
-            if len(pdf) != 1:
-                raise RecheckSkipped("multi_page")
-            page = pdf[0]
-            w_pt, h_pt = page.get_size()
-            scale = min(PDF_RENDER_DPI / 72, MAX_RENDER_SIDE_PX / max(w_pt, h_pt))
-            return page.render(scale=scale).to_pil().convert("RGB")
-        finally:
-            pdf.close()
+        with PDFIUM_LOCK:
+            pdf = pdfium.PdfDocument(data)
+            try:
+                if len(pdf) != 1:
+                    raise RecheckSkipped("multi_page")
+                page = pdf[0]
+                w_pt, h_pt = page.get_size()
+                scale = min(PDF_RENDER_DPI / 72, MAX_RENDER_SIDE_PX / max(w_pt, h_pt))
+                return page.render(scale=scale).to_pil().convert("RGB")
+            finally:
+                pdf.close()
     image = Image.open(io.BytesIO(data))
     return ImageOps.exif_transpose(image).convert("RGB")
 

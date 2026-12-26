@@ -156,6 +156,15 @@ shows an empty state; Shop setup is the user's own shop and always works. The de
 status link, as there are no profiles yet. Every difference from the design, page by page,
 is listed in `docs/design/figma-design-notes.md`.
 
+### Drawing panel
+
+The Verify and Part model pages can show the uploaded drawing beside the data (images and
+PDF; CAD files have no preview). Endpoints: `GET /drawings/{id}/preview` and
+`.../preview/pages/{page}`, both under the drawing ownership check. PDFium is not
+thread-safe: hold `app/core/pdfium.py`'s lock around any new use of `pypdfium2` in the app.
+See "Drawing panel" in `docs/design/figma-design-notes.md`. Branch: `feature/drawing-panel`,
+cut from `feature/projects`.
+
 ### Data per user
 
 - A drawing belongs to whoever uploaded it; extractions, verifications, part models and
@@ -219,7 +228,8 @@ Each needs a plan approved before building (see the working rules).
    hero is the only light part of the design).
 3. **One assistant shared by the verification and part model pages.** It explains, edits and
    fixes features; nothing changes until the user accepts; a large side panel; typing only;
-   the drawing shown beside it, with zoom. Reuse `backend/app/services/assistant/`: the core
+   the drawing shown beside it, with zoom (the
+   panel exists: `frontend/components/drawing/DrawingPanel.tsx`). Reuse `backend/app/services/assistant/`: the core
    written for the plan chat and meant for these two assistants (at most 3 model calls per
    message and 4 lookups per call, replies checked against the lookups' facts, proposals
    never applied without Accept; see `04-module-4-process-plan.md`, "F5"). The process-plan

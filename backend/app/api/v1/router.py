@@ -11,6 +11,7 @@ from app.api.v1 import (
     drawings,
     health,
     part_model,
+    preview,
     process_plan,
     projects,
     shops,
@@ -32,6 +33,7 @@ router.include_router(health.router)
 router.include_router(upload_config.router)
 router.include_router(projects.router, responses=error_responses(422))
 router.include_router(drawings.router, responses=error_responses(422))
+router.include_router(preview.router, responses=error_responses(422))
 router.include_router(verification.router, responses=error_responses(422))
 router.include_router(verification.list_router)
 router.include_router(catalog.router, responses=error_responses(422))

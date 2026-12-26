@@ -25,6 +25,8 @@ interface Props {
   readOnly: boolean;
   onAccept: (operations: PatchOperation[], basedOn: number) => Promise<boolean>;
   onHighlight: (keys: Set<string>) => void;
+  /** An answer (or an error) arrived: the panel may be behind the drawing's tab. */
+  onReply?: () => void;
 }
 
 /** "/dimensions/2/value" -> "dimensions d3 · value", using the draft the proposal was made on. */
@@ -46,7 +48,7 @@ function highlightKeys(proposal: BotProposal): Set<string> {
   );
 }
 
-export default function BotPanel({ drawingId, revision, draft, readOnly, onAccept, onHighlight }: Props) {
+export default function BotPanel({ drawingId, revision, draft, readOnly, onAccept, onHighlight, onReply }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,6 +88,7 @@ export default function BotPanel({ drawingId, revision, draft, readOnly, onAccep
       setMessages((m) => [...m, { kind: "error", text }]);
     } finally {
       setBusy(false);
+      onReply?.();
     }
   }
 
