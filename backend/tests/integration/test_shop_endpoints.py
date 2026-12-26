@@ -23,20 +23,10 @@ from tests.integration.shop_helpers import (
 
 
 # ── shops and summary ────────────────────────────────────────────────────────
-def test_list_shops_default_first(tooling_client):
-    shops = tooling_client.get(URL).json()
-    assert shops[0]["shop_code"] == "DEV-SHARED" and shops[0]["is_default"]
-    assert {"DEV-SHARED", "DEMO-BLR-01"} <= {s["shop_code"] for s in shops}
+def test_list_shops_holds_only_your_own(tooling_client):
+    # here the test user's shop is DEV-SHARED (conftest); test_ownership_db has two real users
+    assert [s["shop_code"] for s in tooling_client.get(URL).json()] == ["DEV-SHARED"]
     assert tooling_client.get(f"{URL}/default").json()["shop_code"] == "DEV-SHARED"
-
-
-def test_no_default_shop_is_404(tooling_client, db):
-    db.execute("UPDATE shops SET is_default = false WHERE shop_code = 'DEV-SHARED'")
-    try:
-        details = error(tooling_client.get(f"{URL}/default"), 404, "SHOP_NOT_FOUND")
-        assert details == {"shop_code": None}
-    finally:
-        db.execute("UPDATE shops SET is_default = true WHERE shop_code = 'DEV-SHARED'")
 
 
 def test_summary_of_an_empty_shop(tooling_client, shop):

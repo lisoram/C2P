@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Module 3 interim UI: set up the shared shop in two steps.
+ * Module 3 interim UI: set up your shop in two steps.
  *   1 · What we own       tools and machines the shop has (rarely changes)
  *   2 · What's free now    how many of them are usable today (changes often)
  * Everything talks to the backend through lib/api/shop.ts; the backend applies the rules.
@@ -122,7 +122,7 @@ export default function ShopPage() {
           <div className="min-w-0 flex-1 space-y-1.5">
             <h1 className={ui.title}>Shop setup</h1>
             <p className={ui.subtitle}>
-              {shop ? shop.name : "Loading…"} · everyone works on this shop for now
+              {shop ? shop.name : "Loading…"}
             </p>
             <LastUpdated summary={summary} />
           </div>

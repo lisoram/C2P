@@ -1486,10 +1486,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Shop for owned_qty (default shop if omitted)",
+              "description": "Your shop, for owned_qty (if omitted: your shop)",
               "title": "Shop Code"
             },
-            "description": "Shop for owned_qty (default shop if omitted)"
+            "description": "Your shop, for owned_qty (if omitted: your shop)"
           },
           {
             "name": "page",
@@ -1671,7 +1671,7 @@
         "tags": [
           "catalog"
         ],
-        "summary": "Machine catalogue",
+        "summary": "Machine catalogue, and the machines you entered yourself",
         "operationId": "machines_api_v1_catalog_machines_get",
         "parameters": [
           {
@@ -1841,7 +1841,7 @@
         "tags": [
           "shops"
         ],
-        "summary": "All shops, default first",
+        "summary": "Your shop, as a list of one",
         "operationId": "list_shops_api_v1_shops_get",
         "responses": {
           "200": {
@@ -1886,7 +1886,7 @@
         "tags": [
           "shops"
         ],
-        "summary": "The default (shared) shop",
+        "summary": "Your shop",
         "operationId": "default_shop_api_v1_shops_default_get",
         "responses": {
           "200": {
@@ -10521,7 +10521,7 @@
               }
             ],
             "title": "Shop Code",
-            "description": "Default: the shop marked is_default"
+            "description": "Your shop (the default)"
           }
         },
         "additionalProperties": false,

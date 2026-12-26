@@ -53,7 +53,13 @@ from app.schemas.shop import (
 )
 from app.services.shop import rules
 from app.services.shop.catalog import _clean, _escape_like
-from app.services.shop.common import Sessions, lock_order, resolve_shop_code, write_transaction
+from app.services.shop.common import (
+    Sessions,
+    lock_order,
+    resolve_shop_code,
+    visible_machines,
+    write_transaction,
+)
 
 logger = get_logger(__name__)
 
@@ -248,10 +254,13 @@ class InventoryService:
         )
         return WriteOutcome("updated", counts.clamped)
 
-    async def _require_in_catalogue(self, session: AsyncSession, kind: Kind, code: str) -> None:
-        found = await session.scalar(
-            select(kind.catalogue.c[kind.code]).where(kind.catalogue.c[kind.code] == code)
-        )
+    async def _require_in_catalogue(
+        self, session: AsyncSession, kind: Kind, code: str, shop: str
+    ) -> None:
+        query = select(kind.catalogue.c[kind.code]).where(kind.catalogue.c[kind.code] == code)
+        if kind is MACHINE:  # another shop's own machine is not in this shop's catalogue
+            query = query.where(visible_machines(shop))
+        found = await session.scalar(query)
         if found is None:
             raise AppError(
                 404,
@@ -261,22 +270,9 @@ class InventoryService:
             )
 
     # ── shops ────────────────────────────────────────────────────────────────
-    async def list_shops(self) -> list[ShopOut]:
+    async def shop(self, shop_code: str) -> ShopOut:
         async with self.sessions() as session:
-            rows = (
-                (
-                    await session.execute(
-                        select(shops).order_by(shops.c.is_default.desc(), shops.c.shop_code)
-                    )
-                )
-                .mappings()
-                .all()
-            )
-        return [ShopOut(**r) for r in rows]
-
-    async def default_shop(self) -> ShopOut:
-        async with self.sessions() as session:
-            code = await resolve_shop_code(session, None)
+            code = await resolve_shop_code(session, shop_code)
             row = (
                 (await session.execute(select(shops).where(shops.c.shop_code == code)))
                 .mappings()
@@ -441,7 +437,7 @@ class InventoryService:
         now = now_ist()
         async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
-            await self._require_in_catalogue(session, TOOL, tool_code)
+            await self._require_in_catalogue(session, TOOL, tool_code, shop)
             outcome = await self._set_owned(
                 session, TOOL, shop, tool_code, qty_owned, fields=fields, author=author, now=now
             )
@@ -670,7 +666,7 @@ class InventoryService:
         now = now_ist()
         async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
-            await self._require_in_catalogue(session, MACHINE, machine_code)
+            await self._require_in_catalogue(session, MACHINE, machine_code, shop)
             outcome = await self._set_owned(
                 session,
                 MACHINE,
@@ -713,6 +709,7 @@ class InventoryService:
                     machine_code=code,
                     machine_type=request.machine_type,
                     origin="user_entered",
+                    owner_shop_code=shop,  # private to this shop
                     make=request.make,
                     model=request.model,
                     is_generic_profile=False,

@@ -427,7 +427,7 @@ ToolCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 
 
 class PlanCreateRequest(_Request):
-    shop_code: ToolCode | None = Field(None, description="Default: the shop marked is_default")
+    shop_code: ToolCode | None = Field(None, description="Your shop (the default)")
 
 
 class ChangeToolEdit(_Request):

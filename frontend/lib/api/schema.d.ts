@@ -373,7 +373,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Machine catalogue */
+        /** Machine catalogue, and the machines you entered yourself */
         get: operations["machines_api_v1_catalog_machines_get"];
         put?: never;
         post?: never;
@@ -424,7 +424,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** All shops, default first */
+        /** Your shop, as a list of one */
         get: operations["list_shops_api_v1_shops_get"];
         put?: never;
         post?: never;
@@ -441,7 +441,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The default (shared) shop */
+        /** Your shop */
         get: operations["default_shop_api_v1_shops_default_get"];
         put?: never;
         post?: never;
@@ -3048,7 +3048,7 @@ export interface components {
         PlanCreateRequest: {
             /**
              * Shop Code
-             * @description Default: the shop marked is_default
+             * @description Your shop (the default)
              */
             shop_code?: string | null;
         };
@@ -5531,7 +5531,7 @@ export interface operations {
                 iso_group?: ("P" | "M" | "K" | "N" | "S" | "H") | null;
                 /** @description Text in the tool code, name or vendor ordering code */
                 q?: string | null;
-                /** @description Shop for owned_qty (default shop if omitted) */
+                /** @description Your shop, for owned_qty (if omitted: your shop) */
                 shop_code?: string | null;
                 page?: number;
                 page_size?: number;

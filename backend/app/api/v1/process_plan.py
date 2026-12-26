@@ -37,6 +37,7 @@ from fastapi import APIRouter, Depends, Response, status
 
 from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
+from app.api.v1.ownership import UserShops, get_user_shops
 from app.models.user import User
 from app.schemas.process_plan import (
     PlanApproveRequest,
@@ -90,8 +91,12 @@ async def create_process_plan(
     request: PlanCreateRequest | None = None,
     service: ProcessPlanService = Depends(get_process_plan_service),
     user: User = Depends(require_user),
+    mine: UserShops = Depends(get_user_shops),
 ) -> ProcessPlanOut:
-    return await service.create(drawing_id, request or PlanCreateRequest(), user.name)
+    request = request or PlanCreateRequest()
+    code = request.shop_code
+    shop = await (mine.require(code) if code is not None else mine.mine())
+    return await service.create(drawing_id, request.model_copy(update={"shop_code": shop}), user.name)
 
 
 @router.get(
