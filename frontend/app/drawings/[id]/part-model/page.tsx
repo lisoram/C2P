@@ -348,7 +348,7 @@ export default function PartModelPage() {
               if (showDrawing) return closeDrawing();
               setShowDrawing(true);
               // below xl the assistant covers the page: fold it away to show the drawing
-              if (window.innerWidth < 1280) setAssistantOpen(false);
+              if (window.innerWidth < 1152) setAssistantOpen(false);
             }}
             aria-expanded={showDrawing}
             className={ui.secondary}
@@ -377,13 +377,13 @@ export default function PartModelPage() {
       <div
         className={
           both
-            ? "grid gap-5 min-[1900px]:grid-cols-[minmax(0,1fr)_32.5rem]"
+            ? "grid gap-5 min-[1710px]:grid-cols-[minmax(0,1fr)_32.5rem]"
             : showDrawing
               ? "grid gap-5 xl:grid-cols-[minmax(0,1fr)_32.5rem]"
               : undefined
         }
       >
-        <div className={`min-w-0 space-y-5 ${showDrawing ? "pin-actions" : ""} ${both ? "xl:hidden min-[1900px]:block" : ""}`}>
+        <div className={`min-w-0 space-y-5 ${showDrawing ? "pin-actions" : ""} ${both ? "xl:hidden min-[1710px]:block" : ""}`}>
           {/* status */}
           <div className={`${ui.card} space-y-1 px-4 py-3 text-[13px]`}>
             <div className="flex flex-wrap items-center gap-2">
@@ -511,10 +511,10 @@ export default function PartModelPage() {
         </div>
         {showDrawing && (
           <div
-            className={`order-first h-[70vh] ${
+            className={`order-first h-[calc(var(--full-h)*0.7)] ${
               both
-                ? "xl:h-[calc(100vh-var(--app-header-h)-2rem)] min-[1900px]:order-none min-[1900px]:sticky min-[1900px]:top-[calc(var(--app-header-h)+1rem)] min-[1900px]:self-start"
-                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start"
+                ? "xl:h-[calc(var(--full-h)-var(--app-header-h)-2rem)] min-[1710px]:order-none min-[1710px]:sticky min-[1710px]:top-[calc(var(--app-header-h)+1rem)] min-[1710px]:self-start"
+                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:h-[calc(var(--full-h)-var(--app-header-h)-2rem)] xl:self-start"
             }`}
           >
             <DrawingPanel drawingId={id} onClose={closeDrawing} />

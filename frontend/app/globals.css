@@ -67,6 +67,19 @@
   --app-header-h: 65px;
 }
 
+/* Size of the whole site: 0.9 draws every page at 90% (what the browser's own 90% zoom did).
+   To change it, change --ui-scale and, by the same factor, the screens in tailwind.config.js
+   and the min-[…px] breakpoints in the pages (they look at the real window, not the zoomed
+   page). Use var(--full-h) instead of 100vh / h-screen; divide mouse positions and
+   getBoundingClientRect by element.currentCSSZoom (docs/design/figma-design-notes.md). */
+:root {
+  --ui-scale: 0.9;
+  --full-h: calc(100vh / var(--ui-scale));
+}
+html {
+  zoom: var(--ui-scale);
+}
+
 /* Transitions are kept short; people who ask for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,

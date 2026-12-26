@@ -155,6 +155,29 @@ Code: `frontend/tailwind.config.js` (colours, fonts, transitions),
 `frontend/app/globals.css` (font files), `frontend/components/ui/` (buttons, inputs,
 cards, dialogs, message boxes, icons).
 
+Page size: the whole site is drawn at 90% (`--ui-scale: 0.9` in `globals.css`, applied as
+`html { zoom: var(--ui-scale) }`), so at 100% browser zoom it looks as it did at 90%. The
+user can still zoom the browser. Window widths in these notes are real window widths at
+100% browser zoom. Every other px or rem size (the Figma sizes, columns, panels, the
+1440 px frame, the 440 px chat, the 68 px icon bar) is a size in the page and is written as
+in Figma, unchanged; only window widths (breakpoints, `innerWidth`) are real-window values.
+For new pages:
+
+- Heights: use `var(--full-h)` (the full window height in the zoomed page), never `100vh`
+  or `h-screen`, which come out 10% short. A part of it: `calc(var(--full-h)*0.7)`.
+  Widths: `calc(45vw/var(--ui-scale))` instead of `45vw` (no spaces in a Tailwind class).
+- Breakpoints look at the real window: the `screens` in `tailwind.config.js` are 90% of
+  Tailwind's defaults (sm 576, md 691, lg 922, xl 1152, 2xl 1382), and `min-[…px]` and
+  `window.innerWidth` checks use 90% numbers too (`min-[1710px]`, `innerWidth < 1152`).
+- Mouse positions (`clientX`/`clientY`), `getBoundingClientRect`, `window.innerWidth` and
+  `window.innerHeight` are in window pixels; style values, `clientWidth` and `offsetTop`
+  are in the page's. From window pixels to a page value, divide by
+  `element.currentCSSZoom || 1` (as in `DrawingPanel.tsx` and the process plan's chat top);
+  the other way (a page value to window pixels, e.g. to compare with a `clientX`), multiply
+  by it. `|| 1` covers browsers without `currentCSSZoom`.
+- To change the size, change `--ui-scale` and, by the same factor, the screens and the
+  `min-[…px]` / `innerWidth` numbers.
+
 Tailwind colour names:
 
 | Tailwind | Figma variable |
@@ -208,7 +231,7 @@ Process plan page:
   another setup, change tool, delete).
 - Chat panel (not in the design): it keeps its layout, in the new colours. It starts below
   the title row, and never above the app header, so it never covers "Approve plan", the
-  header or the icon bar. On windows 1680 px or wider, the page moves left to make room for
+  header or the icon bar. On windows 1512 px or wider, the page moves left to make room for
   it; on narrower windows it lies over the right part of the table.
 
 ## App frame: header and icon bar
@@ -313,7 +336,7 @@ Differences:
 
 - Layout: the design has the features table full width with the Stock card under it. The
   app keeps Material, Bounding box, Stock and Generation notes in a column on the right on
-  wide windows (1280 px and up), and under the table on narrower ones.
+  wide windows (1152 px and up), and under the table on narrower ones.
 - When something blocks confirming, the button reads "Confirm (N problems)" and is a
   secondary button (it still opens the list of problems); "Confirm part model" is red only
   when nothing blocks it. A confirmed model shows "Generate new version".
@@ -394,7 +417,7 @@ Code: `frontend/components/drawing/DrawingPanel.tsx` (one component for both pag
 - Zoom (buttons, mouse wheel, `+` `-`), Fit (`0`), drag or arrow keys to move, and for a PDF
   with several pages `‹` `›` or Page Up / Page Down. Escape closes it and returns to the
   button.
-- From 1280 px wide it is a 520 px column that stays on screen; narrower, it sits above the
+- From 1152 px wide it is a 520 px column that stays on screen; narrower, it sits above the
   data. On Verify it shares the column with the assistant as two tabs ("Drawing",
   "Assistant"; "New reply" marks an answer that arrived behind the drawing). On Part model,
   Material, Bounding box, Stock and notes move under the features.

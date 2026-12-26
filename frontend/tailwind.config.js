@@ -15,6 +15,9 @@ module.exports = {
     "./lib/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
+    // 90% of Tailwind's defaults (640, 768, 1024, 1280, 1536): the site is drawn at
+    // --ui-scale (app/globals.css), but breakpoints look at the real window. Keep in step.
+    screens: { sm: "576px", md: "691px", lg: "922px", xl: "1152px", "2xl": "1382px" },
     extend: {
       colors: {
         // Figma variables

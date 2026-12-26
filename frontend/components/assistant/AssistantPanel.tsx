@@ -20,8 +20,8 @@ const HISTORY_TURNS = 6;
 const HISTORY_REPLY = 1500; // AssistantTurn.reply
 
 /** The panel's width, and the same room kept free in the page beside it on wide screens. */
-export const ASSISTANT_WIDTH = "xl:w-[min(37.5rem,45vw)]";
-export const ASSISTANT_ROOM = "xl:pr-[min(37.5rem,45vw)]";
+export const ASSISTANT_WIDTH = "xl:w-[min(37.5rem,calc(45vw/var(--ui-scale)))]";
+export const ASSISTANT_ROOM = "xl:pr-[min(37.5rem,calc(45vw/var(--ui-scale)))]";
 
 type Proposed<R extends AssistantReply> = NonNullable<R["proposal"]>;
 

@@ -22,7 +22,7 @@ export default function AuthScreen({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col font-sans lg:flex-row">
+    <div className="flex min-h-[var(--full-h)] flex-col font-sans lg:flex-row">
       <div className="flex flex-col items-start justify-center gap-7 bg-gradient-to-b from-hero-top via-hero-middle via-50% to-hero-bottom p-8 text-nav-ink lg:w-[44.44%] lg:p-16">
         <div className="flex items-center gap-2.5">
           <span className="relative block size-11 overflow-hidden rounded-lg bg-ink">

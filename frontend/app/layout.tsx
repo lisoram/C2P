@@ -13,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       {/* every page is on the dark Figma design */}
-      <body className="min-h-screen bg-canvas font-sans text-ink antialiased">
+      <body className="min-h-[var(--full-h)] bg-canvas font-sans text-ink antialiased">
         <AppShell>{children}</AppShell>
       </body>
     </html>

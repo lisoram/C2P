@@ -109,7 +109,7 @@ export default function ProcessPlanPage() {
   }, [id, load]);
 
   // the open chat starts below the title row, or below the app header once the row has
-  // scrolled away
+  // scrolled away (measured in window pixels, set in the zoomed page's: see --ui-scale)
   useEffect(() => {
     const row = titleRow.current;
     if (!chatOpen || !row) return;
@@ -117,8 +117,9 @@ export default function ProcessPlanPage() {
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        const z = row.currentCSSZoom || 1;
         const appHeader = document.getElementById("app-header")?.getBoundingClientRect().bottom ?? 0;
-        setChatTop(Math.round(Math.max(0, appHeader, row.getBoundingClientRect().bottom + 12)));
+        setChatTop(Math.round(Math.max(0, appHeader / z, row.getBoundingClientRect().bottom / z + 12)));
       });
     };
     measure();
@@ -312,7 +313,7 @@ export default function ProcessPlanPage() {
 
   return (
     <div className={ui.page}>
-      <div className={`transition-[padding] duration-200 ease-out ${chatOpen && shown ? "min-[1680px]:pr-[440px]" : ""}`}>
+      <div className={`transition-[padding] duration-200 ease-out ${chatOpen && shown ? "min-[1512px]:pr-[440px]" : ""}`}>
         <main className={ui.content}>
           {header}
           {notice && <Callout tone={notice.tone} label={notice.tone === "ok" ? "" : undefined}>{notice.text}</Callout>}

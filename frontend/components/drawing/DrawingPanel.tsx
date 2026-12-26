@@ -10,6 +10,9 @@
  *
  * Keyboard, with the drawing focused: + and - zoom, 0 fits, the arrows move, Page Up and
  * Page Down turn the page. Escape anywhere in the panel closes it.
+ *
+ * Mouse positions and getBoundingClientRect are in window pixels; positions here are in the
+ * page's, which the site's zoom (--ui-scale) makes smaller: divide by currentCSSZoom.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -184,7 +187,7 @@ type Part = { page: number; url: string; region: Region; detail: number };
  */
 function useSharpPart(
   sharpen: Sharpen | undefined,
-  { page, view, area, size, base }: { page: number; view: View; area: Size | null; size: Size; base: number },
+  { page, view, area, size, base, box }: { page: number; view: View; area: Size | null; size: Size; base: number; box: React.RefObject<HTMLDivElement | null> },
 ) {
   const [part, setPart] = useState<Part | null>(null);
   const [failed, setFailed] = useState(false);
@@ -199,7 +202,8 @@ function useSharpPart(
   useEffect(() => {
     setFailed(false);
     if (!wanted || !area || !base) return;
-    const dpr = window.devicePixelRatio || 1;
+    // screen pixels per page pixel: the browser's, times the site's own zoom (--ui-scale)
+    const dpr = (window.devicePixelRatio || 1) * (box.current?.currentCSSZoom || 1);
     const need = Math.min(view.scale * dpr, MAX_DPI / 72);
     if (need <= (base / size.w) * 1.05) return; // the whole page's picture is fine
 
@@ -240,7 +244,7 @@ function useSharpPart(
       clearTimeout(wait);
       stop.abort();
     };
-  }, [wanted, page, view.scale, view.x, view.y, area, size, base, part]);
+  }, [wanted, page, view.scale, view.x, view.y, area, size, base, part, box]);
 
   return { part: part?.page === page ? part : null, failed };
 }
@@ -301,7 +305,7 @@ function Viewer({
   }
 
   const view = place(chosen ?? { scale: fit, x: 0, y: 0 });
-  const { part, failed } = useSharpPart(pdf?.sharpen, { page, view, area, size, base });
+  const { part, failed } = useSharpPart(pdf?.sharpen, { page, view, area, size, base, box });
 
   /** Zoom by `factor`, keeping the point (px, py) of the panel where it is. */
   function zoom(factor: number, px = (area?.w ?? 0) / 2, py = (area?.h ?? 0) / 2) {
@@ -323,7 +327,8 @@ function Viewer({
   wheel.current = (e) => {
     e.preventDefault();
     const rect = box.current!.getBoundingClientRect();
-    zoom(Math.exp(-e.deltaY * 0.002), e.clientX - rect.left, e.clientY - rect.top);
+    const z = box.current!.currentCSSZoom || 1;
+    zoom(Math.exp((-e.deltaY / z) * 0.002), (e.clientX - rect.left) / z, (e.clientY - rect.top) / z);
   };
   useEffect(() => {
     const el = box.current!;
@@ -383,7 +388,8 @@ function Viewer({
         }}
         onPointerMove={(e) => {
           if (!drag.current) return;
-          move(e.clientX - drag.current.x, e.clientY - drag.current.y);
+          const z = e.currentTarget.currentCSSZoom || 1;
+          move((e.clientX - drag.current.x) / z, (e.clientY - drag.current.y) / z);
           drag.current = { x: e.clientX, y: e.clientY };
         }}
         onPointerUp={release}

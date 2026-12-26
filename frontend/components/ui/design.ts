@@ -8,7 +8,7 @@ const focus =
 
 export const ui = {
   /** Page background and text, with the design's dissolve when the page opens. */
-  page: "dark-page min-h-[calc(100vh-var(--app-header-h))] bg-canvas font-sans text-ink animate-fade-in",
+  page: "dark-page min-h-[calc(var(--full-h)-var(--app-header-h))] bg-canvas font-sans text-ink animate-fade-in",
   /** Content area: 32 px sides, 28 px top and bottom, 20 px between blocks. */
   content: "mx-auto w-full max-w-[1440px] space-y-5 px-8 py-7",
   title: "font-display text-[30px] font-bold leading-tight text-ink",
@@ -35,7 +35,7 @@ export const ui = {
 
   /** Dialog over the page. */
   overlay: "fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in",
-  dialog: "flex max-h-[90vh] w-full max-w-3xl flex-col gap-4 rounded-2xl border border-line bg-surface p-6 text-ink shadow-2xl",
+  dialog: "flex max-h-[calc(var(--full-h)*0.9)] w-full max-w-3xl flex-col gap-4 rounded-2xl border border-line bg-surface p-6 text-ink shadow-2xl",
   dialogTitle: "font-display text-2xl font-bold text-ink",
 
   checkbox: "mt-0.5 h-4 w-4 shrink-0 accent-accent",

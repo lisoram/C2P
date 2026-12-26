@@ -210,7 +210,7 @@ export default function VerifyPage() {
           if (showDrawing) return closeDrawing();
           setShowDrawing(true);
           // below xl the assistant covers the page: fold it away to show the drawing
-          if (window.innerWidth < 1280) setAssistantOpen(false);
+          if (window.innerWidth < 1152) setAssistantOpen(false);
         }}
         aria-expanded={showDrawing}
         className={ui.secondary}
@@ -260,7 +260,7 @@ export default function VerifyPage() {
       <div
         className={`grid gap-5 ${
           both
-            ? "min-[1900px]:grid-cols-[minmax(0,1fr)_32.5rem] min-[1900px]:grid-rows-[auto_1fr]"
+            ? "min-[1710px]:grid-cols-[minmax(0,1fr)_32.5rem] min-[1710px]:grid-rows-[auto_1fr]"
             : showDrawing
               ? "xl:grid-cols-[minmax(0,1fr)_32.5rem] xl:grid-rows-[auto_1fr]"
               : sideVersions
@@ -270,7 +270,7 @@ export default function VerifyPage() {
       >
         <div
           className={`min-w-0 space-y-5 ${
-            both ? "min-[1900px]:col-start-1" : showDrawing ? "xl:col-start-1" : sideVersions ? "lg:col-span-2" : ""
+            both ? "min-[1710px]:col-start-1" : showDrawing ? "xl:col-start-1" : sideVersions ? "lg:col-span-2" : ""
           }`}
         >
           {/* status */}
@@ -348,7 +348,7 @@ export default function VerifyPage() {
             </Box>
           )}
 
-          <nav className={`flex flex-wrap gap-2 ${both ? "xl:hidden min-[1900px]:flex" : ""}`} aria-label="Sections">
+          <nav className={`flex flex-wrap gap-2 ${both ? "xl:hidden min-[1710px]:flex" : ""}`} aria-label="Sections">
             {SECTIONS.map((s) => {
               const flags = viewing
                 ? []
@@ -374,7 +374,7 @@ export default function VerifyPage() {
         <div
           className={`min-w-0 space-y-[14px] ${
             both
-              ? "xl:hidden min-[1900px]:col-start-1 min-[1900px]:block pin-actions"
+              ? "xl:hidden min-[1710px]:col-start-1 min-[1710px]:block pin-actions"
               : showDrawing
                 ? "pin-actions xl:col-start-1"
                 : sideVersions
@@ -397,10 +397,10 @@ export default function VerifyPage() {
         </div>
         {showDrawing && (
           <div
-            className={`order-first h-[70vh] min-h-0 ${
+            className={`order-first h-[calc(var(--full-h)*0.7)] min-h-0 ${
               both
-                ? "xl:h-[calc(100vh-var(--app-header-h)-2rem)] min-[1900px]:order-none min-[1900px]:sticky min-[1900px]:top-[calc(var(--app-header-h)+1rem)] min-[1900px]:col-start-2 min-[1900px]:row-span-2 min-[1900px]:row-start-1 min-[1900px]:self-start"
-                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start"
+                ? "xl:h-[calc(var(--full-h)-var(--app-header-h)-2rem)] min-[1710px]:order-none min-[1710px]:sticky min-[1710px]:top-[calc(var(--app-header-h)+1rem)] min-[1710px]:col-start-2 min-[1710px]:row-span-2 min-[1710px]:row-start-1 min-[1710px]:self-start"
+                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:h-[calc(var(--full-h)-var(--app-header-h)-2rem)] xl:self-start"
             }`}
           >
             <DrawingPanel drawingId={id} onClose={closeDrawing} />
