@@ -100,7 +100,7 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
                 {columns.map((c) => (
                   <th key={c.name} className="whitespace-nowrap px-4 py-2">{c.label}</th>
                 ))}
-                <th className="px-4 py-2" />
+                <th className="row-actions px-4 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -130,7 +130,7 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
                           </span>
                         </td>
                       ))}
-                      <td className="whitespace-nowrap px-4 py-[11px] text-right align-top text-[13px]">
+                      <td className="row-actions whitespace-nowrap px-4 py-[11px] text-right align-top text-[13px]">
                         {!readOnly && editing === null && (
                           <>
                             <button onClick={() => setEditing(index)} className="font-semibold text-ink transition-colors duration-200 ease-out hover:text-accent-light">

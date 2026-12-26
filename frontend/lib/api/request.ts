@@ -33,20 +33,20 @@ export function toLogin() {
   window.location.replace(`/login?next=${encodeURIComponent(here)}`);
 }
 
-export async function request<T>(
-  path: string,
-  init?: RequestInit,
+type Options = {
   /** false: a 401 is an answer the caller handles ("who am I?" when nobody is). */
-  { redirectIfLoggedOut = true }: { redirectIfLoggedOut?: boolean } = {},
-): Promise<T> {
+  redirectIfLoggedOut?: boolean;
+};
+
+/** The response of a call that worked; anything else is thrown as an ApiError. */
+async function send(path: string, init?: RequestInit, { redirectIfLoggedOut = true }: Options = {}) {
   let res: Response;
   try {
     res = await fetch(`${API}${path}`, { cache: "no-store", credentials: "include", ...init });
   } catch {
     throw new ApiError(0, "NETWORK_ERROR", `Cannot reach the backend at ${BASE_URL}.`);
   }
-  if (res.status === 204) return undefined as T;
-  if (res.ok) return (await res.json()) as T;
+  if (res.ok) return res;
 
   let body: Partial<components["schemas"]["ErrorEnvelope"]> = {};
   try {
@@ -62,6 +62,17 @@ export async function request<T>(
     err?.message ?? `Request failed with HTTP ${res.status}`,
     err?.details ?? {},
   );
+}
+
+export async function request<T>(path: string, init?: RequestInit, options?: Options): Promise<T> {
+  const res = await send(path, init, options);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** For an endpoint that answers with a file, not JSON. */
+export async function requestBlob(path: string): Promise<Blob> {
+  return (await send(path)).blob();
 }
 
 export function json(method: string, body: unknown): RequestInit {

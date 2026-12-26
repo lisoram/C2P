@@ -74,3 +74,12 @@
     animation: none;
   }
 }
+
+/* With the drawing beside them the tables are narrower and may scroll sideways: a row's
+   Edit and Delete stay in view at the right edge. */
+.pin-actions .row-actions {
+  position: sticky;
+  right: 0;
+  background-color: #1a1921; /* surface */
+  box-shadow: -1px 0 0 #2b2a35; /* line */
+}
