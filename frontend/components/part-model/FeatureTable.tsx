@@ -79,7 +79,7 @@ export default function FeatureTable({
               <th className="px-4 py-2 font-semibold">Surface finish</th>
               <th className="px-4 py-2 font-semibold">Location</th>
               <th className="px-4 py-2 font-semibold">Confidence</th>
-              <th className="px-4 py-2 font-semibold" />
+              <th className="row-actions px-4 py-2 font-semibold" />
             </tr>
           </thead>
           <tbody>
@@ -239,7 +239,7 @@ function FeatureRows({
         <td className="px-4 py-[11px]">
           <ConfidenceBadge value={f.confidence} />
         </td>
-        <td className="px-4 py-[11px] text-right">
+        <td className="row-actions px-4 py-[11px] text-right">
           {!readOnly && (
             <button onClick={onToggle} aria-expanded={open} className={ui.headAction}>
               {open ? "Close" : "Edit"}
@@ -474,7 +474,7 @@ function FeatureEditor({
         </label>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="edit-params grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {names.map((p) => (
           <label key={p} className="flex items-center gap-2">
             <span className="w-40 text-ink/80">

@@ -75,8 +75,16 @@
   }
 }
 
-/* With the drawing beside them the tables are narrower and may scroll sideways: a row's
+/* With the drawing beside them the tables are narrower: cells sit closer, the part model's
+   row editor wraps to the room it has, and a table may still scroll sideways, so a row's
    Edit and Delete stay in view at the right edge. */
+.pin-actions table :where(th, td:not([colspan])) {
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+}
+.pin-actions .edit-params {
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+}
 .pin-actions .row-actions {
   position: sticky;
   right: 0;
