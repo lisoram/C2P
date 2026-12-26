@@ -246,8 +246,8 @@ Our choices (not in the design):
 - The logo opens Projects. The breadcrumb reads project, drawing, step.
 - The design's Projects and New project screens show no step icons; the app keeps the bar
   on every page.
-- The design's Profile button is left out (no profiles yet). Its place at the bottom has a
-  small System status link (a pulse icon; its name shows when the panel is open).
+- The design's Profile button at the bottom of the bar is in the top header instead, with a
+  word beside its icon. The bottom of the bar keeps the small System status link (a pulse icon; its name shows when the panel is open).
 - Pages not yet redesigned keep their light background inside the dark frame.
 
 ## Other pages: what matches the design and what differs
@@ -285,6 +285,21 @@ Differences:
 - The lists are read again when you come back to the tab. A box you are typing in keeps its
   text, and leaving the tab does not save a half-typed number. The data and the two cards
   are shared with Profile (`components/shop/useShop.ts`, `ToolCollection.tsx`).
+
+### Profile (`5:817`, `/profile`)
+
+Matches: title and subtitle, the "Personal details" card (Name, Email, Company or workshop,
+"Save details"), "Tool collection" with its subtitle, the Tools and Machines cards, and the
+empty state ("No tools or machines yet", "Add from the catalogue").
+
+Differences:
+
+- Opened from the header, not the icon bar. **Log out** is in the title row.
+- A "Current password" box appears when the email is changed.
+- The Tools and Machines cards are Shop setup's own, so they differ from this frame as that
+  page does (see "Shop setup"): editable owned counts, "3 of 4 free", Remove, search, the
+  starter kit button, and the machine add row at the bottom. What is free is changed in
+  Shop setup.
 
 ### Part model (`5:496`)
 
@@ -368,7 +383,7 @@ Built as designed, with the design's text. Added or different:
 - States the design doesn't have: an error under each field, a message box above the button
   (wrong email or password, too many tries, no backend) and a loading button.
 - No app header or icon bar. On every other page the header shows the user's name and
-  **Log out**; the Profile screen (`5:817`) is not built.
+  **Profile**; **Log out** is on the Profile page.
 
 ### Drawing panel (Verify and Part model, not in these frames)
 

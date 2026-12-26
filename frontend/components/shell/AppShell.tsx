@@ -11,8 +11,8 @@
  * on the bar's empty space opens the "Workflow" panel (216 px, over the page) with the step
  * names; a step's chevron shows its description; a click outside, Escape or opening a page
  * closes it. Keyboard users get a "Show step names" button when they tab into the bar.
- * System status is a small link at the bottom (the design's Profile place: there is no
- * profile page yet). The header's right end has the user's name and Log out (UserMenu).
+ * System status is a small link at the bottom (where the design puts Profile). The header's
+ * right end has the user's name and the Profile button (UserMenu); Log out is on Profile.
  * The logo opens Projects. The project on screen comes from the address (/projects/{id} or
  * ?project=) or, on a drawing's pages, from the drawing.
  * Log in and Sign up show without the header and the bar.
@@ -122,6 +122,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const crumbs: { label: string; href?: string }[] = [];
   const projectName = project && project.project_id === projectId ? project.name : notFound === projectId ? "Not found" : "…";
   if (pathname === "/") crumbs.push({ label: "System status" });
+  else if (pathname === "/profile") crumbs.push({ label: "Profile" });
   else if (pathname === "/projects") crumbs.push({ label: "Projects" });
   else if (pathname === "/projects/new")
     crumbs.push({ label: "Projects", href: "/projects" }, { label: "New project" });
@@ -341,7 +342,9 @@ function Frame({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="min-w-0 flex-1">
-          <RequireLogin>{children}</RequireLogin>
+          {/* Profile doesn't wait for the login check: its Log out must be there even if that
+              hangs. A visitor who is not logged in is still sent to Log in. */}
+          {pathname === "/profile" ? children : <RequireLogin>{children}</RequireLogin>}
         </div>
       </div>
     </>

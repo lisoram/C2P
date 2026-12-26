@@ -151,12 +151,13 @@ something other than `development` (the cookie then needs https, and `/docs` is 
 | Process plan | `/drawings/[id]/process-plan` (`?version=N` opens one version) | `frontend/app/drawings/[id]/process-plan/page.tsx` | `5:670` |
 | Report history | `/drawings/[id]/report`; `/reports` with no drawing | `frontend/app/drawings/[id]/report/page.tsx`, `frontend/app/reports/page.tsx` | `5:757` |
 | Verified drawings, Part models, Process plans | `/verified`, `/part-models`, `/process-plans`, each with `?project=` | `frontend/app/<route>/page.tsx` | none (styled like `5:255`) |
+| Profile (header button; Log out is here) | `/profile` | `frontend/app/profile/page.tsx`, `frontend/components/profile/` | `5:817` |
 | System status | `/` | `frontend/app/page.tsx` | none |
 
 The icon bar's six steps open that step's page for the drawing on screen, or the project's
 list page when no drawing is chosen (`steps.ts`). With no project either, the list page
-shows an empty state; Shop setup is the user's own shop and always works. The design's Profile button is replaced by a System
-status link, as there are no profiles yet. Every difference from the design, page by page,
+shows an empty state; Shop setup is the user's own shop and always works. The design's Profile button is in the top header; its
+place in the bar has the System status link. Every difference from the design, page by page,
 is listed in `docs/design/figma-design-notes.md`.
 
 ### Drawing panel
@@ -191,7 +192,7 @@ cut from `feature/projects`.
 
 ## 5. What is not done
 
-- **Figma screens not built:** Home (landing, `2:37`), Profile (`5:817`).
+- **Figma screens not built:** Home (landing, `2:37`).
 
 ## 6. Where the design lives
 

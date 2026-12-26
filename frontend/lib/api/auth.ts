@@ -13,6 +13,13 @@ export function logIn(email: string, password: string): Promise<User> {
   return request("/auth/login", json("POST", { email, password }));
 }
 
+export type AccountChanges = components["schemas"]["AccountUpdate"];
+
+/** Changes only what is sent. A new email needs `current_password`. */
+export function updateMe(changes: AccountChanges): Promise<User> {
+  return request("/auth/me", json("PATCH", changes));
+}
+
 /** Resolves too when the session had already ended. */
 export async function logOut(): Promise<void> {
   try {
