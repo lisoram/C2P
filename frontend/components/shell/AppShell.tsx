@@ -16,7 +16,7 @@
  * right end has the user's name and the Profile button (UserMenu); Log out is on Profile.
  * The logo opens Projects. The project on screen comes from the address (/projects/{id} or
  * ?project=) or, on a drawing's pages, from the drawing.
- * Log in and Sign up show without the header and the bar.
+ * The landing page (/), Log in and Sign up show without the header and the bar.
  */
 
 import Link from "next/link";
@@ -39,8 +39,9 @@ const focus =
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  // Log in and Sign up are whole screens of their own; everything else needs a login
-  if (AUTH_PATHS.includes(pathname)) return <>{children}</>;
+  // the landing page, Log in and Sign up are whole screens of their own and public;
+  // everything else needs a login
+  if (pathname === "/" || AUTH_PATHS.includes(pathname)) return <>{children}</>;
   return (
     <SessionProvider>
       <Frame>{children}</Frame>

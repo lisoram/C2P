@@ -1,8 +1,6 @@
-import { redirect } from "next/navigation";
+import LandingPage from "@/components/landing/LandingPage";
 
-import { HOME } from "@/lib/returnAddress";
-
-/** Until the landing page is built: on to Projects, which sends a visitor to Log in. */
+/** The public landing page; a logged-in visitor goes on to Projects. */
 export default function Root() {
-  redirect(HOME);
+  return <LandingPage />;
 }

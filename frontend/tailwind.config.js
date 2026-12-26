@@ -26,13 +26,20 @@ module.exports = {
         accent: { DEFAULT: "#dc2626", light: "#ff6b63" }, // --accent-red, --accent-red-light
         "button-black": "#111111", // --button-black
         "nav-ink": "#14131a", // --nav-text
-        hero: { top: "#ee9a92", middle: "#f6dedf", bottom: "#f4e2e8" }, // --hero-*
+        hero: { top: "#ee9a92", middle: "#f6dedf", bottom: "#f4e2e8", glow: "#3d1e27" }, // --hero-*; glow: under the hero
         rail: { active: "#342227", "active-line": "#733a41" }, // active rail item
         // not in the design: states
         caution: "#fbbf24", // warnings and "needs review" (amber, with an icon and a label)
         info: "#7dd3fc", // notices
         ok: "#6ee7b7", // done, saved
         error: "#fca5a5", // something failed (with an icon and a label)
+      },
+      boxShadow: {
+        // the landing page's (Figma 2:37 and its hover variants)
+        nav: "0 8px 28px #120a122b",
+        preview: "0 30px 45px #ff6b638c",
+        "glow-button": "0 10px 28px #dc262673",
+        "glow-card": "0 14px 40px #dc262659",
       },
       fontFamily: {
         sans: ["Inter", ...defaultTheme.fontFamily.sans],
