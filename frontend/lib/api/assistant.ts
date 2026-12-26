@@ -1,4 +1,4 @@
-/** The assistant of the Verify page: POST /drawings/{id}/verification/assistant. */
+/** The drawing assistant of the Verify and Part model pages. */
 
 import { json, request } from "./request";
 import type { components } from "./schema";
@@ -16,5 +16,21 @@ export function askVerificationAssistant(
   return request(
     `/drawings/${drawingId}/verification/assistant`,
     json("POST", { message, revision, history }),
+  );
+}
+
+export type PartAssistantReply = components["schemas"]["PartAssistantReply"];
+export type PartAssistantProposal = components["schemas"]["PartProposal"];
+
+export function askPartModelAssistant(
+  drawingId: string,
+  message: string,
+  version: number,
+  revision: number,
+  history: AssistantTurn[],
+): Promise<PartAssistantReply> {
+  return request(
+    `/drawings/${drawingId}/part-model/assistant`,
+    json("POST", { message, version, revision, history }),
   );
 }

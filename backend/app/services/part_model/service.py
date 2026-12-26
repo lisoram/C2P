@@ -324,8 +324,37 @@ class PartModelService:
         if expected is not None and row.revision != expected:
             raise _stale(row, expected)
 
+    def _check_version(self, row: PartModel, expected: int | None) -> None:
+        """A change made on an older version must not land on a newer one with the same
+        revision number."""
+        if expected is not None and row.version != expected:
+            raise _stale(row, row.revision)
+
+    async def assistant_data(self, drawing_id: uuid.UUID, version: int, revision: int) -> dict:
+        """What the assistant may look at for the model on screen. Reads only."""
+        row = await self._latest(drawing_id)
+        if (row.version, row.revision) != (version, revision):
+            raise _stale(row, revision)
+        latest = await self.repo.confirmed_snapshot(drawing_id)
+        gen = row.generation_json or {}
+        return dict(
+            features_json=row.features_json,
+            stock_json=row.stock_json,
+            version=row.version,
+            revision=row.revision,
+            confirmed=row.status == "confirmed",
+            verification_version=row.verification_version,
+            verified=await self.repo.snapshot(row.verification_id, row.verification_version),
+            latest_verification=latest.version if latest else None,
+            rejected=gen.get("rejected_features", []),
+            notes=gen.get("notes", []),
+            materials=await self.repo.materials(),
+            catalog=await self._catalog(),
+        )
+
     async def patch(self, drawing_id: uuid.UUID, request: PartModelPatchRequest) -> PartModelOut:
         row = await self._latest(drawing_id)
+        self._check_version(row, request.expected_version)
         self._check_editable(row, request.expected_revision)
         verified = await self.repo.snapshot(row.verification_id, row.verification_version)
         part, stock = apply_part_patch(
@@ -353,6 +382,7 @@ class PartModelService:
         """Suggest stock for the current draft; a suggestion found is stored as its stock
         (anything else leaves the draft unchanged)."""
         row = await self._latest(drawing_id)
+        self._check_version(row, request.expected_version)
         self._check_editable(row, request.expected_revision)
         part = PartFeatures.model_validate(row.features_json)
         allowance = (

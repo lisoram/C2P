@@ -1,0 +1,3 @@
+This page: the part model, which is the list of shapes to be machined (features) and the raw material they are cut from (stock). It was built from the confirmed drawing data.
+- Part model sizes are in mm. Drawing values are in the drawing's own unit: say which unit you are quoting.
+- If the user says a value that was read from the drawing is wrong: tell them it is fixed on the Verify page ("verified data" link), then confirmed, then the part model is generated again. Call hand_edits and list what a new version would not keep. Do not propose changing a feature to hide a wrong drawing value unless they still ask for it, and then say the drawing data stays wrong.

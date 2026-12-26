@@ -797,6 +797,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/part-model/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the assistant about the part model (writes nothing) */
+        post: operations["ask_part_model_assistant_api_v1_drawings__drawing_id__part_model_assistant_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drawings/{drawing_id}/part-model/confirm": {
         parameters: {
             query?: never;
@@ -2855,6 +2872,59 @@ export interface components {
              */
             threads: "found" | "not_present" | "unreadable";
         };
+        /** PartAssistantReply */
+        PartAssistantReply: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "checks_failed" | "no_answer" | "model_busy" | "model_unavailable" | "not_read";
+            /**
+             * Reply
+             * @description Checked against this message's lookups
+             */
+            reply?: string | null;
+            /**
+             * Note
+             * @description Why there is no reply (built by code)
+             */
+            note?: string | null;
+            /** Looked Up */
+            looked_up?: string[];
+            /**
+             * Facts
+             * @description Every fact the lookups returned
+             */
+            facts?: string[];
+            /**
+             * Short
+             * @description Shown when there is no reply
+             */
+            short?: string[];
+            /**
+             * Code Lines
+             * @description About a proposal, by code
+             */
+            code_lines?: string[];
+            proposal?: components["schemas"]["PartProposal"] | null;
+        };
+        /** PartAssistantRequest */
+        PartAssistantRequest: {
+            /** Message */
+            message: string;
+            /**
+             * Revision
+             * @description The revision of the draft on screen
+             */
+            revision: number;
+            /** History */
+            history?: components["schemas"]["AssistantTurn"][];
+            /**
+             * Version
+             * @description The part model version on screen
+             */
+            version: number;
+        };
         /**
          * PartFeatures
          * @description part_models.features_json
@@ -3063,6 +3133,11 @@ export interface components {
         PartModelPatchRequest: {
             /** Expected Revision */
             expected_revision: number;
+            /**
+             * Expected Version
+             * @description If given, act only if this is still the latest version
+             */
+            expected_version?: number | null;
             /** Operations */
             operations: components["schemas"]["PatchOperation"][];
         };
@@ -3158,6 +3233,24 @@ export interface components {
             /** Confirmed By */
             confirmed_by?: string | null;
             stock_suggestion: components["schemas"]["StockSuggestion"];
+        };
+        /**
+         * PartProposal
+         * @description Not saved. Accept sends `operations` to PATCH .../part-model, or, when
+         *     `suggested_stock_allowance` is set, asks .../part-model/stock-suggestion for that stock;
+         *     both with `based_on_revision` and `version`.
+         */
+        PartProposal: {
+            /** Operations */
+            operations: components["schemas"]["PatchOperation"][];
+            /** Changes */
+            changes: components["schemas"]["ProposedChange"][];
+            /** Based On Revision */
+            based_on_revision: number;
+            /** Version */
+            version: number;
+            /** Suggested Stock Allowance */
+            suggested_stock_allowance?: number | null;
         };
         /**
          * PartnerChoice
@@ -4118,6 +4211,11 @@ export interface components {
              * @description If given, act only if the draft is still at this revision
              */
             expected_revision?: number | null;
+            /**
+             * Expected Version
+             * @description If given, act only if this is still the latest version
+             */
+            expected_version?: number | null;
         };
         /** SurfaceFinishItem */
         SurfaceFinishItem: {
@@ -7632,6 +7730,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartModelWithSuggestion"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ask_part_model_assistant_api_v1_drawings__drawing_id__part_model_assistant_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartAssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartAssistantReply"];
                 };
             };
             /** @description Not Found */

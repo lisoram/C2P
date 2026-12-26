@@ -4095,6 +4095,89 @@
         }
       }
     },
+    "/api/v1/drawings/{drawing_id}/part-model/assistant": {
+      "post": {
+        "tags": [
+          "part-model"
+        ],
+        "summary": "Ask the assistant about the part model (writes nothing)",
+        "operationId": "ask_part_model_assistant_api_v1_drawings__drawing_id__part_model_assistant_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartAssistantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartAssistantReply"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
     "/api/v1/drawings/{drawing_id}/part-model/confirm": {
       "post": {
         "tags": [
@@ -10494,6 +10577,128 @@
         "title": "P1Check",
         "type": "object"
       },
+      "PartAssistantReply": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "checks_failed",
+              "no_answer",
+              "model_busy",
+              "model_unavailable",
+              "not_read"
+            ],
+            "title": "Status"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply",
+            "description": "Checked against this message's lookups"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Why there is no reply (built by code)"
+          },
+          "looked_up": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Looked Up"
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts",
+            "description": "Every fact the lookups returned"
+          },
+          "short": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Short",
+            "description": "Shown when there is no reply"
+          },
+          "code_lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Code Lines",
+            "description": "About a proposal, by code"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "PartAssistantReply"
+      },
+      "PartAssistantRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision",
+            "description": "The revision of the draft on screen"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantTurn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "History"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The part model version on screen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message",
+          "revision",
+          "version"
+        ],
+        "title": "PartAssistantRequest"
+      },
       "PartFeatures": {
         "properties": {
           "material": {
@@ -10972,6 +11177,18 @@
             "type": "integer",
             "title": "Expected Revision"
           },
+          "expected_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version",
+            "description": "If given, act only if this is still the latest version"
+          },
           "operations": {
             "items": {
               "$ref": "#/components/schemas/PatchOperation"
@@ -11219,6 +11436,52 @@
           "stock_suggestion"
         ],
         "title": "PartModelWithSuggestion"
+      },
+      "PartProposal": {
+        "properties": {
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/PatchOperation"
+            },
+            "type": "array",
+            "title": "Operations"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "based_on_revision": {
+            "type": "integer",
+            "title": "Based On Revision"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "suggested_stock_allowance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Stock Allowance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operations",
+          "changes",
+          "based_on_revision",
+          "version"
+        ],
+        "title": "PartProposal",
+        "description": "Not saved. Accept sends `operations` to PATCH .../part-model, or, when\n`suggested_stock_allowance` is set, asks .../part-model/stock-suggestion for that stock;\nboth with `based_on_revision` and `version`."
       },
       "PartnerChoice": {
         "properties": {
@@ -13654,6 +13917,18 @@
             ],
             "title": "Expected Revision",
             "description": "If given, act only if the draft is still at this revision"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version",
+            "description": "If given, act only if this is still the latest version"
           }
         },
         "additionalProperties": false,

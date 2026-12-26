@@ -1,5 +1,6 @@
 """
-The Verify page's assistant: POST /api/v1/drawings/{id}/verification/assistant.
+The drawing assistant: POST /api/v1/drawings/{id}/verification/assistant and
+.../part-model/assistant.
 """
 
 from typing import Literal
@@ -61,3 +62,20 @@ class AssistantReply(BaseModel):
     short: list[str] = Field(default_factory=list, description="Shown when there is no reply")
     code_lines: list[str] = Field(default_factory=list, description="About a proposal, by code")
     proposal: Proposal | None = None
+
+
+class PartAssistantRequest(AssistantRequest):
+    version: int = Field(description="The part model version on screen")
+
+
+class PartProposal(Proposal):
+    """Not saved. Accept sends `operations` to PATCH .../part-model, or, when
+    `suggested_stock_allowance` is set, asks .../part-model/stock-suggestion for that stock;
+    both with `based_on_revision` and `version`."""
+
+    version: int
+    suggested_stock_allowance: float | None = None
+
+
+class PartAssistantReply(AssistantReply):
+    proposal: PartProposal | None = None

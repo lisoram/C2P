@@ -52,19 +52,25 @@ export function patchPartModel(
   id: string,
   expectedRevision: number,
   operations: PatchOperation[],
+  expectedVersion?: number,
 ): Promise<PartModel> {
-  return request(base(id), json("PATCH", { expected_revision: expectedRevision, operations }));
+  return request(
+    base(id),
+    json("PATCH", { expected_revision: expectedRevision, expected_version: expectedVersion, operations }),
+  );
 }
 
 export function suggestStock(
   id: string,
   expectedRevision: number,
   allowancePerSideMm?: number,
+  expectedVersion?: number,
 ): Promise<PartModelWithSuggestion> {
   return request(
     `${base(id)}/stock-suggestion`,
     json("POST", {
       expected_revision: expectedRevision,
+      expected_version: expectedVersion,
       ...(allowancePerSideMm != null ? { allowance_per_side_mm: allowancePerSideMm } : {}),
     }),
   );

@@ -23,10 +23,12 @@ const HISTORY_REPLY = 1500; // AssistantTurn.reply
 export const ASSISTANT_WIDTH = "xl:w-[min(37.5rem,45vw)]";
 export const ASSISTANT_ROOM = "xl:pr-[min(37.5rem,45vw)]";
 
-type Entry = {
+type Proposed<R extends AssistantReply> = NonNullable<R["proposal"]>;
+
+type Entry<R extends AssistantReply = AssistantReply> = {
   id: number;
   text: string;
-  reply?: AssistantReply;
+  reply?: R;
   problem?: string;
   decided?: "saved" | "ignored" | "failed";
 };
@@ -51,7 +53,7 @@ function historyOf(entries: Entry[]): AssistantTurn[] {
   return turns.slice(-HISTORY_TURNS);
 }
 
-interface Props {
+interface Props<R extends AssistantReply> {
   title: string;
   /** A line under the title, e.g. which data the answers are about. */
   about: string;
@@ -60,25 +62,28 @@ interface Props {
   onClose: () => void;
   /** The revision on screen: a proposal made on another one can't be accepted. */
   revision: number;
-  send: (message: string, history: AssistantTurn[]) => Promise<AssistantReply>;
+  /** The version on screen, where the data has versions (the part model). */
+  version?: number;
+  send: (message: string, history: AssistantTurn[]) => Promise<R>;
   /** Saves the proposal. false: it could not be saved (the page says why). */
-  onAccept: (proposal: AssistantProposal) => Promise<boolean>;
+  onAccept: (proposal: Proposed<R>) => Promise<boolean>;
   /** The rows the latest open proposal would change (empty: none). */
   onHighlight: (keys: string[]) => void;
 }
 
-export default function AssistantPanel({
+export default function AssistantPanel<R extends AssistantReply = AssistantReply>({
   title,
   about,
   open,
   onOpen,
   onClose,
   revision,
+  version,
   send,
   onAccept,
   onHighlight,
-}: Props) {
-  const [entries, setEntries] = useState<Entry[]>([]);
+}: Props<R>) {
+  const [entries, setEntries] = useState<Entry<R>[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const nextId = useRef(1);
@@ -87,10 +92,13 @@ export default function AssistantPanel({
   const opener = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
 
-  const update = (id: number, patch: Partial<Entry>) =>
+  const update = (id: number, patch: Partial<Entry<R>>) =>
     setEntries((all) => all.map((e) => (e.id === id ? { ...e, ...patch } : e)));
 
-  const isOpen = (e: Entry) => !!e.reply?.proposal && !e.decided && e.reply.proposal.based_on_revision === revision;
+  const isOpen = (e: Entry<R>) => {
+    const p = e.reply?.proposal as (AssistantProposal & { version?: number }) | null | undefined;
+    return !!p && !e.decided && p.based_on_revision === revision && p.version === version;
+  };
 
   useEffect(() => {
     if (open) box.current?.focus();
@@ -127,8 +135,8 @@ export default function AssistantPanel({
     }
   }
 
-  async function accept(entry: Entry) {
-    const proposal = entry.reply?.proposal;
+  async function accept(entry: Entry<R>) {
+    const proposal = entry.reply?.proposal as Proposed<R> | null | undefined;
     if (!proposal || busy) return;
     setBusy(true);
     try {

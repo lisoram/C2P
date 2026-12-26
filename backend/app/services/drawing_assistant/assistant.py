@@ -9,22 +9,34 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.core.config import settings
-from app.schemas.assistant import HISTORY_CHARS, AssistantReply, AssistantRequest
+from app.schemas.assistant import (
+    HISTORY_CHARS,
+    AssistantReply,
+    AssistantRequest,
+    PartAssistantReply,
+    PartAssistantRequest,
+)
 from app.services.assistant import core
 from app.services.assistant.core import Lookup
+from app.services.drawing_assistant import part_model
 from app.services.drawing_assistant.checks import checker
+from app.services.drawing_assistant.part_model import PartData, part_model_lookups
 from app.services.drawing_assistant.propose import Shown, propose_lookup
 from app.services.drawing_assistant.verification import Draft, known_ids, verification_lookups
 
 logger = logging.getLogger(__name__)
 
-PROMPT_PATH = Path(__file__).parent / "prompt.md"
-PROMPT_VERSION = "3"  # bump whenever prompt.md changes; logged with each message
+PROMPTS = Path(__file__).parent
+PROMPT_VERSION = "4"  # bump whenever a prompt file changes; logged with each message
 
 
-@lru_cache(maxsize=1)
-def load_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+@lru_cache(maxsize=2)
+def load_prompt(page: str) -> str:
+    """The shared rules, then what is particular to the page."""
+    return "\n".join(
+        (PROMPTS / name).read_text(encoding="utf-8")
+        for name in ("prompt.md", f"prompt_{page}.md")
+    )
 
 
 async def converse(
@@ -33,9 +45,11 @@ async def converse(
     lookups: list[Lookup],
     known_ids: set[str],
     history: list[tuple[str, str]] | None = None,
+    page: str = "verification",
 ) -> core.Outcome:
     """Changes nothing: the lookups only read."""
-    return await core.converse(model, load_prompt(), message, lookups, checker(known_ids), history)
+    return await core.converse(model, load_prompt(page), message, lookups,
+                               checker(known_ids), history)  # fmt: skip
 
 
 NOTES = {
@@ -61,16 +75,40 @@ def history_of(request: AssistantRequest) -> list[tuple[str, str]]:
 async def answer_verification(
     model: core.Model, drawing_id: uuid.UUID, draft: Draft, request: AssistantRequest
 ) -> AssistantReply:
-    """One message about the draft on screen. Changes nothing. Logged without any text."""
+    """One message about the draft on screen. Changes nothing."""
     lookups = verification_lookups(draft) + [
         propose_lookup(draft.doc, confirmed=draft.confirmed, revision=request.revision,
                        message=request.message)  # fmt: skip
     ]
+    fields = await _answer(model, "verification", drawing_id, lookups, known_ids(draft.doc), request)
+    return AssistantReply(**fields)
+
+
+async def answer_part_model(
+    model: core.Model, drawing_id: uuid.UUID, data: PartData, request: PartAssistantRequest
+) -> PartAssistantReply:
+    """One message about the part model on screen. Changes nothing."""
+    lookups = part_model_lookups(data) + [part_model.propose_lookup(data)]
+    fields = await _answer(model, "part_model", drawing_id, lookups, part_model.known_ids(data),
+                           request)  # fmt: skip
+    return PartAssistantReply(**fields)
+
+
+async def _answer(
+    model: core.Model,
+    page: str,
+    drawing_id: uuid.UUID,
+    lookups: list[Lookup],
+    ids: set[str],
+    request: AssistantRequest,
+) -> dict:
+    """The reply's fields. Logged without any text."""
     history = history_of(request)
-    outcome = await converse(model, request.message, lookups, known_ids(draft.doc), history)
+    outcome = await converse(model, request.message, lookups, ids, history, page)
     logger.info(
-        "verification assistant answered",
+        "drawing assistant answered",
         extra={
+            "page": page,
             "drawing_id": str(drawing_id),
             "revision": request.revision,
             "message_length": len(request.message),
@@ -90,7 +128,7 @@ async def answer_verification(
         short = facts[:SHORT_LINES]
         if len(facts) > SHORT_LINES:
             short.append(f"\u2026 and {len(facts) - SHORT_LINES} more (Show details).")
-    return AssistantReply(
+    return dict(
         status=outcome.status,
         reply=outcome.text,
         note=None if answered else NOTES[outcome.status],
