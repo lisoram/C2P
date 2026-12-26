@@ -71,8 +71,8 @@ export async function request<T>(path: string, init?: RequestInit, options?: Opt
 }
 
 /** For an endpoint that answers with a file, not JSON. */
-export async function requestBlob(path: string): Promise<Blob> {
-  return (await send(path)).blob();
+export async function requestBlob(path: string, init?: RequestInit): Promise<Blob> {
+  return (await send(path, init)).blob();
 }
 
 export function json(method: string, body: unknown): RequestInit {
