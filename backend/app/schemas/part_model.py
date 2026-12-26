@@ -684,6 +684,9 @@ class PartModelPatchRequest(_Strict):
     /bounding_box, /features or /stock; the result must still be a valid part model."""
 
     expected_revision: int
+    expected_version: int | None = Field(
+        None, description="If given, act only if this is still the latest version"
+    )
     operations: list[PatchOperation] = Field(min_length=1)
 
 
@@ -693,6 +696,9 @@ class StockSuggestionRequest(_Strict):
     )
     expected_revision: int | None = Field(
         None, description="If given, act only if the draft is still at this revision"
+    )
+    expected_version: int | None = Field(
+        None, description="If given, act only if this is still the latest version"
     )
 
 

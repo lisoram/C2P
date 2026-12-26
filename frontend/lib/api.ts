@@ -20,9 +20,6 @@ export type Extraction = Schemas["ExtractionOut"];
 export type ExtractionResult = Schemas["ExtractionResult"];
 export type Verification = Schemas["VerificationOut"];
 export type PatchOperation = Schemas["PatchOperation"];
-export type BotProposal = Schemas["BotProposal"];
-export type BotClarification = Schemas["BotClarification"];
-export type BotResponse = BotProposal | BotClarification;
 export type UploadConfig = Schemas["UploadConfigOut"];
 export type DanglingReference = Schemas["DanglingReference"];
 /** A Module 1 check re-run on the current draft; `blocking` ones prevent confirming. */
@@ -77,10 +74,6 @@ export function patchVerification(
     verification(id),
     json("PATCH", { expected_revision: expectedRevision, operations }),
   );
-}
-
-export function askBot(id: string, instruction: string, revision: number): Promise<BotResponse> {
-  return request(`${verification(id)}/bot`, json("POST", { instruction, revision }));
 }
 
 export function confirmVerification(id: string, expectedRevision: number): Promise<Verification> {

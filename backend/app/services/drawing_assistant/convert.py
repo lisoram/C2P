@@ -1,13 +1,14 @@
 """
-Turns the bot's targets (section, item id, field) into JSON Patch operations.
+Turns a proposal's targets (section, item id, field) into JSON Patch operations.
 Pure code: list indexes come from the draft here, never from the model.
 """
 
 import json
 import re
-from typing import Any, get_args
+from typing import Any, Literal, get_args
 
-from app.agents.verification_bot.schemas import BotOperation
+from pydantic import BaseModel, Field
+
 from app.core.logging import get_logger
 from app.schemas.extraction import LIST_SECTIONS, ExtractionResult
 from app.schemas.verification import PatchOperation
@@ -23,6 +24,23 @@ ITEM_FIELDS: dict[str, frozenset[str]] = {
 TEXT_SECTIONS = frozenset({"metadata", "notes", "unclassified"})
 # Elsewhere raw_text is the callout as read from the drawing: only on explicit request
 _ASKS_FOR_TEXT = re.compile(r"\braw[ _-]?text\b|\btext\b|\bwording\b", re.IGNORECASE)
+ValueKind = Literal["number", "string", "boolean", "null", "json"]
+
+
+class ItemOperation(BaseModel):
+    """One change, named by section, item id and field: never by a list index."""
+
+    op: Literal["add", "replace", "remove"]
+    section: Literal[LIST_SECTIONS]
+    item_id: str | None = None  # None: a new item
+    field: str | None = None  # None: add or remove a whole item
+    value_kind: ValueKind | None = None  # which value slot is used
+    number_value: float | None = None
+    string_value: str | None = None
+    bool_value: bool | None = None
+    json_value: str | None = Field(None, description="For lists and for a whole new item")
+
+
 RAW_TEXT_KEPT = ("I keep the original callout text (raw_text) unless you ask me to change it. "
                  "If you want that, say what the text should be.")
 
@@ -38,14 +56,14 @@ class ConversionError(Exception):
 def item_keys(section: str, items: list) -> list[str]:
     """
     The item_id of each item, in list order. Items of metadata and unclassified have
-    no id in the schema, so they get a handle that exists only for the bot.
+    no id in the schema, so they get a handle that exists only for the assistant.
     """
     if "id" in ITEM_FIELDS[section]:
         return [item.get("id") for item in items]
     return [f"{section}-{number}" for number in range(1, len(items) + 1)]
 
 
-def _value(op: BotOperation) -> Any:
+def _value(op: ItemOperation) -> Any:
     target = f"{op.section} {op.item_id or '(new item)'} {op.field or ''}".strip()
     if op.value_kind == "null":
         return None
@@ -64,7 +82,7 @@ def _value(op: BotOperation) -> Any:
     raise ConversionError(f"I couldn't read the new value for {target}. What should it be?")
 
 
-def to_patch(draft: dict, operations: list[BotOperation],
+def to_patch(draft: dict, operations: list[ItemOperation],
              instruction: str) -> list[PatchOperation]:
     """
     Convert in order, tracking how earlier operations move items, so each index is
@@ -113,7 +131,7 @@ def to_patch(draft: dict, operations: list[BotOperation],
             raise ConversionError(
                 f"I can't change '{field}' on {section} items. Editable fields: {allowed}.")
         if field == "raw_text" and section not in TEXT_SECTIONS and not asks_for_text:
-            logger.warning("Bot tried to change raw_text without being asked; ignored",
+            logger.warning("The assistant tried to change raw_text without being asked; ignored",
                            extra={"section": section, "item_id": op.item_id})
             kept_raw_text = True
             continue

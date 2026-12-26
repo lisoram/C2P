@@ -266,7 +266,7 @@ export interface paths {
         patch: operations["patch_verification_api_v1_drawings__drawing_id__verification_patch"];
         trace?: never;
     };
-    "/api/v1/drawings/{drawing_id}/verification/bot": {
+    "/api/v1/drawings/{drawing_id}/verification/assistant": {
         parameters: {
             query?: never;
             header?: never;
@@ -275,8 +275,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask the assistant for proposed changes (writes nothing) */
-        post: operations["ask_verification_bot_api_v1_drawings__drawing_id__verification_bot_post"];
+        /** Ask the assistant about the draft (writes nothing) */
+        post: operations["ask_drawing_assistant_api_v1_drawings__drawing_id__verification_assistant_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -780,6 +780,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/part-model/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the assistant about the part model (writes nothing) */
+        post: operations["ask_part_model_assistant_api_v1_drawings__drawing_id__part_model_assistant_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drawings/{drawing_id}/part-model/confirm": {
         parameters: {
             query?: never;
@@ -1063,6 +1080,67 @@ export interface components {
             /** Acknowledged */
             acknowledged: components["schemas"]["AcknowledgedItem"][];
         };
+        /** AssistantReply */
+        AssistantReply: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "checks_failed" | "no_answer" | "model_busy" | "model_unavailable" | "not_read";
+            /**
+             * Reply
+             * @description Checked against this message's lookups
+             */
+            reply?: string | null;
+            /**
+             * Note
+             * @description Why there is no reply (built by code)
+             */
+            note?: string | null;
+            /** Looked Up */
+            looked_up?: string[];
+            /**
+             * Facts
+             * @description Every fact the lookups returned
+             */
+            facts?: string[];
+            /**
+             * Short
+             * @description Shown when there is no reply
+             */
+            short?: string[];
+            /**
+             * Code Lines
+             * @description About a proposal, by code
+             */
+            code_lines?: string[];
+            proposal?: components["schemas"]["Proposal"] | null;
+        };
+        /** AssistantRequest */
+        AssistantRequest: {
+            /** Message */
+            message: string;
+            /**
+             * Revision
+             * @description The revision of the draft on screen
+             */
+            revision: number;
+            /** History */
+            history?: components["schemas"]["AssistantTurn"][];
+        };
+        /**
+         * AssistantTurn
+         * @description One earlier exchange: only to work out what the user means, never a source of facts.
+         */
+        AssistantTurn: {
+            /** User */
+            user: string;
+            /**
+             * Reply
+             * @default
+             */
+            reply: string;
+        };
         /** AvailabilityPatch */
         AvailabilityPatch: {
             /** Tools */
@@ -1153,37 +1231,6 @@ export interface components {
              */
             project_id: string;
         };
-        /** BotClarification */
-        BotClarification: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            status: "clarification_needed";
-            /** Question */
-            question: string;
-        };
-        /** BotProposal */
-        BotProposal: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            status: "proposed";
-            /** Operations */
-            operations: components["schemas"]["PatchOperation"][];
-            /** Changes */
-            changes: components["schemas"]["Change"][];
-            /** Based On Revision */
-            based_on_revision: number;
-        };
-        /** BotRequest */
-        BotRequest: {
-            /** Instruction */
-            instruction: string;
-            /** Revision */
-            revision: number;
-        };
         /**
          * BoundingBox
          * @description Finished part size. A round part: two equal sides are its diameter, the third its
@@ -1231,15 +1278,6 @@ export interface components {
              * @description Already owned, with a changed count
              */
             updated: number;
-        };
-        /** Change */
-        Change: {
-            /** Path */
-            path: string;
-            /** Before */
-            before?: unknown;
-            /** After */
-            after?: unknown;
         };
         /** ChangeToolEdit */
         ChangeToolEdit: {
@@ -2777,6 +2815,64 @@ export interface components {
              */
             threads: "found" | "not_present" | "unreadable";
         };
+        /** PartAssistantReply */
+        PartAssistantReply: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "checks_failed" | "no_answer" | "model_busy" | "model_unavailable" | "not_read";
+            /**
+             * Reply
+             * @description Checked against this message's lookups
+             */
+            reply?: string | null;
+            /**
+             * Note
+             * @description Why there is no reply (built by code)
+             */
+            note?: string | null;
+            /** Looked Up */
+            looked_up?: string[];
+            /**
+             * Facts
+             * @description Every fact the lookups returned
+             */
+            facts?: string[];
+            /**
+             * Short
+             * @description Shown when there is no reply
+             */
+            short?: string[];
+            /**
+             * Code Lines
+             * @description About a proposal, by code
+             */
+            code_lines?: string[];
+            proposal?: components["schemas"]["PartProposal"] | null;
+            /**
+             * Warning
+             * @description Hand edits a new version would lose (by code)
+             */
+            warning?: string | null;
+        };
+        /** PartAssistantRequest */
+        PartAssistantRequest: {
+            /** Message */
+            message: string;
+            /**
+             * Revision
+             * @description The revision of the draft on screen
+             */
+            revision: number;
+            /** History */
+            history?: components["schemas"]["AssistantTurn"][];
+            /**
+             * Version
+             * @description The part model version on screen
+             */
+            version: number;
+        };
         /**
          * PartFeatures
          * @description part_models.features_json
@@ -2985,6 +3081,11 @@ export interface components {
         PartModelPatchRequest: {
             /** Expected Revision */
             expected_revision: number;
+            /**
+             * Expected Version
+             * @description If given, act only if this is still the latest version
+             */
+            expected_version?: number | null;
             /** Operations */
             operations: components["schemas"]["PatchOperation"][];
         };
@@ -3080,6 +3181,24 @@ export interface components {
             /** Confirmed By */
             confirmed_by?: string | null;
             stock_suggestion: components["schemas"]["StockSuggestion"];
+        };
+        /**
+         * PartProposal
+         * @description Not saved. Accept sends `operations` to PATCH .../part-model, or, when
+         *     `suggested_stock_allowance` is set, asks .../part-model/stock-suggestion for that stock;
+         *     both with `based_on_revision` and `version`.
+         */
+        PartProposal: {
+            /** Operations */
+            operations: components["schemas"]["PatchOperation"][];
+            /** Changes */
+            changes: components["schemas"]["ProposedChange"][];
+            /** Based On Revision */
+            based_on_revision: number;
+            /** Version */
+            version: number;
+            /** Suggested Stock Allowance */
+            suggested_stock_allowance?: number | null;
         };
         /**
          * PartnerChoice
@@ -3501,6 +3620,18 @@ export interface components {
             name: string;
         };
         /**
+         * Proposal
+         * @description Not saved. Accept sends `operations` to PATCH .../verification at `based_on_revision`.
+         */
+        Proposal: {
+            /** Operations */
+            operations: components["schemas"]["PatchOperation"][];
+            /** Changes */
+            changes: components["schemas"]["ProposedChange"][];
+            /** Based On Revision */
+            based_on_revision: number;
+        };
+        /**
          * ProposalRow
          * @description One step of a proposal, built by code from a dry run of the edits.
          */
@@ -3543,6 +3674,32 @@ export interface components {
              * @description Every warning the edit raises when accepted (the hand-picked tool check and new risky-edit warnings)
              */
             warnings?: string[];
+        };
+        /**
+         * ProposedChange
+         * @description One change in words, as the screen shows it.
+         */
+        ProposedChange: {
+            /**
+             * Label
+             * @description e.g. "d1 · value"
+             */
+            label: string;
+            /**
+             * Before
+             * @description null: there was nothing
+             */
+            before?: string | null;
+            /**
+             * After
+             * @description null: removed
+             */
+            after?: string | null;
+            /**
+             * Key
+             * @description The row it changes: "dimensions/0"
+             */
+            key?: string | null;
         };
         /**
          * Recess
@@ -4002,6 +4159,11 @@ export interface components {
              * @description If given, act only if the draft is still at this revision
              */
             expected_revision?: number | null;
+            /**
+             * Expected Version
+             * @description If given, act only if this is still the latest version
+             */
+            expected_version?: number | null;
         };
         /** SurfaceFinishItem */
         SurfaceFinishItem: {
@@ -5610,7 +5772,7 @@ export interface operations {
             };
         };
     };
-    ask_verification_bot_api_v1_drawings__drawing_id__verification_bot_post: {
+    ask_drawing_assistant_api_v1_drawings__drawing_id__verification_assistant_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5621,7 +5783,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BotRequest"];
+                "application/json": components["schemas"]["AssistantRequest"];
             };
         };
         responses: {
@@ -5631,7 +5793,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BotProposal"] | components["schemas"]["BotClarification"];
+                    "application/json": components["schemas"]["AssistantReply"];
                 };
             };
             /** @description Not Found */
@@ -5654,15 +5816,6 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7454,6 +7607,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartModelWithSuggestion"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ask_part_model_assistant_api_v1_drawings__drawing_id__part_model_assistant_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartAssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartAssistantReply"];
                 };
             };
             /** @description Not Found */

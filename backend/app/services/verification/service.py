@@ -1,26 +1,22 @@
 """
-The verification rules: who may be verified, editing, the bot, and confirming.
+The verification rules: who may be verified, editing, and confirming.
 
 A drawing can be verified when it is 'extracted'; once confirmed it is 'verified'.
 Confirming needs the required sections AND no missing P1 data (gate.py). Each
 confirm stores a numbered version. A confirmed verification can be reopened for
 editing: the drawing stays 'verified' and the latest version stays valid (also in
 the knowledge base) until the next confirm, which stores version n+1, or a discard,
-which goes back to version n. The bot never writes: it only returns a proposal,
+which goes back to version n. The assistant never writes: it only returns a proposal,
 which the client applies through the same PATCH as manual edits.
 """
 
 import uuid
 
-from app.agents.verification_bot.graph import propose_changes
-from app.agents.verification_bot.nodes import Interpreter
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.core.timeutils import now_ist, to_ist
 from app.schemas.verification import (
-    BotRequest,
-    BotResponse,
     PatchRequest,
     VerificationOut,
     VerifiedDrawing,
@@ -28,7 +24,6 @@ from app.schemas.verification import (
     VersionSummary,
 )
 from app.services.drawing_repository import DrawingRepository
-from app.services.extraction.errors import ModelError
 from app.services.extraction.service import expire_if_stale
 from app.services.verification import gate
 from app.services.verification.knowledge_base import KnowledgeBase, KnowledgeBaseError
@@ -133,36 +128,22 @@ class VerificationService:
             "operations": len(request.operations)})
         return to_out(updated)
 
-    async def ask_bot(
-        self, drawing_id: uuid.UUID, request: BotRequest, interpret: Interpreter
-    ) -> BotResponse:
+    async def read_draft(self, drawing_id: uuid.UUID, revision: int):
+        """The data on screen, for the assistant. Reads only: it creates no row. A confirmed
+        one is returned too. Returns (document, confirmed, confirmed version)."""
         drawing = await self._drawing(drawing_id)
-
-        async def load_draft() -> dict:
-            """Read only: without a row yet, the draft is the extraction itself."""
-            row = await self.verifications.get_by_drawing(drawing.id)
-            if row is None:
-                if request.revision != 1:
-                    raise AppError(409, "STALE_REVISION",
-                                   f"The draft is at revision 1, you sent {request.revision}")
-                extraction = await self._extraction(drawing)
-                return gate.with_recheck_reads(extraction.raw_json, extraction.checks_json)
-            if row.status == "confirmed":
-                raise _already_confirmed(row)
-            if row.revision != request.revision:
-                raise _stale(row, request.revision)
-            return row.verified_json
-
-        try:
-            return await propose_changes(
-                instruction=request.instruction, revision=request.revision,
-                load_draft=load_draft, interpret=interpret)
-        except ModelError as exc:
-            logger.warning("Verification bot: Gemini failed",
-                           extra={"drawing_id": str(drawing_id), "error": exc.message})
-            raise AppError(503, "AI_UNAVAILABLE",
-                           "The AI assistant is unavailable, please try again",
-                           {"reason": exc.message[:500]}) from exc
+        row = await self.verifications.get_by_drawing(drawing.id)
+        if row is None:
+            if revision != 1:
+                raise AppError(409, "STALE_REVISION",
+                               f"The draft is at revision 1, you sent {revision}")
+            extraction = await self._extraction(drawing)
+            draft = gate.with_recheck_reads(extraction.raw_json, extraction.checks_json)
+            return draft, False, None
+        if row.revision != revision:
+            raise _stale(row, revision)
+        return (row.verified_json, row.status == "confirmed",
+                getattr(row, "confirmed_version", None))
 
     async def confirm(
         self,

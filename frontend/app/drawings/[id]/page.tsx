@@ -14,12 +14,12 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import AssistantPanel, { ASSISTANT_ROOM } from "@/components/assistant/AssistantPanel";
 import DrawingPanel from "@/components/drawing/DrawingPanel";
 import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
 import { ErrorIcon, WarningIcon } from "@/components/ui/icons";
-import BotPanel from "@/components/verify/BotPanel";
 import SectionTable from "@/components/verify/SectionTable";
 import {
   ApiError,
@@ -39,6 +39,7 @@ import {
   type Version,
   type VersionSummary,
 } from "@/lib/api";
+import { askVerificationAssistant } from "@/lib/api/assistant";
 import { SECTIONS, SECTION_LABELS } from "@/lib/fields";
 
 const POLL_MS = 2500;
@@ -58,13 +59,10 @@ export default function VerifyPage() {
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // the drawing panel: open or not, and which of the right column's two tabs is in front
   const [showDrawing, setShowDrawing] = useState(false);
-  const [tab, setTab] = useState<"drawing" | "assistant">("drawing");
-  const [unread, setUnread] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
-  const assistantHidden = useRef(false); // read when a reply arrives
-  assistantHidden.current = showDrawing && tab === "drawing";
+  const markRows = useCallback((keys: string[]) => setHighlight(new Set(keys)), []);
 
   const refreshVersions = useCallback(async (v: Verification) => {
     setVersions(v.confirmed_version ? await listVersions(id).catch(() => []) : []);
@@ -194,15 +192,15 @@ export default function VerifyPage() {
   const drawingLevel = checks.filter((c) => !c.item_id);
   const nextVersion = (state.confirmed_version ?? 0) + 1;
 
-  // what the other tab holds: the assistant, or only the versions on a read-only drawing
-  const otherTab = !readOnly ? "Assistant" : versions.length > 0 ? "Versions" : null;
-  const front = otherTab ? tab : "drawing";
-
   function closeDrawing() {
     setShowDrawing(false);
-    setUnread(false);
     toggle.current?.focus();
   }
+
+  // with both the drawing and the assistant open, the drawing takes the tables' place
+  // (only a very wide screen has room for all three)
+  const both = showDrawing && assistantOpen;
+  const sideVersions = !showDrawing && !assistantOpen && versions.length > 0;
 
   const actions = (
     <>
@@ -210,8 +208,9 @@ export default function VerifyPage() {
         ref={toggle}
         onClick={() => {
           if (showDrawing) return closeDrawing();
-          setTab("drawing");
           setShowDrawing(true);
+          // below xl the assistant covers the page: fold it away to show the drawing
+          if (window.innerWidth < 1280) setAssistantOpen(false);
         }}
         aria-expanded={showDrawing}
         className={ui.secondary}
@@ -256,16 +255,24 @@ export default function VerifyPage() {
   );
 
   return (
+    <div className={assistantOpen ? `bg-canvas ${ASSISTANT_ROOM}` : undefined}>
     <Shell drawing={drawing} wide actions={actions}>
-      {/* One tree whether the drawing is open or not, so the assistant keeps its conversation.
-          Closed: the status and messages span the page, then tables | assistant. Open: they sit
-          above the tables, and the drawing's column starts right under the title. */}
       <div
         className={`grid gap-5 ${
-          showDrawing ? "xl:grid-cols-[minmax(0,1fr)_32.5rem] xl:grid-rows-[auto_1fr]" : "lg:grid-cols-[1fr_20rem]"
+          both
+            ? "min-[1900px]:grid-cols-[minmax(0,1fr)_32.5rem] min-[1900px]:grid-rows-[auto_1fr]"
+            : showDrawing
+              ? "xl:grid-cols-[minmax(0,1fr)_32.5rem] xl:grid-rows-[auto_1fr]"
+              : sideVersions
+                ? "lg:grid-cols-[1fr_20rem]"
+                : ""
         }`}
       >
-        <div className={`min-w-0 space-y-5 ${showDrawing ? "xl:col-start-1" : "lg:col-span-2"}`}>
+        <div
+          className={`min-w-0 space-y-5 ${
+            both ? "min-[1900px]:col-start-1" : showDrawing ? "xl:col-start-1" : sideVersions ? "lg:col-span-2" : ""
+          }`}
+        >
           {/* status */}
           <div className={`${ui.card} px-4 py-3 text-[13px]`}>
             <div className="space-y-1">
@@ -319,7 +326,7 @@ export default function VerifyPage() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-1 text-xs">Fix them in the tables (or ask the assistant); each fix is re-checked at once.</p>
+              <p className="mt-1 text-xs">Fix them in the tables (or ask the assistant, bottom right); each fix is re-checked at once.</p>
             </Box>
           )}
 
@@ -341,7 +348,7 @@ export default function VerifyPage() {
             </Box>
           )}
 
-          <nav className="flex flex-wrap gap-2" aria-label="Sections">
+          <nav className={`flex flex-wrap gap-2 ${both ? "xl:hidden min-[1900px]:flex" : ""}`} aria-label="Sections">
             {SECTIONS.map((s) => {
               const flags = viewing
                 ? []
@@ -364,7 +371,17 @@ export default function VerifyPage() {
             })}
           </nav>
         </div>
-        <div className={`min-w-0 space-y-[14px] ${showDrawing ? "pin-actions xl:col-start-1" : "lg:col-start-1"}`}>
+        <div
+          className={`min-w-0 space-y-[14px] ${
+            both
+              ? "xl:hidden min-[1900px]:col-start-1 min-[1900px]:block pin-actions"
+              : showDrawing
+                ? "pin-actions xl:col-start-1"
+                : sideVersions
+                  ? "lg:col-start-1"
+                  : ""
+          }`}
+        >
           {SECTIONS.map((s) => (
             <SectionTable
               key={s}
@@ -378,81 +395,65 @@ export default function VerifyPage() {
           ))}
           <P1Check check={shown.p1_check as unknown as Record<string, string>} />
         </div>
-        <div
-          className={
-            showDrawing
-              ? "order-first flex h-[70vh] min-h-0 flex-col gap-3 xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start"
-              : "space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)] lg:col-start-2 lg:row-start-2 lg:self-start"
-          }
-        >
-          {showDrawing && otherTab && (
-            <div className="flex gap-2" role="group" aria-label="Side panel">
-              {(["drawing", "assistant"] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => {
-                    setTab(t);
-                    if (t === "assistant") setUnread(false);
-                  }}
-                  aria-pressed={front === t}
-                  className={`${ui.chip} inline-flex items-center gap-2 ${front === t ? ui.chipOn : ui.chipOff}`}
-                >
-                  {t === "drawing" ? "Drawing" : otherTab}
-                  {t === "assistant" && unread && (
-                    <span className="rounded-full bg-info px-1.5 text-[10px] text-canvas">New reply</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-          {showDrawing && (
-            <div className={front === "drawing" ? "min-h-0 flex-1" : "hidden"}>
-              <DrawingPanel drawingId={id} onClose={closeDrawing} />
-            </div>
-          )}
+        {showDrawing && (
           <div
-            className={
-              !showDrawing ? "space-y-4" : front === "assistant" ? "min-h-0 flex-1 space-y-4 overflow-y-auto" : "hidden"
-            }
+            className={`order-first h-[70vh] min-h-0 ${
+              both
+                ? "xl:h-[calc(100vh-var(--app-header-h)-2rem)] min-[1900px]:order-none min-[1900px]:sticky min-[1900px]:top-[calc(var(--app-header-h)+1rem)] min-[1900px]:col-start-2 min-[1900px]:row-span-2 min-[1900px]:row-start-1 min-[1900px]:self-start"
+                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start"
+            }`}
           >
-            {!readOnly && (
-              <BotPanel
-                drawingId={id}
-                revision={state.revision}
-                draft={state.verified_json}
-                readOnly={readOnly}
-                onAccept={(ops, basedOn) => applyPatch(ops, basedOn)}
-                onHighlight={setHighlight}
-                onReply={() => assistantHidden.current && setUnread(true)}
-              />
-            )}
-            {versions.length > 0 && (
-              <section className={`${ui.card} overflow-hidden text-sm`}>
-                <div className={ui.cardHead}>
-                  <h2 className={ui.cardTitle}>Verified versions</h2>
-                </div>
-                <ul className="divide-y px-4">
-                  {versions.map((v) => (
-                    <li key={v.version} className="flex items-center justify-between py-1.5">
-                      <span>
-                        <span className="font-medium">v{v.version}</span>
-                        {v.version === state.confirmed_version && <span className="ml-1 text-xs text-ok">(current)</span>}
-                        <span className="ml-2 text-xs text-muted">{when(v.verified_at)}</span>
-                      </span>
-                      {viewing?.version === v.version ? (
-                        <button onClick={() => setViewing(null)} className="text-xs text-muted hover:underline">Close</button>
-                      ) : (
-                        <button onClick={() => view(v.version)} className={`text-xs ${ui.link}`}>View</button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+            <DrawingPanel drawingId={id} onClose={closeDrawing} />
           </div>
-        </div>
+        )}
+        {versions.length > 0 && (
+          <section
+            className={`${ui.card} overflow-hidden text-sm ${
+              sideVersions
+                ? "lg:sticky lg:top-[calc(var(--app-header-h)+1rem)] lg:col-start-2 lg:row-start-2 lg:self-start"
+                : showDrawing
+                  ? "xl:col-start-1"
+                  : ""
+            }`}
+          >
+            <div className={ui.cardHead}>
+              <h2 className={ui.cardTitle}>Verified versions</h2>
+            </div>
+            <ul className="divide-y px-4">
+              {versions.map((v) => (
+                <li key={v.version} className="flex items-center justify-between py-1.5">
+                  <span>
+                    <span className="font-medium">v{v.version}</span>
+                    {v.version === state.confirmed_version && <span className="ml-1 text-xs text-ok">(current)</span>}
+                    <span className="ml-2 text-xs text-muted">{when(v.verified_at)}</span>
+                  </span>
+                  {viewing?.version === v.version ? (
+                    <button onClick={() => setViewing(null)} className="text-xs text-muted hover:underline">Close</button>
+                  ) : (
+                    <button onClick={() => view(v.version)} className={`text-xs ${ui.link}`}>View</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </Shell>
+    <AssistantPanel
+      title="Assistant"
+      about={viewing ? "Answers are about the current data, not the version you are viewing." : "About this drawing's data."}
+      open={assistantOpen}
+      onOpen={() => setAssistantOpen(true)}
+      onClose={() => setAssistantOpen(false)}
+      revision={state.revision}
+      send={(message, history) => askVerificationAssistant(id, message, state.revision, history)}
+      onAccept={async (proposal) => {
+        setViewing(null);
+        return applyPatch(proposal.operations, proposal.based_on_revision);
+      }}
+      onHighlight={markRows}
+    />
+    </div>
   );
 }
 

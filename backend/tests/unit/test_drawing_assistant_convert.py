@@ -1,27 +1,24 @@
-"""The bot graph and the target -> JSON Patch conversion. Gemini is replaced by canned replies."""
-
-import copy
-import logging
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+"""The assistant's target -> JSON Patch conversion (drawing_assistant/convert.py)."""
 
 import pytest
 
-from app.agents.verification_bot import nodes
-from app.agents.verification_bot.convert import RAW_TEXT_KEPT, ConversionError, to_patch
-from app.agents.verification_bot.graph import propose_changes
-from app.agents.verification_bot.schemas import BotInterpretation, BotOperation
+from app.services.drawing_assistant.convert import (
+    RAW_TEXT_KEPT,
+    ConversionError,
+    ItemOperation,
+    to_patch,
+)
 from app.services.verification.patching import apply_operations
 from tests.fakes import sample_extraction
 
 
 def op(kind, section, item_id=None, field=None, value=None, **slots):
-    """BotOperation with the value slot picked from the Python type."""
+    """ItemOperation with the value slot picked from the Python type."""
     if value is not None:
         name, slot = {bool: ("boolean", "bool_value"), int: ("number", "number_value"),
                       float: ("number", "number_value"), str: ("string", "string_value")}[type(value)]
         slots = {"value_kind": name, slot: value}
-    return BotOperation(op=kind, section=section, item_id=item_id, field=field, **slots)
+    return ItemOperation(op=kind, section=section, item_id=item_id, field=field, **slots)
 
 
 def as_json(text):
@@ -149,101 +146,3 @@ def test_note_content_is_editable():
     result = convert(op("replace", "notes", "n1", "raw_text", "DEBURR ALL EDGES"),
                      instruction="n1 should say DEBURR ALL EDGES")
     assert paths(result) == [("replace", "/notes/0/raw_text")]
-
-
-# ── graph and nodes ──────────────────────────────────────────────────────────
-def reply(*operations):
-    return BotInterpretation(status="proposed", operations=list(operations))
-
-
-def state(*operations):
-    return {"draft": sample_extraction(), "instruction": "do it", "interpretation": reply(*operations)}
-
-
-@pytest.mark.parametrize("operations", [
-    [op("replace", "dimensions", "d99", "value", 1)],      # conversion
-    [op("replace", "dimensions", "d1", "value", "25")],    # wrong type
-    [op("replace", "dimensions", "d1", "value", 20)],      # no change
-    [],
-])
-def test_every_failure_asks_and_logs_the_raw_output(operations, caplog):
-    attempt = state(*operations)
-    attempt["interpretation"].with_raw_output('{"raw":"as received"}')
-    with caplog.at_level(logging.WARNING, logger=nodes.__name__):
-        result = nodes.validate_ops(attempt)
-    assert result["question"] and "operations" not in result
-    assert caplog.records[-1].raw_output == '{"raw":"as received"}'
-
-
-def test_schema_failure_names_the_field():
-    result = nodes.validate_ops(state(op("replace", "dimensions", "d1", "value", "big")))
-    assert "/dimensions/0/value" in result["question"]
-
-
-async def run(interpretation, draft=None):
-    draft = draft or sample_extraction()
-    interpret = AsyncMock(return_value=interpretation)
-    result = await propose_changes(instruction="do it", revision=3,
-                                   load_draft=AsyncMock(return_value=draft), interpret=interpret)
-    return result, draft, interpret
-
-
-async def test_graph_builds_a_diff_without_touching_the_draft():
-    original = sample_extraction()
-    result, draft, _ = await run(reply(
-        op("replace", "dimensions", "d1", "value", 25),
-        op("remove", "notes", "n2"),
-        op("add", "unclassified", **as_json('{"raw_text":"?","source":"notes_area"}')),
-        op("replace", "dimensions", "d1", "is_basic", True),
-    ))
-    assert result.status == "proposed" and result.based_on_revision == 3
-    assert [(c.before, c.after) for c in result.changes] == [
-        (20, 25),
-        (original["notes"][1], None),
-        (None, {"raw_text": "?", "source": "notes_area"}),
-        (None, True),
-    ]
-    assert draft == original
-
-
-async def test_graph_passes_a_clarification_through():
-    result, _, _ = await run(BotInterpretation(status="clarification_needed",
-                                               question="Which diameter?"))
-    assert result.status == "clarification_needed" and result.question == "Which diameter?"
-
-
-def test_draft_is_described_by_item_id_without_paths():
-    text = nodes.describe_draft(sample_extraction())
-    assert "section=dimensions  item_id=d2  " in text
-    assert "section=metadata  item_id=metadata-1  " in text
-    assert "/dimensions" not in text and '"id"' not in text
-
-
-async def test_gemini_interpret_uses_structured_output():
-    response = SimpleNamespace(text='{"status":"clarification_needed","question":"q"}')
-    with patch.object(nodes.gemini_extractor, "generate",
-                      AsyncMock(return_value=(response, "m"))) as generate:
-        result = await nodes.gemini_interpret("change it", sample_extraction())
-    assert result.question == "q" and result.raw_output == response.text
-    assert generate.await_args.kwargs["schema"] is BotInterpretation
-    assert "item_id=d1" in generate.await_args.args[0][0]
-
-
-async def test_reply_off_schema_becomes_a_question_and_is_logged(caplog):
-    response = SimpleNamespace(text="sure, done!")
-    with patch.object(nodes.gemini_extractor, "generate",
-                      AsyncMock(return_value=(response, "m"))), \
-            caplog.at_level(logging.WARNING, logger=nodes.__name__):
-        result = await nodes.gemini_interpret("x", copy.deepcopy(sample_extraction()))
-    assert result.status == "clarification_needed"
-    assert caplog.records[-1].raw_output == "sure, done!"
-
-
-def test_prompt_lists_item_schemas_without_ids():
-    prompt = nodes.load_prompt()
-    assert '"dimensions":{' in prompt and '"id":{' not in prompt
-
-
-def test_gemini_accepts_the_reply_schema_shape():
-    schema = BotInterpretation.model_json_schema()
-    assert "additionalProperties" not in str(schema) and "_raw_output" not in str(schema)

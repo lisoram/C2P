@@ -73,8 +73,8 @@ Things to know:
 - **Opening System status (`/`) costs one Gemini call** each time: the backend's
   `GET /api/v1/health` sends a short prompt to prove the key works
   (`backend/app/core/gemini.py`).
-- **Which steps call a model:** extraction (upload, plus the GD&T re-check), the verification
-  bot, confirming a verification (one embedding for the knowledge base), part model
+- **Which steps call a model:** extraction (upload, plus the GD&T re-check), the drawing
+  assistant, confirming a verification (one embedding for the knowledge base), part model
   generation, the plan chat and the health check. Creating, editing and approving a plan, the
   shop and the PDF make no model calls.
 
@@ -102,7 +102,7 @@ QDRANT_COLLECTION=drawings_copy`.
 |---|---|---|
 | 0 | Skeleton, health check | `00-module-0-skeleton.md` |
 | 1 | Upload and Gemini extraction (images, PDF, DXF/DWG, STEP), GD&T re-check | `01-module-1-extraction.md` |
-| 2 | Verification: draft, edits, gate, versions, LangGraph bot, Qdrant knowledge base | `02-module-2-verification.md` |
+| 2 | Verification: draft, edits, gate, versions, drawing assistant (also on the part model page), Qdrant knowledge base | `02-module-2-verification.md` |
 | 2.5 | Part model: features + stock, confirm gate; Phases A, B and C built | `02-5-module-2-5-part-model.md` |
 | 3 | Tooling database, shop: owned tools and machines, what is free now | `03-module-3-shop-setup.md`, `module3/README.md` |
 | 4 | Process plan: operations, tools, setups, saved versions, approval, PDF, constraints chat (F1–F4, F5a–F5c) | `04-module-4-process-plan.md` |
@@ -192,8 +192,6 @@ cut from `feature/projects`.
 - **Named reports:** the design names each report ("Report 3 · Fewer setups"); plan versions
   have no name, so the Report page shows "Version N". Needs backend work (see the design
   notes, "Needs backend work").
-- **Part model page has no assistant**; the verification page has the LangGraph bot
-  (`backend/app/agents/verification_bot/`, panel `frontend/components/verify/BotPanel.tsx`).
 
 ## 6. Where the design lives
 
@@ -226,15 +224,10 @@ Each needs a plan approved before building (see the working rules).
 2. **Named reports and landing page.** (Projects, the other part of this task, is done.)
    Named reports: see the design notes, "Needs backend work". Landing page: Home `2:37` (its
    hero is the only light part of the design).
-3. **One assistant shared by the verification and part model pages.** It explains, edits and
-   fixes features; nothing changes until the user accepts; a large side panel; typing only;
-   the drawing shown beside it, with zoom (the
-   panel exists: `frontend/components/drawing/DrawingPanel.tsx`). Reuse `backend/app/services/assistant/`: the core
-   written for the plan chat and meant for these two assistants (at most 3 model calls per
-   message and 4 lookups per call, replies checked against the lookups' facts, proposals
-   never applied without Accept; see `04-module-4-process-plan.md`, "F5"). The process-plan
-   version is `backend/app/services/process_plan/assistant.py`. Today's verification bot is
-   separate (LangGraph, `backend/app/agents/verification_bot/`).
+3. ~~One assistant shared by the verification and part model pages.~~ Built on
+   `feature/shared-assistant` (cut from `feature/drawing-panel`), not yet reviewed or merged.
+   See "Drawing assistant" in `02-module-2-verification.md`. After pulling it, run
+   `uv sync --extra dev` (the `langgraph` dependency is gone).
 4. **Smaller items:**
    - **Module 2.5 Phase D:** give `COUNTERBORED_HOLE` a field for the hole's own depth (it
      has `cbore_diameter`, `cbore_depth`, `hole_diameter` only; e.g. 5.jpeg's Ø.25 to .19

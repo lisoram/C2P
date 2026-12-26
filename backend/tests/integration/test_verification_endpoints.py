@@ -5,13 +5,10 @@ Gemini and Qdrant are replaced with in-memory fakes.
 
 import copy
 import uuid
-from unittest.mock import AsyncMock
 
 import pytest
 from starlette.testclient import TestClient
 
-from app.agents.verification_bot.schemas import BotInterpretation, BotOperation
-from app.services.extraction.errors import ModelError
 from app.services.verification.knowledge_base import KnowledgeBaseError
 from tests.fakes import (
     FakeKnowledgeBase,
@@ -24,7 +21,6 @@ from tests.fakes import (
 
 @pytest.fixture
 def env():
-    from app.agents.verification_bot.nodes import get_bot_interpreter
     from app.main import app
     from app.services.drawing_repository import get_drawing_repository
     from app.services.verification.knowledge_base import get_knowledge_base
@@ -34,7 +30,6 @@ def env():
         drawings = FakeRepo()
         rows = FakeVerificationRepo(drawings)
         kb = FakeKnowledgeBase()
-        interpret = AsyncMock()
         client = TestClient(app)
 
         def url(self, drawing, suffix=""):
@@ -44,7 +39,6 @@ def env():
     app.dependency_overrides[get_drawing_repository] = lambda: e.drawings
     app.dependency_overrides[get_verification_repository] = lambda: e.rows
     app.dependency_overrides[get_knowledge_base] = lambda: e.kb
-    app.dependency_overrides[get_bot_interpreter] = lambda: e.interpret
     yield e
     app.dependency_overrides.clear()
 
@@ -59,12 +53,6 @@ def envelope(resp, status, code):
 def replace(path, value, revision=1):
     return {"expected_revision": revision,
             "operations": [{"op": "replace", "path": path, "value": value}]}
-
-
-def proposal(value=25):
-    return BotInterpretation(status="proposed", operations=[
-        BotOperation(op="replace", section="dimensions", item_id="d1", field="value",
-                     value_kind="number", number_value=value)])
 
 
 # ── GET ──────────────────────────────────────────────────────────────────────
@@ -86,7 +74,7 @@ def test_not_extracted_409_on_every_endpoint(env, status):
     calls = [
         env.client.get(env.url(drawing)),
         env.client.patch(env.url(drawing), json=replace("/dimensions/0/value", 1)),
-        env.client.post(env.url(drawing, "/bot"), json={"instruction": "x", "revision": 1}),
+        env.client.post(env.url(drawing, "/assistant"), json={"message": "x", "revision": 1}),
         env.client.post(env.url(drawing, "/confirm")),
     ]
     for resp in calls:
@@ -145,68 +133,6 @@ def test_patch_invalid_422_writes_nothing(env, body, code):
 
 
 # ── bot ──────────────────────────────────────────────────────────────────────
-def test_bot_proposes_without_writing_and_accepting_matches_a_manual_edit(env):
-    by_bot, by_hand = add_extracted(env.drawings), add_extracted(env.drawings)
-    env.client.get(env.url(by_bot))
-    writes = env.rows.writes
-    env.interpret.return_value = proposal()
-    resp = env.client.post(env.url(by_bot, "/bot"), json={"instruction": "25", "revision": 1})
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["status"] == "proposed" and body["based_on_revision"] == 1
-    assert body["changes"] == [{"path": "/dimensions/0/value", "before": 20, "after": 25}]
-    assert env.rows.writes == writes  # rejecting = doing nothing
-    assert env.rows.rows[by_bot.id].verified_json == sample_extraction()
-
-    accepted = env.client.patch(env.url(by_bot), json={
-        "expected_revision": body["based_on_revision"], "operations": body["operations"]})
-    manual = env.client.patch(env.url(by_hand), json=replace("/dimensions/0/value", 25))
-    assert accepted.json()["verified_json"] == manual.json()["verified_json"]
-    assert accepted.json()["revision"] == manual.json()["revision"] == 2
-
-
-def test_proposal_with_a_remove_can_be_sent_straight_back(env):
-    drawing = add_extracted(env.drawings)
-    env.interpret.return_value = BotInterpretation(
-        status="proposed", operations=[BotOperation(op="remove", section="notes", item_id="n2")])
-    body = env.client.post(env.url(drawing, "/bot"),
-                           json={"instruction": "drop it", "revision": 1}).json()
-    resp = env.client.patch(env.url(drawing), json={"expected_revision": 1,
-                                                    "operations": body["operations"]})
-    assert resp.status_code == 200, resp.text
-    assert [n["id"] for n in resp.json()["verified_json"]["notes"]] == ["n1"]
-
-
-def test_bot_before_any_get_creates_no_row(env):
-    drawing = add_extracted(env.drawings)
-    env.interpret.return_value = proposal()
-    resp = env.client.post(env.url(drawing, "/bot"), json={"instruction": "25", "revision": 1})
-    assert resp.json()["status"] == "proposed" and env.rows.rows == {}
-
-
-def test_bot_clarification(env):
-    drawing = add_extracted(env.drawings)
-    env.interpret.return_value = BotInterpretation(status="clarification_needed",
-                                                   question="Which one?")
-    resp = env.client.post(env.url(drawing, "/bot"), json={"instruction": "x", "revision": 1})
-    assert resp.json() == {"status": "clarification_needed", "question": "Which one?"}
-
-
-def test_bot_stale_revision_409_without_calling_gemini(env):
-    drawing = add_extracted(env.drawings)
-    env.client.patch(env.url(drawing), json=replace("/dimensions/0/value", 25))
-    resp = env.client.post(env.url(drawing, "/bot"), json={"instruction": "x", "revision": 1})
-    envelope(resp, 409, "STALE_REVISION")
-    env.interpret.assert_not_awaited()
-
-
-def test_bot_gemini_down_503(env):
-    drawing = add_extracted(env.drawings)
-    env.interpret.side_effect = ModelError("Gemini API error 503")
-    resp = env.client.post(env.url(drawing, "/bot"), json={"instruction": "x", "revision": 1})
-    envelope(resp, 503, "AI_UNAVAILABLE")
-
-
 # ── confirm ──────────────────────────────────────────────────────────────────
 def test_confirm_freezes_and_is_idempotent(env):
     drawing = add_extracted(env.drawings)
@@ -228,9 +154,6 @@ def test_confirm_freezes_and_is_idempotent(env):
 
     envelope(env.client.patch(env.url(drawing), json=replace("/dimensions/0/value", 1)),
              409, "VERIFICATION_ALREADY_CONFIRMED")
-    envelope(env.client.post(env.url(drawing, "/bot"), json={"instruction": "x", "revision": 1}),
-             409, "VERIFICATION_ALREADY_CONFIRMED")
-    env.interpret.assert_not_awaited()
 
 
 def test_confirm_missing_fields_409(env):

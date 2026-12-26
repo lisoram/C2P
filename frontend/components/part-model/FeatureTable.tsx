@@ -43,6 +43,8 @@ type Props = {
   roundPart: boolean;
   readOnly: boolean;
   onPatch: ApplyPatch;
+  /** Ids of the features a proposal would change. */
+  highlight?: Set<string>;
 };
 
 export default function FeatureTable({
@@ -55,6 +57,7 @@ export default function FeatureTable({
   roundPart,
   readOnly,
   onPatch,
+  highlight,
 }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const types = new Map(vocab.feature_types.map((t) => [t.code, t]));
@@ -98,6 +101,7 @@ export default function FeatureTable({
                   warnings={myWarnings}
                   recess={recesses.find((r) => r.feature_id === f.id)}
                   lowRow={lowRow}
+                  lit={highlight?.has(f.id) ?? false}
                   facts={facts}
                   roundPart={roundPart}
                   readOnly={readOnly}
@@ -127,6 +131,7 @@ function FeatureRows({
   warnings,
   recess,
   lowRow,
+  lit,
   facts,
   roundPart,
   readOnly,
@@ -142,6 +147,7 @@ function FeatureRows({
   warnings: GateIssue[];
   recess?: Recess;
   lowRow: boolean;
+  lit: boolean;
   facts: Facts | null;
   roundPart: boolean;
   readOnly: boolean;
@@ -150,7 +156,9 @@ function FeatureRows({
   vocab: Vocabulary;
   onPatch: ApplyPatch;
 }) {
-  const rowCls = lowRow
+  const rowCls = lit
+    ? "bg-info/[0.12] border-l-4 border-l-info"
+    : lowRow
     ? "bg-error/[0.07] border-l-4 border-l-error"
     : issues.length || warnings.length
       ? "bg-caution/[0.07]"

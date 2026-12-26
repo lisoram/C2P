@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import AssistantPanel, { ASSISTANT_ROOM } from "@/components/assistant/AssistantPanel";
 import DrawingPanel from "@/components/drawing/DrawingPanel";
 import FeatureTable from "@/components/part-model/FeatureTable";
 import type { Facts } from "@/components/part-model/facts";
@@ -35,6 +36,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { ui } from "@/components/ui/design";
 import { ErrorIcon } from "@/components/ui/icons";
 import { getDrawing, getVersion, type Drawing, type PatchOperation } from "@/lib/api";
+import { askPartModelAssistant, type PartAssistantProposal, type PartAssistantReply } from "@/lib/api/assistant";
 import {
   ApiError,
   confirmPartModel,
@@ -69,6 +71,9 @@ export default function PartModelPage() {
   const [none, setNone] = useState(false); // GET 404: nothing generated yet
   const [showDrawing, setShowDrawing] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [highlight, setHighlight] = useState<Set<string>>(new Set());
+  const markRows = useCallback((keys: string[]) => setHighlight(new Set(keys)), []);
   const [facts, setFacts] = useState<Facts | null>(null);
   const [suggestion, setSuggestion] = useState<StockSuggestion | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -205,11 +210,11 @@ export default function PartModelPage() {
     return describeError(e);
   }
 
-  async function applyPatch(ops: PatchOperation[], ok?: string): Promise<boolean> {
+  async function applyPatch(ops: PatchOperation[], ok?: string, version?: number): Promise<boolean> {
     if (!model) return false;
     setNotice(null);
     try {
-      setModel(await patchPartModel(id, model.revision, ops));
+      setModel(await patchPartModel(id, model.revision, ops, version));
       if (ok) setNotice({ tone: "ok", text: ok });
       return true;
     } catch (err) {
@@ -218,16 +223,24 @@ export default function PartModelPage() {
     }
   }
 
-  async function suggest(allowance?: number) {
-    if (!model) return;
+  async function suggest(allowance?: number, version?: number): Promise<boolean> {
+    if (!model) return false;
     setNotice(null);
     try {
-      const r = await suggestStock(id, model.revision, allowance);
+      const r = await suggestStock(id, model.revision, allowance, version);
       setModel(r);
       setSuggestion(r.stock_suggestion);
+      return r.stock_suggestion.status === "suggested";
     } catch (err) {
       setNotice({ tone: "error", text: explain(err) });
+      return false;
     }
+  }
+
+  /** The assistant's proposal, saved through the same calls as a change made by hand. */
+  function accept(p: PartAssistantProposal): Promise<boolean> {
+    if (p.suggested_stock_allowance != null) return suggest(p.suggested_stock_allowance, p.version);
+    return applyPatch(p.operations, "Saved.", p.version);
   }
 
   async function confirm() {
@@ -316,7 +329,13 @@ export default function PartModelPage() {
     toggle.current?.focus();
   }
 
+  // with both the drawing and the assistant open, the drawing takes the page's place
+  // (only a very wide screen has room for all three)
+  const both = showDrawing && assistantOpen;
+  const lit = (key: string) => (highlight.has(key) ? "rounded-2xl ring-2 ring-info" : "");
+
   return (
+    <div className={assistantOpen ? `bg-canvas ${ASSISTANT_ROOM}` : undefined}>
     <Shell
       drawing={drawing}
       wide
@@ -325,7 +344,12 @@ export default function PartModelPage() {
         <>
           <button
             ref={toggle}
-            onClick={() => (showDrawing ? closeDrawing() : setShowDrawing(true))}
+            onClick={() => {
+              if (showDrawing) return closeDrawing();
+              setShowDrawing(true);
+              // below xl the assistant covers the page: fold it away to show the drawing
+              if (window.innerWidth < 1280) setAssistantOpen(false);
+            }}
             aria-expanded={showDrawing}
             className={ui.secondary}
           >
@@ -350,8 +374,16 @@ export default function PartModelPage() {
       }
     >
       {/* One tree whether the drawing is open or not, so an open form keeps what was typed */}
-      <div className={showDrawing ? "grid gap-5 xl:grid-cols-[minmax(0,1fr)_32.5rem]" : undefined}>
-        <div className={`min-w-0 space-y-5 ${showDrawing ? "pin-actions" : ""}`}>
+      <div
+        className={
+          both
+            ? "grid gap-5 min-[1900px]:grid-cols-[minmax(0,1fr)_32.5rem]"
+            : showDrawing
+              ? "grid gap-5 xl:grid-cols-[minmax(0,1fr)_32.5rem]"
+              : undefined
+        }
+      >
+        <div className={`min-w-0 space-y-5 ${showDrawing ? "pin-actions" : ""} ${both ? "xl:hidden min-[1900px]:block" : ""}`}>
           {/* status */}
           <div className={`${ui.card} space-y-1 px-4 py-3 text-[13px]`}>
             <div className="flex flex-wrap items-center gap-2">
@@ -389,7 +421,7 @@ export default function PartModelPage() {
           )}
 
           {/* with the drawing open, material, box and stock go under the features */}
-          <div className={`grid gap-5 ${showDrawing ? "" : "xl:grid-cols-[1fr_22rem]"}`}>
+          <div className={`grid gap-5 ${showDrawing || assistantOpen ? "" : "xl:grid-cols-[1fr_22rem]"}`}>
             <div className="min-w-0 space-y-5">
               <Panel
                 title={`Features (${features.length})`}
@@ -414,6 +446,7 @@ export default function PartModelPage() {
                   roundPart={roundPart}
                   readOnly={readOnly}
                   onPatch={applyPatch}
+                  highlight={highlight}
                 />
               </Panel>
               {adding && !readOnly && (
@@ -446,37 +479,62 @@ export default function PartModelPage() {
               />
             </div>
             <div className="space-y-5">
-              <MaterialPanel part={part} issues={of(FIELD_CODES.material)} vocab={vocab} readOnly={readOnly} onPatch={applyPatch} />
-              <BoundingBoxPanel
-                key={JSON.stringify(part.bounding_box)}
-                part={part}
-                issues={of(FIELD_CODES.box)}
-                roundPart={roundPart}
-                readOnly={readOnly}
-                onPatch={applyPatch}
-              />
-              <StockPanel
-                stock={model.stock_json ?? null}
-                materialCode={part.material?.material_code ?? null}
-                suggestion={suggestion}
-                issues={of(FIELD_CODES.stock)}
-                axisUnclear={issues.some((i) => i.code === "TURNING_AXIS_UNCLEAR")}
-                vocab={vocab}
-                readOnly={readOnly}
-                onPatch={applyPatch}
-                onSuggest={suggest}
-              />
+              <div className={lit("material")}>
+                <MaterialPanel part={part} issues={of(FIELD_CODES.material)} vocab={vocab} readOnly={readOnly} onPatch={applyPatch} />
+              </div>
+              <div className={lit("bounding_box")}>
+                <BoundingBoxPanel
+                  key={JSON.stringify(part.bounding_box)}
+                  part={part}
+                  issues={of(FIELD_CODES.box)}
+                  roundPart={roundPart}
+                  readOnly={readOnly}
+                  onPatch={applyPatch}
+                />
+              </div>
+              <div className={lit("stock")}>
+                <StockPanel
+                  stock={model.stock_json ?? null}
+                  materialCode={part.material?.material_code ?? null}
+                  suggestion={suggestion}
+                  issues={of(FIELD_CODES.stock)}
+                  axisUnclear={issues.some((i) => i.code === "TURNING_AXIS_UNCLEAR")}
+                  vocab={vocab}
+                  readOnly={readOnly}
+                  onPatch={applyPatch}
+                  onSuggest={async (allowance) => void (await suggest(allowance))}
+                />
+              </div>
               <GenerationNotes notes={model.generation_notes.filter((n) => n !== inch)} />
             </div>
           </div>
         </div>
         {showDrawing && (
-          <div className="order-first h-[70vh] xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start">
+          <div
+            className={`order-first h-[70vh] ${
+              both
+                ? "xl:h-[calc(100vh-var(--app-header-h)-2rem)] min-[1900px]:order-none min-[1900px]:sticky min-[1900px]:top-[calc(var(--app-header-h)+1rem)] min-[1900px]:self-start"
+                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start"
+            }`}
+          >
             <DrawingPanel drawingId={id} onClose={closeDrawing} />
           </div>
         )}
       </div>
     </Shell>
+    <AssistantPanel<PartAssistantReply>
+      title="Assistant"
+      about="About this part model."
+      open={assistantOpen}
+      onOpen={() => setAssistantOpen(true)}
+      onClose={() => setAssistantOpen(false)}
+      revision={model.revision}
+      version={model.version}
+      send={(message, history) => askPartModelAssistant(id, message, model.version, model.revision, history)}
+      onAccept={accept}
+      onHighlight={markRows}
+    />
+    </div>
   );
 }
 
@@ -514,7 +572,7 @@ function Shell({
     <div className={ui.page}>
       <main className={`${ui.content} ${wide ? "" : "!max-w-3xl"}`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-0 flex-1 basis-80 space-y-1.5">
             <Link href={drawing ? `/part-models?project=${drawing.project_id}` : "/part-models"} className="text-[13px] text-muted transition-colors duration-200 ease-out hover:text-ink">
               ← Part models
             </Link>

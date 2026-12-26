@@ -8,6 +8,7 @@ GET   .../part-model                    the latest version, its gate issues and 
 PATCH .../part-model                    edit the draft (JSON Patch on material,
                                         bounding_box, features, stock)
 POST  .../part-model/stock-suggestion   suggest stock from the catalogue (stored if found)
+POST  .../part-model/assistant  a message -> an answer, perhaps a proposal (never writes)
 POST  .../part-model/confirm            check the gate and confirm (409 lists every issue;
                                         idempotent)
 GET   /stock                            the stock catalogue
@@ -23,6 +24,7 @@ from fastapi import APIRouter, Depends, Query, status
 from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
 from app.models.user import User
+from app.schemas.assistant import PartAssistantReply, PartAssistantRequest
 from app.schemas.part_model import (
     GenerateRequest,
     PartModelConfirmRequest,
@@ -34,6 +36,12 @@ from app.schemas.part_model import (
     StockCatalogItemOut,
     StockSuggestionRequest,
 )
+from app.services.assistant.core import Model
+from app.services.drawing_assistant.assistant import (
+    answer_part_model,
+    get_drawing_assistant_model,
+)
+from app.services.drawing_assistant.part_model import PartData
 from app.services.part_model.repository import (
     PartModelRepository,
     Sessions,
@@ -107,6 +115,22 @@ async def suggest_part_model_stock(
     service: PartModelService = Depends(get_part_model_service),
 ) -> PartModelWithSuggestion:
     return await service.suggest_stock(drawing_id, request or StockSuggestionRequest())
+
+
+@router.post(
+    "/assistant",
+    response_model=PartAssistantReply,
+    responses=error_responses(404, 409),
+    summary="Ask the assistant about the part model (writes nothing)",
+)
+async def ask_part_model_assistant(
+    drawing_id: uuid.UUID,
+    request: PartAssistantRequest,
+    service: PartModelService = Depends(get_part_model_service),
+    model: Model = Depends(get_drawing_assistant_model),
+) -> PartAssistantReply:
+    data = PartData(**await service.assistant_data(drawing_id, request.version, request.revision))
+    return await answer_part_model(model, drawing_id, data, request)
 
 
 @router.post(
