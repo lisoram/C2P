@@ -1344,6 +1344,89 @@
         }
       }
     },
+    "/api/v1/drawings/{drawing_id}/verification/assistant": {
+      "post": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Ask the assistant about the draft (writes nothing)",
+        "operationId": "ask_drawing_assistant_api_v1_drawings__drawing_id__verification_assistant_post",
+        "parameters": [
+          {
+            "name": "drawing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Drawing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantReply"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
     "/api/v1/drawings/{drawing_id}/verification/confirm": {
       "post": {
         "tags": [
@@ -5318,6 +5401,145 @@
           "acknowledged"
         ],
         "title": "Approval"
+      },
+      "AssistantReply": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "checks_failed",
+              "no_answer",
+              "model_busy",
+              "model_unavailable",
+              "not_read"
+            ],
+            "title": "Status"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply",
+            "description": "Checked against this message's lookups"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Why there is no reply (built by code)"
+          },
+          "looked_up": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Looked Up"
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts",
+            "description": "Every fact the lookups returned"
+          },
+          "short": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Short",
+            "description": "Shown when there is no reply"
+          },
+          "code_lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Code Lines",
+            "description": "About a proposal, by code"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Proposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "AssistantReply"
+      },
+      "AssistantRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision",
+            "description": "The revision of the draft on screen"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantTurn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "History"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message",
+          "revision"
+        ],
+        "title": "AssistantRequest"
+      },
+      "AssistantTurn": {
+        "properties": {
+          "user": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "User"
+          },
+          "reply": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Reply",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user"
+        ],
+        "title": "AssistantTurn",
+        "description": "One earlier exchange: only to work out what the user means, never a source of facts."
       },
       "AvailabilityPatch": {
         "properties": {
@@ -12163,6 +12385,36 @@
         ],
         "title": "ProjectRename"
       },
+      "Proposal": {
+        "properties": {
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/PatchOperation"
+            },
+            "type": "array",
+            "title": "Operations"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "based_on_revision": {
+            "type": "integer",
+            "title": "Based On Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operations",
+          "changes",
+          "based_on_revision"
+        ],
+        "title": "Proposal",
+        "description": "Not saved. Accept sends `operations` to PATCH .../verification at `based_on_revision`."
+      },
       "ProposalRow": {
         "properties": {
           "step_no": {
@@ -12278,6 +12530,57 @@
         ],
         "title": "ProposalRow",
         "description": "One step of a proposal, built by code from a dry run of the edits."
+      },
+      "ProposedChange": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "e.g. \"d1 · value\""
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before",
+            "description": "null: there was nothing"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After",
+            "description": "null: removed"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "The row it changes: \"dimensions/0\""
+          }
+        },
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "ProposedChange",
+        "description": "One change in words, as the screen shows it."
       },
       "Recess": {
         "properties": {

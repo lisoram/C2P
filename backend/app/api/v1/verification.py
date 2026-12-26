@@ -4,6 +4,7 @@
 GET   .../verification          state of the draft (created on the first GET)
 PATCH .../verification          apply JSON Patch operations (manual edits and accepted bot ones)
 POST  .../verification/bot      instruction -> proposed operations (never writes)
+POST  .../verification/assistant  a message -> an answer, perhaps a proposal (never writes)
 POST  .../verification/confirm  check requirements, add to the knowledge base, freeze
                                 (each confirm stores the next numbered version)
 POST  .../verification/reopen   edit a confirmed verification again
@@ -21,6 +22,7 @@ from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
 from app.api.v1.ownership import require_own_project
 from app.models.user import User
+from app.schemas.assistant import AssistantReply, AssistantRequest
 from app.schemas.verification import (
     BotRequest,
     BotResponse,
@@ -32,6 +34,12 @@ from app.schemas.verification import (
     VersionOut,
     VersionSummary,
 )
+from app.services.assistant.core import Model
+from app.services.drawing_assistant.assistant import (
+    answer_verification,
+    get_drawing_assistant_model,
+)
+from app.services.drawing_assistant.verification import Draft
 from app.services.drawing_repository import DrawingRepository, get_drawing_repository
 from app.services.project_repository import ProjectRepository, get_project_repository
 from app.services.verification.knowledge_base import KnowledgeBase, get_knowledge_base
@@ -79,6 +87,19 @@ async def ask_verification_bot(
     interpret: Interpreter = Depends(get_bot_interpreter),
 ) -> BotResponse:
     return await service.ask_bot(drawing_id, request, interpret)
+
+
+@router.post("/assistant", response_model=AssistantReply,
+             responses=error_responses(404, 409),
+             summary="Ask the assistant about the draft (writes nothing)")
+async def ask_drawing_assistant(
+    drawing_id: uuid.UUID,
+    request: AssistantRequest,
+    service: VerificationService = Depends(get_verification_service),
+    model: Model = Depends(get_drawing_assistant_model),
+) -> AssistantReply:
+    doc, confirmed, version = await service.read_draft(drawing_id, request.revision)
+    return await answer_verification(model, drawing_id, Draft(doc, confirmed, version), request)
 
 
 @router.post("/confirm", response_model=VerificationOut,

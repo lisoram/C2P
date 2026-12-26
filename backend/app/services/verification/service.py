@@ -164,6 +164,23 @@ class VerificationService:
                            "The AI assistant is unavailable, please try again",
                            {"reason": exc.message[:500]}) from exc
 
+    async def read_draft(self, drawing_id: uuid.UUID, revision: int):
+        """The data on screen, for the assistant. Reads only: it creates no row. A confirmed
+        one is returned too. Returns (document, confirmed, confirmed version)."""
+        drawing = await self._drawing(drawing_id)
+        row = await self.verifications.get_by_drawing(drawing.id)
+        if row is None:
+            if revision != 1:
+                raise AppError(409, "STALE_REVISION",
+                               f"The draft is at revision 1, you sent {revision}")
+            extraction = await self._extraction(drawing)
+            draft = gate.with_recheck_reads(extraction.raw_json, extraction.checks_json)
+            return draft, False, None
+        if row.revision != revision:
+            raise _stale(row, revision)
+        return (row.verified_json, row.status == "confirmed",
+                getattr(row, "confirmed_version", None))
+
     async def confirm(
         self,
         drawing_id: uuid.UUID,

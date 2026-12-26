@@ -283,6 +283,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/verification/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the assistant about the draft (writes nothing) */
+        post: operations["ask_drawing_assistant_api_v1_drawings__drawing_id__verification_assistant_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drawings/{drawing_id}/verification/confirm": {
         parameters: {
             query?: never;
@@ -1062,6 +1079,67 @@ export interface components {
             approved_at: string;
             /** Acknowledged */
             acknowledged: components["schemas"]["AcknowledgedItem"][];
+        };
+        /** AssistantReply */
+        AssistantReply: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "checks_failed" | "no_answer" | "model_busy" | "model_unavailable" | "not_read";
+            /**
+             * Reply
+             * @description Checked against this message's lookups
+             */
+            reply?: string | null;
+            /**
+             * Note
+             * @description Why there is no reply (built by code)
+             */
+            note?: string | null;
+            /** Looked Up */
+            looked_up?: string[];
+            /**
+             * Facts
+             * @description Every fact the lookups returned
+             */
+            facts?: string[];
+            /**
+             * Short
+             * @description Shown when there is no reply
+             */
+            short?: string[];
+            /**
+             * Code Lines
+             * @description About a proposal, by code
+             */
+            code_lines?: string[];
+            proposal?: components["schemas"]["Proposal"] | null;
+        };
+        /** AssistantRequest */
+        AssistantRequest: {
+            /** Message */
+            message: string;
+            /**
+             * Revision
+             * @description The revision of the draft on screen
+             */
+            revision: number;
+            /** History */
+            history?: components["schemas"]["AssistantTurn"][];
+        };
+        /**
+         * AssistantTurn
+         * @description One earlier exchange: only to work out what the user means, never a source of facts.
+         */
+        AssistantTurn: {
+            /** User */
+            user: string;
+            /**
+             * Reply
+             * @default
+             */
+            reply: string;
         };
         /** AvailabilityPatch */
         AvailabilityPatch: {
@@ -3501,6 +3579,18 @@ export interface components {
             name: string;
         };
         /**
+         * Proposal
+         * @description Not saved. Accept sends `operations` to PATCH .../verification at `based_on_revision`.
+         */
+        Proposal: {
+            /** Operations */
+            operations: components["schemas"]["PatchOperation"][];
+            /** Changes */
+            changes: components["schemas"]["ProposedChange"][];
+            /** Based On Revision */
+            based_on_revision: number;
+        };
+        /**
          * ProposalRow
          * @description One step of a proposal, built by code from a dry run of the edits.
          */
@@ -3543,6 +3633,32 @@ export interface components {
              * @description Every warning the edit raises when accepted (the hand-picked tool check and new risky-edit warnings)
              */
             warnings?: string[];
+        };
+        /**
+         * ProposedChange
+         * @description One change in words, as the screen shows it.
+         */
+        ProposedChange: {
+            /**
+             * Label
+             * @description e.g. "d1 · value"
+             */
+            label: string;
+            /**
+             * Before
+             * @description null: there was nothing
+             */
+            before?: string | null;
+            /**
+             * After
+             * @description null: removed
+             */
+            after?: string | null;
+            /**
+             * Key
+             * @description The row it changes: "dimensions/0"
+             */
+            key?: string | null;
         };
         /**
          * Recess
@@ -5663,6 +5779,68 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ask_drawing_assistant_api_v1_drawings__drawing_id__verification_assistant_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantReply"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
