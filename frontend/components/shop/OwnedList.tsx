@@ -27,7 +27,7 @@ import {
 
 import CustomMachineForm from "./CustomMachineForm";
 
-type Common = { shopCode: string; userName: string; onChanged: () => void };
+type Common = { shopCode: string; onChanged: () => void };
 
 function Notice({
   notice,
@@ -66,7 +66,7 @@ function FreeCell({ owned, free }: { owned: number; free: number }) {
 }
 
 // ── starter kit ──────────────────────────────────────────────────────────────
-export function StarterKitButton({ kits, shopCode, userName, onChanged }: Common & { kits: StarterKit[] }) {
+export function StarterKitButton({ kits, shopCode, onChanged }: Common & { kits: StarterKit[] }) {
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const kit = kits[0];
@@ -81,7 +81,7 @@ export function StarterKitButton({ kits, shopCode, userName, onChanged }: Common
     if (!sure) return;
     setBusy(true);
     try {
-      const r = await applyKit(shopCode, kit.kit_code, userName);
+      const r = await applyKit(shopCode, kit.kit_code);
       const changed = r.tools_added + r.tools_updated + r.machines_added + r.machines_updated;
       setNotice({
         ok: true,
@@ -119,7 +119,6 @@ const PAGE_SIZE = 50;
 export function OwnedTools({
   tools,
   shopCode,
-  userName,
   onChanged,
   onOpenTool,
 }: Common & { tools: OwnedTool[]; onOpenTool: (code: string) => void }) {
@@ -156,7 +155,7 @@ export function OwnedTools({
 
   const setOwned = (t: OwnedTool, qty: number) =>
     run(t.tool_code, async () => {
-      const row = await setToolOwned(shopCode, t.tool_code, qty, userName);
+      const row = await setToolOwned(shopCode, t.tool_code, qty);
       return row.clamped
         ? `${t.tool_code}: you now own ${row.qty_owned}, so the free count was lowered to ${row.qty_available}.`
         : null;
@@ -165,7 +164,7 @@ export function OwnedTools({
   const remove = (t: OwnedTool) => {
     if (!window.confirm(`Remove ${t.name} (${t.tool_code}) from the shop?`)) return;
     run(t.tool_code, async () => {
-      await removeTool(shopCode, t.tool_code, userName);
+      await removeTool(shopCode, t.tool_code);
       return `Removed ${t.tool_code}.`;
     });
   };
@@ -270,7 +269,6 @@ export function OwnedMachines({
   machines,
   catalogue,
   shopCode,
-  userName,
   onChanged,
 }: Common & { machines: OwnedMachine[]; catalogue: CatalogueMachine[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -298,7 +296,7 @@ export function OwnedMachines({
 
   const setOwned = (m: OwnedMachine, qty: number) =>
     run(m.machine_code, async () => {
-      const row = await setMachineOwned(shopCode, m.machine_code, qty, userName);
+      const row = await setMachineOwned(shopCode, m.machine_code, qty);
       return row.clamped
         ? `${label(m)}: you now own ${row.qty_owned}, so the free count was lowered to ${row.qty_available}.`
         : null;
@@ -307,7 +305,7 @@ export function OwnedMachines({
   const remove = (m: OwnedMachine) => {
     if (!window.confirm(`Remove ${label(m)} from the shop?`)) return;
     run(m.machine_code, async () => {
-      await removeMachine(shopCode, m.machine_code, userName);
+      await removeMachine(shopCode, m.machine_code);
       return `Removed ${label(m)}.`;
     });
   };
@@ -317,7 +315,7 @@ export function OwnedMachines({
     if (!pick || !Number.isInteger(n) || n < 1) return;
     run(pick, async () => {
       // "add 2 more" of a machine already owned raises its count
-      const row = await setMachineOwned(shopCode, pick, (owned.get(pick) ?? 0) + n, userName);
+      const row = await setMachineOwned(shopCode, pick, (owned.get(pick) ?? 0) + n);
       setPick("");
       setPickQty("1");
       return `${label(row)}: the shop now owns ${row.qty_owned}.`;
@@ -416,7 +414,7 @@ export function OwnedMachines({
         <CustomMachineForm
           onCancel={() => setCustom(false)}
           onSubmit={async (body) => {
-            const row = await addCustomMachine(shopCode, body, userName);
+            const row = await addCustomMachine(shopCode, body);
             setCustom(false);
             setNotice({ ok: true, text: `Added ${label(row)} (${row.machine_code}).` });
             onChanged();

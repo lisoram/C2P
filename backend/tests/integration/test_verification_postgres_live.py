@@ -115,8 +115,8 @@ async def test_repository_against_real_postgres(database):
         edited = await service.patch(second.id, PatchRequest(expected_revision=1, operations=[
             PatchOperation(op="replace", path="/dimensions/0/value", value=25)]))
         assert edited.revision == 2 and edited.verified_json["dimensions"][0]["value"] == 25
-        confirmed = await service.confirm(second.id, 2, kb)
-        again = await service.confirm(second.id, None, kb)
+        confirmed = await service.confirm(second.id, 2, kb, verified_by="Test User")
+        again = await service.confirm(second.id, None, kb, verified_by="Test User")
         assert confirmed.model_dump(mode="json") == again.model_dump(mode="json")
         assert confirmed.status == "confirmed" and kb.calls == 1
         assert confirmed.model_dump(mode="json")["verified_at"].endswith("+05:30")

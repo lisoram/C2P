@@ -2,7 +2,7 @@
 
 /**
  * Approve a draft: every review item is listed with its own checkbox (no "tick all", so each
- * is read), and the approver's name is required. Approve stays disabled until every box is
+ * is read). The approver is the logged-in user. Approve stays disabled until every box is
  * ticked. A tool availability change is shown for information (it is not a review item).
  */
 
@@ -16,22 +16,19 @@ import { when, whereText } from "./parts";
 
 export default function ApproveDialog({
   plan,
-  name,
   busy,
   onApprove,
   onCancel,
 }: {
   plan: ProcessPlan;
-  name: string;
   busy: boolean;
-  onApprove: (approvedBy: string, acknowledged: string[]) => void;
+  onApprove: (acknowledged: string[]) => void;
   onCancel: () => void;
 }) {
   const items = plan.review_items;
   const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const [who, setWho] = useState(name);
   const all = items.every((i) => ticked.has(i.id));
-  const ok = all && who.trim().length > 0 && !busy;
+  const ok = all && !busy;
 
   function toggle(id: string) {
     setTicked((prev) => {
@@ -75,10 +72,6 @@ export default function ApproveDialog({
           )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className={`flex items-center gap-2 ${ui.label}`}>
-            Approved by
-            <input value={who} maxLength={50} onChange={(e) => setWho(e.target.value)} placeholder="your name" className={`${ui.input} w-48`} />
-          </label>
           <span className="text-xs text-muted">
             {items.filter((i) => ticked.has(i.id)).length} of {items.length} acknowledged
           </span>
@@ -89,7 +82,7 @@ export default function ApproveDialog({
             <button
               type="button"
               disabled={!ok}
-              onClick={() => onApprove(who.trim(), items.map((i) => i.id))}
+              onClick={() => onApprove(items.map((i) => i.id))}
               className={ui.primary}
             >
               Approve plan

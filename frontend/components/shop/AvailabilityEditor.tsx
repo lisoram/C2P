@@ -68,13 +68,11 @@ export default function AvailabilityEditor({
   tools,
   machines,
   shopCode,
-  userName,
   onChanged,
 }: {
   tools: OwnedTool[];
   machines: OwnedMachine[];
   shopCode: string;
-  userName: string;
   onChanged: () => void;
 }) {
   const items = useMemo(() => toItems(tools, machines), [tools, machines]);
@@ -125,7 +123,6 @@ export default function AvailabilityEditor({
         changed
           .filter((i) => i.kind === "machine")
           .map((i) => ({ machine_code: i.code, ...row(i), unavailable_reason: row(i).unavailable_reason as MachineReason | null })),
-        userName,
       );
       setEdits({});
       setMessage({ ok: true, text: `Saved: ${r.tools_changed} tool(s) and ${r.machines_changed} machine(s) changed.` });
@@ -150,7 +147,7 @@ export default function AvailabilityEditor({
     setSaving(true);
     setMessage(null);
     try {
-      const r = await markEverythingFree(shopCode, userName);
+      const r = await markEverythingFree(shopCode);
       setEdits({});
       setMessage({
         ok: true,

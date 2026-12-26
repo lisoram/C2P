@@ -50,8 +50,8 @@ export function listPlanVersions(id: string): Promise<VersionSummary[]> {
 }
 
 /** Plans a new draft from the latest confirmed part model, in the default shop. */
-export function createPlan(id: string, createdBy?: string): Promise<ProcessPlan> {
-  return request(base(id), json("POST", createdBy ? { created_by: createdBy } : {}));
+export function createPlan(id: string): Promise<ProcessPlan> {
+  return request(base(id), json("POST", {}));
 }
 
 /** One edit; on the latest approved version the backend makes the next draft first. */
@@ -59,14 +59,12 @@ export function editPlan(
   id: string,
   plan: ProcessPlan,
   edit: PlanEdit,
-  editedBy?: string,
 ): Promise<ProcessPlan> {
   return request(
     base(id),
     json("PATCH", {
       version: plan.version,
       expected_revision: plan.revision,
-      ...(editedBy ? { edited_by: editedBy } : {}),
       edits: [edit],
     }),
   );
@@ -75,7 +73,6 @@ export function editPlan(
 export function approvePlan(
   id: string,
   plan: ProcessPlan,
-  approvedBy: string,
   acknowledged: string[],
 ): Promise<ProcessPlan> {
   return request(
@@ -83,19 +80,17 @@ export function approvePlan(
     json("POST", {
       version: plan.version,
       expected_revision: plan.revision,
-      approved_by: approvedBy,
       acknowledged,
     }),
   );
 }
 
-export function discardPlan(id: string, plan: ProcessPlan, discardedBy?: string): Promise<ProcessPlan> {
+export function discardPlan(id: string, plan: ProcessPlan): Promise<ProcessPlan> {
   return request(
     `${base(id)}/discard`,
     json("POST", {
       version: plan.version,
       expected_revision: plan.revision,
-      ...(discardedBy ? { discarded_by: discardedBy } : {}),
     }),
   );
 }
@@ -140,7 +135,6 @@ export function acceptChat(
   id: string,
   ask: ChatAsk,
   proposal: ChatProposal,
-  editedBy?: string,
   requestText?: string,
 ): Promise<ChatAccepted> {
   return request(
@@ -150,7 +144,6 @@ export function acceptChat(
       version: proposal.version,
       expected_revision: proposal.revision,
       proposal_id: proposal.proposal_id,
-      ...(editedBy ? { edited_by: editedBy } : {}),
       ...(requestText ? { request_text: requestText } : {}),
     }),
   );

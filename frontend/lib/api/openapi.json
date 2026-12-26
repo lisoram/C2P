@@ -2213,27 +2213,6 @@
               "type": "string",
               "title": "Tool Code"
             }
-          },
-          {
-            "name": "updated_by",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 50,
-                  "pattern": "\\S"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Who made the change (default anonymous)",
-              "title": "Updated By"
-            },
-            "description": "Who made the change (default anonymous)"
           }
         ],
         "responses": {
@@ -2709,27 +2688,6 @@
               "type": "string",
               "title": "Machine Code"
             }
-          },
-          {
-            "name": "updated_by",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 50,
-                  "pattern": "\\S"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Who made the change (default anonymous)",
-              "title": "Updated By"
-            },
-            "description": "Who made the change (default anonymous)"
           }
         ],
         "responses": {
@@ -4665,20 +4623,6 @@
       },
       "ApplyKitRequest": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "kit_code": {
             "type": "string",
             "maxLength": 100,
@@ -4749,20 +4693,6 @@
       },
       "AvailabilityPatch": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "tools": {
             "items": {
               "$ref": "#/components/schemas/ToolAvailability"
@@ -4785,22 +4715,7 @@
         "title": "AvailabilityPatch"
       },
       "AvailabilityReset": {
-        "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          }
-        },
+        "properties": {},
         "additionalProperties": false,
         "type": "object",
         "title": "AvailabilityReset"
@@ -5137,20 +5052,6 @@
       },
       "BulkRequest": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/BulkItem"
@@ -5353,19 +5254,6 @@
             "maxLength": 64,
             "minLength": 1,
             "title": "Proposal Id"
-          },
-          "edited_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Edited By"
           },
           "request_text": {
             "anyOf": [
@@ -6121,20 +6009,6 @@
       },
       "CustomMachineRequest": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "machine_type": {
             "type": "string",
             "maxLength": 50,
@@ -8333,20 +8207,6 @@
       },
       "MachinePut": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "qty_owned": {
             "type": "integer",
             "title": "Qty Owned",
@@ -9891,19 +9751,6 @@
             ],
             "title": "Expected Revision",
             "description": "If given, confirm only if the draft is still at this revision"
-          },
-          "confirmed_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confirmed By"
           }
         },
         "additionalProperties": false,
@@ -10600,12 +10447,6 @@
             "type": "integer",
             "title": "Expected Revision"
           },
-          "approved_by": {
-            "type": "string",
-            "maxLength": 50,
-            "minLength": 1,
-            "title": "Approved By"
-          },
           "acknowledged": {
             "items": {
               "type": "string"
@@ -10619,8 +10460,7 @@
         "type": "object",
         "required": [
           "version",
-          "expected_revision",
-          "approved_by"
+          "expected_revision"
         ],
         "title": "PlanApproveRequest"
       },
@@ -10639,19 +10479,6 @@
             ],
             "title": "Shop Code",
             "description": "Default: the shop marked is_default"
-          },
-          "created_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created By"
           }
         },
         "additionalProperties": false,
@@ -10667,19 +10494,6 @@
           "expected_revision": {
             "type": "integer",
             "title": "Expected Revision"
-          },
-          "discarded_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Discarded By"
           }
         },
         "additionalProperties": false,
@@ -10807,19 +10621,6 @@
           "expected_revision": {
             "type": "integer",
             "title": "Expected Revision"
-          },
-          "edited_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Edited By"
           },
           "edits": {
             "items": {
@@ -13963,20 +13764,6 @@
       },
       "ToolPut": {
         "properties": {
-          "updated_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 50,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By",
-            "description": "Who made the change (default anonymous)"
-          },
           "qty_owned": {
             "type": "integer",
             "title": "Qty Owned",

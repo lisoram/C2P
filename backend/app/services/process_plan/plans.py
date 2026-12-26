@@ -341,7 +341,9 @@ class ProcessPlanService:
         return f"process-sheet_{stem}_v{row.version}.pdf", process_sheet_pdf(plan, file_name)
 
     # ── create ───────────────────────────────────────────────────────────────
-    async def create(self, drawing_id: uuid.UUID, request: PlanCreateRequest) -> ProcessPlanOut:
+    async def create(
+        self, drawing_id: uuid.UUID, request: PlanCreateRequest, user_name: str
+    ) -> ProcessPlanOut:
         async with self.repo.sessions() as session, session.begin():
             await self._drawing(session, drawing_id, lock=True)
             rows = await self._rows(session, drawing_id)
@@ -365,7 +367,7 @@ class ProcessPlanService:
                 plan_json=doc.model_dump(mode="json"),
                 edit_log=[],
                 revision=1,
-                created_by=request.created_by,
+                created_by=user_name,
                 created_at=now,
                 updated_at=now,
             )
@@ -374,7 +376,11 @@ class ProcessPlanService:
 
     # ── edit ─────────────────────────────────────────────────────────────────
     async def edit(
-        self, drawing_id: uuid.UUID, request: PlanEditRequest, note: str | None = None
+        self,
+        drawing_id: uuid.UUID,
+        request: PlanEditRequest,
+        user_name: str,
+        note: str | None = None,
     ) -> ProcessPlanOut:
         """note (Phase F): put on every edit-log entry of the request (an accepted chat
         proposal)."""
@@ -414,7 +420,7 @@ class ProcessPlanService:
                     plan_json=row.plan_json,
                     edit_log=[],
                     revision=0,  # becomes 1 below
-                    created_by=request.edited_by,
+                    created_by=user_name,
                     created_at=now,
                     updated_at=now,
                 )
@@ -426,6 +432,7 @@ class ProcessPlanService:
                 request,
                 now,
                 note,
+                by=user_name,
             )
             target.plan_json = doc.model_dump(mode="json")
             target.edit_log = [
@@ -459,6 +466,7 @@ class ProcessPlanService:
         now,
         note: str | None = None,
         inputs: "EditInputs | None" = None,
+        by: str | None = None,  # who edits; a dry run saves nothing and names no one
     ) -> tuple[PlanDocument, list[EditLogEntry]]:
         """Every edit in order on a copy; an error anywhere raises before anything is saved.
         Nothing is written here: Phase F's chat dry-runs a proposal through it (inputs: read
@@ -483,7 +491,7 @@ class ProcessPlanService:
             if isinstance(edit, MoveEdit):
                 doc = apply_move(doc, edit)
             elif isinstance(edit, DeleteEdit):
-                doc = apply_delete(doc, edit, now, request.edited_by)
+                doc = apply_delete(doc, edit, now, by)
             else:
                 step = doc.steps[find_step(doc, edit.step)]
                 fid = step.feature_ids[0]
@@ -523,7 +531,7 @@ class ProcessPlanService:
             log.append(
                 EditLogEntry(
                     at=now,
-                    by=request.edited_by,
+                    by=by,
                     op=edit.op,
                     step=edit.step,
                     details=edit.model_dump(exclude={"op", "step"}, exclude_none=True),
@@ -534,7 +542,9 @@ class ProcessPlanService:
         return doc, log
 
     # ── approve / discard ────────────────────────────────────────────────────
-    async def approve(self, drawing_id: uuid.UUID, request: PlanApproveRequest) -> ProcessPlanOut:
+    async def approve(
+        self, drawing_id: uuid.UUID, request: PlanApproveRequest, user_name: str
+    ) -> ProcessPlanOut:
         async with self.repo.sessions() as session, session.begin():
             await self._drawing(session, drawing_id, lock=True)
             row, _ = await self._version(session, drawing_id, request.version)
@@ -560,7 +570,7 @@ class ProcessPlanService:
                 )
             now = now_ist()
             approval = Approval(
-                approved_by=request.approved_by,
+                approved_by=user_name,
                 approved_at=now,
                 acknowledged=[
                     AcknowledgedItem(**i.model_dump(), acknowledged_at=now) for i in items
@@ -568,13 +578,15 @@ class ProcessPlanService:
             )
             row.status = "approved"
             row.approved_at = now
-            row.approved_by = request.approved_by
+            row.approved_by = user_name
             row.approval_json = approval.model_dump(mode="json")
             row.revision += 1
             row.updated_at = now
         return await self._out(row)
 
-    async def discard(self, drawing_id: uuid.UUID, request: PlanDiscardRequest) -> ProcessPlanOut:
+    async def discard(
+        self, drawing_id: uuid.UUID, request: PlanDiscardRequest, user_name: str
+    ) -> ProcessPlanOut:
         """The draft becomes discarded; its row and version number stay."""
         async with self.repo.sessions() as session, session.begin():
             await self._drawing(session, drawing_id, lock=True)
@@ -594,7 +606,7 @@ class ProcessPlanService:
             now = now_ist()
             row.status = "discarded"
             row.discarded_at = now
-            row.discarded_by = request.discarded_by
+            row.discarded_by = user_name
             row.revision += 1
             row.updated_at = now
         return await self._out(row)

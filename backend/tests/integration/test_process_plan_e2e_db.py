@@ -22,6 +22,7 @@ import pytest
 from app.schemas.process_plan import PlanStep
 from app.services.process_plan.sheet import ORIGINAL_DRAWING, when
 from app.services.process_plan.wording import TOOL_CHOICE_NOTES, short_tool_name, shown_note
+from tests.logins import act_as
 from tests.integration.test_process_plan_versions_db import client  # noqa: F401 (fixture)
 from tests.unit.test_process_plan_wording import readable
 
@@ -124,15 +125,17 @@ def _ok(r, code=200) -> dict:
 
 
 def _approve(client, drawing_id, plan, by="asha") -> dict:  # noqa: F811
+    act_as(by)
     return _ok(client.post(url(drawing_id, "/approve"), json={
-        "version": plan["version"], "expected_revision": plan["revision"], "approved_by": by,
+        "version": plan["version"], "expected_revision": plan["revision"],
         "acknowledged": [i["id"] for i in plan["review_items"]],
     }))  # fmt: skip
 
 
 def _edit(client, drawing_id, plan, *edits, by="asha") -> dict:  # noqa: F811
+    act_as(by)
     return _ok(client.patch(url(drawing_id), json={
-        "version": plan["version"], "expected_revision": plan["revision"], "edited_by": by,
+        "version": plan["version"], "expected_revision": plan["revision"],
         "edits": list(edits),
     }))  # fmt: skip
 
@@ -208,7 +211,8 @@ def _check_sheet(data: bytes, plan: dict, file_name: str) -> str:
 
 # ── the two drawings, end to end ─────────────────────────────────────────────
 def test_turned_bush_from_plan_to_approved_process_sheet(client, db, bush, demo_shop):  # noqa: F811
-    plan = _ok(client.post(url(bush), json={"shop_code": demo_shop, "created_by": "asha"}), 201)
+    act_as("asha")
+    plan = _ok(client.post(url(bush), json={"shop_code": demo_shop}), 201)
     assert plan["status"] == "draft" and plan["version"] == 1
     assert plan["feature_labels"] == {
         "F1": "F1 · outer diameter Ø64",

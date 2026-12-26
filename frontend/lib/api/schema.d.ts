@@ -952,11 +952,6 @@ export interface components {
         };
         /** ApplyKitRequest */
         ApplyKitRequest: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /** Kit Code */
             kit_code: string;
         };
@@ -982,24 +977,13 @@ export interface components {
         };
         /** AvailabilityPatch */
         AvailabilityPatch: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /** Tools */
             tools?: components["schemas"]["ToolAvailability"][];
             /** Machines */
             machines?: components["schemas"]["MachineAvailability"][];
         };
         /** AvailabilityReset */
-        AvailabilityReset: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
-        };
+        AvailabilityReset: Record<string, never>;
         /** AvailabilityResult */
         AvailabilityResult: {
             /** Tools Changed */
@@ -1142,11 +1126,6 @@ export interface components {
         };
         /** BulkRequest */
         BulkRequest: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /** Items */
             items: components["schemas"]["BulkItem"][];
         };
@@ -1223,8 +1202,6 @@ export interface components {
             expected_revision: number;
             /** Proposal Id */
             proposal_id: string;
-            /** Edited By */
-            edited_by?: string | null;
             /**
              * Request Text
              * @description The user's request in their words, for the edit-log note; default: the question's label
@@ -1513,11 +1490,6 @@ export interface components {
         };
         /** CustomMachineRequest */
         CustomMachineRequest: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /** Machine Type */
             machine_type: string;
             /** Make */
@@ -2262,11 +2234,6 @@ export interface components {
         /** MachinePut */
         MachinePut: {
             /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
-            /**
              * Qty Owned
              * @description 1 or more; to stop owning a machine, DELETE it
              */
@@ -2772,8 +2739,6 @@ export interface components {
              * @description If given, confirm only if the draft is still at this revision
              */
             expected_revision?: number | null;
-            /** Confirmed By */
-            confirmed_by?: string | null;
         };
         /** PartModelGenerated */
         PartModelGenerated: {
@@ -3072,8 +3037,6 @@ export interface components {
             version: number;
             /** Expected Revision */
             expected_revision: number;
-            /** Approved By */
-            approved_by: string;
             /**
              * Acknowledged
              * @description Ids of the review items the user acknowledges
@@ -3087,8 +3050,6 @@ export interface components {
              * @description Default: the shop marked is_default
              */
             shop_code?: string | null;
-            /** Created By */
-            created_by?: string | null;
         };
         /** PlanDiscardRequest */
         PlanDiscardRequest: {
@@ -3096,8 +3057,6 @@ export interface components {
             version: number;
             /** Expected Revision */
             expected_revision: number;
-            /** Discarded By */
-            discarded_by?: string | null;
         };
         /**
          * PlanDocument
@@ -3150,8 +3109,6 @@ export interface components {
             version: number;
             /** Expected Revision */
             expected_revision: number;
-            /** Edited By */
-            edited_by?: string | null;
             /** Edits */
             edits: (components["schemas"]["ChangeToolEdit"] | components["schemas"]["MoveEdit"] | components["schemas"]["DeleteEdit"])[];
         };
@@ -4310,11 +4267,6 @@ export interface components {
         };
         /** ToolPut */
         ToolPut: {
-            /**
-             * Updated By
-             * @description Who made the change (default anonymous)
-             */
-            updated_by?: string | null;
             /**
              * Qty Owned
              * @description 1 or more; to stop owning a tool, DELETE it
@@ -6060,10 +6012,7 @@ export interface operations {
     };
     delete_tool_api_v1_shops__shop_code__tools__tool_code__delete: {
         parameters: {
-            query?: {
-                /** @description Who made the change (default anonymous) */
-                updated_by?: string | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 shop_code: string;
@@ -6418,10 +6367,7 @@ export interface operations {
     };
     delete_machine_api_v1_shops__shop_code__machines__machine_code__delete: {
         parameters: {
-            query?: {
-                /** @description Who made the change (default anonymous) */
-                updated_by?: string | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 shop_code: string;

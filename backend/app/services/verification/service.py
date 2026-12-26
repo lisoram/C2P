@@ -38,7 +38,6 @@ from app.services.verification.repository import VerificationRepository
 logger = get_logger(__name__)
 
 VERIFIABLE_STATUSES = ("extracted", "verified")
-ANONYMOUS = "anonymous"  # until auth exists
 
 
 def to_out(row) -> VerificationOut:
@@ -166,7 +165,12 @@ class VerificationService:
                            {"reason": exc.message[:500]}) from exc
 
     async def confirm(
-        self, drawing_id: uuid.UUID, expected_revision: int | None, knowledge_base: KnowledgeBase
+        self,
+        drawing_id: uuid.UUID,
+        expected_revision: int | None,
+        knowledge_base: KnowledgeBase,
+        *,
+        verified_by: str,
     ) -> VerificationOut:
         drawing = await self._drawing(drawing_id)
         row = await self._get_or_create(drawing)
@@ -197,7 +201,7 @@ class VerificationService:
                     verification_id=row.id, drawing_id=drawing.id, file_name=drawing.file_name,
                     file_type=drawing.file_type, verified_at=to_ist(verified_at).isoformat(),
                     verified_json=row.verified_json, version=version)
-                await lock.confirm(verified_by=ANONYMOUS, verified_at=verified_at)
+                await lock.confirm(verified_by=verified_by, verified_at=verified_at)
         except KnowledgeBaseError as exc:
             logger.error("Confirm failed: knowledge base unavailable",
                          extra={"drawing_id": str(drawing_id), "error": str(exc)[:500]})

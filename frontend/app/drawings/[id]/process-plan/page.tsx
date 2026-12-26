@@ -35,7 +35,6 @@ import ChatPanel from "@/components/process-plan/ChatPanel";
 import { buttonCls, when } from "@/components/process-plan/parts";
 import ReviewPanel, { ReviewSummary } from "@/components/process-plan/ReviewPanel";
 import StepTable from "@/components/process-plan/StepTable";
-import NamePrompt, { ANONYMOUS, useUserName } from "@/components/shop/NamePrompt";
 import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
@@ -67,7 +66,6 @@ const PLAN_STATUS: Record<string, { cls: string; text: string }> = {
 export default function ProcessPlanPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const [name, saveName, nameLoaded] = useUserName();
   const [latest, setLatest] = useState<ProcessPlan | null>(null);
   const [shown, setShown] = useState<ProcessPlan | null>(null);
   const [versions, setVersions] = useState<VersionSummary[]>([]);
@@ -83,7 +81,6 @@ export default function ProcessPlanPage() {
   const [editing, setEditing] = useState(false);
   const [chatTop, setChatTop] = useState(0);
   const titleRow = useRef<HTMLDivElement>(null);
-  const by = name && name !== ANONYMOUS ? name : undefined;
 
   const load = useCallback(async () => {
     // "Open" on the Report page asks for one version (?version=N)
@@ -199,7 +196,7 @@ export default function ProcessPlanPage() {
     const before = new Set(shown.review_items.map((i) => i.id));
     setChatChanged(new Set());
     act(async () => {
-      const plan = await editPlan(id, shown, e, by);
+      const plan = await editPlan(id, shown, e);
       setFresh(new Set(plan.review_items.filter((i) => !before.has(i.id)).map((i) => i.id)));
       const raised = plan.edit_log[plan.edit_log.length - 1]?.warnings_raised ?? [];
       setNotice(
@@ -211,8 +208,7 @@ export default function ProcessPlanPage() {
     });
   }
 
-  async function chatAccepted(result: ChatAccepted, editedBy: string) {
-    if (editedBy && editedBy !== name) saveName(editedBy);
+  async function chatAccepted(result: ChatAccepted) {
     setLatest(result.plan);
     setShown(result.plan);
     setChatChanged(new Set(result.rows.map((r) => r.step_key)));
@@ -236,13 +232,13 @@ export default function ProcessPlanPage() {
         <button
           className={ui.secondary}
           disabled={busy}
-          onClick={() => window.confirm(`Discard draft v${shown.version}? It is kept as discarded and its number is not reused.`) && act(() => discardPlan(id, shown, by), `Draft v${shown.version} discarded.`).then(load)}
+          onClick={() => window.confirm(`Discard draft v${shown.version}? It is kept as discarded and its number is not reused.`) && act(() => discardPlan(id, shown), `Draft v${shown.version} discarded.`).then(load)}
         >
           Discard draft
         </button>
       )}
       {shown.status === "approved" && !draft && !viewingOld && (
-        <button className={ui.secondary} disabled={busy} onClick={() => window.confirm("Plan again from the latest confirmed part model? This makes a new draft; the approved version stays.") && act(() => createPlan(id, by), "New draft planned.")}>
+        <button className={ui.secondary} disabled={busy} onClick={() => window.confirm("Plan again from the latest confirmed part model? This makes a new draft; the approved version stays.") && act(() => createPlan(id), "New draft planned.")}>
           Plan again
         </button>
       )}
@@ -276,7 +272,6 @@ export default function ProcessPlanPage() {
         {subtitle && <p className={ui.subtitle}>{subtitle}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <NamePrompt name={name} loaded={nameLoaded} onSave={saveName} dark />
         {actions}
       </div>
     </div>
@@ -320,7 +315,7 @@ export default function ProcessPlanPage() {
                   A plan is made from the drawing&apos;s latest confirmed part model, with the tools of the shared shop.
                 </span>
               </p>
-              <button className={ui.primary} disabled={busy} onClick={() => act(() => createPlan(id, by), "Plan created.")}>
+              <button className={ui.primary} disabled={busy} onClick={() => act(() => createPlan(id), "Plan created.")}>
                 {busy ? "Planning…" : "Create plan"}
               </button>
             </section>
@@ -406,13 +401,11 @@ export default function ProcessPlanPage() {
           {approving && shown && (
             <ApproveDialog
               plan={shown}
-              name={by ?? ""}
               busy={busy}
               onCancel={() => setApproving(false)}
-              onApprove={(who, acknowledged) => {
-                if (who !== name) saveName(who);
+              onApprove={(acknowledged) => {
                 const v = shown.version;
-                act(() => approvePlan(id, shown, who, acknowledged), `v${v} approved. The process sheet can be downloaded.`).then((ok) => {
+                act(() => approvePlan(id, shown, acknowledged), `v${v} approved. The process sheet can be downloaded.`).then((ok) => {
                   setApproving(false);
                   setEditing(false);
                   // as in the design, an approved plan leads to the Report page
@@ -428,7 +421,6 @@ export default function ProcessPlanPage() {
           drawingId={id}
           plan={shown}
           canAccept={canEdit}
-          name={by ?? ""}
           open={chatOpen}
           top={chatTop}
           onOpen={() => setChatOpen(true)}

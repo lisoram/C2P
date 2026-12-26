@@ -148,20 +148,19 @@ export function setToolOwned(
   shop: string,
   toolCode: string,
   qtyOwned: number,
-  updatedBy: string,
 ): Promise<OwnedToolWrite> {
   return request(
     `${shopPath(shop)}/tools/${enc(toolCode)}`,
-    send("PUT", { qty_owned: qtyOwned, updated_by: updatedBy }),
+    send("PUT", { qty_owned: qtyOwned }),
   );
 }
 
-export function removeTool(shop: string, toolCode: string, updatedBy: string): Promise<void> {
-  return request(`${shopPath(shop)}/tools/${enc(toolCode)}${qs({ updated_by: updatedBy })}`, send("DELETE"));
+export function removeTool(shop: string, toolCode: string): Promise<void> {
+  return request(`${shopPath(shop)}/tools/${enc(toolCode)}`, send("DELETE"));
 }
 
-export function applyKit(shop: string, kitCode: string, updatedBy: string): Promise<ApplyKitResult> {
-  return request(`${shopPath(shop)}/apply-kit`, send("POST", { kit_code: kitCode, updated_by: updatedBy }));
+export function applyKit(shop: string, kitCode: string): Promise<ApplyKitResult> {
+  return request(`${shopPath(shop)}/apply-kit`, send("POST", { kit_code: kitCode }));
 }
 
 export function getOwnedMachines(shop: string): Promise<OwnedMachine[]> {
@@ -172,17 +171,16 @@ export function setMachineOwned(
   shop: string,
   machineCode: string,
   qtyOwned: number,
-  updatedBy: string,
 ): Promise<OwnedMachineWrite> {
   return request(
     `${shopPath(shop)}/machines/${enc(machineCode)}`,
-    send("PUT", { qty_owned: qtyOwned, updated_by: updatedBy }),
+    send("PUT", { qty_owned: qtyOwned }),
   );
 }
 
-export function removeMachine(shop: string, machineCode: string, updatedBy: string): Promise<void> {
+export function removeMachine(shop: string, machineCode: string): Promise<void> {
   return request(
-    `${shopPath(shop)}/machines/${enc(machineCode)}${qs({ updated_by: updatedBy })}`,
+    `${shopPath(shop)}/machines/${enc(machineCode)}`,
     send("DELETE"),
   );
 }
@@ -190,9 +188,8 @@ export function removeMachine(shop: string, machineCode: string, updatedBy: stri
 export function addCustomMachine(
   shop: string,
   body: { machine_type: string; make?: string; model: string; qty_owned: number; specs: MachineSpecs },
-  updatedBy: string,
 ): Promise<OwnedMachineWrite> {
-  return request(`${shopPath(shop)}/machines/custom`, send("POST", { ...body, updated_by: updatedBy }));
+  return request(`${shopPath(shop)}/machines/custom`, send("POST", { ...body }));
 }
 
 // ── shop: step 2, free now ───────────────────────────────────────────────────
@@ -203,16 +200,15 @@ export function saveAvailability(
   shop: string,
   tools: ToolAvailabilityEdit[],
   machines: MachineAvailabilityEdit[],
-  updatedBy: string,
 ): Promise<AvailabilityResult> {
   return request(
     `${shopPath(shop)}/availability`,
-    send("PATCH", { tools, machines, updated_by: updatedBy }),
+    send("PATCH", { tools, machines }),
   );
 }
 
-export function markEverythingFree(shop: string, updatedBy: string): Promise<AvailabilityResult> {
-  return request(`${shopPath(shop)}/availability/reset`, send("POST", { updated_by: updatedBy }));
+export function markEverythingFree(shop: string): Promise<AvailabilityResult> {
+  return request(`${shopPath(shop)}/availability/reset`, send("POST"));
 }
 
 /** Readable text for an API error, with the backend's code. */

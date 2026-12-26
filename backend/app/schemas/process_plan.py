@@ -422,14 +422,12 @@ class PlanVersionSummary(BaseModel):
     discarded_at: ISTDatetime | None = None
 
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 StepKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 ToolCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
 class PlanCreateRequest(_Request):
     shop_code: ToolCode | None = Field(None, description="Default: the shop marked is_default")
-    created_by: Name | None = None
 
 
 class ChangeToolEdit(_Request):
@@ -466,14 +464,12 @@ PlanEdit = Annotated[ChangeToolEdit | MoveEdit | DeleteEdit, Field(discriminator
 class PlanEditRequest(_Request):
     version: int = Field(description="The version edited; an approved one makes the next draft")
     expected_revision: int
-    edited_by: Name | None = None
     edits: list[PlanEdit] = Field(min_length=1, max_length=100)
 
 
 class PlanApproveRequest(_Request):
     version: int
     expected_revision: int
-    approved_by: Name
     acknowledged: list[str] = Field(
         default_factory=list, description="Ids of the review items the user acknowledges"
     )
@@ -482,4 +478,3 @@ class PlanApproveRequest(_Request):
 class PlanDiscardRequest(_Request):
     version: int
     expected_revision: int
-    discarded_by: Name | None = None

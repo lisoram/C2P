@@ -20,7 +20,9 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
 
+from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
+from app.models.user import User
 from app.schemas.part_model import (
     GenerateRequest,
     PartModelConfirmRequest,
@@ -117,8 +119,11 @@ async def confirm_part_model(
     drawing_id: uuid.UUID,
     request: PartModelConfirmRequest | None = None,
     service: PartModelService = Depends(get_part_model_service),
+    user: User = Depends(require_user),
 ) -> PartModelOut:
-    return await service.confirm(drawing_id, request or PartModelConfirmRequest())
+    return await service.confirm(
+        drawing_id, request or PartModelConfirmRequest(), user.name
+    )
 
 
 @stock_router.get(

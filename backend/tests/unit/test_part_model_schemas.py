@@ -404,18 +404,9 @@ def test_patch_request_uses_module_2_operations():
         )
 
 
-@pytest.mark.parametrize(
-    "name, ok", [("  Priya ", True), ("", False), ("   ", False), ("x" * 51, False)]
-)
-def test_confirmed_by(name, ok):
-    if ok:
-        assert (
-            PartModelConfirmRequest.model_validate({"confirmed_by": name}).confirmed_by
-            == name.strip()
-        )
-    else:
-        with pytest.raises(ValidationError, match="confirmed_by"):
-            PartModelConfirmRequest.model_validate({"confirmed_by": name})
+def test_confirm_takes_no_name_from_the_browser():
+    with pytest.raises(ValidationError, match="confirmed_by"):
+        PartModelConfirmRequest.model_validate({"confirmed_by": "Priya"})
 
 
 # ── tolerances and finishes (Part A: no number with an unclear unit) ────────

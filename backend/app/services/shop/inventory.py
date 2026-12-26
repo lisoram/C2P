@@ -686,12 +686,11 @@ class InventoryService:
         return OwnedMachineWrite(**row.model_dump(), clamped=outcome.clamped)
 
     async def add_custom_machine(
-        self, shop_code: str, request: CustomMachineRequest
+        self, shop_code: str, request: CustomMachineRequest, author: str
     ) -> OwnedMachineWrite:
         """A machine that isn't in the catalogue: origin 'user_entered', specs unverified."""
         rules.check_owned(request.qty_owned)
         now = now_ist()
-        author = request.author
         async with write_transaction(self.sessions) as session:
             shop = await resolve_shop_code(session, shop_code)
             allowed = list(

@@ -1,5 +1,6 @@
 """Shared constants and helpers for the Module 3 /shops tests."""
 
+from tests.logins import act_as
 from urllib.parse import quote
 
 URL = "/api/v1/shops"
@@ -24,7 +25,9 @@ def events(client, shop, **params):
     return resp.json()
 
 
-def put_tool(client, shop, code, qty, **body):
+def put_tool(client, shop, code, qty, by=None, **body):
+    if by:
+        act_as(by)
     return client.put(f"{URL}/{shop}/tools/{quote(code, safe='')}", json={"qty_owned": qty, **body})
 
 

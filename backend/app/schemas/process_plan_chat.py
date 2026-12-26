@@ -18,7 +18,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.process_plan import ChangeToolEdit, Name, ProcessPlanOut, StepKey, ToolCode
+from app.schemas.process_plan import ChangeToolEdit, ProcessPlanOut, StepKey, ToolCode
 
 # The fixed questions (F1), which the F2 reading may pick from; F5b adds use_tool, asked only
 # by the assistant (a tool the user names, or one code picks, for one step).
@@ -94,7 +94,6 @@ class ChatAccept(ChatAsk):
 
     expected_revision: int
     proposal_id: str = Field(min_length=1, max_length=64)
-    edited_by: Name | None = None
     request_text: str | None = Field(
         None,
         max_length=300,

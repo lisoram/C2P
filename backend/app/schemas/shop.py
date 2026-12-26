@@ -1,34 +1,25 @@
 """
 Request/response models for /api/v1/shops (Module 3: what the shop owns, what's free).
 
-`updated_by` (R11): optional, 1-50 characters, "anonymous" when left out. There is no
-login yet; the frontend asks for a name once and sends it with every write.
+Who made a change is the logged-in user (the endpoints pass their name on), so no request
+names anyone. Rows from before logins may say "anonymous".
 All timestamps are IST ISO 8601 (R12).
 """
 
 import uuid
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.core.timeutils import ISTDatetime
 
-UpdatedBy = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 ToolReason = Literal["in_use", "worn", "regrind", "lost", "other"]
 MachineReason = Literal["running_job", "maintenance", "breakdown", "other"]
-ANONYMOUS = "anonymous"
 
 
 class _Write(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    updated_by: UpdatedBy | None = Field(
-        None, description="Who made the change (default anonymous)"
-    )
-
-    @property
-    def author(self) -> str:
-        return self.updated_by or ANONYMOUS
 
 
 # ── shops ────────────────────────────────────────────────────────────────────

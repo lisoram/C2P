@@ -33,11 +33,15 @@ def _cookie_flags() -> dict:
 async def require_user(
     request: Request, sessions: Sessions = Depends(get_auth_sessions)
 ) -> User:
-    """The logged-in user, from the session cookie; 401 without a valid one."""
+    """The logged-in user, from the session cookie; 401 without a valid one. Looked up once
+    per request: the guard and the endpoint both ask."""
+    if found := getattr(request.state, "user", None):
+        return found
     token = request.cookies.get(SESSION_COOKIE)
     user = await service.user_for_token(sessions, token) if token else None
     if user is None:
         raise AppError(401, "NOT_AUTHENTICATED", "Log in to continue.")
+    request.state.user = user
     return user
 
 

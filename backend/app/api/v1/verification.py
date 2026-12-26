@@ -17,7 +17,9 @@ import uuid
 from fastapi import APIRouter, Depends
 
 from app.agents.verification_bot.nodes import Interpreter, get_bot_interpreter
+from app.api.v1.auth import require_user
 from app.api.v1.errors import error_responses
+from app.models.user import User
 from app.schemas.verification import (
     BotRequest,
     BotResponse,
@@ -85,9 +87,10 @@ async def confirm_verification(
     request: ConfirmRequest | None = None,
     service: VerificationService = Depends(get_verification_service),
     knowledge_base: KnowledgeBase = Depends(get_knowledge_base),
+    user: User = Depends(require_user),
 ) -> VerificationOut:
     expected = request.expected_revision if request else None
-    return await service.confirm(drawing_id, expected, knowledge_base)
+    return await service.confirm(drawing_id, expected, knowledge_base, verified_by=user.name)
 
 
 @router.post("/reopen", response_model=VerificationOut, responses=error_responses(404, 409),

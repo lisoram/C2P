@@ -23,6 +23,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session>(undefined);
 
   useEffect(() => {
+    // The name asked for before there were logins: no longer used, so not kept.
+    localStorage.removeItem("c2p.userName");
+  }, []);
+
+  useEffect(() => {
     let live = true;
     getMe()
       .then((user) => {

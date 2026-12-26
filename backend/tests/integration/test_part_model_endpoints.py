@@ -15,6 +15,7 @@ from sqlalchemy.pool import NullPool
 from app.schemas.part_model import PartFeatures, RejectedFeature
 from app.services.extraction.errors import ModelError
 from app.services.part_model.structuring import StructuringResult
+from tests.logins import act_as
 from tests.integration.shop_helpers import error
 
 pytestmark = pytest.mark.usefixtures("tooling_db")
@@ -507,9 +508,8 @@ def test_confirm_lists_every_issue_then_confirms_once(client, drawing, db):
         {"op": "replace", "path": "/material/material_code", "value": "AL_6061_T6"},
     )["revision"]
     rev = client.post(url(drawing, "/stock-suggestion"), json={}).json()["revision"]
-    resp = client.post(
-        url(drawing, "/confirm"), json={"expected_revision": rev, "confirmed_by": "planner"}
-    )
+    act_as("planner")
+    resp = client.post(url(drawing, "/confirm"), json={"expected_revision": rev})
     assert resp.status_code == 200, resp.text
     confirmed = resp.json()
     assert (confirmed["status"], confirmed["confirmed_by"], confirmed["can_confirm"]) == (

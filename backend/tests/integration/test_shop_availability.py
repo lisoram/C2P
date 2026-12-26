@@ -6,6 +6,7 @@ uses its own empty shop (fixture `shop`).
 
 import pytest
 
+from tests.logins import act_as
 from tests.integration.shop_helpers import (
     DRILL,
     HOLDER,
@@ -20,7 +21,9 @@ from tests.integration.shop_helpers import (
 )
 
 
-def patch(client, shop, tools=(), machines=(), **body):
+def patch(client, shop, tools=(), machines=(), by=None, **body):
+    if by:
+        act_as(by)
     return client.patch(
         f"{URL}/{shop}/availability",
         json={"tools": list(tools), "machines": list(machines), **body},
@@ -45,11 +48,11 @@ def owned(client, shop):
 @pytest.fixture
 def stocked(tooling_client, shop):
     """The shop owns 5 drills, 10 inserts, 1 holder and 2 lathes, all free."""
-    put_tool(tooling_client, shop, DRILL, 5, updated_by="Setup")
-    put_tool(tooling_client, shop, INSERT, 10, updated_by="Setup")
-    put_tool(tooling_client, shop, HOLDER, 1, updated_by="Setup")
+    put_tool(tooling_client, shop, DRILL, 5, by="Setup")
+    put_tool(tooling_client, shop, INSERT, 10, by="Setup")
+    put_tool(tooling_client, shop, HOLDER, 1, by="Setup")
     tooling_client.put(
-        f"{URL}/{shop}/machines/{LATHE}", json={"qty_owned": 2, "updated_by": "Setup"}
+        f"{URL}/{shop}/machines/{LATHE}", json={"qty_owned": 2}
     )
     return shop
 
@@ -65,7 +68,7 @@ def test_r5_r6_patch_sets_free_counts_and_reasons(tooling_client, stocked):
             {"tool_code": HOLDER, "qty_available": 1, "unavailable_reason": "worn"},  # all free
         ],
         machines=[{"machine_code": LATHE, "qty_available": 1, "unavailable_reason": "maintenance"}],
-        updated_by="Prags",
+        by="Prags",
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -88,7 +91,7 @@ def test_patch_logs_availability_changed_events(tooling_client, stocked):
         tooling_client,
         stocked,
         tools=[{"tool_code": DRILL, "qty_available": 0, "unavailable_reason": "lost"}],
-        updated_by="Prags",
+        by="Prags",
     )
     latest = events(tooling_client, stocked)[0]
     assert (latest["action"], latest["item_kind"], latest["item_code"], latest["changed_by"]) == (
@@ -123,7 +126,7 @@ def test_r7_patch_without_changes_writes_nothing(tooling_client, stocked):  # R7
         stocked,
         tools=[{"tool_code": DRILL, "qty_available": 5, "unavailable_reason": "worn"}],
         machines=[{"machine_code": LATHE, "qty_available": 2}],
-        updated_by="Prags",
+        by="Prags",
     ).json()
     assert body == {"tools_changed": 0, "machines_changed": 0, "updated_at": None}
     assert len(events(tooling_client, stocked)) == before
@@ -211,7 +214,7 @@ def test_r3_clamping_after_marking_some_busy(tooling_client, stocked):  # accept
         stocked,
         tools=[{"tool_code": DRILL, "qty_available": 4, "unavailable_reason": "in_use"}],
     )
-    row = put_tool(tooling_client, stocked, DRILL, 2, updated_by="Prags").json()
+    row = put_tool(tooling_client, stocked, DRILL, 2, by="Prags").json()
     assert (row["qty_owned"], row["qty_available"], row["unavailable_reason"], row["clamped"]) == (
         2,
         2,
@@ -246,7 +249,8 @@ def test_reset_marks_everything_free(tooling_client, stocked):
         ],
         machines=[{"machine_code": LATHE, "qty_available": 1, "unavailable_reason": "breakdown"}],
     )
-    resp = tooling_client.post(f"{URL}/{stocked}/availability/reset", json={"updated_by": "Prags"})
+    act_as("Prags")
+    resp = tooling_client.post(f"{URL}/{stocked}/availability/reset")
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert (body["tools_changed"], body["machines_changed"]) == (2, 1)
@@ -264,10 +268,11 @@ def test_reset_marks_everything_free(tooling_client, stocked):
     assert again == {"tools_changed": 0, "machines_changed": 0, "updated_at": None}
 
 
-def test_reset_without_body_is_anonymous(tooling_client, stocked):
+def test_reset_is_recorded_under_the_logged_in_user(tooling_client, stocked):
     patch(tooling_client, stocked, tools=[{"tool_code": DRILL, "qty_available": 1}])
+    act_as("Resetter")
     tooling_client.post(f"{URL}/{stocked}/availability/reset")
-    assert owned(tooling_client, stocked)[DRILL] == (5, 5, None, "anonymous")
+    assert owned(tooling_client, stocked)[DRILL] == (5, 5, None, "Resetter")
 
 
 def test_unknown_shop(tooling_client):
@@ -282,20 +287,21 @@ def test_unknown_shop(tooling_client):
 # ── acceptance criterion 8: every write is logged with who and when ─────────
 def test_r10_every_write_appears_in_events(tooling_client, shop):
     by = "Auditor"
-    tooling_client.post(f"{URL}/{shop}/apply-kit", json={"kit_code": KIT, "updated_by": by})
-    put_tool(tooling_client, shop, DRILL, 8, updated_by=by)
+    act_as(by)
+    tooling_client.post(f"{URL}/{shop}/apply-kit", json={"kit_code": KIT})
+    put_tool(tooling_client, shop, DRILL, 8, by=by)
     tooling_client.post(
         f"{URL}/{shop}/tools/bulk",
-        json={"items": [{"tool_code": INSERT, "qty_owned": 40}], "updated_by": by},  # kit: 30
+        json={"items": [{"tool_code": INSERT, "qty_owned": 40}]},  # kit: 30
     )
-    tooling_client.delete(f"{URL}/{shop}/tools/{HOLDER}", params={"updated_by": by})
-    tooling_client.put(f"{URL}/{shop}/machines/{LATHE}", json={"qty_owned": 2, "updated_by": by})
+    tooling_client.delete(f"{URL}/{shop}/tools/{HOLDER}", params={})
+    tooling_client.put(f"{URL}/{shop}/machines/{LATHE}", json={"qty_owned": 2})
     tooling_client.post(
         f"{URL}/{shop}/machines/custom",
-        json={"machine_type": "VMC_3AX", "model": "Old mill", "updated_by": by},
+        json={"machine_type": "VMC_3AX", "model": "Old mill"},
     )
-    patch(tooling_client, shop, tools=[{"tool_code": DRILL, "qty_available": 1}], updated_by=by)
-    tooling_client.post(f"{URL}/{shop}/availability/reset", json={"updated_by": by})
+    patch(tooling_client, shop, tools=[{"tool_code": DRILL, "qty_available": 1}], by=by)
+    tooling_client.post(f"{URL}/{shop}/availability/reset")
 
     logged = events(tooling_client, shop, limit=200)
     assert {e["changed_by"] for e in logged} == {by}

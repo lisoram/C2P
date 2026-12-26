@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 import pytest
 
+from tests.logins import act_as
 from tests.integration.shop_helpers import (
     DRILL,
     HOLDER,
@@ -75,7 +76,7 @@ def test_unknown_shop_is_404_everywhere(tooling_client):  # every route with a s
 
 # ── owned tools: R1-R4, R6, R7, R10, R11 ─────────────────────────────────────
 def test_r1_new_tool_is_fully_free_and_logged(tooling_client, shop):  # R1, R10, R11, R12
-    resp = put_tool(tooling_client, shop, DRILL, 3, location="Rack A", updated_by="  Asha  ")
+    resp = put_tool(tooling_client, shop, DRILL, 3, location="Rack A", by="Asha")
     assert resp.status_code == 200, resp.text
     row = resp.json()
     assert (row["qty_owned"], row["qty_available"], row["unavailable_reason"], row["clamped"]) == (
@@ -112,7 +113,7 @@ def test_r2_r3_owned_changes_move_and_clamp_free(
         "WHERE shop_code = %s AND tool_code = %s",
         (shop, DRILL),
     )
-    row = put_tool(tooling_client, shop, DRILL, 2, updated_by="Ravi").json()
+    row = put_tool(tooling_client, shop, DRILL, 2, by="Ravi").json()
     assert (row["qty_owned"], row["qty_available"], row["unavailable_reason"], row["clamped"]) == (
         2,
         2,
@@ -152,8 +153,8 @@ def test_owned_down_above_free_keeps_the_reason(tooling_client, shop, db):
 
 
 def test_r7_note_only_change_keeps_availability_stamp(tooling_client, shop):
-    first = put_tool(tooling_client, shop, DRILL, 2, updated_by="Asha").json()
-    second = put_tool(tooling_client, shop, DRILL, 2, note="blunt tip", updated_by="Ravi").json()
+    first = put_tool(tooling_client, shop, DRILL, 2, by="Asha").json()
+    second = put_tool(tooling_client, shop, DRILL, 2, note="blunt tip", by="Ravi").json()
     assert second["note"] == "blunt tip"
     assert second["availability_updated_at"] == first["availability_updated_at"]
     assert second["availability_updated_by"] == "Asha"
@@ -194,16 +195,16 @@ def test_tool_codes_with_a_slash_work(tooling_client, shop):
     assert tooling_client.delete(f"{URL}/{shop}/tools/{quote(code, safe='')}").status_code == 204
 
 
-def test_r11_updated_by_validation(tooling_client, shop):
-    assert put_tool(tooling_client, shop, DRILL, 1).json()["availability_updated_by"] == "anonymous"
-    error(put_tool(tooling_client, shop, DRILL, 1, updated_by="x" * 51), 422, "VALIDATION_ERROR")
-    error(put_tool(tooling_client, shop, DRILL, 1, updated_by="   "), 422, "VALIDATION_ERROR")
+def test_r11_a_name_sent_by_the_browser_is_refused(tooling_client, shop):
+    assert put_tool(tooling_client, shop, DRILL, 1).json()["availability_updated_by"] == "Test User"
+    error(put_tool(tooling_client, shop, DRILL, 2, updated_by="Ravi"), 422, "VALIDATION_ERROR")
     error(put_tool(tooling_client, shop, DRILL, 1, colour="red"), 422, "VALIDATION_ERROR")
 
 
 def test_delete_tool(tooling_client, shop):
     put_tool(tooling_client, shop, DRILL, 2, location="Rack A")
-    resp = tooling_client.delete(f"{URL}/{shop}/tools/{DRILL}", params={"updated_by": "Asha"})
+    act_as("Asha")
+    resp = tooling_client.delete(f"{URL}/{shop}/tools/{DRILL}")
     assert resp.status_code == 204 and resp.content == b""
     latest = events(tooling_client, shop)[0]
     assert (latest["action"], latest["changed_by"], latest["new_value"]) == (
@@ -252,7 +253,6 @@ def test_bulk_adds_and_updates(tooling_client, shop):
                 {"tool_code": INSERT, "qty_owned": 10},
                 {"tool_code": HOLDER, "qty_owned": 1},
             ],
-            "updated_by": "Asha",
         },
     )
     assert resp.json() == {"added": 2, "updated": 1}
@@ -301,9 +301,8 @@ def test_r9_bulk_is_all_or_nothing_and_lists_every_problem(tooling_client, shop)
 
 # ── starter kits: R8 ─────────────────────────────────────────────────────────
 def test_r8_typical_job_shop_kit_on_an_empty_shop(tooling_client, shop):  # acceptance criterion 6
-    resp = tooling_client.post(
-        f"{URL}/{shop}/apply-kit", json={"kit_code": KIT, "updated_by": "Asha"}
-    )
+    act_as("Asha")
+    resp = tooling_client.post(f"{URL}/{shop}/apply-kit", json={"kit_code": KIT})
     assert resp.json() == {
         "tools_added": 214,
         "tools_updated": 0,
@@ -436,7 +435,6 @@ def test_custom_machine(tooling_client, shop, db):
             "model": "Mill 600 / II",
             "qty_owned": 2,
             "specs": {"max_rpm": 8000, "spindle_interface": "BT40", "x_travel_mm": 600},
-            "updated_by": "Asha",
         },
     )
     assert resp.status_code == 201, resp.text

@@ -177,7 +177,6 @@ SourceRef = Annotated[
 FeatureId = Annotated[str, StringConstraints(pattern=r"^F[1-9]\d*$")]
 MaterialCode = Annotated[str, StringConstraints(pattern=r"^[A-Z0-9_]{2,40}$")]
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 
 Length = Annotated[float, Field(gt=0, le=10_000)]
 Angle = Annotated[float, Field(gt=0, lt=180)]
@@ -701,7 +700,6 @@ class PartModelConfirmRequest(_Strict):
     expected_revision: int | None = Field(
         None, description="If given, confirm only if the draft is still at this revision"
     )
-    confirmed_by: Name | None = None
 
 
 # ── responses ────────────────────────────────────────────────────────────────

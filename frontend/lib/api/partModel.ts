@@ -70,14 +70,10 @@ export function suggestStock(
   );
 }
 
-export function confirmPartModel(
-  id: string,
-  expectedRevision: number,
-  confirmedBy?: string,
-): Promise<PartModel> {
+export function confirmPartModel(id: string, expectedRevision: number): Promise<PartModel> {
   return request(
     `${base(id)}/confirm`,
-    json("POST", { expected_revision: expectedRevision, ...(confirmedBy ? { confirmed_by: confirmedBy } : {}) }),
+    json("POST", { expected_revision: expectedRevision }),
   );
 }
 

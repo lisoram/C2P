@@ -55,7 +55,6 @@ export const chat = {
   dialog: ui.dialog,
   dialogTitle: ui.dialogTitle,
   dialogText: "text-sm text-muted",
-  nameInput: `w-48 ${ui.input}`,
 };
 
 /** Step table marks while the chat is open (StepTable): a row a shown proposal would change,

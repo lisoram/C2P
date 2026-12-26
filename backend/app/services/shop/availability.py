@@ -84,7 +84,9 @@ class AvailabilityService:
         )
         return True
 
-    async def patch(self, shop_code: str, request: AvailabilityPatch) -> AvailabilityResult:
+    async def patch(
+        self, shop_code: str, request: AvailabilityPatch, author: str
+    ) -> AvailabilityResult:
         wanted = [
             Requested(TOOL, t.tool_code, t.qty_available, t.unavailable_reason)
             for t in request.tools
@@ -100,7 +102,6 @@ class AvailabilityService:
                 duplicates.append({"item_kind": item.kind.name, "code": item.code})
             seen.add(key)
 
-        author = request.author
         now = now_ist()
         changed = {"tool": 0, "machine": 0}
         async with write_transaction(self.sessions) as session:
