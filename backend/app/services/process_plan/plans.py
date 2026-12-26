@@ -17,18 +17,22 @@ Agreed 22 Dec 2026 (E1-E7, A1, B1, with the changes asked for):
 Phase E (agreed 23 Dec 2026, P1-P8): every read also gives the features in readable form and
 a newer unconfirmed part model (a notice only, P7); the tool choices for a step (P4); the
 process sheet PDF of an approved version (sheet.py).
+Names (migration 0013): a version's name is kept in process_plan_names, so any version,
+approved and discarded ones too, can be named without writing its row: no revision, time or
+process sheet changes. A draft made from an approved version starts with a copy of its name.
 Every write locks the drawing row (SELECT ... FOR UPDATE), so versions are computed safely.
 """
 
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.timeutils import now_ist
-from app.models.process_plan import ProcessPlan
+from app.models.process_plan import ProcessPlan, ProcessPlanName
 from app.schemas.part_model import PartFeatures
 from app.schemas.process_plan import (
     AcknowledgedItem,
@@ -163,6 +167,16 @@ class ProcessPlanService:
             )
         return row, rows
 
+    @staticmethod
+    async def _names(session: AsyncSession, rows: list[ProcessPlan]) -> dict[uuid.UUID, str]:
+        """The names of those rows that have one."""
+        found = await session.execute(
+            select(ProcessPlanName.plan_id, ProcessPlanName.name).where(
+                ProcessPlanName.plan_id.in_([r.id for r in rows])
+            )
+        )
+        return {plan_id: name for plan_id, name in found}
+
     # ── output ───────────────────────────────────────────────────────────────
     async def _out(self, row: ProcessPlan) -> ProcessPlanOut:
         doc = PlanDocument.model_validate(row.plan_json)
@@ -193,6 +207,8 @@ class ProcessPlanService:
             if newest and newest[1] != "confirmed" and newest[0] > row.part_model_version
             else None
         )
+        async with self.repo.sessions() as session:
+            name = (await self._names(session, [row])).get(row.id)
         pm = await self.repo.part_model(row.part_model_id)
         labels = (
             feature_labels(PartFeatures.model_validate(pm.features_json).features) if pm else {}
@@ -202,6 +218,7 @@ class ProcessPlanService:
             drawing_id=row.drawing_id,
             version=row.version,
             status=row.status,
+            name=name,
             based_on_version=row.based_on_version,
             revision=row.revision,
             part_model_id=row.part_model_id,
@@ -247,19 +264,23 @@ class ProcessPlanService:
         async with self.repo.sessions() as session:
             await self._drawing(session, drawing_id, lock=False)
             rows = await self._rows(session, drawing_id)
+            names = await self._names(session, rows)
         if not rows:
             raise _not_found(drawing_id)
         return [
             PlanVersionSummary(
                 version=r.version,
                 status=r.status,
+                name=names.get(r.id),
                 based_on_version=r.based_on_version,
                 part_model_version=r.part_model_version,
                 shop_code=r.shop_code,
                 created_at=r.created_at,
+                created_by=r.created_by,
                 approved_at=r.approved_at,
                 approved_by=r.approved_by,
                 discarded_at=r.discarded_at,
+                discarded_by=r.discarded_by,
             )
             for r in rows
         ]
@@ -374,6 +395,28 @@ class ProcessPlanService:
             session.add(row)
         return await self._out(row)
 
+    # ── name ─────────────────────────────────────────────────────────────────
+    async def rename(
+        self, drawing_id: uuid.UUID, version: int, name: str | None
+    ) -> ProcessPlanOut:
+        """Set or (empty / null) remove a version's name, whatever its status. The plan's row
+        is not written; of two renames the last one stays."""
+        async with self.repo.sessions() as session, session.begin():
+            await self._drawing(session, drawing_id, lock=True)
+            row, _ = await self._version(session, drawing_id, version)
+            if name:
+                insert = pg_insert(ProcessPlanName).values(plan_id=row.id, name=name)
+                await session.execute(
+                    insert.on_conflict_do_update(
+                        index_elements=[ProcessPlanName.plan_id], set_={"name": name}
+                    )
+                )
+            else:
+                await session.execute(
+                    delete(ProcessPlanName).where(ProcessPlanName.plan_id == row.id)
+                )
+        return await self._out(row)
+
     # ── edit ─────────────────────────────────────────────────────────────────
     async def edit(
         self,
@@ -443,6 +486,10 @@ class ProcessPlanService:
             target.updated_at = now
             if target is not row:
                 session.add(target)
+                name = (await self._names(session, [row])).get(row.id)
+                if name is not None:
+                    await session.flush()  # the new plan row first: the name points to it
+                    session.add(ProcessPlanName(plan_id=target.id, name=name))
         return await self._out(target)
 
     async def edit_inputs(self, doc: PlanDocument, generated: OperationsResult) -> "EditInputs":

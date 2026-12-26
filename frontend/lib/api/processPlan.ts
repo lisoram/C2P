@@ -49,6 +49,19 @@ export function listPlanVersions(id: string): Promise<VersionSummary[]> {
   return request(`${base(id)}/versions`);
 }
 
+/** "Version 3", or "Version 3 · Fewer setups" when the user has named it. */
+export function versionLabel(v: { version: number; name?: string | null }): string {
+  return v.name ? `Version ${v.version} · ${v.name}` : `Version ${v.version}`;
+}
+
+/** The longest name the backend takes. */
+export const PLAN_NAME_MAX = 60;
+
+/** Names a version of any status; an empty name removes it. The plan itself is not changed. */
+export function renamePlan(id: string, version: number, name: string): Promise<ProcessPlan> {
+  return request(`${base(id)}/versions/${version}/name`, json("PATCH", { name }));
+}
+
 /** Plans a new draft from the latest confirmed part model, in the default shop. */
 export function createPlan(id: string): Promise<ProcessPlan> {
   return request(base(id), json("POST", {}));

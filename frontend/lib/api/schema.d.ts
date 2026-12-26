@@ -69,7 +69,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change your name, email or company */
+        patch: operations["update_me_api_v1_auth_me_patch"];
         trace?: never;
     };
     "/api/v1/health": {
@@ -935,6 +936,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{drawing_id}/process-plan/versions/{version}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Name a plan version, or remove its name (any status) */
+        patch: operations["rename_process_plan_version_api_v1_drawings__drawing_id__process_plan_versions__version__name_patch"];
+        trace?: never;
+    };
     "/api/v1/drawings/{drawing_id}/process-plan/approve": {
         parameters: {
             query?: never;
@@ -1041,6 +1059,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountUpdate
+         * @description What is left out stays as it is.
+         */
+        AccountUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Company
+             * @description Empty or null removes it
+             */
+            company?: string | null;
+            /**
+             * Current Password
+             * @description Needed only to change the email
+             */
+            current_password?: string | null;
+        };
         /** AcknowledgedItem */
         AcknowledgedItem: {
             /**
@@ -3351,6 +3389,14 @@ export interface components {
              */
             tolerance?: string | null;
         };
+        /** PlanNameRequest */
+        PlanNameRequest: {
+            /**
+             * Name
+             * @description Empty or null removes the name
+             */
+            name: string | null;
+        };
         /**
          * PlanStep
          * @description One step of a saved plan (plan order). `step_key` is stable: feature id + its step.
@@ -3441,6 +3487,8 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "approved" | "discarded";
+            /** Name */
+            name?: string | null;
             /** Based On Version */
             based_on_version?: number | null;
             /** Part Model Version */
@@ -3449,12 +3497,16 @@ export interface components {
             shop_code: string;
             /** Created At */
             created_at: string;
+            /** Created By */
+            created_by?: string | null;
             /** Approved At */
             approved_at?: string | null;
             /** Approved By */
             approved_by?: string | null;
             /** Discarded At */
             discarded_at?: string | null;
+            /** Discarded By */
+            discarded_by?: string | null;
         };
         /** PreviewOut */
         PreviewOut: {
@@ -3494,6 +3546,11 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "approved" | "discarded";
+            /**
+             * Name
+             * @description The user's name for this version; null: none
+             */
+            name?: string | null;
             /** Based On Version */
             based_on_version?: number | null;
             /** Revision */
@@ -4702,6 +4759,8 @@ export interface components {
             name: string;
             /** Email */
             email: string;
+            /** Company */
+            company?: string | null;
         };
         /** VerificationOut */
         VerificationOut: {
@@ -4996,6 +5055,84 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_me_api_v1_auth_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8197,6 +8334,60 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    rename_process_plan_version_api_v1_drawings__drawing_id__process_plan_versions__version__name_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanNameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessPlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

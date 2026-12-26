@@ -117,6 +117,9 @@ QDRANT_COLLECTION=drawings_copy`.
 - The session is a random token in an `HttpOnly`, `SameSite=Lax` cookie (`c2p_session`,
   7 days). The database holds only its hash. Passwords are Argon2id.
 - 5 wrong passwords for one email in 15 minutes: 429. Kept in Postgres.
+- `PATCH /auth/me` changes your name, company and email. A new email needs the current
+  password (wrong ones count towards the limit), must pass `SIGNUP_ALLOWED`, and logs out
+  your other sessions. Names already saved on plans and changes stay as they were.
 - **The name saved with a change comes from the session.** A new endpoint that records who
   did something takes `user: User = Depends(require_user)`, never a name from the request.
 - Who may sign up: `SIGNUP_ALLOWED` (`backend/.env`). Empty means anyone in development and
@@ -148,12 +151,13 @@ something other than `development` (the cookie then needs https, and `/docs` is 
 | Process plan | `/drawings/[id]/process-plan` (`?version=N` opens one version) | `frontend/app/drawings/[id]/process-plan/page.tsx` | `5:670` |
 | Report history | `/drawings/[id]/report`; `/reports` with no drawing | `frontend/app/drawings/[id]/report/page.tsx`, `frontend/app/reports/page.tsx` | `5:757` |
 | Verified drawings, Part models, Process plans | `/verified`, `/part-models`, `/process-plans`, each with `?project=` | `frontend/app/<route>/page.tsx` | none (styled like `5:255`) |
+| Profile (header button; Log out is here) | `/profile` | `frontend/app/profile/page.tsx`, `frontend/components/profile/` | `5:817` |
 | System status | `/` | `frontend/app/page.tsx` | none |
 
 The icon bar's six steps open that step's page for the drawing on screen, or the project's
 list page when no drawing is chosen (`steps.ts`). With no project either, the list page
-shows an empty state; Shop setup is the user's own shop and always works. The design's Profile button is replaced by a System
-status link, as there are no profiles yet. Every difference from the design, page by page,
+shows an empty state; Shop setup is the user's own shop and always works. The design's Profile button is in the top header; its
+place in the bar has the System status link. Every difference from the design, page by page,
 is listed in `docs/design/figma-design-notes.md`.
 
 ### Drawing panel
@@ -188,10 +192,7 @@ cut from `feature/projects`.
 
 ## 5. What is not done
 
-- **Figma screens not built:** Home (landing, `2:37`), Profile (`5:817`).
-- **Named reports:** the design names each report ("Report 3 · Fewer setups"); plan versions
-  have no name, so the Report page shows "Version N". Needs backend work (see the design
-  notes, "Needs backend work").
+- **Figma screens not built:** Home (landing, `2:37`).
 
 ## 6. Where the design lives
 
@@ -220,10 +221,11 @@ cut from `feature/projects`.
 Each needs a plan approved before building (see the working rules).
 
 1. ~~Separate data per user.~~ Done: see "Data per user" in section 4. The latest Alembic
-   migration is `0012` (`backend/alembic/versions/`).
-2. **Named reports and landing page.** (Projects, the other part of this task, is done.)
-   Named reports: see the design notes, "Needs backend work". Landing page: Home `2:37` (its
-   hero is the only light part of the design).
+   migration is `0014` (`backend/alembic/versions/`).
+2. **Landing page.** (Projects and named plan versions, the other parts of this task, are
+   done; names are on `feature/plan-names`. After pulling it, run
+   `uv run alembic upgrade head`.) Landing page: Home `2:37` (its hero is the only light
+   part of the design).
 3. ~~One assistant shared by the verification and part model pages.~~ Built on
    `feature/shared-assistant` (cut from `feature/drawing-panel`), not yet reviewed or merged.
    See "Drawing assistant" in `02-module-2-verification.md`. After pulling it, run

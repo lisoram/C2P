@@ -35,7 +35,7 @@ API = "/api/v1"
 # every route that is not under a drawing, a shop or a project, by what protects it
 NOT_PERSONAL = {  # open, your own session, or the same for everyone
     ("POST", "/auth/signup"), ("POST", "/auth/login"), ("POST", "/auth/logout"),
-    ("GET", "/auth/me"), ("GET", "/health"), ("GET", "/upload-config"), ("GET", "/stock"),
+    ("GET", "/auth/me"), ("PATCH", "/auth/me"), ("GET", "/health"), ("GET", "/upload-config"), ("GET", "/stock"),
     ("GET", "/part-model/vocabulary"), ("GET", "/catalog/tool-categories"),
     ("GET", "/catalog/tools/{tool_code:path}"), ("GET", "/catalog/machine-types"),
     ("GET", "/catalog/starter-kits"), ("GET", "/catalog/starter-kits/{kit_code}"),

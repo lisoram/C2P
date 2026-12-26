@@ -1,4 +1,4 @@
-"""Accounts (migration 0010): users, their login sessions and recent wrong passwords."""
+"""Accounts (migration 0010; company: 0014): users, their login sessions and recent wrong passwords."""
 
 import uuid
 from datetime import datetime
@@ -17,6 +17,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(50), nullable=False)
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)  # Argon2id, never the password
+    company: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

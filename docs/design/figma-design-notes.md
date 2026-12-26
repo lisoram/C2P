@@ -246,8 +246,8 @@ Our choices (not in the design):
 - The logo opens Projects. The breadcrumb reads project, drawing, step.
 - The design's Projects and New project screens show no step icons; the app keeps the bar
   on every page.
-- The design's Profile button is left out (no profiles yet). Its place at the bottom has a
-  small System status link (a pulse icon; its name shows when the panel is open).
+- The design's Profile button at the bottom of the bar is in the top header instead, with a
+  word beside its icon. The bottom of the bar keeps the small System status link (a pulse icon; its name shows when the panel is open).
 - Pages not yet redesigned keep their light background inside the dark frame.
 
 ## Other pages: what matches the design and what differs
@@ -282,6 +282,24 @@ Differences:
 - The Machines heading has no "+ Add a machine" link: the add row is at the bottom of the
   card, with the custom machine form under it.
 - The "Editing as …" name chip (needed to record who changed what) sits in the title row.
+- The lists are read again when you come back to the tab. A box you are typing in keeps its
+  text, and leaving the tab does not save a half-typed number. The data and the two cards
+  are shared with Profile (`components/shop/useShop.ts`, `ToolCollection.tsx`).
+
+### Profile (`5:817`, `/profile`)
+
+Matches: title and subtitle, the "Personal details" card (Name, Email, Company or workshop,
+"Save details"), "Tool collection" with its subtitle, the Tools and Machines cards, and the
+empty state ("No tools or machines yet", "Add from the catalogue").
+
+Differences:
+
+- Opened from the header, not the icon bar. **Log out** is in the title row.
+- A "Current password" box appears when the email is changed.
+- The Tools and Machines cards are Shop setup's own, so they differ from this frame as that
+  page does (see "Shop setup"): editable owned counts, "3 of 4 free", Remove, search, the
+  starter kit button, and the machine add row at the bottom. What is free is changed in
+  Shop setup.
 
 ### Part model (`5:496`)
 
@@ -365,7 +383,7 @@ Built as designed, with the design's text. Added or different:
 - States the design doesn't have: an error under each field, a message box above the button
   (wrong email or password, too many tries, no backend) and a loading button.
 - No app header or icon bar. On every other page the header shows the user's name and
-  **Log out**; the Profile screen (`5:817`) is not built.
+  **Profile**; **Log out** is on the Profile page.
 
 ### Drawing panel (Verify and Part model, not in these frames)
 
@@ -460,9 +478,10 @@ then says "vN approved. The process sheet can be downloaded.").
 
 Differences:
 
-- Rows are named "Version N" (with "edited from vM" when it was), not the design's named
-  reports such as "Report 3 · Fewer setups": plans have no name or reason today (see
-  below).
+- Rows are named "Version N" (with "edited from vM" when it was), followed by the name the
+  user gave the version: "Version 3 · Fewer setups". The design's "Report 3" is our version
+  number. The app never makes a name up; an unnamed version stays "Version N".
+- Names are typed on the process plan page ("Add a name" / "Rename"), not on this page.
 - The date line also says who planned it, who approved or discarded it and when, and the
   part model version it was made from.
 - Discarded versions are listed too, with a struck-through "Discarded" pill.
@@ -472,16 +491,8 @@ Differences:
 - "Open" shows that version on the process plan page (`?version=N`); an older one is
   read-only there, as before.
 - With no drawing chosen, `/reports` says so and offers "Choose a drawing" (Process plans).
-- Who planned a version is only in the full version, so the page reads each version once
-  (read only) after the list.
 
 ## Needs backend work (for the handover)
 
-- **Named reports** (Report history): the design names each report ("Fewer setups", "Use
-  only free tools", "First plan"). A plan version has no name, and no record of the
-  preference it was planned with, so the Report page shows "Version N". It needs a name
-  (or the planning preference) stored with each plan version and returned by
-  `GET /drawings/{id}/process-plan/versions`.
-- **Who planned** is only returned by the full version (`created_by`), not by the version
-  list, so the Report page makes one extra request per version. Adding `created_by` and
-  `discarded_by` to the version list would remove those requests.
+- Nothing open for Report history: versions can be named, and the list returns who planned
+  and discarded each. No record is kept of the preference a plan was made with.

@@ -16,8 +16,11 @@ import { toLogin } from "@/lib/api/request";
 type Session = User | null | undefined | "unknown";
 
 const SessionContext = createContext<Session>(undefined);
+const SetUserContext = createContext<(user: User) => void>(() => undefined);
 
 export const useSession = () => useContext(SessionContext);
+/** For Profile: the saved details, so the header shows them at once. */
+export const useSetUser = () => useContext(SetUserContext);
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session>(undefined);
@@ -43,7 +46,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={session}>
+      <SetUserContext.Provider value={setSession}>{children}</SetUserContext.Provider>
+    </SessionContext.Provider>
+  );
 }
 
 /** The page, once we know it isn't a logged-out visitor. With no answer from the API the

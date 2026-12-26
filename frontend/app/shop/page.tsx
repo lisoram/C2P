@@ -5,6 +5,7 @@
  *   1 · What we own       tools and machines the shop has (rarely changes)
  *   2 · What's free now    how many of them are usable today (changes often)
  * Everything talks to the backend through lib/api/shop.ts; the backend applies the rules.
+ * The data (useShop) and the step-1 cards (ToolCollection) are shared with Profile.
  *
  * Dark Figma design ("Shop setup" frame): title row, the five totals, the two steps as tabs,
  * then the tools and machines tables as cards. Opened from a drawing (?drawing=), the
@@ -12,34 +13,15 @@
  */
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import AvailabilityEditor from "@/components/shop/AvailabilityEditor";
-import CatalogueBrowser from "@/components/shop/CatalogueBrowser";
 import LastUpdated from "@/components/shop/LastUpdated";
-import { OwnedMachines, OwnedTools, StarterKitButton } from "@/components/shop/OwnedList";
-import ToolDetailPanel from "@/components/shop/ToolDetailPanel";
+import ToolCollection, { ShopToolDetail } from "@/components/shop/ToolCollection";
+import { useShop } from "@/components/shop/useShop";
 import WarningsBanner from "@/components/shop/WarningsBanner";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
-import {
-  describeError,
-  getAllOwnedTools,
-  getCatalogueMachines,
-  getDefaultShop,
-  getOwnedMachines,
-  getStarterKits,
-  getSummary,
-  getWarnings,
-  setToolOwned,
-  type CatalogueMachine,
-  type OwnedMachine,
-  type OwnedTool,
-  type Shop,
-  type ShopSummary,
-  type ShopWarning,
-  type StarterKit,
-} from "@/lib/api/shop";
 
 type Tab = "owned" | "free";
 
@@ -55,65 +37,14 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 
 export default function ShopPage() {
   const [tab, setTab] = useState<Tab>("owned");
-  const [shop, setShop] = useState<Shop | null>(null);
-  const [summary, setSummary] = useState<ShopSummary | null>(null);
-  const [warnings, setWarnings] = useState<ShopWarning[]>([]);
-  const [tools, setTools] = useState<OwnedTool[]>([]);
-  const [machines, setMachines] = useState<OwnedMachine[]>([]);
-  const [kits, setKits] = useState<StarterKit[]>([]);
-  const [catalogueMachines, setCatalogueMachines] = useState<CatalogueMachine[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [openTool, setOpenTool] = useState<string | null>(null);
-  const [addingTools, setAddingTools] = useState(false);
+  const data = useShop();
+  const { shop, summary, warnings, tools, machines, error, loading, changed, setOpenTool } = data;
   const [drawingId, setDrawingId] = useState<string | null>(null);
 
   // opened from a drawing (the icon bar's Shop setup step): "Plan the process" leads back to it
   useEffect(() => {
     setDrawingId(new URLSearchParams(window.location.search).get("drawing"));
   }, []);
-
-  useEffect(() => {
-    getDefaultShop().then(setShop).catch((e) => setError(describeError(e)));
-    getStarterKits().then(setKits).catch(() => setKits([]));
-  }, []);
-
-  const load = useCallback(async () => {
-    if (!shop) return;
-    try {
-      const [s, w, t, m, cm] = await Promise.all([
-        getSummary(shop.shop_code),
-        getWarnings(shop.shop_code),
-        getAllOwnedTools(shop.shop_code),
-        getOwnedMachines(shop.shop_code),
-        getCatalogueMachines(),
-      ]);
-      setSummary(s);
-      setWarnings(w);
-      setTools(t);
-      setMachines(m);
-      setCatalogueMachines(cm);
-      setError(null);
-    } catch (e) {
-      setError(describeError(e));
-    } finally {
-      setLoading(false);
-    }
-  }, [shop]);
-
-  useEffect(() => {
-    load();
-  }, [load, refreshKey]);
-
-  const changed = () => setRefreshKey((k) => k + 1);
-  const ownedQty = (code: string) => tools.find((t) => t.tool_code === code)?.qty_owned ?? 0;
-
-  async function addTool(code: string, addQty: number, ownedNow: number) {
-    if (!shop) return;
-    await setToolOwned(shop.shop_code, code, ownedNow + addQty);
-    changed();
-  }
 
   return (
     <div className={ui.page}>
@@ -171,52 +102,7 @@ export default function ShopPage() {
         {loading && !error && <p className="text-sm text-muted">Loading…</p>}
 
         {shop && !loading && tab === "owned" && (
-          <div className="space-y-5 animate-fade-in">
-            <StarterKitButton kits={kits} shopCode={shop.shop_code} onChanged={changed} />
-
-            <section className={`${ui.card} overflow-hidden`}>
-              <div className={ui.cardHead}>
-                <h2 className={ui.cardTitle}>
-                  Tools <span className="text-[13px] font-normal text-muted">({tools.length} kinds)</span>
-                </h2>
-                <button
-                  onClick={() => setAddingTools(!addingTools)}
-                  aria-expanded={addingTools}
-                  className="rounded text-[13px] font-semibold text-ink transition-colors duration-200 ease-out hover:text-accent-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light"
-                >
-                  {addingTools ? "Close catalogue" : "+ Add tools from the catalogue"}
-                </button>
-              </div>
-              {addingTools && (
-                <div className="border-b border-line bg-canvas/60 p-4 animate-fade-in">
-                  <CatalogueBrowser
-                    shopCode={shop.shop_code}
-                    refreshKey={refreshKey}
-                    onAdd={addTool}
-                    onOpenTool={setOpenTool}
-                  />
-                </div>
-              )}
-              <OwnedTools
-                tools={tools}
-                shopCode={shop.shop_code}
-                onChanged={changed}
-                onOpenTool={setOpenTool}
-              />
-            </section>
-
-            <section className={`${ui.card} overflow-hidden`}>
-              <div className={ui.cardHead}>
-                <h2 className={ui.cardTitle}>Machines</h2>
-              </div>
-              <OwnedMachines
-                machines={machines}
-                catalogue={catalogueMachines}
-                shopCode={shop.shop_code}
-                onChanged={changed}
-              />
-            </section>
-          </div>
+          <ToolCollection data={data} />
         )}
 
         {shop && !loading && tab === "free" && (
@@ -230,14 +116,7 @@ export default function ShopPage() {
           </div>
         )}
 
-        {openTool && (
-          <ToolDetailPanel
-            toolCode={openTool}
-            ownedQty={ownedQty}
-            onAdd={(code) => addTool(code, 1, ownedQty(code))}
-            onClose={() => setOpenTool(null)}
-          />
-        )}
+        <ShopToolDetail data={data} />
       </main>
     </div>
   );

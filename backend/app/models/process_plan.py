@@ -1,5 +1,5 @@
 """
-Module 4: saved process plans (migration 0008).
+Module 4: saved process plans (migration 0008) and their names (migration 0013).
 
 status lifecycle (one row per version, 1, 2, ... per drawing, never reused):
     draft  ->  approved   (final: a trigger refuses any update or delete)
@@ -17,6 +17,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    String,
     Text,
     UniqueConstraint,
     text,
@@ -27,6 +28,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import Base
 
 PLAN_STATUSES = ("draft", "approved", "discarded")
+PLAN_NAME_MAX = 60  # the column size (migration 0013)
 
 
 class ProcessPlan(Base):
@@ -87,3 +89,16 @@ class ProcessPlan(Base):
     discarded_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ProcessPlanName(Base):
+    """The name a user gave a plan version. Kept apart from the plan, so that naming an
+    approved or discarded version never writes its row."""
+
+    __tablename__ = "process_plan_names"
+    __table_args__ = (CheckConstraint("btrim(name) <> ''", name="ck_process_plan_names_not_blank"),)
+
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("process_plans.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(String(PLAN_NAME_MAX), nullable=False)

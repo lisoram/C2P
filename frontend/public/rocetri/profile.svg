@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="13.95" height="14.1" viewBox="0 0 13.95 14.1" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="person">
+<path id="head" d="M6.975 6.325C6.24565 6.325 5.54618 6.03527 5.03046 5.51954C4.51473 5.00382 4.225 4.30435 4.225 3.575C4.225 2.84565 4.51473 2.14618 5.03046 1.63046C5.54618 1.11473 6.24565 0.825 6.975 0.825C7.70435 0.825 8.40382 1.11473 8.91954 1.63046C9.43527 2.14618 9.725 2.84565 9.725 3.575C9.725 4.30435 9.43527 5.00382 8.91954 5.51954C8.40382 6.03527 7.70435 6.325 6.975 6.325Z" stroke-width="1.65" stroke-linecap="round" stroke="#F2F0F7"/>
+<path id="shoulders" d="M0.825 13.275C0.825 10.375 3.575 8.675 6.975 8.675C10.375 8.675 13.125 10.375 13.125 13.275" stroke-width="1.65" stroke-linecap="round" stroke="#F2F0F7"/>
+</g>
+</svg>

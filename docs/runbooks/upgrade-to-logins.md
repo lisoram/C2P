@@ -89,9 +89,9 @@ npm run dev                 # if you use `next start` instead: npm run build fir
 
 1. Open `http://localhost:3000`. You should see **Log in**.
 2. Click **Sign up** and make an account (password of 8 to 128 characters).
-3. Your name and **Log out** appear at the top. Open **Shop setup**: no name popup.
+3. Your name and **Profile** appear at the top. Open **Shop setup**: no name popup.
 4. Change a tool count. "Availability last updated" shows your name.
-5. **Log out**, then open `http://localhost:3000/shop`. You should be sent to Log in, and
+5. **Log out** (on the Profile page), then open `http://localhost:3000/shop`. You should be sent to Log in, and
    back to the shop after logging in.
 
 ## If something goes wrong
