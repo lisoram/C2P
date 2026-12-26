@@ -72,7 +72,11 @@ async def internal_error_handler(request: Request, exc: Exception) -> JSONRespon
     headers = {"X-Request-Id": request_id} if request_id else {}
     origin = request.headers.get("origin")
     if origin and origin in settings.CORS_ORIGINS:
-        headers |= {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+        headers |= {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",  # else the browser hides the 500
+            "Vary": "Origin",
+        }
     return JSONResponse(
         status_code=500,
         content=error_body(
@@ -91,6 +95,7 @@ app.add_exception_handler(Exception, internal_error_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,  # the browser sends the session cookie
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],  # PUT/DELETE: Module 3 shop
     allow_headers=["Content-Type"],
     expose_headers=["X-Request-Id"],

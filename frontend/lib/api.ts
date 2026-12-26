@@ -6,10 +6,10 @@
  * schema (`npm run gen:api` after `scripts/export_openapi.py` in the backend).
  */
 
+import { json, request } from "./api/request";
 import type { components } from "./api/schema";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-const API = `${BASE_URL}/api/v1`;
+export { ApiError } from "./api/request";
 
 type Schemas = components["schemas"];
 export type ServiceStatuses = Schemas["ServiceStatuses"];
@@ -30,46 +30,6 @@ export type ReviewCheck = Schemas["ReviewCheck"];
 export type VerifiedDrawing = Schemas["VerifiedDrawing"];
 export type VersionSummary = Schemas["VersionSummary"];
 export type Version = Schemas["VersionOut"];
-
-/** Any non-2xx response, carrying the backend's error envelope. */
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-    public details: Record<string, unknown> = {},
-  ) {
-    super(message);
-  }
-}
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API}${path}`, { cache: "no-store", ...init });
-  } catch {
-    throw new ApiError(0, "NETWORK_ERROR", `Cannot reach the backend at ${BASE_URL}.`);
-  }
-  if (res.ok) return (await res.json()) as T;
-
-  let body: Partial<Schemas["ErrorEnvelope"]> = {};
-  try {
-    body = await res.json();
-  } catch {
-    /* not JSON: fall through to a generic error */
-  }
-  const err = body.error;
-  throw new ApiError(
-    res.status,
-    err?.code ?? `HTTP_${res.status}`,
-    err?.message ?? `Request failed with HTTP ${res.status}`,
-    err?.details ?? {},
-  );
-}
-
-function json(method: string, body: unknown): RequestInit {
-  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-}
 
 // ── Module 0 ─────────────────────────────────────────────────────────────────
 export function fetchHealth(): Promise<HealthResponse> {

@@ -1,0 +1,67 @@
+/**
+ * The one way the app calls the backend. lib/api.ts and lib/api/*.ts build on it.
+ *
+ * Every call sends the session cookie. The site and the API must therefore be opened with
+ * the same host name (localhost with localhost): the cookie is SameSite=Lax.
+ * A 401 NOT_AUTHENTICATED (no session, or it ended) sends the browser to Log in.
+ */
+
+import type { components } from "./schema";
+
+export const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export const API = `${BASE_URL}/api/v1`;
+
+/** Pages that work without a login: no header or icon bar, and no redirect from them. */
+export const AUTH_PATHS = ["/login", "/signup"];
+
+/** Any non-2xx response, carrying the backend's error envelope. */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+function toLogin() {
+  if (typeof window === "undefined" || AUTH_PATHS.includes(window.location.pathname)) return;
+  window.location.assign("/login");
+}
+
+export async function request<T>(
+  path: string,
+  init?: RequestInit,
+  /** false: a 401 is an answer the caller handles ("who am I?" when nobody is). */
+  { redirectIfLoggedOut = true }: { redirectIfLoggedOut?: boolean } = {},
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, { cache: "no-store", credentials: "include", ...init });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", `Cannot reach the backend at ${BASE_URL}.`);
+  }
+  if (res.status === 204) return undefined as T;
+  if (res.ok) return (await res.json()) as T;
+
+  let body: Partial<components["schemas"]["ErrorEnvelope"]> = {};
+  try {
+    body = await res.json();
+  } catch {
+    /* not JSON: a proxy or gateway error */
+  }
+  const err = body.error;
+  if (redirectIfLoggedOut && err?.code === "NOT_AUTHENTICATED") toLogin();
+  throw new ApiError(
+    res.status,
+    err?.code ?? `HTTP_${res.status}`,
+    err?.message ?? `Request failed with HTTP ${res.status}`,
+    err?.details ?? {},
+  );
+}
+
+export function json(method: string, body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}

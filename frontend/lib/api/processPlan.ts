@@ -7,12 +7,8 @@
  * edit warnings, the approval gate, the PDF); this file only moves data.
  */
 
-import { ApiError } from "@/lib/api";
-
+import { API, ApiError, json, request } from "./request";
 import type { components } from "./schema";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-const API = `${BASE_URL}/api/v1`;
 
 type S = components["schemas"];
 export type ProcessPlan = S["ProcessPlanOut"];
@@ -37,33 +33,6 @@ export type ChatConversed = S["ChatConversed"];
 export type ChatTurn = S["ChatTurn"];
 
 export { ApiError };
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API}${path}`, { cache: "no-store", ...init });
-  } catch {
-    throw new ApiError(0, "NETWORK_ERROR", `Cannot reach the backend at ${BASE_URL}.`);
-  }
-  if (res.ok) return (await res.json()) as T;
-  let body: Partial<S["ErrorEnvelope"]> = {};
-  try {
-    body = await res.json();
-  } catch {
-    /* not JSON: a proxy or gateway error */
-  }
-  const err = body.error;
-  throw new ApiError(
-    res.status,
-    err?.code ?? `HTTP_${res.status}`,
-    err?.message ?? `Request failed with HTTP ${res.status}`,
-    err?.details ?? {},
-  );
-}
-
-function json(method: string, body: unknown): RequestInit {
-  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-}
 
 const base = (id: string) => `/drawings/${id}/process-plan`;
 

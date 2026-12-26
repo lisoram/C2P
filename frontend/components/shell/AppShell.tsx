@@ -9,8 +9,9 @@
  * on the bar's empty space opens the "Workflow" panel (216 px, over the page) with the step
  * names; a step's chevron shows its description; a click outside, Escape or opening a page
  * closes it. Keyboard users get a "Show step names" button when they tab into the bar.
- * System status is a small link at the bottom (the design's Profile place: there are no
- * profiles yet).
+ * System status is a small link at the bottom (the design's Profile place: there is no
+ * profile page yet). The header's right end has the user's name and Log out (UserMenu).
+ * Log in and Sign up show without the header and the bar.
  */
 
 import Link from "next/link";
@@ -18,8 +19,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { getDrawing } from "@/lib/api";
+import { AUTH_PATHS } from "@/lib/api/request";
 
 import { hrefOf, STEPS, where, type StepKey } from "./steps";
+import UserMenu from "./UserMenu";
 
 const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
@@ -87,6 +90,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     });
   }
 
+  // Log in and Sign up are whole screens of their own
+  if (AUTH_PATHS.includes(pathname)) return <>{children}</>;
+
   return (
     <>
       <header
@@ -114,6 +120,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           ))}
         </nav>
+        <UserMenu />
       </header>
 
       <div className="flex">

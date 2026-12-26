@@ -273,6 +273,29 @@ def test_reset_password_ends_sessions_and_the_block(client, sessions):
     assert asyncio.run(service.reset_password(sessions, new_email(), new)) is False
 
 
+# ── the browser on another port ──────────────────────────────────────────────
+def test_an_allowed_origin_may_send_and_read_with_the_cookie(client, monkeypatch):
+    origin = settings.CORS_ORIGINS[0]
+    preflight = client.options(LOGIN, headers={
+        "Origin": origin, "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type"})
+    assert preflight.headers["access-control-allow-origin"] == origin
+    assert preflight.headers["access-control-allow-credentials"] == "true"
+
+    async def broken(*args):
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(service, "log_in", broken)
+    body = {"email": new_email(), "password": PASSWORD}
+    failed = client.post(LOGIN, json=body, headers={"Origin": origin})
+    assert failed.status_code == 500  # and readable by the page that asked
+    assert failed.headers["access-control-allow-origin"] == origin
+    assert failed.headers["access-control-allow-credentials"] == "true"
+
+    other = client.post(LOGIN, json=body, headers={"Origin": "http://evil.example"})
+    assert "access-control-allow-origin" not in other.headers
+
+
 # ── nothing secret in logs or responses ──────────────────────────────────────
 def test_no_password_token_or_hash_in_logs_or_responses(client, db, caplog, monkeypatch):
     email = new_email()

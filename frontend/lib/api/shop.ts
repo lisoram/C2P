@@ -6,12 +6,8 @@
  * (clamping, ranges, reasons); this file only moves data.
  */
 
-import { ApiError } from "@/lib/api";
-
+import { ApiError, request } from "./request";
 import type { components } from "./schema";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-const API = `${BASE_URL}/api/v1`;
 
 type S = components["schemas"];
 export type ToolCategory = S["ToolCategory"];
@@ -52,29 +48,6 @@ export const MACHINE_REASONS: { value: MachineReason; label: string }[] = [
 ];
 
 export { ApiError };
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API}${path}`, { cache: "no-store", ...init });
-  } catch {
-    throw new ApiError(0, "NETWORK_ERROR", `Cannot reach the backend at ${BASE_URL}.`);
-  }
-  if (res.status === 204) return undefined as T;
-  if (res.ok) return (await res.json()) as T;
-  let body: Partial<S["ErrorEnvelope"]> = {};
-  try {
-    body = await res.json();
-  } catch {
-    /* not JSON */
-  }
-  throw new ApiError(
-    res.status,
-    body.error?.code ?? `HTTP_${res.status}`,
-    body.error?.message ?? `Request failed with HTTP ${res.status}`,
-    body.error?.details ?? {},
-  );
-}
 
 function send(method: string, body?: unknown): RequestInit {
   return body === undefined
