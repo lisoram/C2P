@@ -1,5 +1,8 @@
 # Updating an older copy: Module 4 and the Module 2.5 fixes
 
+> The app has since gained logins. After these steps, also do
+> [upgrade-to-logins.md](upgrade-to-logins.md); where the two differ, follow that one.
+
 This is for you if you already have C2P on your laptop from before Module 4 (process plans)
 and the Module 2.5 part-model fixes. It takes about 20 minutes, plus a 5-minute test at
 the end. If you are setting up C2P for the first time, follow

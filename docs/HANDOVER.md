@@ -1,4 +1,4 @@
-# Handover: Rocetri (C2P) frontend redesign and the next tasks
+# Handover: Rocetri (C2P), where things stand and the next tasks
 
 For the next developer and their AI assistant, starting with no earlier context. Read this
 file, then `C2P_AI_Assistant_Context.md` (repository root: the team's working rules for AI
@@ -18,21 +18,17 @@ The app shows the name **Rocetri** to users; the code, repository and docs still
 
 ## 2. Branch to use
 
-- **`feature/frontend-redesign`** holds all the work described here. It was cut from `dev`
-  at `7e0dc52`; since then `dev` only gained the merge commit of PR #6
-  (`feature/m4-m2.5-integration`), with no file changes, so this branch has everything that
-  is in `dev`.
-- It has not been reviewed or merged yet, and no pull request is open for it.
-- Start each new task on a **new branch**. Until this branch is merged into `dev`, cut new
-  branches from `feature/frontend-redesign` (so the redesign is there); after the merge, cut
-  them from `dev`.
+- The frontend redesign is in `dev` (PR #7).
+- **`feature/auth-login`** adds sign-up, log in and log out. It was cut from `dev` at
+  `515a17f`. Until it is merged, cut new branches from it; after the merge, from `dev`.
+- Start each new task on a **new branch**.
 - Flow: feature branch → pull request into `dev` (reviewed) → the team lead promotes `dev`
   to `main`. Never push to `main` or `dev` directly.
 
 ## 3. How to run it
 
-Full guide: `docs/runbooks/local-dev-setup.md`. Updating an older copy:
-`docs/runbooks/upgrade-to-m4-m2.5.md`. In short:
+Full guide: `docs/runbooks/local-dev-setup.md`. Updating a copy from before logins:
+`docs/runbooks/upgrade-to-logins.md`. In short:
 
 ```bash
 # once
@@ -54,14 +50,19 @@ npm run dev                                        # http://localhost:3000
 
 Things to know:
 
-- `frontend/.env.local` sets `NEXT_PUBLIC_API_URL` (the example: `http://127.0.0.1:8000`).
+- `frontend/.env.local` sets `NEXT_PUBLIC_API_URL` (the example: `http://localhost:8000`).
   For `npm run build` / `next start` it is fixed into the build, so rebuild after changing it.
+- **Open the site with the same host name as the API** (`localhost` with `localhost`, or one
+  LAN IP for both), or the login cookie is not sent.
 - The backend only accepts browser calls from the origins in `CORS_ORIGINS`
   (`backend/.env`, default `http://localhost:3000`). Add your frontend's origin if you run it
-  on another port.
+  on another port. A request that changes data from any other origin gets 403.
 - Checks: backend `uv run pytest -v` (external clients are mocked); frontend
   `npm run type-check` and `npm run build`. Building may rewrite `frontend/tsconfig.tsbuildinfo`;
   don't commit that change (`git checkout -- frontend/tsconfig.tsbuildinfo`).
+- **One test already fails**, from the redesign and not from logins:
+  `tests/unit/test_process_plan_sheet.py::test_the_short_name_and_the_shown_note_are_the_same_on_the_screen`
+  looks for wording the process plan page no longer has.
 - **Opening System status (`/`) costs one Gemini call** each time: the backend's
   `GET /api/v1/health` sends a short prompt to prove the key works
   (`backend/app/core/gemini.py`).
@@ -99,11 +100,38 @@ QDRANT_COLLECTION=drawings_copy`.
 | 3 | Tooling database, shop: owned tools and machines, what is free now | `03-module-3-shop-setup.md`, `module3/README.md` |
 | 4 | Process plan: operations, tools, setups, saved versions, approval, PDF, constraints chat (F1–F4, F5a–F5c) | `04-module-4-process-plan.md` |
 
+### Logins
+
+- Sign up (name 1-50, email, password 8-128), log in, log out. One account per email,
+  ignoring case. No Google sign-in, forgotten password, email check or roles.
+- **Every API endpoint except sign-up and log in needs a login**, `/health` included. The lock
+  is one dependency on the whole `/api/v1` router (`backend/app/api/v1/guard.py`), so a new
+  endpoint is locked without doing anything; a test walks every route.
+- The session is a random token in an `HttpOnly`, `SameSite=Lax` cookie (`c2p_session`,
+  7 days). The database holds only its hash. Passwords are Argon2id.
+- 5 wrong passwords for one email in 15 minutes: 429. Kept in Postgres.
+- **The name saved with a change comes from the session.** A new endpoint that records who
+  did something takes `user: User = Depends(require_user)`, never a name from the request.
+- Who may sign up: `SIGNUP_ALLOWED` (`backend/.env`). Empty means anyone in development and
+  nobody otherwise.
+- Reset a password: `backend/scripts/reset_password.py <email>`.
+- Tests are logged in by a fixture in `backend/tests/conftest.py`; `tests/logins.py`
+  `act_as(name)` changes who; mark a test `real_auth` to get the real lock.
+- Code: `app/services/auth/`, `app/api/v1/auth.py`, `app/schemas/auth.py`,
+  `app/models/user.py`; frontend `lib/api/request.ts` (every API call goes through it),
+  `components/auth/`, `app/login/`, `app/signup/`.
+
+**Before putting it on a server:** the site and API must share a parent domain (for example
+`app.example.com` and `api.example.com`), or the cookie is not sent; set `APP_ENV` to
+something other than `development` (the cookie then needs https, and `/docs` is off), set
+`SIGNUP_ALLOWED`, and set `CORS_ORIGINS` to the site's address.
+
 ### Frontend: every page is on the dark Figma design
 
 | Page | Route | File | Figma |
 |---|---|---|---|
-| App header and left icon bar | all pages | `frontend/components/shell/AppShell.tsx`, `steps.ts` | `5:63`, app rail |
+| Log in, Sign up | `/login`, `/signup` | `frontend/components/auth/AuthScreen.tsx`, `AuthForm.tsx` | `5:150`, `5:172` |
+| App header and left icon bar | all other pages | `frontend/components/shell/AppShell.tsx`, `steps.ts` | `5:63`, app rail |
 | Upload | `/upload` | `frontend/app/upload/page.tsx` | `5:321` |
 | Verify | `/drawings/[id]` | `frontend/app/drawings/[id]/page.tsx` | `5:357` |
 | Part model | `/drawings/[id]/part-model` | `frontend/app/drawings/[id]/part-model/page.tsx` | `5:496` |
@@ -120,14 +148,11 @@ is listed in `docs/design/figma-design-notes.md`.
 
 ## 5. What is not done
 
-- **No logins.** There are no users in the database. The frontend asks "Your name?" once,
-  keeps it in the browser (`localStorage`, `frontend/components/shop/NamePrompt.tsx`) and
-  sends it with changes, so logs say who did what.
 - **All data is shared.** Drawings, verifications, part models and plans have no owner
   column. Everyone works on one shop, `DEV-SHARED` (`shops.is_default`, created empty; see
-  `backend/app/db/sql/001_tooling_reference.sql`).
-- **Figma screens not built:** Home (landing, `2:37`), Log in (`5:150`), Sign up (`5:172`),
-  Projects (`5:198`), New project (`5:230`), Project · drawings (`5:255`), Project · empty
+  `backend/app/db/sql/001_tooling_reference.sql`). Any logged-in user sees and changes all
+  of it.
+- **Figma screens not built:** Home (landing, `2:37`), Projects (`5:198`), New project (`5:230`), Project · drawings (`5:255`), Project · empty
   (`48:1285`), Profile (`5:817`).
 - **Named reports:** the design names each report ("Report 3 · Fewer setups"); plan versions
   have no name, so the Report page shows "Version N". Needs backend work (see the design
@@ -161,18 +186,16 @@ is listed in `docs/design/figma-design-notes.md`.
 
 Each needs a plan approved before building (see the working rules).
 
-1. **Login and sign-up with a database.** Sign up with name, email and password (longer than
-   6 characters), with a proper email check; log in with email and password. Google sign-in
-   later. Figma: Log in `5:150`, Sign up `5:172`. Nothing exists yet (section 5).
-2. **Separate data per user.** A new user starts empty, including their tools and machines.
+1. **Separate data per user.** A new user starts empty, including their tools and machines.
    Today nothing has an owner and everyone shares the `DEV-SHARED` shop; the Module 3 shop
    tables already key everything on `shop_code`, so a shop per user is one possible route.
-   Changes to the schema go through Alembic (`backend/alembic/versions/`, latest `0009`).
-3. **Projects, named reports, landing page.** A project is a folder of several drawings
+   Accounts are in `users` (`users.id`). Changes to the schema go through Alembic
+   (`backend/alembic/versions/`, latest `0010`).
+2. **Projects, named reports, landing page.** A project is a folder of several drawings
    (Figma: Projects `5:198`, New project `5:230`, Project · drawings `5:255`, Project ·
    empty `48:1285`). Named reports: see the design notes, "Needs backend work". Landing page:
    Home `2:37` (its hero is the only light part of the design).
-4. **One assistant shared by the verification and part model pages.** It explains, edits and
+3. **One assistant shared by the verification and part model pages.** It explains, edits and
    fixes features; nothing changes until the user accepts; a large side panel; typing only;
    the drawing shown beside it, with zoom. Reuse `backend/app/services/assistant/`: the core
    written for the plan chat and meant for these two assistants (at most 3 model calls per
@@ -180,7 +203,7 @@ Each needs a plan approved before building (see the working rules).
    never applied without Accept; see `04-module-4-process-plan.md`, "F5"). The process-plan
    version is `backend/app/services/process_plan/assistant.py`. Today's verification bot is
    separate (LangGraph, `backend/app/agents/verification_bot/`).
-5. **Smaller items:**
+4. **Smaller items:**
    - **Module 2.5 Phase D:** give `COUNTERBORED_HOLE` a field for the hole's own depth (it
      has `cbore_diameter`, `cbore_depth`, `hole_diameter` only; e.g. 5.jpeg's Ø.25 to .19
      deep). Its params come from Module 3's `feature_types`, so it is a Module 3 data change

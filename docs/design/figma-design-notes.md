@@ -354,6 +354,18 @@ Differences:
   the button stays on the first screen.
 
 
+### Log in (`5:150`) and Sign up (`5:172`, `/login`, `/signup`)
+
+Built as designed, with the design's text. Added or different:
+
+- The logo on the light half uses the design's light-background symbol
+  (`public/rocetri/rocetri-symbol-light.svg`).
+- Below the large breakpoint the two halves stack (the design is desktop only).
+- States the design doesn't have: an error under each field, a message box above the button
+  (wrong email or password, too many tries, no backend) and a loading button.
+- No app header or icon bar. On every other page the header shows the user's name and
+  **Log out**; the Profile screen (`5:817`) is not built.
+
 ## Pages with no design
 
 These pages have no Figma screen. They use the same dark style, following the design's
