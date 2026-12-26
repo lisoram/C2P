@@ -1113,8 +1113,11 @@ export interface components {
         Body_upload_drawing_api_v1_drawings_post: {
             /** File */
             file: string;
-            /** Project Id */
-            project_id?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
         };
         /** BotClarification */
         BotClarification: {

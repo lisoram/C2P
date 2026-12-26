@@ -4,7 +4,6 @@ drawings went and what the database now refuses. Skipped when Postgres cannot be
 (see tests/conftest.py).
 """
 
-import asyncio
 import uuid
 from pathlib import Path
 from unittest.mock import patch
@@ -13,12 +12,9 @@ import psycopg
 import pytest
 from alembic.config import Config
 from sqlalchemy import create_engine
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
 
 from alembic import command
 from app.core.config import settings
-from app.services import drawing_repository
 from scripts.assign_existing_data import assign
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -62,8 +58,7 @@ def before(tooling_db):
                      users.get(key[:-1])),
                 )
         migrate(command.upgrade, "head")
-        yield {"dsn": dsn, "users": users, "drawings": drawings, "migrate": migrate,
-               "dsn_async": dsn.replace("postgresql://", "postgresql+asyncpg://")}
+        yield {"dsn": dsn, "users": users, "drawings": drawings, "migrate": migrate}
     finally:
         admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
         admin.close()
@@ -119,30 +114,6 @@ def test_assign_puts_ownerless_drawings_into_the_same_project(before):
     assert result.drawings == 1
     assert where_are_the_drawings(before)["nobody.png"] == ("Earlier drawings", asha)
     assert rows(before, "SELECT count(*) FROM projects WHERE owner_id = %s", asha) == [(1,)]
-
-
-def test_an_upload_goes_into_earlier_drawings_made_once(before, monkeypatch):
-    cara = before["users"]["cara"]
-    engine = create_async_engine(before["dsn_async"], poolclass=NullPool)
-    monkeypatch.setattr(drawing_repository, "AsyncSessionLocal",
-                        async_sessionmaker(engine, expire_on_commit=False))
-    repo = drawing_repository.DrawingRepository()
-
-    async def upload_two_at_once():
-        try:
-            return await asyncio.gather(*(
-                repo.create(file_name=f"c{i}.png", file_type="png", mongo_file_id="f",
-                            owner_id=cara)
-                for i in (1, 2)
-            ))
-        finally:
-            await engine.dispose()
-
-    one, two = asyncio.run(upload_two_at_once())
-    assert one.project_id == two.project_id is not None
-    assert rows(before, "SELECT name FROM projects WHERE owner_id = %s", cara) == [
-        ("Earlier drawings",)
-    ]
 
 
 def test_downgrade_keeps_the_drawings(before):

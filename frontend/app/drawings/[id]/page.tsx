@@ -171,7 +171,7 @@ export default function VerifyPage() {
       <Shell drawing={drawing}>
         <Box tone="error">
           Extraction failed: {drawing.error_code}. {drawing.error_detail}
-          <div className="mt-2"><Link href="/upload" className="underline">Upload again</Link></div>
+          <div className="mt-2"><Link href={`/upload?project=${drawing.project_id}`} className="underline">Upload again</Link></div>
         </Box>
       </Shell>
     );

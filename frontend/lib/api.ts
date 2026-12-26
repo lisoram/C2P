@@ -46,9 +46,10 @@ export function listDrawings(): Promise<Drawing[]> {
   return request("/drawings");
 }
 
-export function uploadDrawing(file: File): Promise<Drawing> {
+export function uploadDrawing(file: File, projectId: string): Promise<Drawing> {
   const form = new FormData();
   form.append("file", file);
+  form.append("project_id", projectId);
   return request("/drawings", { method: "POST", body: form });
 }
 

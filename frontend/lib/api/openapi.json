@@ -5303,21 +5303,15 @@
             "title": "File"
           },
           "project_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "uuid",
             "title": "Project Id"
           }
         },
         "type": "object",
         "required": [
-          "file"
+          "file",
+          "project_id"
         ],
         "title": "Body_upload_drawing_api_v1_drawings_post"
       },

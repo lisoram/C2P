@@ -92,6 +92,8 @@ export function where(pathname: string, search: string): { step: StepKey | null;
   const drawing = new URLSearchParams(search).get("drawing");
   if (pathname === "/shop") return { step: "shop", drawingId: drawing || null };
   if (pathname === "/upload") return { step: "upload", drawingId: null };
+  // the design highlights Upload on a project's page
+  if (/^\/projects\/(?!new\/?$)[^/]+\/?$/.test(pathname)) return { step: "upload", drawingId: null };
   if (pathname === "/verified") return { step: "verify", drawingId: null };
   if (pathname === "/part-models") return { step: "part-model", drawingId: null };
   if (pathname === "/process-plans") return { step: "process-plan", drawingId: null };

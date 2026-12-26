@@ -11,6 +11,8 @@
  * closes it. Keyboard users get a "Show step names" button when they tab into the bar.
  * System status is a small link at the bottom (the design's Profile place: there is no
  * profile page yet). The header's right end has the user's name and Log out (UserMenu).
+ * The logo opens Projects; on a project's pages the breadcrumb starts there and the Upload
+ * step uploads into that project.
  * Log in and Sign up show without the header and the bar.
  */
 
@@ -20,6 +22,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { RequireLogin, SessionProvider, useSession } from "@/components/auth/Session";
 import { getDrawing } from "@/lib/api";
+import { getProject, PROJECT_RENAMED, type Project } from "@/lib/api/projects";
 import { AUTH_PATHS } from "@/lib/api/request";
 
 import { hrefOf, STEPS, where, type StepKey } from "./steps";
@@ -56,6 +59,32 @@ function Frame({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   const { step, drawingId } = where(pathname, search);
+  const inPath = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1];
+  const projectId =
+    inPath && inPath !== "new"
+      ? inPath
+      : pathname === "/upload"
+        ? new URLSearchParams(search).get("project")
+        : null;
+  const [project, setProject] = useState<Project | null>(null);
+  const [notFound, setNotFound] = useState<string | null>(null); // a project id with no project
+
+  useEffect(() => {
+    if (loggedOut || !projectId) return;
+    let live = true;
+    getProject(projectId)
+      .then((p) => live && setProject(p))
+      .catch(() => live && setNotFound(projectId));
+    return () => {
+      live = false;
+    };
+  }, [loggedOut, projectId]);
+
+  useEffect(() => {
+    const renamed = (e: Event) => setProject((e as CustomEvent<Project>).detail);
+    window.addEventListener(PROJECT_RENAMED, renamed);
+    return () => window.removeEventListener(PROJECT_RENAMED, renamed);
+  }, []);
 
   useEffect(() => {
     if (loggedOut || !drawingId || drawing?.id === drawingId) return;
@@ -88,12 +117,25 @@ function Frame({ children }: { children: React.ReactNode }) {
   const current = STEPS.findIndex((s) => s.key === step);
   const name = drawingId && drawing?.id === drawingId ? drawing.name : drawingId ? "…" : null;
   const crumbs: { label: string; href?: string }[] = [];
+  const projectName = project && project.project_id === projectId ? project.name : notFound === projectId ? "Not found" : "…";
   if (pathname === "/") crumbs.push({ label: "System status" });
+  else if (pathname === "/projects") crumbs.push({ label: "Projects" });
+  else if (pathname === "/projects/new")
+    crumbs.push({ label: "Projects", href: "/projects" }, { label: "New project" });
+  else if (projectId) {
+    crumbs.push({ label: "Projects", href: "/projects" });
+    if (pathname === "/upload")
+      crumbs.push({ label: projectName, href: `/projects/${projectId}` }, { label: "Upload" });
+    else crumbs.push({ label: projectName });
+  }
   else if (current >= 0) {
     const s = STEPS[current];
     if (drawingId) crumbs.push({ label: s.listName, href: s.list }, { label: name ?? "" });
     else crumbs.push({ label: s.listName });
   }
+
+  const stepHref = (s: (typeof STEPS)[number]) =>
+    s.key === "upload" && projectId ? `/upload?project=${projectId}` : hrefOf(s, drawingId);
 
   function toggleDetails(key: StepKey) {
     setDetails((prev) => {
@@ -110,7 +152,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         id="app-header"
         className="sticky top-0 z-40 flex h-[var(--app-header-h)] items-center gap-6 border-b border-line bg-surface px-8 font-sans"
       >
-        <Link href="/upload" className={`flex shrink-0 items-center gap-2.5 rounded-lg ${focus}`} aria-label="Rocetri, go to Upload">
+        <Link href="/projects" className={`flex shrink-0 items-center gap-2.5 rounded-lg ${focus}`} aria-label="Rocetri, go to your projects">
           <span className="relative block size-11 overflow-hidden rounded-lg">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/rocetri/rocetri-symbol.svg" width={40} height={40} alt="" className="absolute left-[2px] top-[2px]" />
@@ -171,7 +213,7 @@ function Frame({ children }: { children: React.ReactNode }) {
                     return (
                       <li key={s.key}>
                         <Link
-                          href={hrefOf(s, drawingId)}
+                          href={stepHref(s)}
                           tabIndex={open ? -1 : 0}
                           title={to}
                           aria-current={here ? "page" : undefined}
@@ -207,7 +249,7 @@ function Frame({ children }: { children: React.ReactNode }) {
                     const here = i === current;
                     const past = current >= 0 && i < current;
                     const shown = details.has(s.key);
-                    const href = hrefOf(s, drawingId);
+                    const href = stepHref(s);
                     return (
                       <div
                         key={s.key}

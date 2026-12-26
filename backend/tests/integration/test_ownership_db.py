@@ -108,7 +108,9 @@ def world(tooling_db, monkeypatch):
         return client
 
     asha, ben = account("asha"), account("ben")
-    theirs = asha.post(API + "/drawings", files={"file": ("asha.png", b"x", "image/png")})
+    first = asha.post(API + "/projects", json={"name": "First"}).json()["project_id"]
+    theirs = asha.post(API + "/drawings", data={"project_id": first},
+                       files={"file": ("asha.png", b"x", "image/png")})
     assert theirs.status_code == 202, theirs.text
     drawing = theirs.json()["drawing_id"]
     ownerless = str(uuid.uuid4())
@@ -216,8 +218,7 @@ def test_each_project_holds_only_its_own_drawings(world):
     found = {p["project_id"]: p for p in asha.get(API + "/projects").json()}
     assert (found[pump]["name"], found[pump]["drawing_count"]) == ("Pump", 1)
     assert found[gear]["description"] is None
-    # the upload that named no project (the fixture's) is in "Earlier drawings"
-    assert sorted(p["name"] for p in found.values()) == ["Earlier drawings", "Gear", "Pump"]
+    assert sorted(p["name"] for p in found.values()) == ["First", "Gear", "Pump"]
 
     with psycopg.connect(world["dsn"]) as db:
         db.execute("UPDATE drawings SET status = 'extracted' WHERE id = %s", (in_pump,))
@@ -325,7 +326,9 @@ def test_someone_elses_shop_looks_like_no_shop_at_all(world):
 def test_a_shop_code_in_a_query_or_a_body_is_checked_too(world):
     asha, ben = world["asha"], world["ben"]
     theirs = shop_of(asha)
-    mine = ben.post(API + "/drawings", files={"file": ("ben.png", b"x", "image/png")}).json()
+    bens = new_project(ben, "Bens")
+    mine = ben.post(API + "/drawings", data={"project_id": bens},
+                    files={"file": ("ben.png", b"x", "image/png")}).json()
     for target in (theirs, "DEV-SHARED"):
         listed = ben.get(API + "/catalog/tools", params={"shop_code": target})
         planned = ben.post(f"{API}/drawings/{mine['drawing_id']}/process-plan",

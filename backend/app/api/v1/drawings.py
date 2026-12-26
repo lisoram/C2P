@@ -3,7 +3,7 @@
 
 GET  /drawings                    the user's own drawings, newest first; ?project_id= one project's
 POST /drawings                    multipart upload -> 202, extraction runs in background;
-                                  form field project_id says which project
+                                  form field project_id (required) says which project
 GET  /drawings/{id}               metadata + status
 GET  /drawings/{id}/extraction    200 only when an extraction exists, otherwise:
                                   404 DRAWING_NOT_FOUND | 409 EXTRACTION_NOT_READY |
@@ -62,14 +62,13 @@ async def list_drawings(
 async def upload_drawing(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    project_id: uuid.UUID | None = Form(None),
+    project_id: uuid.UUID = Form(...),
     projects: ProjectRepository = Depends(get_project_repository),
     repo: DrawingRepository = Depends(get_drawing_repository),
     storage: FileStorage = Depends(get_file_storage),
     user: User = Depends(require_user),
 ) -> DrawingOut:
-    if project_id is not None:  # before anything is stored
-        await require_own_project(projects, project_id, user.id)
+    await require_own_project(projects, project_id, user.id)  # before anything is stored
     file_name = PurePath(file.filename or "").name
     info = detect_file_type(file_name)
     if info is None:

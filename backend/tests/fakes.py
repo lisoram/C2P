@@ -10,6 +10,16 @@ from app.core.timeutils import now_ist
 from tests.logins import TEST_USER_ID
 
 
+class FakeProjects:
+    """The test user's one project, for tests that upload."""
+
+    def __init__(self):
+        self.id = uuid.uuid4()
+
+    async def get(self, project_id):
+        return SimpleNamespace(id=self.id, owner_id=TEST_USER_ID) if project_id == self.id else None
+
+
 class FakeRepo:
     def __init__(self):
         self.drawings: dict[uuid.UUID, SimpleNamespace] = {}

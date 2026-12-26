@@ -88,8 +88,8 @@ export default function HomePage() {
             ))}
           </div>
 
-          <Link href="/upload" className={`${ui.primary} w-full`}>
-            Upload and verify a drawing →
+          <Link href="/projects" className={`${ui.primary} w-full`}>
+            Go to your projects →
           </Link>
 
           {/* Footer */}
