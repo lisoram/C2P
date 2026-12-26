@@ -72,7 +72,7 @@ def shop_routes():
 
 
 def fill(path, drawing_id="", shop_code="", project_id=""):
-    values = {"drawing_id": str(drawing_id), "version": "1", "step_key": "F1.1",
+    values = {"drawing_id": str(drawing_id), "version": "1", "step_key": "F1.1", "page": "1",
               "shop_code": shop_code, "project_id": str(project_id), "tool_code:path": "ANY-TOOL", "machine_code": "ANY"}
     for name, value in values.items():
         path = path.replace("{" + name + "}", value)
