@@ -33,9 +33,16 @@ NUMBER_WORDS = {
 CLAIM = re.compile(
     r"\bI(?:['’]ve| have)?\s+"
     r"(?:changed|updated|saved|applied|added|removed|deleted|confirmed|fixed)\b"
-    r"|\b(?:has|have)\s+been\s+(?:changed|updated|saved|applied|added|removed|deleted|fixed)\b",
+    r"|\b(?:has|have)\s+been\s+(?:changed|updated|saved|applied|added|removed|deleted|fixed|set)\b",
     re.IGNORECASE,
 )
+# wording that reads as done, when this message only proposed it (without a proposal the
+# same words can simply describe the data)
+AS_DONE = re.compile(
+    r"\b(?:is|are)\s+now\b|\bnow\s+(?:has|have|is|are|reads|shows)\b|\b(?:is|are)\s+set\s+to\b",
+    re.IGNORECASE,
+)
+PROPOSED = "Proposed, not saved:"  # how a proposal's facts start
 
 
 def number(token: str) -> str:
@@ -74,7 +81,8 @@ def check(text: str, facts: list[Fact], ids: Ids) -> list[Problem]:
     problems: list[Problem] = []
     if len(text) > MAX_CHARS:
         problems.append(Problem("too_long", str(len(text))))
-    if m := CLAIM.search(text):
+    proposed = any(f.text.startswith(PROPOSED) for f in facts)
+    if m := CLAIM.search(text) or (proposed and AS_DONE.search(text)):
         problems.append(Problem("claim", m.group(0).lower()))
 
     # which items each number belongs to (None: the whole drawing)

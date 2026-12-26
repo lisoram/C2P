@@ -4,6 +4,7 @@ lookups a call). A page gives its lookups and the item ids of what is on screen.
 """
 
 import logging
+import re
 import uuid
 from functools import lru_cache
 from pathlib import Path
@@ -20,14 +21,22 @@ from app.services.assistant import core
 from app.services.assistant.core import Lookup
 from app.services.drawing_assistant import part_model
 from app.services.drawing_assistant.checks import checker
-from app.services.drawing_assistant.part_model import PartData, part_model_lookups
+from app.services.drawing_assistant.part_model import (
+    PartData,
+    done_by_hand,
+    part_model_lookups,
+)
 from app.services.drawing_assistant.propose import Shown, propose_lookup
 from app.services.drawing_assistant.verification import Draft, known_ids, verification_lookups
 
 logger = logging.getLogger(__name__)
 
 PROMPTS = Path(__file__).parent
-PROMPT_VERSION = "4"  # bump whenever a prompt file changes; logged with each message
+PROMPT_VERSION = "5"  # bump whenever a prompt file changes; logged with each message
+
+
+# a reply that sends the user towards a new version: the page name stays "Verify" in any language
+NEW_VERSION = re.compile(r"verify page|regenerat|generat\w*\b[^.]*\bagain\b", re.IGNORECASE)
 
 
 @lru_cache(maxsize=2)
@@ -91,7 +100,20 @@ async def answer_part_model(
     lookups = part_model_lookups(data) + [part_model.propose_lookup(data)]
     fields = await _answer(model, "part_model", drawing_id, lookups, part_model.known_ids(data),
                            request)  # fmt: skip
-    return PartAssistantReply(**fields)
+    return PartAssistantReply(**fields, warning=_regeneration_warning(data, fields))
+
+
+def _regeneration_warning(data: PartData, fields: dict) -> str | None:
+    """Said by code, so that it cannot be left out: hand edits are lost by regenerating."""
+    reply = fields["reply"]
+    # without a reply, a drawing value search is the sign of a wrong-value question
+    if not (NEW_VERSION.search(reply) if reply else "drawing values" in fields["looked_up"]):
+        return None
+    edited = done_by_hand(data)
+    if not edited:
+        return None
+    return ("Regenerating the part model would not keep what was done by hand: "
+            f"{', '.join(edited)}.")  # fmt: skip
 
 
 async def _answer(

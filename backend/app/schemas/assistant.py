@@ -79,3 +79,4 @@ class PartProposal(Proposal):
 
 class PartAssistantReply(AssistantReply):
     proposal: PartProposal | None = None
+    warning: str | None = Field(None, description="Hand edits a new version would lose (by code)")

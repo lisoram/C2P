@@ -10655,6 +10655,18 @@
                 "type": "null"
               }
             ]
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning",
+            "description": "Hand edits a new version would lose (by code)"
           }
         },
         "type": "object",

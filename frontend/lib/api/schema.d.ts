@@ -2907,6 +2907,11 @@ export interface components {
              */
             code_lines?: string[];
             proposal?: components["schemas"]["PartProposal"] | null;
+            /**
+             * Warning
+             * @description Hand edits a new version would lose (by code)
+             */
+            warning?: string | null;
         };
         /** PartAssistantRequest */
         PartAssistantRequest: {

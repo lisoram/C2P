@@ -106,6 +106,20 @@ def test_a_claim_of_a_change_is_caught(reply):
     assert "claim" in [k for k, _ in kinds(ask(reply, D1))]
 
 
+@pytest.mark.parametrize(
+    "reply", ["d1 now has 20.", "d1 is now 20.", "d1 is set to 20.", "d1 has been set."]
+)
+def test_a_proposal_worded_as_done_is_caught(reply):
+    facts = [Fact("Proposed, not saved: d1 · value: from 10 to 20.", "d1")]
+    found = checks.check(reply, facts, checks.Ids({"d1"}))
+    assert "claim" in [p.kind for p in found]
+
+
+def test_the_same_words_about_the_data_are_allowed_without_a_proposal():
+    facts = [Fact("d1 (dimensions): value 20.", "d1")]
+    assert checks.check("d1 is set to 20.", facts, checks.Ids({"d1"})) == []
+
+
 def test_machining_words_are_allowed():
     facts = [Fact("d1 is a diameter.", "d1")]
     assert checks.check("Feed and speed are cutting settings.", facts, checks.Ids({"d1"})) == []

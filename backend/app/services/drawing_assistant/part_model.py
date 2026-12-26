@@ -174,6 +174,15 @@ def _state(data: PartData) -> list[Fact]:
     return out
 
 
+def done_by_hand(data: PartData) -> list[str]:
+    """What a newly generated version would not keep. Names only: no sizes."""
+    part, stock, refs = data.part, data.stock, _refs(data.verified)
+    edited = [f.id for f in part.features if f.origin == "user" or f.user_edited]
+    if stock and stock.source == "user":
+        edited.append("the stock")
+    return edited + [f"set-aside {refs[a.ref].key}" for a in part.set_aside if a.ref in refs]
+
+
 def part_model_lookups(data: PartData) -> list[Lookup]:
     part, stock = data.part, data.stock
     refs = _refs(data.verified)
@@ -271,7 +280,14 @@ def part_model_lookups(data: PartData) -> list[Lookup]:
         if total > LISTED:
             facts = facts[:LISTED] + [Fact(f"{total - LISTED} more values match and are not "
                                            "listed; search for a word to narrow it.")]  # fmt: skip
-        return Found(facts or [Fact("No drawing value matches.")])
+        facts = facts or [Fact("No drawing value matches.")]
+        # asked about a wrong drawing value, the model must not have to remember hand_edits.
+        # Ids only: the sizes would make the asked-about number belong to two items
+        edited = done_by_hand(data)
+        facts.append(Fact("Done by hand, which a newly generated version would not keep: "
+                          f"{', '.join(edited)}." if edited else
+                          "The record shows nothing changed by hand."))  # fmt: skip
+        return Found(facts)
 
     async def stock_info(args: dict) -> Found:
         facts = [Fact(f"Current stock: {_size(stock)}, material {stock.material_code}, "

@@ -184,3 +184,27 @@ def test_a_proposal_cannot_land_on_a_newer_version(client, drawing, model):  # n
     calls = model.calls
     ask(client, drawing, model, version=1, status=409)
     assert model.calls == calls
+
+
+def test_the_drawing_values_say_what_was_done_by_hand(client, drawing, model):  # noqa: F811
+    generate(client, drawing)
+    body = ask(client, drawing, model, ("drawing_values", {"contains": "60"}))
+    assert "The record shows nothing changed by hand." in body["facts"]
+    fix = propose(client, drawing, model, change("set", "F1", "diameter", "11"))
+    assert accept(client, drawing, fix["proposal"]).status_code == 200
+    body = ask(client, drawing, model, ("drawing_values", {"contains": "60"}), revision=2)
+    assert any(f.startswith("Done by hand") and f.endswith(": F1.") for f in body["facts"])
+
+
+def test_code_warns_that_regenerating_loses_hand_edits(client, drawing, model):  # noqa: F811
+    generate(client, drawing)
+    verify = "That is fixed on the Verify page."
+    assert ask(client, drawing, model, ("overview", {}), reply=verify)["warning"] is None
+    fix = propose(client, drawing, model, change("set", "F1", "diameter", "11"))
+    assert accept(client, drawing, fix["proposal"]).status_code == 200
+    body = ask(client, drawing, model, ("overview", {}), reply=verify, revision=2)
+    assert body["warning"].endswith("by hand: F1.")
+    other = ask(client, drawing, model, ("overview", {}), reply="It is a draft.", revision=2)
+    assert other["warning"] is None
+    failed = ask(client, drawing, model, ("drawing_values", {}), reply="It is 999.", revision=2)
+    assert failed["status"] == "checks_failed" and failed["warning"]

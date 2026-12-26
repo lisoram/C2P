@@ -275,11 +275,12 @@ export default function AssistantPanel<R extends AssistantReply = AssistantReply
 }
 
 /** The checked reply; without one, why, and the facts looked up. */
-function Answer({ reply }: { reply: AssistantReply }) {
+function Answer({ reply }: { reply: AssistantReply & { warning?: string | null } }) {
   return (
     <>
       {!!reply.looked_up?.length && <p className="text-xs text-muted">Looked up: {reply.looked_up.join(" · ")}</p>}
       {reply.reply && <p>{reply.reply}</p>}
+      {reply.warning && <p className="text-caution">⚠ {reply.warning}</p>}
       {reply.note && <p className="text-xs text-caution">⚠ {reply.note}</p>}
       {!!reply.short?.length && (
         <ul className="list-disc space-y-0.5 pl-4 text-xs">
