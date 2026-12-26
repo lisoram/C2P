@@ -6,7 +6,7 @@
  *
  * Dark Figma design ("Upload" frame): title row, a drop zone with "Choose a file", then
  * "Upload and read". Below it, kept from before in the same style: the upload's status and
- * "Open a drawing" (by ID, and the drawings uploaded from this browser).
+ * "Open a drawing" (by ID, and your own drawings, newest first).
  */
 
 import Link from "next/link";
@@ -20,11 +20,11 @@ import {
   ApiError,
   getDrawing,
   getUploadConfig,
+  listDrawings,
   uploadDrawing,
   type Drawing,
   type UploadConfig,
 } from "@/lib/api";
-import { forgetDrawing, loadRecent, rememberDrawing, type RecentDrawing } from "@/lib/recent";
 
 const POLL_MS = 2500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,13 +36,15 @@ export default function UploadPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drawing, setDrawing] = useState<Drawing | null>(null);
-  const [recent, setRecent] = useState<RecentDrawing[]>([]);
+  const [mine, setMine] = useState<Drawing[] | null>(null); // null: not loaded
   const [openId, setOpenId] = useState("");
   const [dragging, setDragging] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setRecent(loadRecent());
+    listDrawings()
+      .then(setMine)
+      .catch((e: ApiError) => setError(e.message));
     getUploadConfig()
       .then(setConfig)
       .catch((e: ApiError) => setError(e.message));
@@ -87,11 +89,7 @@ export default function UploadPage() {
     try {
       const d = await uploadDrawing(file);
       setDrawing(d);
-      setRecent(rememberDrawing({
-        drawing_id: d.drawing_id,
-        file_name: d.file_name,
-        uploaded_at: d.created_at,
-      }));
+      setMine((list) => [d, ...(list ?? []).filter((x) => x.drawing_id !== d.drawing_id)]);
       poll(d.drawing_id);
     } catch (err) {
       const apiErr = err as ApiError;
@@ -209,30 +207,22 @@ export default function UploadPage() {
               />
               <button className={ui.secondary}>Open</button>
             </form>
-            {recent.length > 0 && (
-              <ul className="divide-y divide-line text-sm">
-                {recent.map((d) => (
-                  <li key={d.drawing_id} className="flex items-center justify-between py-2">
-                    <Link href={`/drawings/${d.drawing_id}`} className={ui.link}>
+            {mine && mine.length > 0 && (
+              <ul className="max-h-96 divide-y divide-line overflow-y-auto text-sm">
+                {mine.map((d) => (
+                  <li key={d.drawing_id} className="flex items-center justify-between gap-3 py-2">
+                    <Link href={`/drawings/${d.drawing_id}`} className={`min-w-0 truncate ${ui.link}`}>
                       {d.file_name}
                     </Link>
-                    <span className="flex items-center gap-3 text-xs text-muted">
-                      {new Date(d.uploaded_at).toLocaleString("en-IN")}
-                      <button
-                        onClick={() => setRecent(forgetDrawing(d.drawing_id))}
-                        className="transition-colors duration-200 ease-out hover:text-error"
-                        title="Remove from this list (does not delete the drawing)"
-                        aria-label={`Remove ${d.file_name} from this list`}
-                      >
-                        ✕
-                      </button>
+                    <span className="shrink-0 text-xs text-muted">
+                      {new Date(d.created_at).toLocaleString("en-IN")}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-            {recent.length === 0 && (
-              <p className="text-xs text-muted">Drawings you upload from this browser are listed here.</p>
+            {mine?.length === 0 && (
+              <p className="text-xs text-muted">Drawings you upload are listed here.</p>
             )}
           </div>
         </section>

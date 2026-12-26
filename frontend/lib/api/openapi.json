@@ -287,6 +287,49 @@
       }
     },
     "/api/v1/drawings": {
+      "get": {
+        "tags": [
+          "drawings"
+        ],
+        "summary": "Your drawings, newest first",
+        "operationId": "list_drawings_api_v1_drawings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DrawingOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Drawings Api V1 Drawings Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "drawings"
@@ -1199,7 +1242,7 @@
         "tags": [
           "verification"
         ],
-        "summary": "Every verification with its drawing, most recently changed first",
+        "summary": "Your verifications with their drawings, most recently changed first",
         "operationId": "list_verifications_api_v1_verifications_get",
         "responses": {
           "200": {

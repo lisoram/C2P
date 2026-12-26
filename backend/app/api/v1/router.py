@@ -1,5 +1,6 @@
 """
-Mounts all v1 sub-routers under /api/v1/. All of them are behind the login (guard.py).
+Mounts all v1 sub-routers under /api/v1/. All of them are behind the login (guard.py),
+and anything under a drawing is its owner's only (ownership.py).
 """
 
 from fastapi import APIRouter, Depends
@@ -17,11 +18,12 @@ from app.api.v1 import (
 )
 from app.api.v1.errors import error_responses
 from app.api.v1.guard import guard
+from app.api.v1.ownership import own_resources
 
 # "default" documents the error envelope for any other failure; 422 replaces
 # FastAPI's own validation-error shape, which main.py never returns.
 router = APIRouter(
-    prefix="/api/v1", responses=error_responses("default"), dependencies=[Depends(guard)]
+    prefix="/api/v1", responses=error_responses("default"), dependencies=[Depends(guard), Depends(own_resources)]
 )
 router.include_router(auth.public_router)
 router.include_router(auth.router)

@@ -41,6 +41,11 @@ export function getUploadConfig(): Promise<UploadConfig> {
   return request("/upload-config");
 }
 
+/** Your own drawings, newest first. */
+export function listDrawings(): Promise<Drawing[]> {
+  return request("/drawings");
+}
+
 export function uploadDrawing(file: File): Promise<Drawing> {
   const form = new FormData();
   form.append("file", file);

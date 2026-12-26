@@ -9,7 +9,7 @@ POST  .../verification/confirm  check requirements, add to the knowledge base, f
 POST  .../verification/reopen   edit a confirmed verification again
 POST  .../verification/discard  drop those edits, back to the latest version
 GET   .../verification/versions[/{n}]  confirmed versions
-GET   /verifications            every verification, for the verified-drawings list
+GET   /verifications            the user's verifications, for the verified-drawings list
 """
 
 import uuid
@@ -136,8 +136,9 @@ list_router = APIRouter(prefix="/verifications", tags=["verification"])
 
 
 @list_router.get("", response_model=list[VerifiedDrawing],
-                 summary="Every verification with its drawing, most recently changed first")
+                 summary="Your verifications with their drawings, most recently changed first")
 async def list_verifications(
     service: VerificationService = Depends(get_verification_service),
+    user: User = Depends(require_user),
 ) -> list[VerifiedDrawing]:
-    return await service.list_all()
+    return await service.list_all(user.id)

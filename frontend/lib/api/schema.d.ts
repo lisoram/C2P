@@ -116,7 +116,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Your drawings, newest first */
+        get: operations["list_drawings_api_v1_drawings_get"];
         put?: never;
         /** Upload a drawing and start extraction */
         post: operations["upload_drawing_api_v1_drawings_post"];
@@ -287,7 +288,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every verification with its drawing, most recently changed first */
+        /** Your verifications with their drawings, most recently changed first */
         get: operations["list_verifications_api_v1_verifications_get"];
         put?: never;
         post?: never;
@@ -4726,6 +4727,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadConfigOut"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_drawings_api_v1_drawings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawingOut"][];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Default Response */

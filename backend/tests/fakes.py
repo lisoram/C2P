@@ -7,6 +7,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 from app.core.timeutils import now_ist
+from tests.logins import TEST_USER_ID
 
 
 class FakeRepo:
@@ -17,6 +18,7 @@ class FakeRepo:
     def add(self, **fields) -> SimpleNamespace:
         d = SimpleNamespace(
             id=fields.get("id", uuid.uuid4()),
+            owner_id=fields.get("owner_id", TEST_USER_ID),
             file_name=fields.get("file_name", "part.png"),
             file_type=fields.get("file_type", "png"),
             mongo_file_id=fields.get("mongo_file_id", "f" * 24),
@@ -29,8 +31,13 @@ class FakeRepo:
         self.drawings[d.id] = d
         return d
 
-    async def create(self, *, file_name, file_type, mongo_file_id):
-        return self.add(file_name=file_name, file_type=file_type, mongo_file_id=mongo_file_id)
+    async def create(self, *, file_name, file_type, mongo_file_id, owner_id):
+        return self.add(file_name=file_name, file_type=file_type, mongo_file_id=mongo_file_id,
+                        owner_id=owner_id)
+
+    async def list_owned(self, owner_id):
+        mine = [d for d in self.drawings.values() if d.owner_id == owner_id]
+        return sorted(mine, key=lambda d: d.created_at, reverse=True)
 
     async def get(self, drawing_id):
         return self.drawings.get(drawing_id)
@@ -159,8 +166,10 @@ class FakeVerificationRepo:
         return copy.deepcopy(next((v for v in self.versions.get(verification_id, [])
                                    if v.version == version), None))
 
-    async def list_with_drawings(self):
-        rows = sorted(self.rows.values(), key=lambda r: r.updated_at, reverse=True)
+    async def list_with_drawings(self, owner_id):
+        mine = [r for r in self.rows.values()
+                if self.drawings.drawings[r.drawing_id].owner_id == owner_id]
+        rows = sorted(mine, key=lambda r: r.updated_at, reverse=True)
         return [(copy.deepcopy(r), self.drawings.drawings[r.drawing_id]) for r in rows]
 
     @asynccontextmanager
