@@ -41,6 +41,7 @@ import { askPartModelAssistant, type PartAssistantProposal, type PartAssistantRe
 import { scrollBehavior } from "@/lib/motion";
 import { stepsChanged } from "@/components/shell/stepRules";
 import { BUTTON_ROOM } from "@/components/assistant/AssistantButton";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 import {
   ApiError,
   confirmPartModel,
@@ -187,7 +188,7 @@ export default function PartModelPage() {
 
   // ── actions ─────────────────────────────────────────────────────────────
   async function generate() {
-    if (model && !window.confirm(
+    if (model && !await askConfirm(
       model.status === "confirmed"
         ? `Generate a new version? Confirmed version ${model.version} is kept; the new version starts as a draft.`
         : `Generate a new version? Version ${model.version} and your edits to it are kept, but the new version starts again from the drawing.`,
@@ -281,7 +282,7 @@ export default function PartModelPage() {
 
   async function confirm() {
     if (!model) return;
-    if (!window.confirm(`Confirm part model version ${model.version}? It becomes read-only and is what process planning uses.`)) return;
+    if (!(await askConfirm(`Confirm part model version ${model.version}? It becomes read-only and is what process planning uses.`))) return;
     setBusy(true);
     setNotice(null);
     setJustDone(false);
@@ -321,21 +322,16 @@ export default function PartModelPage() {
       {generating ? "Generating…" : label}
     </button>
   );
+  // generating: a short "Processing" with three pulsing dots (the seconds in the tooltip)
   const progress = generating && (
-    <Box tone="info">
-      <div className="flex items-center gap-3">
-        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-info/30 border-t-info motion-reduce:hidden" />
-        <div className="flex-1">
-          <div className="font-medium">
-            Generating the part model… {elapsed} s (can take up to {GENERATION_LIMIT_S} s)
-          </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded bg-info/15">
-            <div className="h-full bg-info transition-all motion-reduce:transition-none" style={{ width: `${Math.min(100, (elapsed / GENERATION_LIMIT_S) * 100)}%` }} />
-          </div>
-          <div className="mt-1 text-xs">Gemini is grouping the verified facts into features. Keep this page open.</div>
-        </div>
-      </div>
-    </Box>
+    <p role="status" title={`${elapsed} s (can take up to ${GENERATION_LIMIT_S} s)`} className="flex items-center gap-1.5 text-sm font-medium text-ink">
+      Processing
+      <span aria-hidden className="inline-flex items-end gap-1 pb-0.5">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="size-1.5 rounded-full bg-accent-light animate-dot motion-reduce:animate-none" style={{ animationDelay: `${i * 0.2}s` }} />
+        ))}
+      </span>
+    </p>
   );
 
   if (!model)
@@ -619,7 +615,7 @@ function Shell({
             </p>
             {drawing && (
               <p className="text-xs text-muted">
-                {drawing.file_name} · <span className="font-mono">{drawing.drawing_id}</span> ·{" "}
+                {drawing.file_name} ·{" "}
                 <Link href={`/drawings/${drawing.drawing_id}`} className={ui.link}>verified data</Link>
               </p>
             )}

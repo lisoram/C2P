@@ -264,7 +264,9 @@ page "Floating bars v3 (plain)", frame "Plain grey" and component "Step bar · C
 - **Locked steps** (step lock, `stepRules.ts`): shown only by colour, the icon and name at 35%
   (no padlock), no hover background and a normal cursor; not a link, `aria-disabled`, still
   focusable, the reason in the tooltip and for screen readers. The same while the facts load.
-  A step that opens fades to full white in 0.2 s (`animate-unlock`), without a reload. A locked page shows a lock screen: the reason and
+  A step that opens fades to full white in 0.2 s (`animate-unlock`), without a reload.
+  With no drawing chosen, inside a project that has no drawings, only Upload and Shop setup
+  are open ("Upload a drawing to this project first."); with no project, the list pages open. A locked page shows a lock screen: the reason and
   one button to the first missing step.
 - **Assistant button** (Verify, Part model, Process plan; `components/assistant/AssistantButton.tsx`):
   a 60 px `accent` circle (hover like the primary buttons) with the robotic arm
@@ -277,6 +279,12 @@ page "Floating bars v3 (plain)", frame "Plain grey" and component "Step bar · C
 - The landing page, Log in and Sign up have no bars. Projects and New project (`/projects`,
   `/projects/new`) have no side bar and no 68 px column, so the page and the top bar are
   centred; inside a project (`/projects/{id}`) the side bar shows.
+- **"Are you sure?"** questions use our own dialog (`components/ui/ConfirmDialog.tsx`,
+  `askConfirm`), never the browser's confirm box: `bar` card, title (the question), a short
+  explanation, Cancel (focused first) and a red button named after the action. Escape or a
+  click outside cancels.
+- Verify and Part model show the file name, not the drawing's long id. Generating a part
+  model shows "Processing" with three pulsing dots (`animate-dot`; the seconds in its tooltip).
 - **Log out** (Profile) ends on the landing page with a full load; a 401 from another request
   meanwhile does not send the user to Log in.
 

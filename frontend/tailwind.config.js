@@ -54,6 +54,7 @@ module.exports = {
       keyframes: {
         "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
         unlock: { from: { opacity: "0.35" }, to: { opacity: "1" } },
+        dot: { "0%, 80%, 100%": { opacity: "0.25" }, "40%": { opacity: "1" } },
         "panel-in": {
           from: { opacity: "0", transform: "translateX(16px)" },
           to: { opacity: "1", transform: "translateX(0)" },
@@ -68,6 +69,8 @@ module.exports = {
         "panel-in": "panel-in 0.25s ease-out",
         // a side bar step that opens: from the locked 35% to full white
         unlock: "unlock 0.2s ease-in-out",
+        // "Processing" while the part model is generated
+        dot: "dot 1.2s ease-in-out infinite",
         // no wait first (the design waits 0.3 s), so nothing is hidden and idle
         "enter-headline": "enter-headline 0.6s ease-out",
         "enter-preview": "enter-preview 0.6s ease-out",

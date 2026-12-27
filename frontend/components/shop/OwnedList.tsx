@@ -26,6 +26,7 @@ import {
 } from "@/lib/api/shop";
 
 import CustomMachineForm from "./CustomMachineForm";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 
 type Common = { shopCode: string; onChanged: () => void };
 
@@ -73,7 +74,7 @@ export function StarterKitButton({ kits, shopCode, onChanged }: Common & { kits:
   if (!kit) return null;
 
   async function apply() {
-    const sure = window.confirm(
+    const sure = await askConfirm(
       `Apply "${kit.name}"?\n\n${kit.description}\n\nIt adds what you don't have yet (${kit.tool_count} tools, ` +
         `${kit.machine_count} machines in the kit) and raises counts below the kit's. ` +
         "It never lowers a count you've set. You can remove things afterwards.",
@@ -161,8 +162,8 @@ export function OwnedTools({
         : null;
     });
 
-  const remove = (t: OwnedTool) => {
-    if (!window.confirm(`Remove ${t.name} (${t.tool_code}) from the shop?`)) return;
+  const remove = async (t: OwnedTool) => {
+    if (!(await askConfirm(`Remove ${t.name} (${t.tool_code}) from the shop?`))) return;
     run(t.tool_code, async () => {
       await removeTool(shopCode, t.tool_code);
       return `Removed ${t.tool_code}.`;
@@ -302,8 +303,8 @@ export function OwnedMachines({
         : null;
     });
 
-  const remove = (m: OwnedMachine) => {
-    if (!window.confirm(`Remove ${label(m)} from the shop?`)) return;
+  const remove = async (m: OwnedMachine) => {
+    if (!(await askConfirm(`Remove ${label(m)} from the shop?`))) return;
     run(m.machine_code, async () => {
       await removeMachine(shopCode, m.machine_code);
       return `Removed ${label(m)}.`;

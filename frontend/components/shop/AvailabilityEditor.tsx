@@ -23,6 +23,7 @@ import {
 
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 
 const stepBtn =
   "h-7 w-7 rounded-md border border-line bg-canvas text-ink transition-colors duration-200 ease-out hover:border-accent disabled:opacity-30 disabled:hover:border-line";
@@ -143,7 +144,7 @@ export default function AvailabilityEditor({
   }
 
   async function reset() {
-    if (!window.confirm("Mark everything free? Every owned tool and machine becomes fully available.")) return;
+    if (!(await askConfirm("Mark everything free? Every owned tool and machine becomes fully available.", { confirmLabel: "Mark all free" }))) return;
     setSaving(true);
     setMessage(null);
     try {

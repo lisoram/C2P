@@ -30,11 +30,13 @@ import { Suspense, useEffect, useRef, useState } from "react";
 
 import { RequireLogin, SessionProvider, useSession } from "@/components/auth/Session";
 import { DrawingWindowProvider } from "@/components/drawing/DrawingWindow";
+import { ConfirmHost } from "@/components/ui/ConfirmDialog";
 import { getDrawing } from "@/lib/api";
 import { getProject, PROJECT_RENAMED, type Project } from "@/lib/api/projects";
 import { AUTH_PATHS } from "@/lib/api/request";
 
 import { StepGuard, StepLockProvider, useStepLocks } from "./StepLock";
+import type { Lock } from "./stepRules";
 import { hrefOf, STEPS, where, type StepKey } from "./steps";
 import UserMenu from "./UserMenu";
 
@@ -90,7 +92,8 @@ function Frame({ children }: { children: React.ReactNode }) {
     return () => {
       live = false;
     };
-  }, [loggedOut, projectId]);
+    // again on each page: a first drawing uploaded opens the steps after Upload
+  }, [loggedOut, projectId, pathname]);
 
   useEffect(() => {
     const renamed = (e: Event) => setProject((e as CustomEvent<Project>).detail);
@@ -129,6 +132,8 @@ function Frame({ children }: { children: React.ReactNode }) {
   const current = STEPS.findIndex((s) => s.key === step);
   // Projects and New project: no side bar and no 68 px column (inside a project it shows)
   const onProjects = pathname === "/projects" || pathname === "/projects/new";
+  // the project on screen's drawing count: undefined while it loads, null with no project
+  const projectDrawings = !projectId || notFound === projectId ? null : project?.project_id === projectId ? project.drawing_count : undefined;
   const name = drawingId && drawing?.id === drawingId ? drawing.name : drawingId ? "…" : null;
   const crumbs: { label: string; href?: string }[] = [];
   const projectName = project && project.project_id === projectId ? project.name : notFound === projectId ? "Not found" : "…";
@@ -156,6 +161,8 @@ function Frame({ children }: { children: React.ReactNode }) {
       <Suspense fallback={null}>
         <SearchWatcher onChange={setSearch} />
       </Suspense>
+      {/* the app's "Are you sure?" dialog (askConfirm) */}
+      <ConfirmHost />
       {/* sticky, exactly --app-header-h high: sticky panels, scroll margins and the process
           plan's chat measure it. Clicks beside the bar go through to the page. */}
       <div id="app-header" className="pointer-events-none sticky top-0 z-[35] flex h-[var(--app-header-h)] font-sans">
@@ -200,7 +207,7 @@ function Frame({ children }: { children: React.ReactNode }) {
             open ? "w-[192px]" : "w-16"
           }`}
         >
-          <Steps step={step} drawingId={drawingId} projectId={projectId} open={open} />
+          <Steps step={step} drawingId={drawingId} projectId={projectId} open={open} projectDrawings={projectDrawings} />
           <button
             type="button"
             aria-expanded={open}
@@ -252,9 +259,31 @@ const ROW = `flex h-11 w-full shrink-0 items-center gap-3 rounded-[14px] px-3 tr
  *  cursor; the reason is in the tooltip and for screen readers, and it is still reachable by
  *  keyboard. While the facts load, the later steps look the same. A step that opens fades to
  *  full white in 0.2 s. Projects is never faded. */
-function Steps({ step, drawingId, projectId, open }: { step: StepKey | null; drawingId: string | null; projectId: string | null; open: boolean }) {
+function Steps({
+  step,
+  drawingId,
+  projectId,
+  open,
+  projectDrawings,
+}: {
+  step: StepKey | null;
+  drawingId: string | null;
+  projectId: string | null;
+  open: boolean;
+  projectDrawings: number | null | undefined;
+}) {
   const { locks } = useStepLocks();
-  const lockOf = (key: StepKey) => (!drawingId || key === "upload" || key === "verify" ? { open: true } : locks ? locks[key] : null);
+  const lockOf = (key: StepKey): Lock | null => {
+    if (key === "upload") return { open: true };
+    if (!drawingId) {
+      // no drawing chosen: in a project with no drawings, only Upload (and Shop setup, for the
+      // tools) open; with no project, the list pages are for choosing one
+      if (key === "shop" || projectDrawings === null) return { open: true };
+      if (projectDrawings === undefined) return null; // the project is still loading
+      return projectDrawings > 0 ? { open: true } : { open: false, reason: "Upload a drawing to this project first." };
+    }
+    return key === "verify" ? { open: true } : locks ? locks[key] : null;
+  };
   // the steps that were not open on the last render: they fade in when they open
   const shut = useRef(new Set<StepKey>());
   const wasShut = new Set(shut.current);

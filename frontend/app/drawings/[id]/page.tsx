@@ -45,6 +45,7 @@ import { SECTIONS, SECTION_LABELS } from "@/lib/fields";
 import { scrollBehavior } from "@/lib/motion";
 import { stepsChanged } from "@/components/shell/stepRules";
 import { BUTTON_ROOM } from "@/components/assistant/AssistantButton";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 
 const POLL_MS = 2500;
 
@@ -174,7 +175,7 @@ export default function VerifyPage() {
   }
 
   async function act(run: () => Promise<Verification>, ok?: string, question?: string) {
-    if (question && !window.confirm(question)) return;
+    if (question && !(await askConfirm(question))) return;
     setBusy(true);
     setNotice(null);
     setJustDone(false);
@@ -541,7 +542,6 @@ function Shell({
             {drawing && (
               <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span className="font-medium text-ink">{drawing.file_name}</span>
-                <span className="font-mono">{drawing.drawing_id}</span>
                 <StatusBadge status={drawing.status} dark />
               </p>
             )}

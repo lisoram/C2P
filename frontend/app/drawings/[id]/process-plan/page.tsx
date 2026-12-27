@@ -44,6 +44,7 @@ import { InfoIcon, OkIcon } from "@/components/ui/icons";
 import NextStep from "@/components/ui/NextStep";
 import { stepsChanged } from "@/components/shell/stepRules";
 import { BUTTON_ROOM } from "@/components/assistant/AssistantButton";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 import {
   ApiError,
   approvePlan,
@@ -207,10 +208,10 @@ export default function ProcessPlanPage() {
   const canEdit = editable && !viewingOld;
   const editMode = editing && canEdit;
 
-  function edit(e: PlanEdit, describe: string) {
+  async function edit(e: PlanEdit, describe: string) {
     if (!shown) return;
     if (shown.status === "approved") {
-      const ok = window.confirm(`v${shown.version} is approved and stays as it is. This edit creates draft v${nextVersion}. Continue?`);
+      const ok = await askConfirm(`Edit approved v${shown.version}? It stays as it is: this edit creates draft v${nextVersion}.`, { confirmLabel: "Continue" });
       if (!ok) return;
     }
     const before = new Set(shown.review_items.map((i) => i.id));
@@ -252,13 +253,13 @@ export default function ProcessPlanPage() {
         <button
           className={ui.secondary}
           disabled={busy}
-          onClick={() => window.confirm(`Discard draft v${shown.version}? It is kept as discarded and its number is not reused.`) && act(() => discardPlan(id, shown), `Draft v${shown.version} discarded.`).then(load)}
+          onClick={async () => (await askConfirm(`Discard draft v${shown.version}? It is kept as discarded and its number is not reused.`)) && act(() => discardPlan(id, shown), `Draft v${shown.version} discarded.`).then(load)}
         >
           Discard draft
         </button>
       )}
       {shown.status === "approved" && !draft && !viewingOld && (
-        <button className={ui.secondary} disabled={busy} onClick={() => window.confirm("Plan again from the latest confirmed part model? This makes a new draft; the approved version stays.") && act(() => createPlan(id), "New draft planned.")}>
+        <button className={ui.secondary} disabled={busy} onClick={async () => (await askConfirm("Plan again from the latest confirmed part model? This makes a new draft; the approved version stays.")) && act(() => createPlan(id), "New draft planned.")}>
           Plan again
         </button>
       )}
