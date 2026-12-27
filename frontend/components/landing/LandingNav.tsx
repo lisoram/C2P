@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
 
-/** Half way down the bar: where "behind the bar" is measured. */
+/** Half way down the bar, in page px (top-5 + half of h-[67px]): where "behind the bar" is measured. */
 const BAR_MIDDLE = 54;
 
 export default function LandingNav() {
@@ -21,8 +21,11 @@ export default function LandingNav() {
   useEffect(() => {
     const hero = document.getElementById("top");
     if (!hero) return;
+    // rootMargin is in window pixels, but the page is drawn at --ui-scale (app/globals.css):
+    // scale the bar's middle by the page's zoom so the colour still changes there.
+    const zoom = document.documentElement.currentCSSZoom || 1;
     const observer = new IntersectionObserver(([entry]) => setOverDark(!entry.isIntersecting), {
-      rootMargin: `-${BAR_MIDDLE}px 0px 0px 0px`,
+      rootMargin: `-${BAR_MIDDLE * zoom}px 0px 0px 0px`,
     });
     observer.observe(hero);
     return () => observer.disconnect();
