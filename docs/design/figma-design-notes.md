@@ -568,6 +568,13 @@ Differences:
   pauses and plays it (also Enter or Space); nothing on screen says so. Reduced motion: a still
   picture until it is clicked. No WebGL 2: the finished blueprint. The canvas colours are in `hero/palette.ts`; the cream of the
   tolerances is not in the design.
+- **How it works** (the design has three text cards): five cards, one for each page from Upload to
+  Process plan, play by themselves in a loop (37 s; `SECONDS` in `HowItWorks.tsx` is the speed), only
+  while on screen. Clicking pauses and plays. Words and card swap sides each time. Code: `frontend/components/landing/steps/`: `HowItWorks.tsx` (order, speed, entrances), `pages/` (one
+  file per page), `content.ts` (all words and example data). The pages are small copies made for
+  this section, not the app's own components: when a page of the app changes, change its copy.
+  The example is the Figma's locknut, because the app can plan it (gears end in manual review).
+  Reduced motion: the finished cards stand under each other.
 - **The gear is an example**, not a real part: 24 teeth, module 2, C45. Its sizes are in
   `hero/gear.ts`, its tolerances in `hero/blueprint.ts`. A machinist has not
   checked the tolerances yet.

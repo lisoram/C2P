@@ -10,15 +10,10 @@ import Link from "next/link";
 import HeroAnimation from "./hero/HeroAnimation";
 import LandingNav from "./LandingNav";
 import RedirectIfLoggedIn from "./RedirectIfLoggedIn";
+import HowItWorks from "./steps/HowItWorks";
 
 const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
-
-const STEPS = [
-  ["1. Upload the drawing", "Dimensions, threads, material and notes are read from it."],
-  ["2. Check and correct", "Fix values by hand or ask the assistant, then confirm."],
-  ["3. Plan the machining", "Pick your available tools, review the steps and download the report."],
-];
 
 /** The page's column: 1180 px with 24 px sides, as the design. */
 const column = "mx-auto w-full max-w-[1180px] px-6";
@@ -51,26 +46,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section
-          id="how-it-works"
-          className="bg-gradient-to-b from-hero-glow via-canvas via-[47%] to-canvas pb-10 pt-[104px]"
-        >
-          <div className={`${column} flex flex-col gap-8`}>
-            <h2 className={heading}>How it works</h2>
-            <ol className="flex flex-col gap-[18px] md:flex-row">
-              {STEPS.map(([title, body]) => (
-                <li
-                  key={title}
-                  className="flex min-w-0 flex-1 flex-col gap-3.5 rounded-[14px] border border-line bg-surface p-[26px] transition-[border-color,box-shadow] duration-200 ease-out hover:border-accent hover:shadow-glow-card"
-                >
-                  <span className="size-3 bg-accent" />
-                  <h3 className="text-[19px] font-semibold">{title}</h3>
-                  <p className="text-[15px] leading-[1.6] text-muted">{body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        <HowItWorks />
 
         <section id="about" className={`${column} flex flex-col gap-8 border-b border-line pb-24 pt-24 md:flex-row md:pb-36 md:pt-40`}>
           <h2 className={`${heading} md:w-[400px] md:shrink-0`}>

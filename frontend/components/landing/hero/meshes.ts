@@ -143,6 +143,11 @@ export const SHAPES = {
   // a low tyre round a big rim
   tyre: () => turned([[106, 8], [121, 1], [132, 8], [135, 22], [135, 70], [132, 84], [121, 91], [106, 84]], { sides: 64 }),
   ...CAR_SHAPES,
+  // the locknut of "How it works": Ø40 × 10, M30×1.5 through, chamfer (drawn 1.6 mm, to be seen)
+  nutOutside: () => turned([[20, -5], [20, 3.4]], { sides: 96 }),
+  nutChamfer: () => turned([[20, 3.4], [18.4, 5]], { sides: 96 }),
+  nutFaces: () => [...turned([[18.4, 5], [15, 5]], { sides: 96 }), ...turned([[15, -5], [20, -5]], { sides: 96 })],
+  nutThread: () => turned(Array.from({ length: 15 }, (_, i): [number, number] => [i % 2 ? 14.1 : 15, 5 - (i * 10) / 14]).reverse(), { sides: 96 }),
 } satisfies Record<string, () => Triangles>;
 
 export type Shape = keyof typeof SHAPES;
