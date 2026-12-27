@@ -33,8 +33,10 @@ uniform mat4 M,V,Q;
 out vec3 vn;
 out float vz;
 out vec3 vp;
+flat out vec3 up;
 void main(){
   vec4 w=V*(M*vec4(p,1.));
+  up=V[1].xyz;
   vn=mat3(V)*normalize(mat3(M)*n);
   vz=-w.z;
   vp=w.xyz;
@@ -46,7 +48,8 @@ precision highp float;
 in vec3 vn;
 in float vz;
 in vec3 vp;
-uniform float id,red,dark,reveal,carReveal,unit,px;
+flat in vec3 up;
+uniform float id,red,dark,gloss,reveal,carReveal,unit,px;
 uniform vec2 centre,res;
 layout(location=0) out vec4 a;
 layout(location=1) out vec4 b;
@@ -64,7 +67,19 @@ void main(){
   float d=dot(nn,l)*.5+.5,s=pow(max(dot(reflect(-l,nn),v),0.),14.);
   float z=clamp((vz-20.)/(1400.*unit),0.,1.)*255.;
   a=vec4(nn*.5+.5,id/255.);
-  b=vec4(floor(z)/255.,fract(z),clamp(d*.78+s*.45,0.,1.)*(1.-dark),red);
+  float lit=clamp(d*.78+s*.45,0.,1.)*(1.-dark);
+  if(gloss>0.){
+    // what polished paint mirrors: a bright sky low down, cut off sharply by a dark horizon
+    vec3 r=reflect(-v,nn);
+    float y=dot(r,up),top=dot(nn,up);
+    float sky=smoothstep(.015,.05,y)*(1.-smoothstep(.12,.34,y));
+    float land=smoothstep(-.62,-.04,y)*(1.-smoothstep(-.01,.03,y));
+    float lamp=smoothstep(.93,.95,dot(r,normalize(up*.86+vec3(-.45,0.,.25))));
+    float m=.5+.24*top-.34*land-.16*smoothstep(-.1,-.9,top);
+    m=mix(m,1.,max(sky*.92,lamp*.85));
+    lit=mix(lit,clamp(m,0.,1.)*(1.-dark),gloss);
+  }
+  b=vec4(floor(z)/255.,fract(z),lit,red);
 }`;
 
 export const DRAWING_VERTEX = `#version 300 es
@@ -77,7 +92,7 @@ export const DRAWING_FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D A,B;
 uniform vec2 res,centre;
-uniform float px,seed,reveal,shade,carReveal,carShade,unit,gearReveal,gearShade,fade,distanceTo,chalk;
+uniform float px,seed,reveal,shade,carReveal,carShade,unit,gearReveal,gearShade,fade,distanceTo,chalk,neat;
 out vec4 o;
 ${NOISE}
 vec4 sA(vec2 p){
@@ -139,12 +154,12 @@ void main(){
   float rad=length((p-centre)/res.y),nz=n(q/19.+3.)*.22+n(q/60.)*.12;
   lines=smoothstep(0.,.16,vec3(outward(gearReveal,rad,nz),outward(reveal,rad,nz),inward(carReveal,rad,nz)));
   tones=smoothstep(0.,.16,vec3(outward(gearShade,rad,nz),outward(shade,rad,nz),inward(carShade,rad,nz)));
-  vec3 e1=edge(wob(p,seed+5.,2.2),1.05*px),e2=edge(wob(p,seed+40.,4.2),.7*px);
+  vec3 e1=edge(wob(p,seed*(1.-neat)+5.,mix(2.2,.7,neat)),mix(1.05,.62,neat)*px),e2=edge(wob(p,seed+40.,mix(4.2,1.4,neat)),.7*px);
   vec2 bd=min(p,res-p)/px;
   float vig=smoothstep(4.,70.,bd.x+nz*90.-20.)*smoothstep(2.,34.,bd.y+nz*60.-12.);
   float far=on?clamp((dz(b)-distanceTo-40.)/420.,0.,1.):0.;
-  float pr=.55+.6*n(q/38.+seed*.3);
-  float ln=max(e1.x*pr*e1.y,e2.x*.5*n(q/50.+seed)*1.6*e2.y)*mix(1.,.35,far);
+  float pr=mix(.55+.6*n(q/38.+seed*.3),.95,neat*.8);
+  float ln=max(e1.x*pr*e1.y,e2.x*.5*(1.-neat*.8)*n(q/50.+seed)*1.6*e2.y)*mix(1.,.35,far);
   float tone=0.,wh=0.,body=0.;
   if(on){
     float ao=0.,d0=dz(b);
@@ -170,6 +185,16 @@ void main(){
   float al=clamp(ln*1.15,0.,1.);
   al=clamp(al*mix(.45,1.15,smoothstep(.75-al*.8,1.05-al*.6,g+.25)),0.,.95);
   float at=clamp(tone*mix(.35,1.35,bite)+(on?b.a*.2*mix(.4,1.2,bite)*drawn(a.a,tones):0.),0.,.9);
+  // the car's paint: solid red, deeper in the shade, with clean highlights
+  float paint=on&&id>169.5?b.a:0.;
+  if(paint>.01){
+    float lightness=b.z;
+    vec3 coat=mix(vec3(.50,.02,.05),vec3(.88,.11,.10),smoothstep(.12,.62,lightness));
+    coat=mix(coat,vec3(1.,.93,.92),smoothstep(.74,.86,lightness)*.95);
+    ct=mix(ct,coat,paint);
+    float grainy=mix(.80,1.,smoothstep(.1,.5,g))*mix(1.,.93+.07*step(.5,hatch(p,.72,3.4,.5,2.)),1.);
+    at=mix(at,.97*grainy*drawn(a.a,tones),paint);
+  }
   float aw=clamp(body*.24*(1.-chalk*.75)+wh*.8*mix(.4,1.2,bite),0.,.95)*(on?1.:0.);
   vec4 c=vec4(vec3(1.,.975,.97)*aw,aw);
   c=vec4(ct*at,at)+c*(1.-at);

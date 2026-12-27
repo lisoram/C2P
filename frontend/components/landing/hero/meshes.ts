@@ -142,6 +142,7 @@ export const SHAPES = {
   // the car
   // a low tyre round a big rim
   tyre: () => turned([[106, 8], [121, 1], [132, 8], [135, 22], [135, 70], [132, 84], [121, 91], [106, 84]], { sides: 64 }),
+  rim: () => turned([[0.9, 0], [0.9, 0.7], [0.93, 1], [1, 1], [1, 0]], { sides: 72 }),
   ...CAR_SHAPES,
   // the locknut of "How it works": Ø40 × 10, M30×1.5 through, chamfer (drawn 1.6 mm, to be seen)
   nutOutside: () => turned([[20, -5], [20, 3.4]], { sides: 96 }),

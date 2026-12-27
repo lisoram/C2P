@@ -17,6 +17,8 @@ export type Look = {
   /** 1 while the lines lie on the red sheet and are white. */
   chalk: number;
   fade: number;
+  /** 0: loose pencil lines. 1: fine, steady ones. */
+  neat?: number;
   /** Changes a few times a second, which makes the lines breathe like drawn frames. */
   seed: number;
 };
@@ -25,6 +27,8 @@ export type Renderer = {
   resize: (width: number, height: number) => void;
   draw: (parts: Part[], camera: Camera, look: Look, pixelRatio: number) => void;
   clear: () => void;
+  /** Builds one shape that has not been needed yet, so that no scene has to wait for its shapes. */
+  prepare: () => void;
   dispose: () => void;
 };
 
@@ -130,6 +134,7 @@ export function createRenderer(gl: WebGL2RenderingContext): Renderer {
         gl.uniform1f(partsPass.at("id"), part.id);
         gl.uniform1f(partsPass.at("red"), part.red ?? 0);
         gl.uniform1f(partsPass.at("dark"), part.dark ?? 0);
+        gl.uniform1f(partsPass.at("gloss"), part.gloss ?? 0);
         gl.drawArrays(gl.TRIANGLES, 0, count);
       }
 
@@ -148,8 +153,14 @@ export function createRenderer(gl: WebGL2RenderingContext): Renderer {
       gl.uniform1f(drawingPass.at("distanceTo"), camera.distance / unit);
       for (const name of ["shade", "carShade", "gearReveal", "gearShade", "chalk", "fade", "seed"] as const)
         gl.uniform1f(drawingPass.at(name), look[name]);
+      gl.uniform1f(drawingPass.at("neat"), look.neat ?? 0);
       gl.bindVertexArray(noVertices);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+
+    prepare() {
+      const next = (Object.keys(SHAPES) as Shape[]).find((shape) => !meshes.has(shape));
+      if (next) mesh(next);
     },
 
     clear() {

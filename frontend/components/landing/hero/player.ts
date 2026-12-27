@@ -72,7 +72,7 @@ export function createPlayer({ stage, sheet, scene, lines }: Canvases, still: bo
   let width = 1;
   let height = 1;
   let ratio = 1;
-  let maxRatio = 1.6;
+  let maxRatio = 1.8;
 
   function drawFrame() {
     const t = sceneTime(now);
@@ -113,8 +113,10 @@ export function createPlayer({ stage, sheet, scene, lines }: Canvases, still: bo
     }
 
     if (renderer) {
-      if (t <= 5.5) renderer.clear();
-      else {
+      if (t <= 5.5) {
+        renderer.clear();
+        if (now > t) renderer.prepare(); // while the blueprint is read, nothing else moves
+      } else {
         const parts: Part[] = [];
         if (t < BONNET_SHUT) ourGear(t, parts);
         const around = SURROUNDINGS.find((s) => t > s.from && t < s.to);
@@ -129,6 +131,7 @@ export function createPlayer({ stage, sheet, scene, lines }: Canvases, still: bo
           gearShade: ease(6, 6.9, t),
           chalk: 1 - ease(6, 6.8, t),
           fade,
+          neat: ease(20, 21, t),
           seed: still ? 0 : (Math.floor(now * 7) % 5) * 13.7,
         };
         renderer.draw(parts, camera, look, ratio);
@@ -140,7 +143,7 @@ export function createPlayer({ stage, sheet, scene, lines }: Canvases, still: bo
     width = Math.max(1, stage.clientWidth);
     height = Math.max(1, stage.clientHeight);
     // The site is drawn at --ui-scale, so a page px is that much smaller on screen.
-    ratio = Math.min(maxRatio, (window.devicePixelRatio || 1) * (stage.currentCSSZoom || 1));
+    ratio = Math.min(maxRatio, Math.max(1.5, (window.devicePixelRatio || 1) * (stage.currentCSSZoom || 1))); // drawn finer than the screen, for clean lines
     const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
     for (const canvas of [sheet, lines]) {
       canvas.width = w;

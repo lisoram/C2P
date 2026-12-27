@@ -1,8 +1,8 @@
 import type { Mat4 } from "../math";
 import type { Shape } from "../meshes";
 
-/** `red`: 0 (graphite) to 1 (red pencil). `dark`: 0 to 1, for tyres, glass and shadow. */
-export type Tone = { red?: number; dark?: number };
+/** `red`: 0 (graphite) to 1 (red pencil). `dark`: 0 to 1, for tyres, glass and shadow. `gloss`: 0 to 1, how much it mirrors. */
+export type Tone = { red?: number; dark?: number; gloss?: number };
 
 /** One part of a scene. Parts with the same id get no line between them. */
 export type Part = { shape: Shape; matrix: Mat4; id: number } & Tone;
