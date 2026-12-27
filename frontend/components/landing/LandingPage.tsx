@@ -7,6 +7,8 @@
 
 import Link from "next/link";
 
+import LandingFooter from "./ending/LandingFooter";
+import Questions from "./ending/Questions";
 import HeroAnimation from "./hero/HeroAnimation";
 import LandingNav from "./LandingNav";
 import RedirectIfLoggedIn from "./RedirectIfLoggedIn";
@@ -57,17 +59,11 @@ export default function LandingPage() {
             actually owns, and a person checks the data and approves the plan.
           </p>
         </section>
+
+        <Questions />
       </main>
 
-      <footer className={`${column} py-7`}>
-        <div className="flex items-center gap-2">
-          <span className="relative block size-9 overflow-hidden rounded-[7px] bg-ink">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/rocetri/rocetri-symbol-light.svg" width={33} height={33} alt="" className="absolute left-[1.6px] top-[1.6px]" />
-          </span>
-          <span className="font-display text-[18px] font-bold text-muted">Rocetri</span>
-        </div>
-      </footer>
+      <LandingFooter />
     </div>
   );
 }
