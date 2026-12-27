@@ -42,7 +42,6 @@ module.exports = {
       boxShadow: {
         // the landing page's (Figma 2:37 and its hover variants)
         nav: "0 8px 28px #120a122b",
-        preview: "0 30px 45px #ff6b638c",
         "glow-button": "0 10px 28px #dc262673",
         "glow-card": "0 14px 40px #dc262659",
         bar: "0 8px 24px -4px rgba(0,0,0,.5)", // the floating bars and the assistant button
@@ -61,7 +60,6 @@ module.exports = {
         },
         // the landing page's entrance (Figma 2:109 to 2:37): fade in while rising
         "enter-headline": { from: { opacity: "0", transform: "translateY(32px)" } },
-        "enter-preview": { from: { opacity: "0", transform: "translateY(112px)" } },
       },
       animation: {
         // the design's page change: dissolve, 0.25 s, ease out
@@ -74,7 +72,6 @@ module.exports = {
         // the hero's animation starts first; the headline follows it, then the button
         "enter-headline": "enter-headline 0.6s ease-out 0.9s backwards",
         "enter-button": "enter-headline 0.6s ease-out 1.4s backwards",
-        "enter-preview": "enter-preview 0.6s ease-out",
       },
     },
   },

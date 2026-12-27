@@ -9,19 +9,14 @@
 const HOLD = 4;
 const HOLD_FROM = 5.5;
 
-export type Step = { name: string; start: number; end: number; still: number };
+/**
+ * The scenes, in real time:
+ *   0 to 4.4 sketch, to 11.3 blueprint, to 16.4 machining, to 18.3 finished gear, to 24 engine.
+ */
+export const LOOP = 24;
 
-/** The steps under the animation, in real time. `still` is the frame shown when it is paused. */
-export const STEPS: Step[] = [
-  { name: "Sketch", start: 0, end: 4.4, still: 4.3 },
-  { name: "CAD", start: 4.4, end: 11.3, still: 9.3 },
-  { name: "Machining", start: 11.3, end: 16.4, still: 14.6 },
-  { name: "Gear", start: 16.4, end: 18.3, still: 17.7 },
-  { name: "Engine", start: 18.3, end: 24, still: 21.4 },
-];
-
-export const LOOP = STEPS[STEPS.length - 1].end;
-
+/** The running engine: shown alone when less motion is asked for. */
+export const ENGINE_STILL = 21.4;
 /** The complete blueprint: shown alone where the browser has no WebGL. */
 export const BLUEPRINT_STILL = 9.3;
 

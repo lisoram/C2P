@@ -1,6 +1,5 @@
 /**
- * The public landing page (Figma "Home · dark", 2:37). Its text is the design's; the
- * values in the preview card are the example gear of the animation, not a real reading.
+ * The public landing page (Figma "Home · dark", 2:37). Its text is the design's.
  * Desktop as designed at 1440 px; narrower, the blocks stack (the design is desktop only).
  * The hero opens with the animation; the headline and then the button rise in under it, unless
  * less motion is asked for.
@@ -14,13 +13,6 @@ import RedirectIfLoggedIn from "./RedirectIfLoggedIn";
 
 const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
-
-const PREVIEW = [
-  ["Outer diameter", "52 mm, 0 / −0.12"],
-  ["Face width", "14 mm, ±0.1"],
-  ["Bore", "16 H7, +0.018 / 0"],
-  ["Teeth", "24, module 2"],
-];
 
 const STEPS = [
   ["1. Upload the drawing", "Dimensions, threads, material and notes are read from it."],
@@ -41,7 +33,7 @@ export default function LandingPage() {
       <main>
         <section
           id="top"
-          className="flex flex-col items-center gap-14 bg-gradient-to-b from-hero-top via-hero-middle via-[26%] to-hero-bottom px-6 pb-[72px] pt-[108px] text-nav-ink"
+          className="flex flex-col items-center bg-gradient-to-b from-hero-top via-hero-middle via-[26%] to-hero-bottom px-6 pb-14 pt-[108px] text-nav-ink"
         >
           {/* The first screen: the animation, then the headline, then the button. */}
           <div className="flex w-full flex-col items-center">
@@ -56,31 +48,6 @@ export default function LandingPage() {
               Get started
               <span className="size-2.5 bg-accent transition-colors duration-200 ease-out group-hover:bg-ink" />
             </Link>
-          </div>
-
-          <div className="flex w-full max-w-[940px] flex-col gap-3.5 rounded-[18px] border border-line bg-canvas p-3 text-[14px] text-ink shadow-preview motion-safe:animate-enter-preview md:flex-row md:p-[18px]">
-            <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-5 py-2">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-line text-muted">
-                    <th className="py-3.5 text-left font-normal">Dimension</th>
-                    <th className="py-3.5 text-right font-normal">Value read</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {PREVIEW.map(([name, value]) => (
-                    <tr key={name} className="border-b border-line last:border-b-0">
-                      <td className="py-3.5">{name}</td>
-                      <td className="py-3.5 text-right">{value}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-[22px] md:w-[300px] md:shrink-0">
-              <p className="font-semibold text-accent-light">You stay in control</p>
-              <p className="leading-[1.55]">Nothing is used for planning until you have checked and confirmed it.</p>
-            </div>
           </div>
         </section>
 

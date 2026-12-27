@@ -12,7 +12,7 @@ import { machine } from "./scenes/machine";
 import { ourGear } from "./scenes/ourGear";
 import { collector, type Part, type Place } from "./scenes/types";
 import { drawSketch, SKETCH_SETTLED } from "./sketch";
-import { BLUEPRINT_STILL, ease, LOOP, sceneTime, STEPS } from "./timeline";
+import { BLUEPRINT_STILL, ease, ENGINE_STILL, LOOP, sceneTime } from "./timeline";
 
 type Canvases = { stage: HTMLElement; sheet: HTMLCanvasElement; scene: HTMLCanvasElement; lines: HTMLCanvasElement };
 
@@ -20,7 +20,6 @@ export type Player = {
   /** False where the browser cannot draw the 3D scenes: the blueprint is shown instead. */
   canPlay: boolean;
   play: (on: boolean) => void;
-  goTo: (step: number) => void;
   dispose: () => void;
 };
 
@@ -46,10 +45,8 @@ const SURROUNDINGS: Surroundings[] = [
 
 const FRAME = 1 / 24;
 
-export function createPlayer(
-  { stage, sheet, scene, lines }: Canvases,
-  { still, onFrame }: { still: boolean; onFrame: (now: number, step: number) => void },
-): Player {
+/** `still`: start as a still picture, because less motion is asked for. */
+export function createPlayer({ stage, sheet, scene, lines }: Canvases, still: boolean): Player {
   const sheetContext = sheet.getContext("2d")!;
   const linesContext = lines.getContext("2d")!;
   /** The finished sketch, kept so it is not redrawn while the blueprint is read. */
@@ -65,7 +62,7 @@ export function createPlayer(
     console.error(error);
   }
 
-  let now = renderer ? (still ? STEPS[STEPS.length - 1].still : 0) : BLUEPRINT_STILL;
+  let now = renderer ? (still ? ENGINE_STILL : 0) : BLUEPRINT_STILL;
   let playing = Boolean(renderer) && !still;
   let onScreen = true;
   let width = 1;
@@ -130,7 +127,6 @@ export function createPlayer(
         renderer.draw(parts, camera, look, ratio);
       }
     }
-    onFrame(now, Math.max(0, STEPS.findIndex((step) => now < step.end)));
   }
 
   function resize() {
@@ -201,11 +197,6 @@ export function createPlayer(
       if (!on) return;
       last = performance.now();
       request = requestAnimationFrame(tick);
-    },
-    goTo(step) {
-      if (!renderer) return;
-      now = playing ? STEPS[step].start : STEPS[step].still;
-      drawFrame();
     },
     dispose() {
       live = false;

@@ -1,6 +1,6 @@
 /**
- * The example gear, in mm. The sketch, the blueprint, the 3D gear and the values in the
- * preview card all come from these numbers, so they cannot disagree.
+ * The example gear, in mm. The sketch, the blueprint and the 3D gear are all drawn from these
+ * numbers. The sizes written on the blueprint are in blueprint.ts.
  */
 
 import { mix } from "./timeline";

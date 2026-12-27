@@ -550,7 +550,7 @@ Code: `frontend/components/landing/`. Public, without the app header and icon ba
 the API only who is logged in (no model call); a logged-in user goes on to Projects, after
 seeing the page for a moment.
 
-Matches: the design's text, the light hero with the preview card, "How it works", "About",
+Matches: the design's text, the light hero, "How it works", "About",
 the footer, the hover states, and the links that scroll to their section. "Get started" opens
 Sign up; "Log in / Sign up" opens Log in.
 
@@ -559,17 +559,17 @@ Differences:
 - **Hero order** (differs from the Figma): the animation comes first, then the headline on one line
   (two on a phone), then "Get started", all on the first screen; the animation's height is what
   the window has left (`HeroAnimation.tsx`). "Computer-Aided Process Planning" and the sentence
-  under the headline are gone from the hero.
+  under the headline are gone from the hero, and so is the preview card ("Dimension / Value read",
+  "You stay in control").
 - **Hero animation** (not in the Figma file): at the top of the page, a gear
   goes from sketch to blueprint, is cut on a gear hobbing machine and runs in an engine (24 s,
   looped). Code: `frontend/components/landing/hero/`; start with `timeline.ts` (when things
-  happen), then `player.ts`. Plain WebGL 2 and canvas, no library. The buttons under it jump to a
-  step and pause it. Reduced motion: a still picture until Play is pressed. No WebGL 2: the
-  finished blueprint, no buttons. The canvas colours are in `hero/palette.ts`; the cream of the
+  happen), then `player.ts`. Plain WebGL 2 and canvas, no library. Clicking it
+  pauses and plays it (also Enter or Space); nothing on screen says so. Reduced motion: a still
+  picture until it is clicked. No WebGL 2: the finished blueprint. The canvas colours are in `hero/palette.ts`; the cream of the
   tolerances is not in the design.
 - **The gear is an example**, not a real part: 24 teeth, module 2, C45. Its sizes are in
-  `hero/gear.ts`, its tolerances in `hero/blueprint.ts` and the preview card's in
-  `LandingPage.tsx` (the design's card showed a 40 mm threaded part). A machinist has not
+  `hero/gear.ts`, its tolerances in `hero/blueprint.ts`. A machinist has not
   checked the tolerances yet.
 - The top bar stays on screen and is dark over the hero, light over the dark sections. This
   stands in for the design's blend layers ("adaptive surface"), with the app's two logo files.
