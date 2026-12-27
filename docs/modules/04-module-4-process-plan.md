@@ -1126,6 +1126,19 @@ copied from a lookup passes. It matches English words ("free", "available", "own
 wrong meaning put in other words is not caught. Replayed on the 338 recorded replies and fact
 lines of F5d, it flags only that reply. Not tried with new model calls.
 
+## Refusals are written by code (27 Dec 2026, built)
+
+In F5d every cost, time and speed question fell back: the model reworded the refusal and used a
+forbidden word. Now what `cannot_answer` returns is shown in code's own words (`code_lines`).
+
+- Only refusals looked up: they are the whole answer (status `answered`), whatever became of
+  the model's reply.
+- Asked beside something else: the model's sentences about the refused topic are left out
+  (`assistant.without_refusals`, one word list per topic) and the rest is checked and shown. A
+  sentence that names a tool or a status stays and is checked.
+- Not covered: a refusal the model words without any of the topic's words stays in a mixed
+  reply. Tried with a stand-in model only, not with new model calls.
+
 ## Through-hole-only taps (27 Dec 2026, built)
 
 Found while preparing F5d: the tool data marks each tap `through`, `blind` or `both`

@@ -253,10 +253,49 @@ def status_meanings(text: str, facts: list[Fact]) -> list[core.Problem]:
     return problems
 
 
+# What cannot be answered is said by code, never in the model's words (F5d, 27 Dec 2026: every
+# cost, time and speed question fell back because the model reworded the refusal). The model's
+# sentences about a refused topic are left out before the checks and from the reply; one that
+# names a tool or a status is about the plan, so it stays and is checked.
+REFUSAL_TAG = "refusal:"
+TOPIC_WORDS = {
+    topic: re.compile(words, re.IGNORECASE)
+    for topic, words in {
+        "cost": r"\b(?:costs?|costly|price[sd]?|money|cheap\w*)\b",
+        "tool_life": r"\b(?:life|lasts?|wear)\b",
+        "machining_time": r"\b(?:time|long|minutes?|hours?|fast\w*|quick\w*)\b",
+        "speed_feed": r"\b(?:speeds?|feeds?|rpm)\b",
+        "machine": r"\b(?:machines?|lathe|vmc)\b",
+        "tool_not_in_db": r"\b(?:catalogue|database|tool request)\b",
+        "part_model": r"\bpart model\b",
+        "approval": r"\bapprov\w*",
+    }.items()
+}
+
+
+def refused_topics(facts: list[Fact]) -> set[str]:
+    return {f.tag.removeprefix(REFUSAL_TAG) for f in facts
+            if f.tag and f.tag.startswith(REFUSAL_TAG)}  # fmt: skip
+
+
+def without_refusals(text: str, facts: list[Fact]) -> str:
+    """The text without the sentences that word a refusal looked up in this message."""
+    topics = refused_topics(facts)
+    if not topics:
+        return text
+    return " ".join(
+        s for s in core.sentences(text)
+        if items_in(s) or not any(TOPIC_WORDS[t].search(s) for t in topics)
+    )  # fmt: skip
+
+
 def check(text: str, facts: list[Fact], view: View | None = None) -> list[core.Problem]:
     """The reply against this message's facts: the F3 checks, the pairing check and no merge
     claim; with the plan (view), also no claim about a step it does not have and no step said
     to use a tool it does not use now."""
+    text = without_refusals(text, facts)
+    if not text:
+        return []
     lines = [f.text for f in facts]
     problems = [core.Problem(p.kind, p.token) for p in chat_wording.check(text, lines)]
     problems += core.pairing(text, facts, anchors_in, items_in, STATUSES)
@@ -629,7 +668,7 @@ def plan_lookups(svc: PlanChatService, p: _Plan, items=None) -> list[Lookup]:
         topic = args.get("topic")
         if topic not in chat.REFUSALS:
             return Found(error=f"topic must be one of {', '.join(TOPICS)}")
-        return Found([Fact(chat.REFUSALS[topic])])
+        return Found([Fact(chat.REFUSALS[topic], tag=REFUSAL_TAG + topic)])
 
     step_only = {"type": "object", "properties": {"step": STEP_ARG}, "required": ["step"]}
     no_args = {"type": "object", "properties": {}}
@@ -831,8 +870,17 @@ class PlanAssistant:
             code_lines += combined.lines
             listed = combined  # shown whole: no short form of the facts beside it
 
+        refusals = list(dict.fromkeys(
+            f.text for f in facts if f.tag and f.tag.startswith(REFUSAL_TAG)))  # fmt: skip
+        # nothing but refusals was looked up: code's sentences are the whole answer, whatever
+        # became of the model's reply
+        if refusals and len(refusals) == len({f.text for f in facts}) and not code_lines:
+            return ChatConversed(status="answered", looked_up=looked_up,
+                                 facts=refusals, code_lines=refusals), False  # fmt: skip
+
         if outcome.status == "answered":
-            reply = without_code_sentences(outcome.text)
+            reply = without_code_sentences(without_refusals(outcome.text, facts))
+            code_lines += refusals
             if listed and len(set(R_REF.findall(reply or ""))) >= 2:
                 reply = None  # the list is written by code, complete
             if combined:
