@@ -11,6 +11,7 @@ import LandingFooter from "./ending/LandingFooter";
 import Questions from "./ending/Questions";
 import HeroAnimation from "./hero/HeroAnimation";
 import LandingNav from "./LandingNav";
+import Storyboard from "./problem/Storyboard";
 import RedirectIfLoggedIn from "./RedirectIfLoggedIn";
 import HowItWorks from "./steps/HowItWorks";
 
@@ -44,7 +45,11 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <HowItWorks />
+        {/* The dark part lies over the hero's end with round corners; its red glow comes back behind the storyboard. */}
+        <div id="dark" className="relative isolate -mt-10 rounded-t-[32px] bg-gradient-to-b from-hero-glow via-canvas via-[800px] to-canvas md:-mt-14 md:rounded-t-[56px]">
+          <HowItWorks />
+          <Storyboard />
+        </div>
 
         <Questions />
       </main>

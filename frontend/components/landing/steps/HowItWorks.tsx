@@ -120,7 +120,7 @@ export default function HowItWorks() {
 
   return (
     // The menu's link lands past the heading, so that a whole card is on screen.
-    <section id="how-it-works" className="relative -mt-10 rounded-t-[32px] md:-mt-14 md:rounded-t-[56px] scroll-mt-[-150px] motion-reduce:scroll-mt-0 bg-gradient-to-b from-hero-glow via-canvas via-[600px] to-canvas pt-24">
+    <section id="how-it-works" className="relative scroll-mt-[-150px] pt-24 motion-reduce:scroll-mt-0">
       <RiseIn>
         <h2 className="px-6 text-center font-display text-[36px] font-bold leading-none md:text-[52px]">How it works</h2>
       </RiseIn>
