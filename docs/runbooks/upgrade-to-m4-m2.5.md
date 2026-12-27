@@ -137,8 +137,8 @@ open `http://localhost:3000`.
 ## 6. Five-minute test: upload to process plan
 
 Use any part drawing (JPEG, PNG or PDF). The sample drawings are not in the repo. This
-test makes about 5 to 7 model calls, plus one each time you open the home page or the
-health address (the status check asks the model a one-word question).
+test makes about 5 to 7 model calls, plus one each time you open System status (`/status`)
+or the health address (the status check asks the model a one-word question).
 
 1. **Upload.** Click **Upload**, choose the file, then **Upload and extract**. It takes
    about a minute. When it is done, click **Verify the extraction →**.
@@ -165,8 +165,8 @@ health address (the status check asks the model a one-word question).
 7. **Process sheet.** Click **Download process sheet (PDF)**. The test passes if the PDF
    opens and shows the setups and steps.
 
-If something fails, check the backend terminal for the error, and the health page for a
-service that is down.
+If something fails, check the backend terminal for the error, and System status
+(`/status`) for a service that is down.
 
 To undo the update, check out your old branch and restore the backup into an empty
 database. Don't run `alembic downgrade` on data you want to keep.
