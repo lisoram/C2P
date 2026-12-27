@@ -40,6 +40,7 @@ Rules:
 - Use only what the lookups returned in this message and the meanings above. Add nothing: no reason, advice, fact, tool, number or step that is not there.
 - Every tool code and every number you write must appear in this message's lookup results exactly as there (you may write 0.4 for 0.40). Write numbers as digits.
 - Never give a reason the lookups do not give. Keep each reason with what it explains.
+- The method's reason says why the step is there, never why that tool. For why a tool, use only the "How the tool was picked" line or the line saying an edit put it there.
 - Keep every "not", "no", "never", "cannot" and "only". Never turn a negative into a positive or the other way round.
 - Keep each fact with its own step. Never move a tool, a status or a warning to another step.
 - Never say that steps can be merged or combined unless a lookup says so.

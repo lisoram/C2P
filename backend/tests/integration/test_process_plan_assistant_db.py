@@ -268,6 +268,71 @@ def test_every_lookup_runs_on_the_plan_and_bad_arguments_are_refused(client, dra
     assert second["cannot_answer"]["error"].startswith("topic must be one of cost, ")
 
 
+@pytest.mark.parametrize(
+    "last",
+    [
+        "The plan's data does not give machining time.",  # a forbidden word (F5d, C10)
+        "The plan's data does not answer that.",
+    ],
+)
+def test_a_refusal_alone_is_answered_in_code_s_words(client, drawing, shop, model, last):
+    create(client, drawing, shop)
+    model.replies = [lookups(("cannot_answer", {"topic": "machining_time"})), say(last)]
+    out = converse(client, drawing, "how long will it take?")
+    assert (out["status"], out["reply"], out["note"]) == ("answered", None, None)
+    assert out["code_lines"] == [chat.REFUSALS["machining_time"]] and out["short"] == []
+
+
+def test_a_refusal_beside_another_question_keeps_the_rest_of_the_reply(
+    client, drawing, shop, model
+):
+    plan = create(client, drawing, shop)
+    s = step(plan, "F1.2")
+    no, code = s["step_no"], s["tool"]["tool_code"]
+    said = f"Step {no} uses {code}."
+    model.replies = [
+        lookups(("get_step", {"step": no}), ("cannot_answer", {"topic": "cost"})),
+        say(f"{said} The plan's data does not give the cost."),
+    ]
+    out = converse(client, drawing, f"tool of step {no}, and what does it cost?")
+    assert (out["status"], out["reply"]) == ("answered", said)
+    assert out["code_lines"] == [chat.REFUSALS["cost"]]
+
+
+@pytest.mark.parametrize(
+    "args, said",
+    [
+        ({"question": "prefer", "prefer": "carbide"}, "Steps with a tool in the shop: "),
+        ({"question": "cheaper"}, "does not mean they cost less"),
+        ({"question": "faster"}, "These are counts, not times."),
+    ],
+)
+def test_preference_cheaper_and_faster_are_answered_by_code(
+    client, drawing, shop, model, args, said
+):
+    create(client, drawing, shop)
+    model.replies = [
+        lookups(("plan_question", args)),
+        say("The plan's data does not say whether that is possible."),
+    ]
+    out = converse(client, drawing, "can it be better?")
+    assert (out["status"], out["reply"], out["note"]) == ("answered", None, None)
+    assert any(said in line for line in out["code_lines"]) and out["short"] == []
+    if args["question"] == "cheaper":
+        assert chat.NO_COST in out["code_lines"]
+    if args["question"] == "faster":
+        assert chat.NO_TIME in out["code_lines"]
+
+
+def test_explaining_a_step_says_how_its_tool_was_picked(client, drawing, shop, model):
+    plan = create(client, drawing, shop)
+    no = step(plan, "F1.2")["step_no"]
+    model.replies = [lookups(("explain_step", {"step": no})), say("Here is why.")]
+    out = converse(client, drawing, f"why the tool of step {no}?")
+    assert out["status"] == "answered" and assistant.PICKED_BY_SEARCH in out["facts"]
+    assert assistant.PICKED_BY_EDIT not in out["facts"]
+
+
 def test_requests_are_checked(client, drawing, shop, model):
     create(client, drawing, shop)
     r = client.post(url(drawing, "/chat/converse"), json={"version": 1, "message": "x" * 301})

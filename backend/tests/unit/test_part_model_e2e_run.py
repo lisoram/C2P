@@ -468,4 +468,4 @@ def test_prompt_has_the_one_callout_rule():
     assert "One callout -> one feature" in prompt
     assert "Never copy a value, a thread size\n   or a count" in prompt
     assert "answer it for EVERY feature" in prompt
-    assert structuring.PROMPT_VERSION == "part-model-structure-v5"
+    assert structuring.PROMPT_VERSION == "part-model-structure-v6"

@@ -8221,6 +8221,20 @@
             ],
             "title": "Cbore Depth"
           },
+          "hole_depth": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hole Depth",
+            "description": "Counterbored hole: depth of the narrow hole, from the top surface"
+          },
           "csk_diameter": {
             "anyOf": [
               {
@@ -8823,6 +8837,79 @@
           "services"
         ],
         "title": "HealthResponse"
+      },
+      "HeatTreatment": {
+        "properties": {
+          "processes": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Processes",
+            "description": "e.g. harden_and_temper, case_harden"
+          },
+          "hardness_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardness Min"
+          },
+          "hardness_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardness Max"
+          },
+          "hardness_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "HRC",
+                  "HB",
+                  "HV",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardness Unit"
+          },
+          "raw_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text",
+            "description": "As on the drawing"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "HeatTreatment",
+        "description": "What the verified drawing says about hardness, as written: no scale is converted."
       },
       "InventoryEvent": {
         "properties": {
@@ -10994,6 +11081,17 @@
             "type": "array",
             "title": "Candidates",
             "description": "When several tooling materials match the drawing: the ones to pick from (none is chosen for the user)"
+          },
+          "heat_treatment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeatTreatment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Heat treatment and hardness from the verified drawing; null when the drawing has none, or the part model was made before this was recorded"
           }
         },
         "additionalProperties": false,

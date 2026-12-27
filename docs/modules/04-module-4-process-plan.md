@@ -6,11 +6,10 @@ and the tooling database (Module 3). Module 1, 2, 2.5 and 3 code is not changed.
 Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f00`).
 
 ## Open items
-- **Hardness is missing from the part model**, so hardened parts may be planned as soft. The
-  tooling rules for hardened material (`THR-010` thread milling, `OD-018` CBN hard turning)
-  only fire when the material itself is ISO H. Two of the 24 Module 3 reference scenarios
-  (EN24 at 50 HRC, EN31 at 60 HRC) therefore pick `THR-050` / `OD-020`; a test records it.
-  Fixing it needs a hardness field in Module 2.5.
+- **A preferred tool with no hardened-steel rating is still planned** on a hardened part
+  (some countersinks and counterbores), with the plan warning as the only check. A tool of
+  another type only replaces the preferred one when it is rated for group H, so a hard-turned
+  part asks for the CBN insert and does not take an unrated carbide one.
 - **Vendor groove inserts have no `insert_interface`** (e.g. `SV-C2I-D2L-0150-1501-CS`), so no
   holder can be matched; the step keeps the insert and needs review saying so.
 - **No catalogue drill above Ø40** (`UDRL-2XD-40`), so lathe pre-drills for large bores (bush
@@ -1116,6 +1115,64 @@ them went to the lower tool code, the cermet one.
   be chosen (larger than the catalogue's Ø40): the locknut's rough boring of F3, F4, F5 and F9
   (one item, BB-S25T, minimum bore Ø32) and the bush's F3 rough boring (BB-S20R, Ø25). Every
   finish boring starts from its rough pass, which the bar enters.
+
+## A status keeps its meaning in the assistant's reply (27 Dec 2026, built)
+
+In F5d one reply said "status waiting, meaning owned and free now" and passed every check.
+`assistant.status_meanings` now fails such a reply (`status_meaning`), and the facts are shown
+instead: waiting said to be free or not owned, ready said to be not free or not owned, outsource
+said to be owned. It reads only a sentence, or a part of one, that gives one status; a sentence
+copied from a lookup passes. It matches English words ("free", "available", "owned"), so a
+wrong meaning put in other words is not caught. Replayed on the 338 recorded replies and fact
+lines of F5d, it flags only that reply. Not tried with new model calls.
+
+## Refusals are written by code (27 Dec 2026, built)
+
+In F5d every cost, time and speed question fell back: the model reworded the refusal and used a
+forbidden word. Now what `cannot_answer` returns is shown in code's own words (`code_lines`).
+
+- Only refusals looked up: they are the whole answer (status `answered`), whatever became of
+  the model's reply.
+- Asked beside something else: the model's sentences about the refused topic are left out
+  (`assistant.without_refusals`, one word list per topic) and the rest is checked and shown. A
+  sentence that names a tool or a status stays and is checked.
+- Not covered: a refusal the model words without any of the topic's words stays in a mixed
+  reply. Tried with a stand-in model only, not with new model calls.
+
+## Preference, cheaper and faster answers are written by code (27 Dec 2026, built)
+
+In F5d the reply to "only carbide tools" said the data did not say, and dropped the counts. When
+`plan_question` looks up `prefer`, `cheaper` or `faster`, the chat now shows that question's own
+lines (with the counts and, for cheaper and faster, what cannot be answered) and not the model's
+reply. A proposal and its table are shown as before. A second question in the same message is not
+answered in words; its facts are under Show details. Tried with a stand-in model only.
+
+## Why a tool, apart from why the method (27 Dec 2026, built; assistant prompt version 7)
+
+In F5d the model gave the method's reason as the reason for the tool. `explain_step` now adds one
+line written by code: how the tool search picks a tool, or that an edit put the tool there. The
+prompt says the method's reason explains the step, never the tool. This guides the model; no
+check rejects the mistake. Not tried with new model calls.
+
+## A thread search finds tapped holes too (27 Dec 2026, built)
+
+In F5d a `list_steps` search for "thread" left out the tapping step. A search for thread,
+threading, tap or tapping (also with "steps" or "tools") now finds external threading and tapped
+holes (`assistant.line_matches`). Other searches match the words as written.
+
+## Through-hole-only taps (27 Dec 2026, built)
+
+Found while preparing F5d: the tool data marks each tap `through`, `blind` or `both`
+(`tools.hole_type`), but the planner never read it. With the spiral-flute tap not owned, it put a
+spiral-point (through-hole) tap on a hole not known to be through, as a ready substitute with no
+review item, and the chat proposed the same.
+
+- A tool listed `through` is now searched only when the part model says the hole is through
+  (`tooling.suits_hole`): the planner, its substitutes, the tool picker and chat proposals.
+- Picked by hand it warns, never refuses: "... is listed for through holes only, but this hole
+  is not known to be through." (or "is blind").
+- If no other tap is owned, the step keeps the preferred tap (outsource).
+- `blind` and `both` taps are unchanged. Saved plans are not changed.
 
 ## Phase F — constraints chat
 

@@ -45,7 +45,7 @@ from app.services.process_plan.wording import lower
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "assistant.md"
-PROMPT_VERSION = "6"  # bump whenever prompts/assistant.md changes; logged with each message
+PROMPT_VERSION = "7"  # bump whenever prompts/assistant.md changes; logged with each message
 OPTIONS_SHOWN = 5  # alternatives a tool_options lookup returns, at most
 SHORT_LINES = 5  # facts in the short form shown when there is no reply
 DIFFERENCES_SHOWN = 4  # how an alternative differs from the tool now: at most this many points
@@ -59,6 +59,8 @@ PLAN_QUESTIONS = [
     "cheaper",
 ]
 PREFERENCES = ["generic", "vendor", "carbide", "coated", "first_choice"]
+# answered by code's own lines (F5d, 27 Dec 2026: the model dropped the counts)
+COUNTED_QUESTIONS = {"prefer", "cheaper", "faster"}
 TOPICS = list(chat.REFUSALS)
 STATUSES = ["ready", "waiting", "outsource", "needs_review"]
 
@@ -198,14 +200,109 @@ def merge_claims(text: str, facts: list[Fact]) -> list[core.Problem]:
     ]
 
 
+# A status keeps its meaning (F5d, 27 Dec 2026: "status waiting, meaning owned and free now"
+# passed the other checks): ready is owned and free now, waiting is owned with none free now,
+# outsource is not owned. Judged only in a sentence (or a part of it, split at ";", ", while"
+# and ", whereas") that gives one status, so that two steps' statuses are never mixed up.
+STATUS_SAID = {
+    "ready": re.compile(r"\bready\b", re.IGNORECASE),
+    "waiting": re.compile(r"\bwaiting\b", re.IGNORECASE),
+    "outsource": re.compile(
+        r"\bstatus\s+(?:of\s+|is\s+)?(?:not\s+owned\s+\()?outsourced?\b|\b(?:is|are)\s+outsourced\b",
+        re.IGNORECASE,
+    ),
+}
+FREE = re.compile(r"\b(?:free|available)\b", re.IGNORECASE)
+OWNED = re.compile(r"\bown(?:ed|s)?\b", re.IGNORECASE)
+DENIES = {"no", "not", "none", "never", "nothing", "neither", "nor"}
+SUPPOSES = {"a", "an", "another", "can", "could", "for", "if", "once", "until", "when"}
+
+
+def _said(word: re.Pattern, clause: str) -> set[bool]:
+    """How the clause says `word`: True (affirmed), False (denied); supposed uses ("until one
+    is free", "a free tool", "could use an owned one") say neither."""
+    out = set()
+    for m in word.finditer(clause):
+        before = {w.strip(",:()\"'").lower() for w in clause[: m.start()].split()[-4:]}
+        if before & DENIES or any(w.endswith(("n't", "n’t")) for w in before):
+            out.add(False)
+        elif not before & SUPPOSES:
+            out.add(True)
+    return out
+
+
+CLAUSE = re.compile(r";|,\s*(?=(?:while|whereas)\b)", re.IGNORECASE)
+
+
+def status_meanings(text: str, facts: list[Fact]) -> list[core.Problem]:
+    copied = {chat_wording._norm(x) for f in facts for x in core.sentences(f.text)}
+    problems = []
+    for s in core.sentences(text):
+        if chat_wording._norm(s) in copied:
+            continue
+        for clause in CLAUSE.split(s):
+            said = [k for k, r in STATUS_SAID.items() if True in _said(r, clause)]
+            if len(said) != 1:
+                continue
+            free, owned = _said(FREE, clause), _said(OWNED, clause)
+            wrong = {
+                "ready": False in free or False in owned,
+                "waiting": True in free or False in owned,
+                "outsource": True in owned,
+            }[said[0]]
+            if wrong:
+                problems.append(core.Problem("status_meaning", said[0]))
+    return problems
+
+
+# What cannot be answered is said by code, never in the model's words (F5d, 27 Dec 2026: every
+# cost, time and speed question fell back because the model reworded the refusal). The model's
+# sentences about a refused topic are left out before the checks and from the reply; one that
+# names a tool or a status is about the plan, so it stays and is checked.
+REFUSAL_TAG = "refusal:"
+TOPIC_WORDS = {
+    topic: re.compile(words, re.IGNORECASE)
+    for topic, words in {
+        "cost": r"\b(?:costs?|costly|price[sd]?|money|cheap\w*)\b",
+        "tool_life": r"\b(?:life|lasts?|wear)\b",
+        "machining_time": r"\b(?:time|long|minutes?|hours?|fast\w*|quick\w*)\b",
+        "speed_feed": r"\b(?:speeds?|feeds?|rpm)\b",
+        "machine": r"\b(?:machines?|lathe|vmc)\b",
+        "tool_not_in_db": r"\b(?:catalogue|database|tool request)\b",
+        "part_model": r"\bpart model\b",
+        "approval": r"\bapprov\w*",
+    }.items()
+}
+
+
+def refused_topics(facts: list[Fact]) -> set[str]:
+    return {f.tag.removeprefix(REFUSAL_TAG) for f in facts
+            if f.tag and f.tag.startswith(REFUSAL_TAG)}  # fmt: skip
+
+
+def without_refusals(text: str, facts: list[Fact]) -> str:
+    """The text without the sentences that word a refusal looked up in this message."""
+    topics = refused_topics(facts)
+    if not topics:
+        return text
+    return " ".join(
+        s for s in core.sentences(text)
+        if items_in(s) or not any(TOPIC_WORDS[t].search(s) for t in topics)
+    )  # fmt: skip
+
+
 def check(text: str, facts: list[Fact], view: View | None = None) -> list[core.Problem]:
     """The reply against this message's facts: the F3 checks, the pairing check and no merge
     claim; with the plan (view), also no claim about a step it does not have and no step said
     to use a tool it does not use now."""
+    text = without_refusals(text, facts)
+    if not text:
+        return []
     lines = [f.text for f in facts]
     problems = [core.Problem(p.kind, p.token) for p in chat_wording.check(text, lines)]
     problems += core.pairing(text, facts, anchors_in, items_in, STATUSES)
     problems += merge_claims(text, facts)
+    problems += status_meanings(text, facts)
     if view is not None:
         problems += unknown_steps(text, view.nos)
         problems += tool_claims(text, view)
@@ -236,6 +333,18 @@ def _label(p: _Plan, s: PlanStep) -> str:
     return p.labels.get(s.feature_ids[0], s.feature_ids[0])
 
 
+# A search for threads finds external threading and tapped holes alike (F5d, 27 Dec 2026: a
+# "thread" search left out the tapping step, whose line says "tapping" and "tapped hole").
+THREAD_SEARCH = re.compile(r"(?:thread(?:s|ed|ing)?|tap(?:s|ped|ping)?)(?: steps?| tools?)?")
+THREAD_LINE = re.compile(r"\bthread|\btap(?:s|ped|ping)?\b", re.IGNORECASE)
+
+
+def line_matches(words: str, line: str) -> bool:
+    if THREAD_SEARCH.fullmatch(words):
+        return THREAD_LINE.search(line) is not None
+    return words in line.lower()
+
+
 def status_words(status: str | None) -> str:
     return chat.STATUS_WORDS.get(status, status) if status else "not known"
 
@@ -251,6 +360,23 @@ def step_line(p: _Plan, s: PlanStep) -> str:
     return (
         f"Step {s.step_no}: {lower(s.operation_name)}, for {_label(p, s)}; {tool}; status {status}."
     )
+
+
+# Why a tool, apart from why the method (F5d, 27 Dec 2026: the model gave the method's reason as
+# the reason for the tool). The order is the tool search's (tooling.rank_key and _candidates).
+PICKED_BY_SEARCH = (
+    "How the tool was picked (the method's reason is not the reason for the tool): the plan's "
+    "tool search matches the step's size and material, then ranks by availability in the shop, "
+    "tool type, generic before vendor and catalogue rating; some steps put size, bar reach or "
+    "insert toughness first."
+)
+PICKED_BY_EDIT = "This tool was put on the step by an edit, not picked by the plan."
+
+
+def how_picked(s: PlanStep) -> list[Fact]:
+    if s.tool is None:
+        return []
+    return [Fact(PICKED_BY_EDIT if s.status_checked_at else PICKED_BY_SEARCH, anchor(s))]
 
 
 def answer_facts(answer: ChatAnswer, one: PlanStep | None = None) -> list[Fact]:
@@ -283,7 +409,9 @@ class Shown:
     ask: ChatAsk | None = None
     answer: ChatAnswer | None = None
     lines: list[str] = field(default_factory=list)
-    kind: str = "review"  # "review": the review items; "combine": the whole combine answer
+    # "review": the review items; "combine": the whole combine answer; "counts": the whole
+    # answer to a preference, cheaper or faster question
+    kind: str = "review"
 
 
 def _v(x) -> str:
@@ -374,7 +502,7 @@ def plan_lookups(svc: PlanChatService, p: _Plan, items=None) -> list[Lookup]:
         facts = []
         for s in p.doc.steps:
             line = step_line(p, s)
-            if words and words not in line.lower():
+            if words and not line_matches(words, line):
                 continue
             if status and (p.status_now.get(s.step_key) or s.status) != status:
                 continue
@@ -410,7 +538,8 @@ def plan_lookups(svc: PlanChatService, p: _Plan, items=None) -> list[Lookup]:
         ask = ChatAsk(version=version, question=question, step_keys=[s.step_key])
         answer = await getattr(svc, f"_q_{question}")(p, ask, [s])
         # first the step's tool with its status in one fact (the answer has them apart)
-        return Found([Fact(step_line(p, s), anchor(s)), *answer_facts(answer, s)])
+        picked = how_picked(s) if question == "explain_step" else []
+        return Found([Fact(step_line(p, s), anchor(s)), *answer_facts(answer, s), *picked])
 
     async def explain_step(args: dict) -> Found:
         return await explain("explain_step", args)
@@ -537,8 +666,12 @@ def plan_lookups(svc: PlanChatService, p: _Plan, items=None) -> list[Lookup]:
         except ValueError:
             return Found(error="prefer needs one of " + ", ".join(PREFERENCES))
         answer = await svc.ask(p.drawing_id, ask, word=False)
-        return Found(answer_facts(answer, one),
-                     payload=Shown(ask, answer) if answer.proposal else None)  # fmt: skip
+        shown = Shown(ask, answer) if answer.proposal else None
+        if question in COUNTED_QUESTIONS:
+            shown = shown or Shown()
+            shown.lines = list(dict.fromkeys(answer.answer + answer.cannot_answer))
+            shown.kind = "counts"
+        return Found(answer_facts(answer, one), payload=shown)
 
     async def propose_tool(args: dict) -> Found:
         """F5b: a proposal of one tool for one step: the tool named (it must be in the step's
@@ -573,7 +706,7 @@ def plan_lookups(svc: PlanChatService, p: _Plan, items=None) -> list[Lookup]:
         topic = args.get("topic")
         if topic not in chat.REFUSALS:
             return Found(error=f"topic must be one of {', '.join(TOPICS)}")
-        return Found([Fact(chat.REFUSALS[topic])])
+        return Found([Fact(chat.REFUSALS[topic], tag=REFUSAL_TAG + topic)])
 
     step_only = {"type": "object", "properties": {"step": STEP_ARG}, "required": ["step"]}
     no_args = {"type": "object", "properties": {}}
@@ -775,8 +908,24 @@ class PlanAssistant:
             code_lines += combined.lines
             listed = combined  # shown whole: no short form of the facts beside it
 
+        refusals = list(dict.fromkeys(
+            f.text for f in facts if f.tag and f.tag.startswith(REFUSAL_TAG)))  # fmt: skip
+        counted = [line for x in outcome.payloads
+                   if isinstance(x, Shown) and x.kind == "counts" for line in x.lines]  # fmt: skip
+        if counted:  # code's lines are the whole answer, whatever became of the model's reply
+            lines = list(dict.fromkeys([*counted, *code_lines, *refusals]))
+            return ChatConversed(status="answered", looked_up=looked_up,
+                                 facts=list(dict.fromkeys(f.text for f in facts)), ask=ask,
+                                 answer=answer, code_lines=lines), False  # fmt: skip
+        # nothing but refusals was looked up: code's sentences are the whole answer, whatever
+        # became of the model's reply
+        if refusals and len(refusals) == len({f.text for f in facts}) and not code_lines:
+            return ChatConversed(status="answered", looked_up=looked_up,
+                                 facts=refusals, code_lines=refusals), False  # fmt: skip
+
         if outcome.status == "answered":
-            reply = without_code_sentences(outcome.text)
+            reply = without_code_sentences(without_refusals(outcome.text, facts))
+            code_lines += refusals
             if listed and len(set(R_REF.findall(reply or ""))) >= 2:
                 reply = None  # the list is written by code, complete
             if combined:

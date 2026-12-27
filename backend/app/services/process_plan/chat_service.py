@@ -39,6 +39,7 @@ from app.schemas.process_plan_chat import (
     ChatUnderstood,
     StepNote,
 )
+from app.services.process_plan.hardness import as_planned
 from app.services.process_plan import chat, chat_reading, chat_wording
 from app.services.process_plan.editing import find_step, is_size_not_checked
 from app.services.process_plan.inputs import feature_inputs
@@ -124,7 +125,7 @@ class PlanChatService:
         pm = await self.repo.part_model(doc.part_model_id)
         part = PartFeatures.model_validate(pm.features_json)
         book = await self.repo.rulebook()
-        material = await self.repo.material(doc.material_code)
+        material = as_planned(await self.repo.material(doc.material_code), doc.iso_group)
         now = await self.repo.shop_tools(doc.shop_code).statuses(sorted(chat.tool_codes(doc.steps)))
         locked, creates = _locked(row, rows)
         return _Plan(

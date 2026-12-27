@@ -42,7 +42,7 @@ STOCK_SIZES = 8
 REF = re.compile(r"\b([a-z_]+\[\d+\])")
 LENGTHS = {"diameter", "depth", "length", "width", "size", "max_diameter", "corner_radius",
            "min_concave_radius", "hole_diameter", "cbore_diameter", "cbore_depth",
-           "csk_diameter", "flatness", "position_tol"}  # fmt: skip
+           "hole_depth", "csk_diameter", "flatness", "position_tol"}  # fmt: skip
 TEXT_FIELDS = {"thread_designation", "thread_class", "face", "note", "material_code",
                "turning_axis", "type", "from_end", "view"}  # fmt: skip
 ACTIONS = ("set", "clear", "add_feature", "remove_feature", "set_stock", "suggested_stock",

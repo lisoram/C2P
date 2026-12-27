@@ -184,6 +184,74 @@ def fill_depth(
     return f
 
 
+# ── counterbore depths ───────────────────────────────────────────────────────
+# param -> (the dimension's hole_part mark, the words for it)
+_CBORE_DEPTHS = {"cbore_depth": ("counterbore", "counterbore depth"),
+                 "hole_depth": ("hole", "hole depth")}  # fmt: skip
+
+
+def fill_counterbore(
+    f: Feature, mm: dict, notes: list[str], contradicted: Mapping[str, set[float]] | None = None
+) -> Feature:
+    """A counterbored hole's two depths come only from cited depth dimensions marked with the
+    part they size (`hole_part`, set at extraction or by the reviewer), never from Gemini's
+    reading: it has swapped the two before. A depth no marked dimension gives is left empty."""
+    if f.type != "COUNTERBORED_HOLE":
+        return f
+    bad = contradicted or {}
+    update: dict = {}
+    low = False
+    for name, (mark, words) in _CBORE_DEPTHS.items():
+        found: dict[float, tuple[float, str]] = {}
+        for ref in f.source_refs:
+            fact = facts.fact_at(mm, ref) if ref.startswith("dimensions[") else None
+            if not fact or fact.get("dim_type") != "depth" or fact.get("hole_part") != mark:
+                continue
+            value = fact.get("value")
+            if isinstance(value, int | float) and value > 0:
+                key = facts.number_key(value)
+                if key not in bad.get(ref, set()):
+                    found.setdefault(key, (float(value), ref))
+        read = getattr(f.params, name)
+        value, ref = next(iter(found.values())) if len(found) == 1 else (None, None)
+        update[name] = value
+        if value is not None:
+            if read is None or facts.number_key(read) != facts.number_key(value):
+                was = "" if read is None else f" (Gemini had {read:g})"
+                notes.append(
+                    f"{_label(f)}: {words} {value:g} taken from {ref}, marked as the {mark}'s "
+                    f"depth{was}."
+                )
+            continue
+        if name == "hole_depth" and f.params.through and not found:
+            continue  # a through hole has no depth to write down
+        if found:
+            why = f"different depths are marked as the {mark}'s ({', '.join(f'{v:g}' for v in found)})"
+        else:
+            why = f"no depth dimension it cites is marked as the {mark}'s"
+        was = ""
+        if read is not None:
+            low = True
+            was = f" Gemini's {read:g} was cleared and confidence set to low."
+        notes.append(f"{_label(f)}: {words} left empty - {why}.{was} Check the drawing.")
+    if update["hole_depth"] is not None and f.params.through:
+        update["through"] = None
+        low = True
+        notes.append(
+            f"{_label(f)}: read as a through hole, but the drawing gives the hole a depth; "
+            "'through' cleared and confidence set to low. Check the drawing."
+        )
+    shallow, deep = update["cbore_depth"], update["hole_depth"]
+    if shallow is not None and deep is not None and shallow >= deep:
+        low = True
+        notes.append(
+            f"{_label(f)}: the counterbore depth {shallow:g} is not less than the hole depth "
+            f"{deep:g} - the two may be swapped; confidence set to low. Check the drawing."
+        )
+    out = f.model_copy(update={"params": f.params.model_copy(update=update)})
+    return out.model_copy(update={"confidence": "low"}) if low else out
+
+
 # ── quantity ─────────────────────────────────────────────────────────────────
 # a count written as "19X", "4 x Ø6.6", "3 X 3/8-16": a whole number, then X, then a word, a
 # symbol or a fraction - never a size pair ("40 x 20"), a chamfer ("0.5 x 45°", "2 x 45°") or

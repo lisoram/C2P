@@ -51,6 +51,8 @@ change is a generation note:
   dimension_ref), when only this feature cites them, are attached to its source_refs;
 - a depth that a cited fact gives (a thread depth, or a dimension of dim_type "depth") but
   Gemini left empty is filled - only when the cited facts give exactly one depth;
+- a counterbored hole's `cbore_depth` and `hole_depth` are taken only from cited depth
+  dimensions marked with the part they size (`hole_part`); unmarked ones are left empty;
 - `quantity` = the count its facts state: a cited Module 1 feature's count, or "NX" in a
   feature, thread or note it cites or is linked to (19X GROOVES -> 19; default 1);
 - a HOLE in the same callout as a thread (its tap drill) is merged into the threaded hole:
@@ -115,7 +117,7 @@ from app.services.part_model.material import MaterialLookup, resolve_material
 
 logger = get_logger(__name__)
 
-PROMPT_VERSION = "part-model-structure-v5"
+PROMPT_VERSION = "part-model-structure-v6"
 PROMPT_PATH = Path(__file__).parent / "prompts" / "structure_features.md"
 GENERATED_BY = "gemini"
 TEMPERATURE = 0.0  # same facts + drawing -> as far as Gemini allows, the same answer
@@ -148,6 +150,7 @@ class GeminiParams(_Loose):
     hole_diameter: float | None = None
     cbore_diameter: float | None = None
     cbore_depth: float | None = None
+    hole_depth: float | None = None
     csk_diameter: float | None = None
     csk_angle: float | None = None
     thread_designation: str | None = None
@@ -860,6 +863,7 @@ def check_output(
                 "no tap-drill param)."
             )
         feature = enrich.fill_depth(feature, verified, notes, contradicted_numbers)
+        feature = enrich.fill_counterbore(feature, verified, notes, contradicted_numbers)
         feature = enrich.quantity(feature, verified, notes)
         feature = enrich.check_face(feature, notes, projection)
         kept.append(feature)

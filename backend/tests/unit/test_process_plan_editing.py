@@ -925,3 +925,18 @@ def test_a_spot_drill_moved_into_a_turning_setup_warns_with_its_face():
     assert [w for w in edit_risks(d, doc(), places).values() if "is now in" in w] == [
         "Step 50 (turn od finish, F1) is a turning step, but is now in milling setup 2 (top face)."
     ]
+
+
+@pytest.mark.parametrize(
+    "through, said",
+    [(False, "is blind"), (None, "is not known to be through"), (True, None)],
+)
+def test_a_through_hole_tap_picked_by_hand_warns_unless_the_hole_is_through(through, said):
+    extra = {} if through is None else {"through": through}
+    feature = feat("THREADED_HOLE", thread_designation="M8x1.25-6H", depth=16, **extra)
+    step = _drill_step(feature, "TAP")
+    tap = T("TAP-POINT", "TAP_SPIRAL_POINT", 8, owned=1, free=1, thread="M8", tp=1.25,
+            hole_type="through")  # fmt: skip
+    warnings = check([tap], "TAP-POINT", step=step, feature=feature).warnings
+    expected = f"TAP-POINT is listed for through holes only, but this hole {said}."
+    assert [w for w in warnings if "through holes" in w] == ([expected] if said else [])

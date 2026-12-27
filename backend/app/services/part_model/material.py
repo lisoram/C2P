@@ -25,7 +25,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from app.schemas.part_model import PartMaterial
+from app.schemas.part_model import HeatTreatment, PartMaterial
 
 _NORMALISE = re.compile(r"[\s\-\._/()+,]")
 # a temper / condition written after the grade: 6061-T6, 7075-T651, 1050-H14, 6082 O,
@@ -147,6 +147,53 @@ def _resolve_item(item: dict, index, categories) -> _Resolved:
     return _Resolved(set())
 
 
+def heat_treatment(items: list, notes: list[str]) -> HeatTreatment | None:
+    """Hardness and heat treatment from the verified material items (heat treatments, and a
+    base material that states a hardness). Copied as written; several different hardness
+    values are not picked between."""
+    told = [
+        it
+        for it in items
+        if isinstance(it, dict)
+        and (
+            it.get("item_kind") == "heat_treatment"
+            or it.get("process")
+            or it.get("hardness_min") is not None
+            or it.get("hardness_max") is not None
+        )
+    ]
+    if not told:
+        return None
+    readings = list(
+        dict.fromkeys(
+            (it.get("hardness_min"), it.get("hardness_max"), it.get("hardness_unit"))
+            for it in told
+            if it.get("hardness_min") is not None or it.get("hardness_max") is not None
+        )
+    )
+    low, high, unit = readings[0] if len(readings) == 1 else (None, None, None)
+    text = "; ".join(dict.fromkeys(t for it in told if (t := it.get("raw_text"))))
+    if len(readings) > 1:
+        notes.append(
+            f"Hardness left empty - the drawing states different values ({text[:120]}). Check "
+            "the drawing."
+        )
+    elif not readings:
+        notes.append(
+            f"A heat treatment is given without a hardness value ({text[:120]}); hardness left "
+            "empty. Check the drawing."
+        )
+    elif unit in (None, "other"):
+        notes.append(f"The hardness scale is not clear ({text[:120]}). Check the drawing.")
+    return HeatTreatment(
+        processes=list(dict.fromkeys(it["process"] for it in told if it.get("process"))),
+        hardness_min=low,
+        hardness_max=high,
+        hardness_unit=unit,
+        raw_text=text[:200] or None,
+    )
+
+
 def resolve_material(
     verified: dict, lookup: "MaterialLookup | Mapping[str, str]", notes: list[str] | None = None
 ) -> PartMaterial:
@@ -186,4 +233,5 @@ def resolve_material(
         raw_text=raw_text[:200] if raw_text else None,
         source_refs=refs,
         candidates=candidates,
+        heat_treatment=heat_treatment(items, notes),
     )

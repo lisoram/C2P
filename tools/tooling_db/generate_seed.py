@@ -813,7 +813,7 @@ FT = table("feature_types", ["feature_type", "name", "domain", "required_attribu
 FEATURES = [
     ("HOLE", "Plain hole", "both", ["diameter"], ["depth", "through", "it_grade", "ra", "position_tol"], "Drilled / reamed / bored round hole (not threaded). On a lathe use AXIAL_HOLE or ID_BORE."),
     ("THREADED_HOLE", "Tapped / threaded hole", "both", ["thread_designation"], ["depth", "through", "thread_class"], "Internal metric thread made by tapping or thread milling."),
-    ("COUNTERBORED_HOLE", "Counterbored hole", "prismatic", ["thread_designation"], ["cbore_diameter", "cbore_depth", "hole_diameter"], "Clearance hole + flat-bottom seat for a socket-head cap screw."),
+    ("COUNTERBORED_HOLE", "Counterbored hole", "prismatic", ["thread_designation"], ["cbore_diameter", "cbore_depth", "hole_diameter", "hole_depth", "through"], "Clearance hole + flat-bottom seat for a socket-head cap screw."),
     ("COUNTERSUNK_HOLE", "Countersunk hole", "prismatic", ["diameter", "csk_diameter"], ["csk_angle"], "Hole with conical seat for flat-head screws."),
     ("CHAMFER_EDGE", "Edge chamfer / edge break", "both", ["size"], ["angle"], "Chamfer on an outside edge."),
     ("PLANAR_FACE", "Flat face", "prismatic", ["length", "width"], ["ra", "flatness"], "Machined flat surface (top face, datum face)."),
