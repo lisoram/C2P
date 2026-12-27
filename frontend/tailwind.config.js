@@ -30,7 +30,9 @@ module.exports = {
         "button-black": "#111111", // --button-black
         "nav-ink": "#14131a", // --nav-text
         hero: { top: "#ee9a92", middle: "#f6dedf", bottom: "#f4e2e8", glow: "#3d1e27" }, // --hero-*; glow: under the hero
-        rail: { active: "#342227", "active-line": "#733a41" }, // active rail item
+        rail: { active: "#342227", "active-line": "#733a41" }, // the upload drop zone while dragging
+        // the floating top bar and side bar (Figma "Floating bars v3 (plain)"), and the assistant button
+        bar: { DEFAULT: "#24252c", line: "#383944", tile: "#2d2e36", soft: "#c2c2cf", avatar: "#15151b" },
         // not in the design: states
         caution: "#fbbf24", // warnings and "needs review" (amber, with an icon and a label)
         info: "#7dd3fc", // notices
@@ -43,6 +45,7 @@ module.exports = {
         preview: "0 30px 45px #ff6b638c",
         "glow-button": "0 10px 28px #dc262673",
         "glow-card": "0 14px 40px #dc262659",
+        bar: "0 8px 24px -4px rgba(0,0,0,.5)", // the floating bars and the assistant button
       },
       fontFamily: {
         sans: ["Inter", ...defaultTheme.fontFamily.sans],

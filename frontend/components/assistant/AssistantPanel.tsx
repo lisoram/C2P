@@ -155,7 +155,7 @@ export default function AssistantPanel<R extends AssistantReply = AssistantReply
           onClick={onOpen}
           aria-label="Open the assistant"
           title="Assistant"
-          className="fixed bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-lg shadow-black/40 transition-colors duration-200 ease-out hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light animate-fade-in"
+          className="fixed bottom-6 right-6 z-30 flex size-[60px] items-center justify-center rounded-full border border-bar-line bg-bar text-ink shadow-bar transition-colors duration-200 ease-out hover:bg-bar-tile focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light animate-fade-in"
         >
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 5h16v11H9l-5 4z" />

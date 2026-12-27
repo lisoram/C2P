@@ -14,7 +14,6 @@ export type Step = {
   key: StepKey;
   name: string;
   /** The design's text under the step when its details are open. */
-  description: string;
   icon: string;
   /** Where the step leads with no drawing chosen, and that page's name (for the breadcrumb). */
   list: string;
@@ -27,7 +26,6 @@ export const STEPS: Step[] = [
   {
     key: "upload",
     name: "Upload",
-    description: "Add a drawing to start.",
     icon: "/rocetri/step-upload.svg",
     list: "/upload",
     listName: "Upload",
@@ -36,7 +34,6 @@ export const STEPS: Step[] = [
   {
     key: "verify",
     name: "Verify",
-    description: "Review the details read from the drawing.",
     icon: "/rocetri/step-verify.svg",
     list: "/verified",
     listName: "Verified drawings",
@@ -45,7 +42,6 @@ export const STEPS: Step[] = [
   {
     key: "part-model",
     name: "Part model",
-    description: "Check features and stock for the part.",
     icon: "/rocetri/step-part-model.svg",
     list: "/part-models",
     listName: "Part models",
@@ -54,7 +50,6 @@ export const STEPS: Step[] = [
   {
     key: "shop",
     name: "Shop setup",
-    description: "Review available tools and machines.",
     icon: "/rocetri/step-shop-setup.svg",
     list: "/shop",
     listName: "Shop setup",
@@ -63,7 +58,6 @@ export const STEPS: Step[] = [
   {
     key: "process-plan",
     name: "Process plan",
-    description: "Review the order of machining steps.",
     icon: "/rocetri/step-process-plan.svg",
     list: "/process-plans",
     listName: "Process plans",
@@ -72,7 +66,6 @@ export const STEPS: Step[] = [
   {
     key: "report",
     name: "Report",
-    description: "View generated reports.",
     icon: "/rocetri/step-report.svg",
     list: "/reports",
     listName: "Reports",

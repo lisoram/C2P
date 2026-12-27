@@ -62,9 +62,10 @@
   }
 }
 
-/* Height of the app header (components/shell/AppShell.tsx); sticky parts of pages sit below it. */
+/* Height of the floating top bar's wrapper (16 px gap + 56 px bar, components/shell/AppShell.tsx);
+   sticky parts of pages sit below it. */
 :root {
-  --app-header-h: 65px;
+  --app-header-h: 72px;
 }
 
 /* Size of the whole site: 0.9 draws every page at 90% (what the browser's own 90% zoom did).

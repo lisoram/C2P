@@ -12,7 +12,7 @@ export const CHAT_WIDTH = "sm:w-[440px]";
 export const chat = {
   // folded away: a small round assistant icon at the bottom right
   openButton:
-    "fixed bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-lg shadow-black/40 transition-colors duration-200 ease-out hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light animate-fade-in",
+    "fixed bottom-6 right-6 z-30 flex size-[60px] items-center justify-center rounded-full border border-bar-line bg-bar text-ink shadow-bar transition-colors duration-200 ease-out hover:bg-bar-tile focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light animate-fade-in",
 
   // open: a panel down the right side, starting below the page's title row so it never covers
   // the Approve button (its top is set by page.tsx)
