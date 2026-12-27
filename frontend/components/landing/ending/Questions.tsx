@@ -1,108 +1,144 @@
 "use client";
 
 /**
- * Questions and answers on the hero's red blueprint sheet. They slide past one after the other,
- * and go round again. They wait while the pointer or the keyboard is on them, while the section
- * is off screen, after "pause", and for people who ask for less motion.
+ * Questions and answers as small cards on the hero's red blueprint sheet, side by side: three on
+ * a laptop, two on a tablet, one on a phone. The row glides on without stopping and goes round
+ * without a jump (the cards are there twice). The arrows under it move it on or back by one card.
+ * It waits while the pointer or the keyboard is on it and while it is off screen; for people who
+ * ask for less motion it only moves with the arrows.
  */
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { QUESTIONS } from "./content";
 
-const SECONDS = 7;
+const SECONDS_PER_CARD = 4; // the gliding speed
+const NUDGE_SECONDS = 0.6; // an arrow's move
 const SWIPE = 50; // px a finger must travel
+const GAP = 20; // px between cards, as gap-5
 
-const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
-const round = `flex size-[42px] items-center justify-center rounded-full border-[1.5px] border-white/60 transition-colors duration-200 ease-out hover:bg-white hover:text-[#a81a1c] ${focus}`;
+const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
+const round = `flex size-[40px] items-center justify-center rounded-full border-[1.5px] border-white/40 transition-colors duration-200 ease-out hover:bg-white hover:text-ink ${focus}`;
+
+const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 
 export default function Questions() {
-  const sheet = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
   const touch = useRef(0);
-  // `before`: the one sliding out. `side`: 1 when the next comes from the right, -1 from the left.
-  const [{ now, before, side }, setSlide] = useState({ now: 0, before: -1, side: 1 });
-  const [playing, setPlaying] = useState(true);
+  const count = QUESTIONS.length;
+  const [perView, setPerView] = useState(3);
+  const [step, setStep] = useState(0); // px from one card to the next
   const [held, setHeld] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
-
-  const show = (index: number, from: number) =>
-    setSlide((slide) => {
-      const next = (index + QUESTIONS.length) % QUESTIONS.length;
-      return next === slide.now ? slide : { now: next, before: slide.now, side: from };
-    });
+  const [still, setStill] = useState(false);
+  /** How far the row has travelled, in cards (so a new window size keeps its place), and an arrow's move under way. */
+  const offset = useRef(0);
+  const nudge = useRef<{ from: number; to: number; start: number } | null>(null);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(false);
-    const watch = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.4 });
-    watch.observe(sheet.current!);
+    setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const watch = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.2 });
+    watch.observe(view.current!);
     return () => watch.disconnect();
   }, []);
 
+  // How many cards fit, and how far one step is.
+  useLayoutEffect(() => {
+    const element = view.current!;
+    const measure = () => {
+      const width = element.clientWidth;
+      const fit = width >= 960 ? 3 : width >= 600 ? 2 : 1;
+      setPerView(fit);
+      setStep((width - GAP * (fit - 1)) / fit + GAP);
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(element);
+    return () => sizes.disconnect();
+  }, []);
+
+  // One loop for gliding and for the arrows. The row is drawn straight from here, not by React.
   useEffect(() => {
-    if (!playing || held || !onScreen) return;
-    const timer = setTimeout(() => show(now + 1, 1), SECONDS * 1000);
-    return () => clearTimeout(timer);
-  }, [now, playing, held, onScreen]);
+    if (!step || !onScreen) return;
+    const draw = () => {
+      const x = ((offset.current % count) + count) % count;
+      if (track.current) track.current.style.transform = `translateX(${-x * step}px)`;
+    };
+    draw();
+    let last = performance.now();
+    let request = requestAnimationFrame(function tick(time) {
+      const seconds = Math.min(0.05, (time - last) / 1000); // a pause of the browser is not caught up
+      last = time;
+      const move = nudge.current;
+      if (move) {
+        const k = Math.min(1, (time - move.start) / (NUDGE_SECONDS * 1000));
+        offset.current = move.from + (move.to - move.from) * easeInOut(k);
+        if (k === 1) nudge.current = null;
+      } else if (!held && !still) offset.current += seconds / SECONDS_PER_CARD;
+      draw();
+      request = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(request);
+  }, [step, onScreen, held, still, count]);
+
+  /** One card on (+1) or back (−1), from the nearest card edge. */
+  const move = (by: 1 | -1) => {
+    const from = nudge.current?.to ?? offset.current;
+    const edge = by > 0 ? Math.floor(from + 0.001) : Math.ceil(from - 0.001);
+    nudge.current = { from: offset.current, to: edge + by, start: performance.now() };
+  };
+
+  const cards = [...QUESTIONS, ...QUESTIONS];
 
   return (
-    <section id="questions" aria-roledescription="carousel" aria-label="Questions and answers" className="scroll-mt-[100px] px-3 py-16 text-white sm:px-5 md:py-24">
-      <div
-        ref={sheet}
-        className="blueprint-sheet relative mx-auto max-w-[1360px] rounded-[14px] p-3 sm:p-5"
-        onPointerEnter={(event) => event.pointerType === "mouse" && setHeld(true)}
-        onPointerLeave={() => setHeld(false)}
-        onFocus={(event) => event.target.matches(":focus-visible") && setHeld(true)}
-        onBlur={() => setHeld(false)}
-        onTouchStart={(event) => (touch.current = event.touches[0].clientX)}
-        onTouchEnd={(event) => {
-          const moved = event.changedTouches[0].clientX - touch.current;
-          if (Math.abs(moved) > SWIPE) show(now - Math.sign(moved), -Math.sign(moved));
-        }}
-      >
-        <Zones />
-        <div className="relative flex flex-col overflow-hidden border-[1.5px] border-white/60">
-          <h2 className="m-0 px-5 pt-6 font-display text-[20px] font-bold leading-none sm:px-10 sm:pt-9 md:text-[24px]">Good questions</h2>
+    <section id="questions" aria-roledescription="carousel" aria-label="Questions and answers" className="scroll-mt-[100px] px-3 pb-4 pt-16 text-white sm:px-5 md:pt-24">
+      <div className="mx-auto max-w-[1360px] px-2 sm:px-5">
+        <h2 className="m-0 font-display text-[28px] font-bold leading-none md:text-[36px]">Common questions</h2>
 
-          {/* All of them lie in one grid cell, so the sheet is as high as the longest and never jumps. */}
-          <div className="grid" aria-live={playing ? "off" : "polite"}>
-            {QUESTIONS.map(({ question, answer }, i) => (
-              <div
-                key={question}
+        <div
+          ref={view}
+          className="mt-8 overflow-hidden"
+          onPointerEnter={(event) => event.pointerType === "mouse" && setHeld(true)}
+          onPointerLeave={() => setHeld(false)}
+          onFocus={(event) => event.target.matches(":focus-visible") && setHeld(true)}
+          onBlur={() => setHeld(false)}
+          onTouchStart={(event) => (touch.current = event.touches[0].clientX)}
+          onTouchEnd={(event) => {
+            const moved = event.changedTouches[0].clientX - touch.current;
+            if (Math.abs(moved) > SWIPE) move(moved < 0 ? 1 : -1);
+          }}
+        >
+          <div ref={track} className="flex gap-5 will-change-transform">
+            {cards.map(({ question, answer }, i) => (
+              <article
+                key={`${i}-${question}`}
                 role="group"
                 aria-roledescription="slide"
-                aria-label={`${i + 1} of ${QUESTIONS.length}`}
-                aria-hidden={i !== now}
-                className={`col-start-1 row-start-1 flex flex-col gap-3 px-5 py-8 sm:px-10 md:min-h-[430px] md:flex-row md:items-center md:gap-14 md:py-10 ${
-                  i === now ? (before < 0 ? "" : "slide-in") : i === before ? "slide-out" : "invisible"
-                }`}
-                style={{ "--side": side } as CSSProperties}
+                aria-label={`${(i % count) + 1} of ${count}`}
+                aria-hidden={i >= count}
+                className="blueprint-sheet shrink-0 rounded-[14px] p-2"
+                style={{ width: step ? step - GAP : `calc((100% - ${GAP * (perView - 1)}px) / ${perView})` }}
               >
-                <BigNumber n={i + 1} />
-                <div className="min-w-0 flex-1">
-                  <h3 className="m-0 max-w-[760px] text-balance font-display text-[30px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[54px]">{question}</h3>
-                  <p className="m-0 mt-5 max-w-[660px] text-[16px] leading-[1.6] text-white/90 md:mt-7 md:text-[20px]">{answer}</p>
+                <div className="flex h-full flex-col rounded-[8px] border-[1.5px] border-white/50 p-6 md:p-7">
+                  <span className="font-display text-[40px] font-bold leading-none tracking-[-0.02em] text-transparent [-webkit-text-stroke:1.5px_#fff]">
+                    {String((i % count) + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="m-0 mt-5 text-balance font-display text-[20px] font-bold leading-[1.15] md:text-[22px]">{question}</h3>
+                  <p className="m-0 mt-3 text-[15px] leading-[1.6] text-white/85">{answer}</p>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
+        </div>
 
-          {/* The sheet's title block */}
-          <div className="flex border-t-[1.5px] border-white/60 md:ml-auto md:border-l-[1.5px]">
-            <div className="flex flex-1 items-center border-r-[1.5px] border-white/60 px-5 text-[15px] font-medium tabular-nums md:min-w-[190px]">
-              Question {now + 1} of {QUESTIONS.length}
-            </div>
-            <div className="flex items-center gap-2.5 px-4 py-3">
-              <button type="button" aria-label="Previous question" onClick={() => show(now - 1, -1)} className={round}>
-                <Icon d="M10 3 5 8l5 5" />
-              </button>
-              <button type="button" aria-label={playing ? "Pause the questions" : "Play the questions"} onClick={() => setPlaying(!playing)} className={round}>
-                <Icon d={playing ? "M5.5 3.5v9M10.5 3.5v9" : "M5.5 3v10l7-5z"} />
-              </button>
-              <button type="button" aria-label="Next question" onClick={() => show(now + 1, 1)} className={round}>
-                <Icon d="m6 3 5 5-5 5" />
-              </button>
-            </div>
-          </div>
+        <div className="mt-8 flex justify-center gap-3">
+          <button type="button" aria-label="Previous question" onClick={() => move(-1)} className={round}>
+            <Icon d="M10 3 5 8l5 5" />
+          </button>
+          <button type="button" aria-label="Next question" onClick={() => move(1)} className={round}>
+            <Icon d="m6 3 5 5-5 5" />
+          </button>
         </div>
       </div>
     </section>
@@ -114,34 +150,3 @@ const Icon = ({ d }: { d: string }) => (
     <path d={d} />
   </svg>
 );
-
-/** The question's number in outline, drawn like a part: centre lines and its height. */
-function BigNumber({ n }: { n: number }) {
-  return (
-    <svg viewBox="0 0 300 330" aria-hidden className="block h-[120px] w-auto self-start md:h-[330px] md:self-center" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <path d="M20 165H252M136 8V322" strokeDasharray="26 7 5 7" opacity=".55" />
-      <path d="M226 54h62M226 276h62" opacity=".8" />
-      <path d="M276 70v190" />
-      <path d="M276 54l5 16h-10zM276 276l5-16h-10z" fill="currentColor" stroke="none" />
-      <text x="136" y="276" textAnchor="middle" strokeWidth="3" strokeLinejoin="round" className="fill-white/10 font-display text-[317px] font-bold">
-        {n}
-      </text>
-    </svg>
-  );
-}
-
-/** The letters and numbers round the edge of a drawing sheet, to find a place on it. */
-function Zones() {
-  const row = "absolute inset-x-5 hidden justify-around text-[11px] leading-[20px] text-white/75 sm:flex";
-  const column = "absolute inset-y-5 hidden w-5 flex-col justify-around text-center text-[11px] text-white/75 sm:flex";
-  const numbers = [1, 2, 3, 4, 5, 6].map((n) => <span key={n}>{n}</span>);
-  const letters = ["A", "B", "C", "D"].map((l) => <span key={l}>{l}</span>);
-  return (
-    <div aria-hidden>
-      <div className={`${row} top-0`}>{numbers}</div>
-      <div className={`${row} bottom-0`}>{numbers}</div>
-      <div className={`${column} left-0`}>{letters}</div>
-      <div className={`${column} right-0`}>{letters}</div>
-    </div>
-  );
-}

@@ -44,10 +44,11 @@ export default function HeroAnimation() {
   };
 
   return (
-    // The height is what the first screen has left after the bar, the headline and the button.
+    // On a phone the height is what the first screen has left after the bar, the headline and the
+    // button. Wider, the animation takes most of the first screen and the button may fall below it.
     <div
       ref={stage}
-      className="relative h-[clamp(280px,calc(var(--full-h)-438px),calc(100vw/var(--ui-scale)))] w-full max-w-[1280px] md:h-[clamp(270px,calc(var(--full-h)-373px),620px)]"
+      className="relative h-[clamp(280px,calc(var(--full-h)-438px),calc(100vw/var(--ui-scale)))] w-full max-w-[1280px] md:h-[clamp(320px,calc(var(--full-h)-290px),760px)]"
     >
       <div
         role="img"
