@@ -120,7 +120,11 @@ export default function DrawingPanel({
         // nothing to look at (no preview, loading, an error): no Pop out button
         <>
           <Bar onClose={onClose} popout={popout} />
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted">
+          <div
+            className={`flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted ${
+              isOut(popout) ? "" : "min-h-[16rem]"
+            }`}
+          >
             <p role={loaded.state === "error" ? "alert" : "status"}>
               {loaded.state === "loading" ? "Loading the drawing…" : loaded.message}
             </p>
@@ -467,7 +471,10 @@ function Viewer({
         onPointerUp={release}
         onPointerCancel={release}
         onLostPointerCapture={release}
-        className={`relative min-h-0 flex-1 touch-none select-none overflow-hidden bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-light ${
+        // in the page, as tall as the drawing at the panel's width (the page sets a maximum, and
+        // then it shrinks); popped out, it fills its window
+        style={out ? undefined : { aspectRatio: `${size.w} / ${size.h}` }}
+        className={`relative min-h-0 ${out ? "flex-1" : "flex-initial"} touch-none select-none overflow-hidden bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-light ${
           chosen ? "cursor-grab active:cursor-grabbing" : ""
         }`}
       >

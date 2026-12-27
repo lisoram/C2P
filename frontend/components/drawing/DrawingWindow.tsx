@@ -88,7 +88,7 @@ export function DrawingWindowProvider({ children }: { children: React.ReactNode 
     function ensureHost() {
       if (!host.current) {
         host.current = document.createElement("div");
-        host.current.className = "h-full";
+        host.current.className = "flex h-full min-h-0 flex-col";
       }
       return host.current;
     }
@@ -308,7 +308,8 @@ export function DrawingSlot({ drawingId }: { drawingId: string }) {
     api.dock(drawingId, node);
     return () => api.undock(node);
   }, [api, drawingId]);
-  return <div ref={el} className="h-full min-h-0" />;
+  // as tall as the panel inside wants, up to the page's maximum (the panel shrinks to fit it)
+  return <div ref={el} className="flex min-h-0 flex-col" />;
 }
 
 /** The small window gets the page's styles (as text: it then needs nothing from the network),

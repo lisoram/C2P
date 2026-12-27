@@ -431,10 +431,10 @@ export default function VerifyPage() {
         </div>
         {docked && (
           <div
-            className={`order-first h-[calc(var(--full-h)*0.7)] min-h-0 ${
+            className={`order-first flex max-h-[calc(var(--full-h)*0.7)] min-h-0 flex-col ${
               both
-                ? "xl:h-[calc(var(--full-h)-var(--app-header-h)-2rem)] min-[1710px]:order-none min-[1710px]:sticky min-[1710px]:top-[calc(var(--app-header-h)+1rem)] min-[1710px]:col-start-2 min-[1710px]:row-span-2 min-[1710px]:row-start-1 min-[1710px]:self-start"
-                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:h-[calc(var(--full-h)-var(--app-header-h)-2rem)] xl:self-start"
+                ? "xl:max-h-[calc(var(--full-h)-var(--app-header-h)-2rem)] min-[1710px]:order-none min-[1710px]:sticky min-[1710px]:top-[calc(var(--app-header-h)+1rem)] min-[1710px]:col-start-2 min-[1710px]:row-span-2 min-[1710px]:row-start-1 min-[1710px]:self-start"
+                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(var(--full-h)-var(--app-header-h)-2rem)] xl:self-start"
             }`}
           >
             <DrawingSlot drawingId={id} />
