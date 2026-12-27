@@ -24,13 +24,13 @@ export default function AuthScreen({
   return (
     <div className="flex min-h-[var(--full-h)] flex-col font-sans lg:flex-row">
       <div className="flex flex-col items-start justify-center gap-7 bg-gradient-to-b from-hero-top via-hero-middle via-50% to-hero-bottom p-8 text-nav-ink lg:w-[44.44%] lg:p-16">
-        <div className="flex items-center gap-2.5">
+        <Link href="/" aria-label="Rocetri, go to the home page" className="flex items-center gap-2.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           <span className="relative block size-11 overflow-hidden rounded-lg bg-ink">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/rocetri/rocetri-symbol-light.svg" width={40} height={40} alt="" className="absolute left-[2px] top-[2px]" />
           </span>
           <span className="font-display text-[22px] font-bold">Rocetri</span>
-        </div>
+        </Link>
         <p className="font-display text-[40px] font-bold leading-[1.05] lg:text-[52px]">
           From drawing to
           <br />

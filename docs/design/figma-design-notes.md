@@ -199,7 +199,10 @@ Buttons (from the Figma variants):
 - Primary: red; on hover light red with dark text.
 - Secondary: surface with a border; on hover the border turns red.
 - Hover changes take 0.2 s, ease out. Pages and panels fade in over 0.25 s, ease out
-  (the design's dissolve). Nothing animates for people who ask for reduced motion.
+  (the design's dissolve). Nothing moves for people who ask for reduced motion: animations and
+  sliding are turned off (`motion-reduce:`), and code that scrolls asks `lib/motion.ts`.
+- A page change fades the new page in; the old one is not faded out. Between Log in and Sign
+  up only the form fades, as the brand panel is the same on both.
 
 ### Not in the design (our choices)
 
@@ -270,7 +273,8 @@ Our choices (not in the design):
 - The design's Projects and New project screens show no step icons; the app keeps the bar
   on every page.
 - The design's Profile button at the bottom of the bar is in the top header instead, with a
-  word beside its icon. The bottom of the bar keeps the small System status link (a pulse icon; its name shows when the panel is open).
+  word beside its icon. The bottom of the bar keeps the small System status link (a pulse icon; its name shows when the panel is open),
+  in the development server only.
 - Pages not yet redesigned keep their light background inside the dark frame.
 
 ## Next step buttons
@@ -490,6 +494,35 @@ Built from the design, with its text. The empty Projects page uses the design's 
 - Upload (`/upload?project=`) has a "Back to" link. The "Open a drawing" box is gone: the
   project page lists the drawings.
 
+## Landing page (`2:37`, entrance `2:109`, `/`)
+
+Code: `frontend/components/landing/`. Public, without the app header and icon bar. It asks
+the API only who is logged in (no model call); a logged-in user goes on to Projects, after
+seeing the page for a moment.
+
+Matches: the design's text, the light hero with the preview card, "How it works", "About",
+the footer, the hover states, and the links that scroll to their section. "Get started" opens
+Sign up; "Log in / Sign up" opens Log in.
+
+Differences:
+
+- The top bar stays on screen and is dark over the hero, light over the dark sections. This
+  stands in for the design's blend layers ("adaptive surface"), with the app's two logo files.
+- Narrower than 1440 px the blocks stack. On a phone the bar has only the logo and
+  "Log in / Sign up".
+- The entrance starts at once (the design waits 0.3 s), so nothing is hidden while the page
+  sits idle. Only the hero moves; the sections under it stay where they end up.
+- Scrolling uses the browser's own smooth scroll, so its length is not the design's 0.4 s.
+- With reduced motion there is no entrance and no smooth scroll.
+
+What the page says that the product does not fully do (the text is the design's, kept as it is):
+
+- "planned around your own tools and machines": the plan uses the shop's tools; it chooses no
+  machine and only warns when no owned machine can do an operation.
+- "Dimensions, threads, material and notes are read from it": a STEP file gives geometry only,
+  normally without notes or material.
+- "download the report": only after the plan is approved.
+
 ## Pages with no design
 
 These pages have no Figma screen. They use the same dark style, following the design's
@@ -528,7 +561,7 @@ Text, columns and behaviour are the app's own and unchanged.
 - The empty state is a card with the "Confirm one" link and the red "Upload a drawing"
   button.
 
-### System status (`/`)
+### System status (`/status`)
 
 - Left-aligned title and subtitle like the other pages (the old page was centred), then
   the overall banner (green all working, pink degraded, amber backend unreachable), the

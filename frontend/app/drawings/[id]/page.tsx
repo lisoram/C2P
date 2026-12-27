@@ -42,6 +42,7 @@ import {
 } from "@/lib/api";
 import { askVerificationAssistant } from "@/lib/api/assistant";
 import { SECTIONS, SECTION_LABELS } from "@/lib/fields";
+import { scrollBehavior } from "@/lib/motion";
 
 const POLL_MS = 2500;
 
@@ -167,7 +168,7 @@ export default function VerifyPage() {
     setJustDone(false);
     try {
       setViewing(await getVersion(id, version));
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     } catch (err) {
       setNotice({ tone: "error", text: explain(err) });
     }
