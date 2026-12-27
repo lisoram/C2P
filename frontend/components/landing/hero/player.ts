@@ -7,6 +7,7 @@
 import { drawSheet, drawSizes, sheetAlpha, sheetReach, sizesAlpha } from "./blueprint";
 import { cameraAt, isWide } from "./camera";
 import { createRenderer, type Renderer } from "./renderer";
+import { machine } from "./scenes/machine";
 import { ourGear } from "./scenes/ourGear";
 import { collector, type Part, type Place } from "./scenes/types";
 import { drawSketch, SKETCH_SETTLED } from "./sketch";
@@ -31,7 +32,15 @@ type Surroundings = {
   shade: (t: number) => number;
 };
 
-const SURROUNDINGS: Surroundings[] = [];
+const SURROUNDINGS: Surroundings[] = [
+  {
+    from: 7.3,
+    to: 13.5,
+    build: machine,
+    reveal: (t) => ease(7.7, 8.8, t) * (1 - ease(12.45, 13.15, t)),
+    shade: (t) => ease(8, 9.3, t) * (1 - ease(12.35, 13, t)),
+  },
+];
 
 const FRAME = 1 / 24;
 
