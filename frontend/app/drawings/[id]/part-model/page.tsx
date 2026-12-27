@@ -39,6 +39,7 @@ import NextStep from "@/components/ui/NextStep";
 import { getDrawing, getVersion, type Drawing, type PatchOperation } from "@/lib/api";
 import { askPartModelAssistant, type PartAssistantProposal, type PartAssistantReply } from "@/lib/api/assistant";
 import { scrollBehavior } from "@/lib/motion";
+import { stepsChanged } from "@/components/shell/stepRules";
 import {
   ApiError,
   confirmPartModel,
@@ -198,6 +199,7 @@ export default function PartModelPage() {
     const t0 = Date.now();
     try {
       const g = await generatePartModel(id);
+      stepsChanged();
       setModel(g);
       setNone(false);
       setSuggestion(g.stock_suggestion ?? null);
@@ -284,6 +286,7 @@ export default function PartModelPage() {
     setJustDone(false);
     try {
       const m = await confirmPartModel(id, model.revision);
+      stepsChanged();
       setModel(m);
       setJustDone(m.status === "confirmed");
       setNotice({ tone: "ok", text: `Version ${m.version} confirmed.` });

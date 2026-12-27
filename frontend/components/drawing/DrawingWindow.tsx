@@ -297,6 +297,16 @@ export function useDrawingWindow(drawingId: string, onClose: () => void) {
   };
 }
 
+/** Closes the popped-out drawing window, if one is open (a page that turns out to be locked). */
+export function useCloseDrawingWindow() {
+  const ctx = useContext(Context);
+  const out = !!ctx?.active && ctx.active.place !== "page";
+  const close = ctx?.api.close;
+  return useCallback(() => {
+    if (out) close?.();
+  }, [out, close]);
+}
+
 /** The drawing's place in the page: the panel is shown here while it is not popped out. */
 export function DrawingSlot({ drawingId }: { drawingId: string }) {
   const ctx = useContext(Context);

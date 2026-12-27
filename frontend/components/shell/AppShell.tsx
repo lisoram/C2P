@@ -23,8 +23,8 @@
  */
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { RequireLogin, SessionProvider, useSession } from "@/components/auth/Session";
 import { DrawingWindowProvider } from "@/components/drawing/DrawingWindow";
@@ -32,7 +32,8 @@ import { getDrawing } from "@/lib/api";
 import { getProject, PROJECT_RENAMED, type Project } from "@/lib/api/projects";
 import { AUTH_PATHS } from "@/lib/api/request";
 
-import { hrefOf, STEPS, where } from "./steps";
+import { LockIcon, StepGuard, StepLockProvider, useStepLocks } from "./StepLock";
+import { hrefOf, STEPS, where, type StepKey } from "./steps";
 import UserMenu from "./UserMenu";
 
 const focus =
@@ -63,11 +64,8 @@ function Frame({ children }: { children: React.ReactNode }) {
   const [drawing, setDrawing] = useState<{ id: string; name: string; projectId: string | null } | null>(null);
   const rail = useRef<HTMLElement>(null);
 
-  // the query string (Shop setup opened from a drawing), read after the page changes
-  useEffect(() => {
-    setSearch(window.location.search);
-    setOpen(false);
-  }, [pathname]);
+  // opening a page closes the open side bar
+  useEffect(() => setOpen(false), [pathname]);
 
   const { step, drawingId } = where(pathname, search);
   const inPath = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1];
@@ -148,10 +146,12 @@ function Frame({ children }: { children: React.ReactNode }) {
     else crumbs.push({ label: s.listName });
   }
 
-  const stepHref = (s: (typeof STEPS)[number]) => hrefOf(s, drawingId, projectId);
-
   return (
-    <>
+    <StepLockProvider drawingId={drawingId} page={pathname + search}>
+      {/* the query string (Shop setup opened from a drawing): /shop to /shop?drawing= keeps the pathname */}
+      <Suspense fallback={null}>
+        <SearchWatcher onChange={setSearch} />
+      </Suspense>
       {/* sticky, exactly --app-header-h high: sticky panels, scroll margins and the process
           plan's chat measure it. Clicks beside the bar go through to the page. */}
       <div id="app-header" className="pointer-events-none sticky top-0 z-[35] flex h-[var(--app-header-h)] font-sans">
@@ -194,36 +194,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           open ? "w-[192px]" : "w-16"
         }`}
       >
-        {/* short windows: the gaps shrink first (each row is 62 px, at least 48), then it scrolls */}
-        <ul className="flex min-h-0 shrink flex-col overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
-          {STEPS.map((s, i) => {
-            const here = s.key === step;
-            const to = drawingId ? s.name : `${s.name}: ${s.listName}`;
-            return (
-              <li key={s.key} className={`flex items-end ${i === 0 ? "shrink-0" : "min-h-12 shrink basis-[62px]"}`}>
-                <Link
-                  href={stepHref(s)}
-                  title={open ? undefined : to}
-                  aria-current={here ? "page" : undefined}
-                  className={`flex h-11 w-full shrink-0 items-center gap-3 rounded-[14px] px-3 transition-colors duration-200 ease-out ${focus} ${
-                    here ? "bg-accent" : "hover:bg-bar-tile"
-                  }`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.icon} width={20} height={20} alt="" className="shrink-0" />
-                  <span
-                    className={`whitespace-nowrap text-sm text-ink transition-opacity duration-200 ease-in-out motion-reduce:transition-none ${
-                      here ? "font-medium" : ""
-                    } ${open ? "opacity-100" : "opacity-0"}`}
-                  >
-                    {s.name}
-                    {!drawingId && <span className="sr-only">: {s.listName}</span>}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <Steps step={step} drawingId={drawingId} projectId={projectId} open={open} />
         <button
           type="button"
           aria-expanded={open}
@@ -247,10 +218,84 @@ function Frame({ children }: { children: React.ReactNode }) {
         <div className="min-w-0 flex-1">
           {/* Profile doesn't wait for the login check: its Log out must be there even if that
               hangs. A visitor who is not logged in is still sent to Log in. */}
-          {pathname === "/profile" ? children : <RequireLogin>{children}</RequireLogin>}
+          {pathname === "/profile" ? (
+            children
+          ) : (
+            <RequireLogin>
+              <StepGuard step={step}>{children}</StepGuard>
+            </RequireLogin>
+          )}
         </div>
       </div>
-    </>
+    </StepLockProvider>
+  );
+}
+
+function SearchWatcher({ onChange }: { onChange: (search: string) => void }) {
+  const query = useSearchParams().toString();
+  useEffect(() => onChange(query ? `?${query}` : ""), [query, onChange]);
+  return null;
+}
+
+const ROW = `flex h-11 w-full shrink-0 items-center gap-3 rounded-[14px] px-3 transition-colors duration-200 ease-out ${focus}`;
+
+/** The six steps, one list for both widths. Short windows: the gaps shrink first (each row is
+ *  62 px, at least 48), then it scrolls. A locked step is not a link: dimmed, with a padlock and
+ *  its reason (tooltip, screen readers), still reachable by keyboard. While the facts load, the
+ *  later steps are neutral and not clickable. */
+function Steps({ step, drawingId, projectId, open }: { step: StepKey | null; drawingId: string | null; projectId: string | null; open: boolean }) {
+  const { locks } = useStepLocks();
+  return (
+    <ul className="flex min-h-0 shrink flex-col overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
+      {STEPS.map((s, i) => {
+        const here = s.key === step;
+        const to = drawingId ? s.name : `${s.name}: ${s.listName}`;
+        const always = !drawingId || s.key === "upload" || s.key === "verify";
+        const lock = always ? { open: true } : locks ? locks[s.key] : null;
+        const name = (dim: boolean) => (
+          <span
+            className={`whitespace-nowrap text-sm transition-opacity duration-200 ease-in-out motion-reduce:transition-none ${
+              here ? "font-medium" : ""
+            } ${dim ? "text-muted" : "text-ink"} ${open ? "opacity-100" : "opacity-0"}`}
+          >
+            {s.name}
+            {!drawingId && <span className="sr-only">: {s.listName}</span>}
+          </span>
+        );
+        return (
+          <li key={s.key} className={`flex items-end ${i === 0 ? "shrink-0" : "min-h-12 shrink basis-[62px]"}`}>
+            {lock?.open ? (
+              <Link
+                href={hrefOf(s, drawingId, projectId)}
+                title={open ? undefined : to}
+                aria-current={here ? "page" : undefined}
+                className={`${ROW} ${here ? "bg-accent" : "hover:bg-bar-tile"}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={s.icon} width={20} height={20} alt="" className="shrink-0" />
+                {name(false)}
+              </Link>
+            ) : (
+              <span
+                role="link"
+                aria-disabled="true"
+                tabIndex={0}
+                title={lock ? `${s.name} is locked: ${lock.reason}` : `${s.name}: checking the steps before it…`}
+                className={`${ROW} cursor-not-allowed`}
+              >
+                <span className="relative shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={s.icon} width={20} height={20} alt="" className="opacity-35" />
+                  {lock && <LockIcon className="absolute -bottom-1 -right-1.5 rounded-sm bg-bar text-bar-soft" />}
+                </span>
+                {name(true)}
+                <span className="sr-only">{lock ? `, locked. ${lock.reason}` : ", checking the steps before it"}</span>
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

@@ -43,6 +43,7 @@ import {
 import { askVerificationAssistant } from "@/lib/api/assistant";
 import { SECTIONS, SECTION_LABELS } from "@/lib/fields";
 import { scrollBehavior } from "@/lib/motion";
+import { stepsChanged } from "@/components/shell/stepRules";
 
 const POLL_MS = 2500;
 
@@ -178,6 +179,7 @@ export default function VerifyPage() {
     setJustDone(false);
     try {
       const next = await run();
+      stepsChanged(); // confirm, reopen or discard: the later steps open or lock
       setState(next);
       setJustDone(next.status === "confirmed");
       setViewing(null);

@@ -42,6 +42,7 @@ import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
 import { InfoIcon, OkIcon } from "@/components/ui/icons";
 import NextStep from "@/components/ui/NextStep";
+import { stepsChanged } from "@/components/shell/stepRules";
 import {
   ApiError,
   approvePlan,
@@ -157,6 +158,7 @@ export default function ProcessPlanPage() {
     setJustApproved(false);
     try {
       const plan = await run();
+      stepsChanged(); // an approved plan opens Report
       if (plan) {
         setLatest(plan);
         setShown(plan);

@@ -11,11 +11,15 @@
  * status line is in the page before the link appears (a page that announces renders NextStep
  * all the time, with `shown` false until the step is done), so screen readers catch the change.
  * Present when the page opens, it takes no focus and says nothing.
+ *
+ * It follows the step lock (shell/stepRules.ts): while the step's facts load it is not shown;
+ * locked, it shows disabled with the padlock and the reason. Nothing opens by itself.
  */
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { LockIcon, useStepOpen } from "@/components/shell/StepLock";
 import { STEPS, type StepKey } from "@/components/shell/steps";
 
 import { ui } from "./design";
@@ -36,10 +40,12 @@ type Props = Target & {
 
 const LOOK = { primary: ui.primary, secondary: ui.secondary, row: ui.outline };
 
-export default function NextStep({ step, drawingId, href, label, variant = "primary", shown = true, announce, context }: Props) {
+export default function NextStep({ step, drawingId, href, label, variant = "primary", shown: done = true, announce, context }: Props) {
   const s = step ? STEPS.find((x) => x.key === step) : undefined;
   const to = s && drawingId !== undefined ? s.forDrawing(encodeURIComponent(drawingId)) : (href ?? "");
   const text = s ? `Go to ${s.name.toLowerCase()}` : (label ?? "");
+  const lock = useStepOpen(step ?? "upload", drawingId);
+  const shown = done && !!lock?.open;
   const link = useRef<HTMLAnchorElement>(null);
   const [said, setSaid] = useState("");
 
@@ -72,6 +78,21 @@ export default function NextStep({ step, drawingId, href, label, variant = "prim
           </span>
           <ArrowRightIcon className={variant === "row" ? "text-accent-light group-hover:text-ink" : ""} />
         </Link>
+      )}
+      {done && lock && !lock.open && (
+        <span
+          role="link"
+          aria-disabled="true"
+          tabIndex={0}
+          title={lock.reason}
+          className={`${LOOK[variant]} min-w-0 max-w-full cursor-not-allowed opacity-50`}
+        >
+          <LockIcon />
+          <span className="min-w-0 truncate">
+            {text}
+            <span className="sr-only">, locked. {lock.reason}</span>
+          </span>
+        </span>
       )}
       {announce !== undefined && (
         <span role="status" className="sr-only">

@@ -18,6 +18,7 @@ import { when } from "@/components/process-plan/parts";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
 import { OkIcon } from "@/components/ui/icons";
+import { StepLink } from "@/components/shell/StepLock";
 import NextStep from "@/components/ui/NextStep";
 import { getDrawing } from "@/lib/api";
 import { getProject, type Project } from "@/lib/api/projects";
@@ -100,12 +101,12 @@ export default function ReportPage() {
           </div>
           {versions && versions.length > 0 && (
             <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
-              <Link href={planPage} className={ui.secondary}>
+              <StepLink step="process-plan" drawingId={id} href={planPage} className={ui.secondary}>
                 Go to process plan
-              </Link>
-              <Link href={`/shop?drawing=${id}`} className={ui.secondary}>
+              </StepLink>
+              <StepLink step="shop" drawingId={id} href={`/shop?drawing=${id}`} className={ui.secondary}>
                 Plan again
-              </Link>
+              </StepLink>
               {finished && project && (
                 <NextStep href={`/projects/${project.project_id}`} label={`Back to ${project.name}`} variant="secondary" />
               )}
@@ -127,9 +128,9 @@ export default function ReportPage() {
               No plan yet for this drawing, so there is no report.{" "}
               <span className="text-muted">Make a plan on the process plan page; approved plans appear here to download.</span>
             </p>
-            <Link href={planPage} className={ui.primary}>
+            <StepLink step="process-plan" drawingId={id} href={planPage} className={ui.primary}>
               Go to process plan
-            </Link>
+            </StepLink>
           </section>
         )}
 

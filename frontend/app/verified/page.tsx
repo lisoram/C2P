@@ -8,6 +8,7 @@
  */
 
 import Link from "next/link";
+import { rowLock } from "@/components/shell/stepRules";
 import { useEffect, useState } from "react";
 
 import InProject from "@/components/projects/InProject";
@@ -135,7 +136,7 @@ function List({ projectId }: { projectId: string }) {
                         </td>
                         <td className={`${ui.listTd} text-muted`}>{new Date(d.updated_at).toLocaleString("en-IN")}</td>
                         <td className={`${ui.listTd} text-right`}>
-                          {d.status === "confirmed" ? (
+                          {rowLock("part-model", d.drawing_id, d).open ? (
                             <div className="flex items-center justify-end gap-5">
                               <Link href={VERIFY.forDrawing(d.drawing_id)} className={ui.quiet}>
                                 Open<span className="sr-only">: {d.file_name}</span>
