@@ -18,39 +18,54 @@ import { getPartModel } from "@/lib/api/partModel";
 import { listPlanVersions } from "@/lib/api/processPlan";
 import type { ApiError } from "@/lib/api/request";
 import { getDefaultShop, getSummary } from "@/lib/api/shop";
+import { getShopCheck, type ShopCheck } from "@/lib/api/shopCheck";
 
 import { stepLocks, STEPS_CHANGED, type Facts, type Lock } from "./stepRules";
 import type { StepKey } from "./steps";
 
-type State = { drawingId: string; locks?: Record<StepKey, Lock>; error?: string };
-type Shared = { drawingId: string | null; locks: Record<StepKey, Lock> | null; error: string | null; retry: () => void };
+type State = { drawingId: string; locks?: Record<StepKey, Lock>; facts?: LoadedFacts; error?: string };
+type Shared = {
+  drawingId: string | null;
+  locks: Record<StepKey, Lock> | null;
+  facts: LoadedFacts | null;
+  error: string | null;
+  retry: () => void;
+  /** Loads the facts now and resolves once they are on screen (before opening a page they unlock). */
+  reload: () => Promise<void>;
+};
 
-const Context = createContext<Shared>({ drawingId: null, locks: null, error: null, retry: () => undefined });
+const Context = createContext<Shared>({ drawingId: null, locks: null, facts: null, error: null, retry: () => undefined, reload: async () => undefined });
 
 const none = (code: string) => (e: ApiError) => {
   if (e.code === code) return null;
   throw e;
 };
 
-async function loadFacts(id: string): Promise<Facts> {
+/** The facts, with the shop check as the server gave it (for Shop setup's button). */
+export type LoadedFacts = Facts & { check?: ShopCheck };
+
+async function loadFacts(id: string): Promise<LoadedFacts> {
   const [drawing, shop] = await Promise.all([
     getDrawing(id),
     getDefaultShop().then((s) => getSummary(s.shop_code)),
   ]);
   // anything else answers 409: there is nothing to verify yet
   const read = drawing.status === "extracted" || drawing.status === "verified";
-  const [verification, partModel, plans] = read
+  const [verification, partModel, plans, check] = read
     ? await Promise.all([
         getVerification(id),
         getPartModel(id).catch(none("PART_MODEL_NOT_FOUND")),
         listPlanVersions(id).catch(none("PROCESS_PLAN_NOT_FOUND")),
+        getShopCheck(id),
       ])
-    : [null, null, null];
+    : [null, null, null, null];
   return {
     verification,
     partModel,
     shop: { tools: shop.tool_types_owned, machines: shop.machines_owned },
     approvedPlan: !!plans?.some((p) => p.status === "approved"),
+    checkedFor: check?.checked ? check.part_model_version : null,
+    check: check ?? undefined,
   };
 }
 
@@ -75,7 +90,7 @@ export function StepLockProvider({ drawingId, page, children }: { drawingId: str
     if (!drawingId) return;
     let live = true;
     loadFacts(drawingId)
-      .then((facts) => live && setState({ drawingId, locks: stepLocks(drawingId, facts) }))
+      .then((facts) => live && setState({ drawingId, facts, locks: stepLocks(drawingId, facts) }))
       // a failed background refresh keeps the last facts: an open page is never taken away
       .catch(
         (e: ApiError) =>
@@ -89,8 +104,14 @@ export function StepLockProvider({ drawingId, page, children }: { drawingId: str
     };
   }, [drawingId, page, tick]);
 
+  const reload = useCallback(async () => {
+    if (!drawingId) return;
+    const facts = await loadFacts(drawingId);
+    setState({ drawingId, facts, locks: stepLocks(drawingId, facts) });
+  }, [drawingId]);
+
   const mine = drawingId && state?.drawingId === drawingId ? state : null; // never an older drawing's
-  const value: Shared = { drawingId, locks: mine?.locks ?? null, error: mine?.error ?? null, retry: refresh };
+  const value: Shared = { drawingId, locks: mine?.locks ?? null, facts: mine?.facts ?? null, error: mine?.error ?? null, retry: refresh, reload };
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -183,6 +204,14 @@ export function StepLink({
     return (
       <Link href={href} className={className}>
         {children}
+      </Link>
+    );
+  // only the shop check is missing: the link leads to Shop setup, where it is done
+  if (lock?.skip && lock.fixHref)
+    return (
+      <Link href={lock.fixHref} title={lock.reason} className={className}>
+        {children}
+        <span className="sr-only">: {lock.reason}</span>
       </Link>
     );
   return (

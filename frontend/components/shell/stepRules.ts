@@ -10,7 +10,9 @@
  * - Upload, Verify: always open.
  * - Part model: the verification is "confirmed" (not while reopened for editing).
  * - Shop setup: the NEWEST part model is confirmed and was made from the confirmed verified version.
- * - Process plan: the shop has at least one tool type and one machine.
+ * - Process plan: the shop has at least one tool type and one machine, and the user checked the
+ *   shop for the newest part model version (Shop setup's "Tools checked" button; a new part
+ *   model version needs a new check, changing tools afterwards does not cancel one).
  * - Report: the drawing has an approved plan, whatever the other steps say.
  * A locked step's reason and button point to the FIRST missing step.
  */
@@ -25,9 +27,13 @@ export type Facts = {
   /** null: not known (a list page), counted as enough. */
   shop: { tools: number; machines: number } | null;
   approvedPlan: boolean;
+  /** The part model version the shop was checked for, or null: not checked. Undefined: not
+   *  known (a list page), counted as checked. */
+  checkedFor?: number | null;
 };
 
-export type Lock = { open: boolean; reason?: string; fixHref?: string; fixLabel?: string };
+/** `skip`: only the shop check is missing; a link to the step leads to Shop setup instead. */
+export type Lock = { open: boolean; reason?: string; fixHref?: string; fixLabel?: string; skip?: boolean };
 
 /** Pages call this after an action that can change the facts (confirm, generate, tools, approve). */
 export const STEPS_CHANGED = "c2p:steps-changed";
@@ -62,6 +68,8 @@ export function stepLocks(drawingId: string, f: Facts): Record<StepKey, Lock> {
   let plan = shop;
   if (plan.open && f.shop && (f.shop.tools < 1 || f.shop.machines < 1))
     plan = fix("shop", drawingId, "Add at least one tool and one machine first.");
+  else if (plan.open && f.checkedFor !== undefined && f.checkedFor !== pm?.version)
+    plan = { ...fix("shop", drawingId, "Check your tools and machines for this drawing first."), skip: true };
 
   let report: Lock = open;
   if (!f.approvedPlan) report = plan.open ? fix("process-plan", drawingId, "Approve a process plan first.") : plan;
