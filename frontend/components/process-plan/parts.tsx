@@ -5,6 +5,7 @@
 import { ui } from "@/components/ui/design";
 import { WarningIcon } from "@/components/ui/icons";
 import type { PlanStep, ProcessPlan, ReviewItem } from "@/lib/api/processPlan";
+import { scrollBehavior } from "@/lib/motion";
 
 /** A step's status, as the design: a word in semibold. "Needs review" is amber with an icon,
  * never the brand red; "waiting" is the design's light red. */
@@ -111,7 +112,7 @@ export function featureText(step: PlanStep, plan: ProcessPlan): string {
 export function scrollTo(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
   el.classList.add("ring-2", "ring-inset", "ring-caution");
   setTimeout(() => el.classList.remove("ring-2", "ring-inset", "ring-caution"), 1500);
 }

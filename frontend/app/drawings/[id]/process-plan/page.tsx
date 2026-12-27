@@ -313,7 +313,7 @@ export default function ProcessPlanPage() {
 
   return (
     <div className={ui.page}>
-      <div className={`transition-[padding] duration-200 ease-out ${chatOpen && shown ? "min-[1512px]:pr-[440px]" : ""}`}>
+      <div className={`transition-[padding] duration-200 ease-out motion-reduce:transition-none ${chatOpen && shown ? "min-[1512px]:pr-[440px]" : ""}`}>
         <main className={ui.content}>
           {header}
           {notice && <Callout tone={notice.tone} label={notice.tone === "ok" ? "" : undefined}>{notice.text}</Callout>}

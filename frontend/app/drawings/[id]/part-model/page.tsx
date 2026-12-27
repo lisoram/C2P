@@ -37,6 +37,7 @@ import { ui } from "@/components/ui/design";
 import { ErrorIcon } from "@/components/ui/icons";
 import { getDrawing, getVersion, type Drawing, type PatchOperation } from "@/lib/api";
 import { askPartModelAssistant, type PartAssistantProposal, type PartAssistantReply } from "@/lib/api/assistant";
+import { scrollBehavior } from "@/lib/motion";
 import {
   ApiError,
   confirmPartModel,
@@ -261,7 +262,7 @@ export default function PartModelPage() {
           tone: "error",
           text: `Not confirmed: ${issues.length} problem(s). Each one is shown in red next to its feature or field below.`,
         });
-        document.getElementById(firstAnchor(issues))?.scrollIntoView({ behavior: "smooth", block: "center" });
+        document.getElementById(firstAnchor(issues))?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
       } else setNotice({ tone: "error", text: explain(err) });
     } finally {
       setBusy(false);
@@ -285,13 +286,13 @@ export default function PartModelPage() {
   const progress = generating && (
     <Box tone="info">
       <div className="flex items-center gap-3">
-        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-info/30 border-t-info" />
+        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-info/30 border-t-info motion-reduce:hidden" />
         <div className="flex-1">
           <div className="font-medium">
             Generating the part model… {elapsed} s (can take up to {GENERATION_LIMIT_S} s)
           </div>
           <div className="mt-1 h-1.5 overflow-hidden rounded bg-info/15">
-            <div className="h-full bg-info transition-all" style={{ width: `${Math.min(100, (elapsed / GENERATION_LIMIT_S) * 100)}%` }} />
+            <div className="h-full bg-info transition-all motion-reduce:transition-none" style={{ width: `${Math.min(100, (elapsed / GENERATION_LIMIT_S) * 100)}%` }} />
           </div>
           <div className="mt-1 text-xs">Gemini is grouping the verified facts into features. Keep this page open.</div>
         </div>
@@ -465,7 +466,7 @@ export default function PartModelPage() {
                 readOnly={readOnly}
                 onAddByHand={(r) => {
                   setAdding(draftFrom(r, vocab, facts));
-                  window.scrollTo({ top: 0, behavior: "smooth" });
+                  window.scrollTo({ top: 0, behavior: scrollBehavior() });
                 }}
               />
               <UnassignedFacts
