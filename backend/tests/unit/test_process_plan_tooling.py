@@ -212,6 +212,7 @@ class T:
     reach: float | None = None
     reach_basis: str | None = None
     substrate: str | None = None
+    hole_type: str | None = None
 
     def row(self) -> ToolRow:
         return ToolRow(
@@ -219,6 +220,7 @@ class T:
             self.iface, self.insert, self.holder, self.min_bore, self.owned, self.free,
             self.cb, self.hand, self.kapr, self.reach, self.reach_basis, self.substrate,
             f"Ø{self.min_bore:g}, tooling data, source TEST" if self.min_bore is not None else None,
+            self.hole_type,
         )  # fmt: skip
 
 
@@ -822,3 +824,33 @@ def test_a_hardened_part_only_swaps_to_a_tool_rated_for_it(rating, tool, status)
     hard = MaterialGroup("EN31", "H", 60)
     rough = plan([pocket], tools, material=hard).features[0].operations[0]
     assert (rough.tool.tool_code, rough.status) == (tool, status)
+
+
+# ── through-hole-only taps (F5d finding, 27 Dec 2026) ────────────────────────
+def _taps(*, flute_owned, point_owned=1, straight_owned=0):
+    def tap(code, kind, owned, hole):
+        return T(code, kind, 8, owned=owned, free=owned, thread="M8", tp=1.25, hole_type=hole)
+
+    return [
+        tap("TAP-FLUTE", "TAP_SPIRAL_FLUTE", flute_owned, "blind"),
+        tap("TAP-POINT", "TAP_SPIRAL_POINT", point_owned, "through"),
+        tap("TAP-STRAIGHT", "TAP_STRAIGHT_FLUTE", straight_owned, "both"),
+    ]
+
+
+def _tapping(through, tools):
+    extra = {} if through is None else {"through": through}
+    hole = feat("THREADED_HOLE", thread_designation="M8x1.25", depth=16, **extra)
+    return step(plan([hole], tools), "TAP")
+
+
+@pytest.mark.parametrize("through", [False, None])
+def test_a_through_hole_tap_is_not_used_unless_the_hole_is_through(through):
+    tap = _tapping(through, _taps(flute_owned=0))
+    assert (tap.tool.tool_code, tap.status) == ("TAP-FLUTE", "outsource")
+    tap = _tapping(through, _taps(flute_owned=0, straight_owned=1))
+    assert (tap.tool.tool_code, tap.status) == ("TAP-STRAIGHT", "ready")
+
+
+def test_a_through_hole_still_takes_the_through_hole_tap():
+    assert _tapping(True, _taps(flute_owned=1)).tool.tool_code == "TAP-POINT"

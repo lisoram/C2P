@@ -112,7 +112,9 @@ retries of its own.
 
 - Shaft step 140: whether the M8 holes are through or blind is not known, yet the chat's own
   rules propose `TAP-SP-M8`, a tap listed for **through holes**, with no warning. This is the
-  code's proposal, not the model's.
+  code's proposal, not the model's. The planner did the same when the spiral-flute tap was
+  not owned. Fixed after this run, on `feature/tap-hole-type` (see the Module 4 notes); the
+  results below are from before the fix.
 - Bush step 70: after the boring bar went busy, the code's explanation says the current tool
   "is not among the tools the search finds … the first now is" the same insert code. It is the
   holder that differs, so this reads as a contradiction.

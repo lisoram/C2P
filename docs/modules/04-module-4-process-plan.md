@@ -1116,6 +1116,20 @@ them went to the lower tool code, the cermet one.
   (one item, BB-S25T, minimum bore Ø32) and the bush's F3 rough boring (BB-S20R, Ø25). Every
   finish boring starts from its rough pass, which the bar enters.
 
+## Through-hole-only taps (27 Dec 2026, built)
+
+Found while preparing F5d: the tool data marks each tap `through`, `blind` or `both`
+(`tools.hole_type`), but the planner never read it. With the spiral-flute tap not owned, it put a
+spiral-point (through-hole) tap on a hole not known to be through, as a ready substitute with no
+review item, and the chat proposed the same.
+
+- A tool listed `through` is now searched only when the part model says the hole is through
+  (`tooling.suits_hole`): the planner, its substitutes, the tool picker and chat proposals.
+- Picked by hand it warns, never refuses: "... is listed for through holes only, but this hole
+  is not known to be through." (or "is blind").
+- If no other tap is owned, the step keeps the preferred tap (outsource).
+- `blind` and `both` taps are unchanged. Saved plans are not changed.
+
 ## Phase F — constraints chat
 
 Plan agreed 25 Dec 2026, with all eight recommendations and two additions: the proposed changes

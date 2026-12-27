@@ -264,6 +264,7 @@ class ToolRow:
     reach_basis: str | None = None  # where reach_mm comes from, in words
     substrate_code: str | None = None  # tools.substrate_code: HM, CERMET, ...
     min_bore_basis: str | None = None  # "Ø32, where from" (repository.bar_min_bore)
+    hole_type: str | None = None  # taps: through / blind / both (tools.hole_type)
 
     @property
     def status(self) -> str:
@@ -495,6 +496,8 @@ async def _candidates(
         partners = await _partners(ctx, rows, step, inputs)
         kind = cut_kind(step.operation)
         for row in rows:
+            if not suits_hole(row, feature):
+                continue
             needs = row.insert_interface is not None and (row.is_insert or row.is_holder)
             options = partners.get((row.is_insert, row.insert_interface), []) if needs else []
             if row.is_insert and row.insert_interface is not None and not options:
@@ -521,6 +524,12 @@ async def _candidates(
             found.append(Candidate(row, partner, status, key))
     found.sort(key=lambda c: c.key)
     return found, problems
+
+
+def suits_hole(row: ToolRow, feature: Feature) -> bool:
+    """A tool listed for through holes only (a spiral-point tap) is used only when the part
+    model says the hole is through: not for a blind hole, nor when it is not known."""
+    return row.hole_type != "through" or feature.params.through is True
 
 
 def _by_entry(options: list[ToolRow], hole: StartHole | None, operation: str):
