@@ -9,13 +9,15 @@ from dataclasses import dataclass, replace
 import pytest
 
 from app.schemas.part_model import PartFeatures, PartMaterial
+from app.services.process_plan.rulebook import MaterialGroup
 from app.services.process_plan.inputs import feature_inputs
-from app.services.process_plan.operations import part_operations
+from app.services.process_plan.operations import feature_operations, part_operations
 from app.services.process_plan.sizing import size_step
 from app.services.process_plan.tooling import (
     PartnerQuery,
     ToolQuery,
     ToolRow,
+    build_search,
     cut_kind,
     match_tools,
 )
@@ -796,3 +798,27 @@ def test_a_chamfer_with_an_unknown_angle_or_holder_angle_is_not_checked_and_says
         "whose included angle this program does not have"
         in chamfer_check(edge, "left", "TH", 95, "INS-R", "R-N-12")[1]
     )
+
+
+def test_a_counterbored_hole_drill_is_as_long_as_the_hole_is_deep():
+    f = feat("COUNTERBORED_HOLE", thread_designation="M6", cbore_depth=6.4, hole_depth=40)
+    drill = next(o for o in feature_operations(f, BOOK, EN8).operations if o.operation == "DRILL")
+    inputs = feature_inputs(f, BOOK.threads, EN8)
+    sized = size(f, drill.size_rule, drill.size_param)
+    search = build_search("DRILL_SOLID_CARBIDE", drill, sized, f, inputs, False)
+    assert search.query.reach_min == 40
+
+
+@pytest.mark.parametrize(
+    ("rating", "tool", "status"),
+    [("unrated", "EM-ROUGH-08", "outsource"), ("good_choice", "EM-SQ-08", "ready")],
+)
+def test_a_hardened_part_only_swaps_to_a_tool_rated_for_it(rating, tool, status):
+    pocket = feat("POCKET", length=40, width=20, depth=8, corner_radius=5, ra=1.6)  # PK-010
+    tools = [
+        T("EM-ROUGH-08", "END_MILL_ROUGHING", 8),
+        T("EM-SQ-08", "END_MILL_SQUARE", 8, owned=1, free=1, rating=rating),
+    ]
+    hard = MaterialGroup("EN31", "H", 60)
+    rough = plan([pocket], tools, material=hard).features[0].operations[0]
+    assert (rough.tool.tool_code, rough.status) == (tool, status)

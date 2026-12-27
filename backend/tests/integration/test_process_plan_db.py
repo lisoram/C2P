@@ -158,3 +158,17 @@ def test_plan_in_an_unknown_shop_is_404(tooling_db, db, drawing):
     with pytest.raises(AppError) as err:
         _call(tooling_db, lambda repo: plan_for_drawing(repo, drawing[0], "NO-SUCH-SHOP"))
     assert (err.value.status_code, err.value.code) == (404, "SHOP_NOT_FOUND")
+
+
+def test_a_hardened_part_is_planned_in_group_h(tooling_db, db, drawing):
+    hard = {
+        **PART,
+        "material": {
+            **PART["material"],
+            "heat_treatment": {"hardness_min": 50, "hardness_unit": "HRC"},
+        },
+    }
+    _insert(db, drawing, 1, confirmed=True, features=hard)
+    plan = _call(tooling_db, lambda repo: plan_for_drawing(repo, drawing[0]))
+    assert (plan.material_code, plan.iso_group) == ("EN8_C40", "H")
+    assert sum("planned as hardened steel" in w for w in plan.warnings) == 1

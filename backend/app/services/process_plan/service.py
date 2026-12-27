@@ -11,6 +11,7 @@ import uuid
 from app.core.errors import AppError
 from app.schemas.part_model import PartFeatures, Stock
 from app.schemas.process_plan import OperationsResult
+from app.services.process_plan.hardness import apply_hardness
 from app.services.process_plan.lathe import merge_lathe_predrills
 from app.services.process_plan.operations import part_operations
 from app.services.process_plan.repository import ProcessPlanRepository
@@ -42,10 +43,13 @@ async def operations_for_drawing(
 ) -> OperationsResult:
     row, part = await _confirmed_part(repo, drawing_id)
     book = await repo.rulebook()
-    material = await repo.material(part.material.material_code)
-    return part_operations(
+    material, warnings = apply_hardness(
+        await repo.material(part.material.material_code), part.material.heat_treatment
+    )
+    result = part_operations(
         part, book, material, part_model_id=row.id, part_model_version=row.version
     )
+    return result.model_copy(update={"warnings": [*result.warnings, *warnings]})
 
 
 async def plan_for_drawing(
@@ -67,7 +71,9 @@ async def plan_with_part(
     elif not await repo.shop_exists(shop_code):
         raise AppError(404, "SHOP_NOT_FOUND", "No such shop.", {"shop_code": shop_code})
     book = await repo.rulebook()
-    material = await repo.material(part.material.material_code)
+    material, warnings = apply_hardness(
+        await repo.material(part.material.material_code), part.material.heat_treatment
+    )
     result = part_operations(
         part, book, material, part_model_id=row.id, part_model_version=row.version
     )
@@ -80,5 +86,7 @@ async def plan_with_part(
         repo.shop_tools(shop_code),
         availability_as_of=await repo.availability_as_of(shop_code),
     )
+    # after match_tools, which writes the plan's machine warnings
+    matched = matched.model_copy(update={"warnings": [*warnings, *matched.warnings]})
     stock = Stock.model_validate(row.stock_json) if row.stock_json else None
     return part, sequence_plan(matched, part, stock)

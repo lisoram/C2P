@@ -61,6 +61,21 @@ def missing_findings(
     return list(out.values())
 
 
+def depth_reasons(feature: Feature) -> list[str]:
+    """A counterbored hole's missing depths: the plan says so, and never guesses them."""
+    if feature.type != "COUNTERBORED_HOLE":
+        return []
+    out = []
+    if feature.params.hole_depth is None and not feature.params.through:
+        out.append(
+            "The depth of the hole is not known, so the drill's length is not checked. Check "
+            "the drawing."
+        )
+    if feature.params.cbore_depth is None:
+        out.append("The counterbore depth is not known. Check the drawing.")
+    return out
+
+
 def feature_operations(
     feature: Feature, book: RuleBook, material: MaterialGroup | None
 ) -> FeatureOperations:
@@ -71,7 +86,7 @@ def feature_operations(
     reasons += choice.reasons
     findings = [ReviewFinding(text=r) for r in dict.fromkeys(reasons)]
     findings += missing_findings(choice.missing, feature, book, choice.rule, inputs.facts.D)
-    reasons = []
+    reasons = depth_reasons(feature)
     operations: list[PlannedOperation] = []
     rule = choice.rule
     n = noun(feature.type)

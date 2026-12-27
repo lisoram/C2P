@@ -6,11 +6,10 @@ and the tooling database (Module 3). Module 1, 2, 2.5 and 3 code is not changed.
 Branch `feature/m4-process-plan`, from `dev` after Module 2.5 was merged (`9b52f00`).
 
 ## Open items
-- **Hardness is missing from the part model**, so hardened parts may be planned as soft. The
-  tooling rules for hardened material (`THR-010` thread milling, `OD-018` CBN hard turning)
-  only fire when the material itself is ISO H. Two of the 24 Module 3 reference scenarios
-  (EN24 at 50 HRC, EN31 at 60 HRC) therefore pick `THR-050` / `OD-020`; a test records it.
-  Fixing it needs a hardness field in Module 2.5.
+- **A preferred tool with no hardened-steel rating is still planned** on a hardened part
+  (some countersinks and counterbores), with the plan warning as the only check. A tool of
+  another type only replaces the preferred one when it is rated for group H, so a hard-turned
+  part asks for the CBN insert and does not take an unrated carbide one.
 - **Vendor groove inserts have no `insert_interface`** (e.g. `SV-C2I-D2L-0150-1501-CS`), so no
   holder can be matched; the step keeps the insert and needs review saying so.
 - **No catalogue drill above Ø40** (`UDRL-2XD-40`), so lathe pre-drills for large bores (bush

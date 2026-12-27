@@ -88,6 +88,7 @@ from app.schemas.process_plan import (
     ReviewFinding,
     ToolChoice,
 )
+from app.services.process_plan.hardness import HARD_GROUP
 from app.services.process_plan.inputs import FeatureInputs, feature_inputs
 from app.services.process_plan.lathe import (
     Pass,
@@ -371,7 +372,11 @@ def build_search(
     if t == "END_MILL_SQUARE" and feature.type == "SLOT" and rule == "D":
         return Search(replace(q, dc_eq=s), "exact")
     if s is not None and (t.startswith("DRILL") or t == "REAMER"):
-        depth = step.reach_mm if step.reach_mm is not None else feature.params.depth
+        # a counterbored hole's drill goes as deep as the narrow hole (hole_depth)
+        own = feature.params.depth
+        if own is None:
+            own = feature.params.hole_depth
+        depth = step.reach_mm if step.reach_mm is not None else own
         if is_lathe_predrill(step):  # B2: only the depth from its end, when it can be trusted
             depth = step.reach_mm
         if has_deep_step and step.operation == "DRILL":
@@ -762,6 +767,8 @@ async def _match_step(
         )
         tried += others
         problems += other_problems
+        if ctx.material and ctx.material.iso_group == HARD_GROUP:
+            other = [c for c in other if c.row.rating != "unrated"]  # hardened part
         owned = [c for c in other if c.status != "outsource"]
         # key: (entry, reach, roughing, ...): as good a bar, and a tough insert
         tough = [c for c in other if c.key[2] < 2 and c.key[:2] <= chosen.key[:2]] if soft else []

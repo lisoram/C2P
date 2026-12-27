@@ -20,6 +20,7 @@ from app.services.process_plan.operations import feature_operations, part_operat
 from app.services.process_plan.rulebook import Rule, RuleBook
 from tests.process_plan_seed import (
     feat,
+    hardened_material,
     material_for_text,
     reference_scenarios,
     scenario_feature,
@@ -189,21 +190,15 @@ def test_reference_scenario_picks_the_same_rule(title, material, feature, expect
 
 
 @pytest.mark.parametrize(
-    "material, feature, reference_rule, planned_rule",
-    [
-        ("EN24", {"type": "THREADED_HOLE", "thread": "M8", "depth": 16, "through": False},
-         "THR-010", "THR-050"),
-        ("EN31", {"type": "OD_CYLINDER", "diameter": 30, "length": 20, "it_grade": 7},
-         "OD-018", "OD-020"),
-    ],
-)  # fmt: skip
-def test_known_gap_hardness_is_not_in_the_part_model(
-    material, feature, reference_rule, planned_rule
+    "title, material, hrc, feature, expected",
+    [(t, m, hrc, f, e) for t, m, hrc, f, e in SCENARIOS if hrc is not None],
+    ids=[s[0] for s in SCENARIOS if s[2] is not None],
+)
+def test_hardness_on_the_drawing_gives_the_hardened_material_rules(
+    title, material, hrc, feature, expected
 ):
-    """Open item: drawing hardness (50 / 60 HRC) is not in the part model, so these parts
-    are planned as the material's supply condition (soft), not as ISO H."""
-    r = run(scenario_feature(feature), material_for_text(material))
-    assert r.rule_id == planned_rule != reference_rule
+    r = run(scenario_feature(feature), hardened_material(material, hrc))
+    assert r.rule_id == expected != run(scenario_feature(feature), material_for_text(material)).rule_id
 
 
 # ── decision 1B: a rule decided by an unknown value -> needs review ──────────

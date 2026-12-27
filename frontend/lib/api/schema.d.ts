@@ -2076,6 +2076,11 @@ export interface components {
             cbore_diameter?: number | null;
             /** Cbore Depth */
             cbore_depth?: number | null;
+            /**
+             * Hole Depth
+             * @description Counterbored hole: depth of the narrow hole, from the top surface
+             */
+            hole_depth?: number | null;
             /** Csk Diameter */
             csk_diameter?: number | null;
             /** Csk Angle */
@@ -2273,6 +2278,28 @@ export interface components {
              */
             status: "ok" | "degraded";
             services: components["schemas"]["ServiceStatuses"];
+        };
+        /**
+         * HeatTreatment
+         * @description What the verified drawing says about hardness, as written: no scale is converted.
+         */
+        HeatTreatment: {
+            /**
+             * Processes
+             * @description e.g. harden_and_temper, case_harden
+             */
+            processes?: string[];
+            /** Hardness Min */
+            hardness_min?: number | null;
+            /** Hardness Max */
+            hardness_max?: number | null;
+            /** Hardness Unit */
+            hardness_unit?: ("HRC" | "HB" | "HV" | "other") | null;
+            /**
+             * Raw Text
+             * @description As on the drawing
+             */
+            raw_text?: string | null;
         };
         /** InventoryEvent */
         InventoryEvent: {
@@ -2978,6 +3005,8 @@ export interface components {
              * @description When several tooling materials match the drawing: the ones to pick from (none is chosen for the user)
              */
             candidates?: string[];
+            /** @description Heat treatment and hardness from the verified drawing; null when the drawing has none, or the part model was made before this was recorded */
+            heat_treatment?: components["schemas"]["HeatTreatment"] | null;
         };
         /** PartModelConfirmRequest */
         PartModelConfirmRequest: {
