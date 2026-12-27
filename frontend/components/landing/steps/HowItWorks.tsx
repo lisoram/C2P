@@ -26,6 +26,8 @@ const PAGES: ComponentType<PageProps>[] = [UploadPage, VerifyPage, PartModelPage
 const PART_MODEL = 2;
 /** Words on the left keep this far from the edge (side by side only). */
 const INSET = 48;
+/** The window is never drawn larger than this share of its design size. */
+const MAX_SCALE = 0.9;
 /** How far the words travel as they slide in from their side, and out again. */
 const SLIDE = 200;
 
@@ -77,7 +79,7 @@ export default function HowItWorks() {
       const size = narrow ? WINDOW.narrow : WINDOW.wide;
       const across = stacked ? element.clientWidth : element.clientWidth - 360 - INSET;
       const down = still ? Infinity : element.clientHeight - (stacked ? 168 : 0);
-      setFit({ narrow, stacked, scale: Math.max(0.3, Math.min(across / size.width, down / size.height, 1.2)) });
+      setFit({ narrow, stacked, scale: Math.max(0.3, Math.min(across / size.width, down / size.height, MAX_SCALE)) });
     };
     const sizes = new ResizeObserver(measure);
     sizes.observe(element);
@@ -119,8 +121,8 @@ export default function HowItWorks() {
   });
 
   return (
-    // The menu's link lands past the heading, so that a whole card is on screen.
-    <section id="how-it-works" className="relative -mt-10 rounded-t-[32px] md:-mt-14 md:rounded-t-[56px] scroll-mt-[-150px] motion-reduce:scroll-mt-0 bg-gradient-to-b from-hero-glow via-canvas via-[600px] to-canvas pt-24">
+    // The heading and a whole card fit one screen together, so the menu's link lands on the heading.
+    <section id="how-it-works" className="relative pt-24">
       <RiseIn>
         <h2 className="px-6 text-center font-display text-[36px] font-bold leading-none md:text-[52px]">How it works</h2>
       </RiseIn>
@@ -131,8 +133,9 @@ export default function HowItWorks() {
       {still ? (
         <div ref={place} className="mx-auto flex max-w-[1240px] flex-col gap-20 px-6 py-20">{cards}</div>
       ) : (
-        // One screen under the top bar; the cards come from below its edge.
-        <div className="relative mt-8 h-[calc(var(--full-h)-72px)] overflow-hidden px-4 pb-10 pt-8 sm:px-6">
+        // What the screen has left under the heading (about 224 px with its spacing); the cards
+        // come from below its edge.
+        <div className="relative mt-8 h-[max(420px,calc(var(--full-h)-232px))] overflow-hidden px-4 pb-10 pt-8 sm:px-6">
           <div ref={place} className="relative mx-auto h-full max-w-[1360px]">{cards}</div>
           <button
             type="button"
@@ -182,7 +185,8 @@ function Slide({ index, p, enter, leave, still, narrow, stacked, scale, Page }: 
       className={`flex w-full gap-10 ${still ? "" : "absolute inset-0"} ${stacked ? "flex-col gap-4" : wordsLeft ? "flex-row items-center" : "flex-row-reverse items-center"}`}
       style={{ visibility: visible ? "visible" : "hidden", zIndex: enter < 1 ? PAGES.length : index }}
     >
-      <div className={`relative ${stacked ? "h-[152px]" : "w-[320px] shrink-0"}`} style={wordsLeft && !stacked ? { marginLeft: INSET } : undefined}>
+      {/* Side by side the words are never taller than the place: what does not fit is taken from the ring under them. */}
+      <div className={`relative ${stacked ? "h-[152px]" : "flex max-h-full w-[320px] shrink-0 flex-col"}`} style={wordsLeft && !stacked ? { marginLeft: INSET } : undefined}>
         <h3 className="font-display text-[26px] font-bold leading-[1.05] lg:text-[42px]" style={line(0)}>
           {title}
         </h3>
@@ -191,7 +195,7 @@ function Slide({ index, p, enter, leave, still, narrow, stacked, scale, Page }: 
             {text}
           </p>
         ))}
-        {index === PART_MODEL && !stacked && <NutView p={p} className="-mb-24 -ml-10 -mt-6 block h-[300px] w-[400px]" />}
+        {index === PART_MODEL && !stacked && <NutView p={p} className="-ml-10 -mt-6 block h-[300px] min-h-[120px] w-[400px] shrink" />}
       </div>
       <div className="flex min-w-0 flex-1 items-start justify-center lg:items-center" style={{ perspective: 1500 }}>
         <div

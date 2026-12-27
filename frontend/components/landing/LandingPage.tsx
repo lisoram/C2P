@@ -11,6 +11,7 @@ import LandingFooter from "./ending/LandingFooter";
 import Questions from "./ending/Questions";
 import HeroAnimation from "./hero/HeroAnimation";
 import LandingNav from "./LandingNav";
+import Storyboard from "./problem/Storyboard";
 import RedirectIfLoggedIn from "./RedirectIfLoggedIn";
 import HowItWorks from "./steps/HowItWorks";
 
@@ -31,20 +32,24 @@ export default function LandingPage() {
           {/* The first screen: the animation, then the headline, then the button. */}
           <div className="flex w-full flex-col items-center">
             <HeroAnimation />
-            <h1 className="mt-14 text-center font-display text-[clamp(2rem,calc(4.4vw/var(--ui-scale)),3.5rem)] font-bold leading-[1.02] tracking-[-0.03em] motion-safe:animate-enter-headline">
-              From drawing to <span className="block text-accent md:inline">process plan</span>
+            <h1 className="mt-14 text-center font-display text-[clamp(2.5rem,calc(6vw/var(--ui-scale)),4.5rem)] font-bold leading-[1.02] tracking-[-0.03em] motion-safe:animate-enter-headline">
+              From drawing to <span className="block text-accent">process plan</span>
             </h1>
             <Link
               href="/signup"
-              className={`group mt-9 flex items-center gap-[22px] rounded-lg bg-button-black py-3.5 pl-7 pr-[22px] text-[16px] font-semibold text-ink transition-[background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:shadow-glow-button motion-safe:animate-enter-button ${focus}`}
+              className={`group mt-9 flex items-center gap-[26px] rounded-[10px] bg-button-black py-[18px] pl-9 pr-7 text-[18px] font-semibold text-ink transition-[background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:shadow-glow-button motion-safe:animate-enter-button ${focus}`}
             >
               Get started
-              <span className="size-2.5 bg-accent transition-colors duration-200 ease-out group-hover:bg-ink" />
+              <span className="size-3 bg-accent transition-colors duration-200 ease-out group-hover:bg-ink" />
             </Link>
           </div>
         </section>
 
-        <HowItWorks />
+        {/* The dark part lies over the hero's end with round corners; its red glow comes back behind the storyboard. */}
+        <div id="dark" className="relative isolate -mt-10 rounded-t-[32px] bg-gradient-to-b from-hero-glow via-canvas via-[800px] to-canvas md:-mt-14 md:rounded-t-[56px]">
+          <HowItWorks />
+          <Storyboard />
+        </div>
 
         <Questions />
       </main>

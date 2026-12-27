@@ -21,12 +21,12 @@ export default function LandingNav() {
   useEffect(() => {
     const hero = document.getElementById("top");
     if (!hero) return;
-    const next = document.getElementById("how-it-works");
+    const next = document.getElementById("dark");
     let observer: IntersectionObserver | undefined;
     const watch = () => {
       observer?.disconnect();
-      // The dark section rises over the hero's bottom by its negative top margin: the bar is over
-      // dark once that section's top, not the hero's bottom, passes the bar's middle.
+      // The dark part rises over the hero's bottom by its negative top margin: the bar is over
+      // dark once that part's top, not the hero's bottom, passes the bar's middle.
       const overlap = next ? Math.max(0, -parseFloat(getComputedStyle(next).marginTop)) : 0;
       // rootMargin is in window pixels, but the page is drawn at --ui-scale (app/globals.css):
       // scale by the page's zoom so the colour still changes there.
@@ -75,6 +75,7 @@ export default function LandingNav() {
         </a>
         <span className="flex-1" />
         {link("#how-it-works", "How it works")}
+        {link("#problem", "What’s the problem")}
         <Link
           href="/login"
           className={`group flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 text-[13px] font-semibold sm:gap-3.5 sm:py-[15px] sm:pl-5 sm:pr-4 sm:text-[14px] transition-[color,background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:text-white hover:shadow-glow-button ${
