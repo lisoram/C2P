@@ -3,6 +3,7 @@
  * Most are made at unit size and stretched where they are used.
  */
 
+import { CAR_SHAPES } from "./carShapes";
 import {
   BORE_RADIUS, gearOutline, HALF_KEYWAY, HALF_WEB, HALF_WIDTH, HUB_RADIUS, KEYWAY_ANGLE, KEYWAY_TOP, RIM_RADIUS, TEETH,
   TIP_RADIUS,
@@ -138,6 +139,9 @@ export const SHAPES = {
   flywheel: () => turned([[0, 0], [46, 0], [46, 10], [38, 10], [36, 6], [16, 6], [14, 12], [0, 12]], { sides: 72 }),
   piston: () => turned([[0, -12], [14.5, -12], [17.2, -10], ...PISTON_RING_GROOVES, [17.2, 12], [0, 12]]),
   spring: () => turned(Array.from({ length: 16 }, (_, i): [number, number] => [i % 2 ? 5.4 : 4, i / 15]), { sides: 20 }),
+  // the car
+  tyre: () => turned([[90, 8], [118, 0], [132, 8], [135, 22], [135, 70], [132, 84], [118, 92], [90, 84]], { sides: 64 }),
+  ...CAR_SHAPES,
 } satisfies Record<string, () => Triangles>;
 
 export type Shape = keyof typeof SHAPES;

@@ -23,8 +23,8 @@ export function machineTurn(t: number): number {
 
 /** Angle of the engine's crankshaft: from rest up to speed. */
 export function crankTurn(t: number): number {
-  const from = 14.9;
-  const upToSpeed = 16.4;
+  const from = 14.4;
+  const upToSpeed = 16;
   const speed = TAU * 0.62;
   if (t < from) return 0;
   if (t < upToSpeed) return (speed * (t - from) ** 2) / (2 * (upToSpeed - from));

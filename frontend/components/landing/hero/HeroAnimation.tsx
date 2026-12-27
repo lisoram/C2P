@@ -2,8 +2,8 @@
 
 /**
  * The hero's animation: a gear goes from sketch to blueprint, is cut on a machine and ends up
- * running in an engine, then starts again. Clicking it (or Enter / Space) pauses and plays it;
- * nothing on screen says so. With reduced motion it stands still on the engine until it is
+ * running in an engine, the engine in a car that drives off. Then it starts again. Clicking it (or Enter / Space) pauses and plays it;
+ * nothing on screen says so. With reduced motion it stands still on the car until it is
  * clicked. Without WebGL 2 it shows the finished blueprint.
  */
 
@@ -51,7 +51,7 @@ export default function HeroAnimation() {
     >
       <div
         role="img"
-        aria-label="A gear is sketched, becomes a blueprint with tolerances, is cut on a machine, then turns inside a running engine."
+        aria-label="A gear is sketched, becomes a blueprint with tolerances, is cut on a machine, turns inside a running engine, and the engine drives a car."
       >
         <canvas ref={sheet} className={layer} />
         <canvas ref={scene} className={layer} />

@@ -7,12 +7,13 @@
 import { drawSheet, drawSizes, sheetAlpha, sheetBox, sheetReach, sizesAlpha } from "./blueprint";
 import { cameraAt, isWide } from "./camera";
 import { createRenderer, type Renderer } from "./renderer";
+import { BONNET_SHUT, car } from "./scenes/car";
 import { engine } from "./scenes/engine";
 import { machine } from "./scenes/machine";
 import { ourGear } from "./scenes/ourGear";
-import { collector, type Part, type Place } from "./scenes/types";
+import { collector, IDS, type Part, type Place } from "./scenes/types";
 import { drawSketch, SKETCH_SETTLED } from "./sketch";
-import { BLUEPRINT_STILL, ease, ENGINE_STILL, LOOP, sceneTime } from "./timeline";
+import { BLUEPRINT_STILL, ease, FINAL_STILL, LOOP, sceneTime } from "./timeline";
 
 type Canvases = { stage: HTMLElement; sheet: HTMLCanvasElement; scene: HTMLCanvasElement; lines: HTMLCanvasElement };
 
@@ -40,8 +41,11 @@ const SURROUNDINGS: Surroundings[] = [
     reveal: (t) => ease(7.7, 8.8, t) * (1 - ease(12.45, 13.15, t)),
     shade: (t) => ease(8, 9.3, t) * (1 - ease(12.35, 13, t)),
   },
-  { from: 14.2, to: Infinity, build: engine, reveal: (t) => ease(14.4, 15.9, t), shade: (t) => ease(14.8, 16.3, t) },
+  { from: 14.2, to: BONNET_SHUT, build: engine, reveal: (t) => ease(14.4, 15.9, t), shade: (t) => ease(14.8, 16.3, t) },
 ];
+
+/** The car is sketched in from here (scene time). */
+const CAR_FROM = 18.5;
 
 const FRAME = 1 / 24;
 
@@ -62,7 +66,7 @@ export function createPlayer({ stage, sheet, scene, lines }: Canvases, still: bo
     console.error(error);
   }
 
-  let now = renderer ? (still ? ENGINE_STILL : 0) : BLUEPRINT_STILL;
+  let now = renderer ? (still ? FINAL_STILL : 0) : BLUEPRINT_STILL;
   let playing = Boolean(renderer) && !still;
   let onScreen = true;
   let width = 1;
@@ -112,12 +116,15 @@ export function createPlayer({ stage, sheet, scene, lines }: Canvases, still: bo
       if (t <= 5.5) renderer.clear();
       else {
         const parts: Part[] = [];
-        ourGear(t, parts);
+        if (t < BONNET_SHUT) ourGear(t, parts);
         const around = SURROUNDINGS.find((s) => t > s.from && t < s.to);
-        around?.build(t, collector(parts));
+        around?.build(t, collector(parts, IDS.around));
+        if (t > CAR_FROM) car(t, collector(parts, IDS.car));
         const look = {
           reveal: around?.reveal(t) ?? 0,
           shade: around?.shade(t) ?? 0,
+          carReveal: ease(18.5, 20.7, t),
+          carShade: ease(18.9, 21.2, t),
           gearReveal: ease(5.55, 6, t),
           gearShade: ease(6, 6.9, t),
           chalk: 1 - ease(6, 6.8, t),

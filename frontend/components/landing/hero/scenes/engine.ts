@@ -39,7 +39,7 @@ export function engine(t: number, place: Place) {
   place("hexagon", chain(cam, move(0, 0, 8), scale(11, 11, 5)));
   for (let i = 0; i < 5; i++) place("cylinder", chain(cam, turnZ((i * TAU) / 5), move(27, 0, 2.4), scale(6.5, 6.5, 0.9)));
   place("cylinder", chain(move(0, 0, -13), scale(7.8, 7.8, 22)));
-  place("hexagon", chain(move(0, 0, 8), scale(10.5, 10.5, 5)));
+  place("hexagon", chain(move(0, 0, 8), scale(9, 9, 3.5)));
 
   // Block: far wall, front and rear plates, sump, head
   box(-34, -27, -84, 48, REAR, -12);

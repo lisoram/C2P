@@ -562,8 +562,8 @@ Differences:
   under the headline are gone from the hero, and so is the preview card ("Dimension / Value read",
   "You stay in control").
 - **Hero animation** (not in the Figma file): at the top of the page, a gear
-  goes from sketch to blueprint, is cut on a gear hobbing machine and runs in an engine (24 s,
-  looped). Code: `frontend/components/landing/hero/`; start with `timeline.ts` (when things
+  goes from sketch to blueprint, is cut on a gear hobbing machine and runs in an engine, and the
+  engine drives a car (30 s, looped). Code: `frontend/components/landing/hero/`; start with `timeline.ts` (when things
   happen), then `player.ts`. Plain WebGL 2 and canvas, no library. Clicking it
   pauses and plays it (also Enter or Space); nothing on screen says so. Reduced motion: a still
   picture until it is clicked. No WebGL 2: the finished blueprint. The canvas colours are in `hero/palette.ts`; the cream of the

@@ -9,6 +9,9 @@ import { DRAWING_FRAGMENT, DRAWING_VERTEX, PARTS_FRAGMENT, PARTS_VERTEX } from "
 export type Look = {
   reveal: number;
   shade: number;
+  /** The car is drawn in towards the gear, the rest away from it. */
+  carReveal: number;
+  carShade: number;
   gearReveal: number;
   gearShade: number;
   /** 1 while the lines lie on the red sheet and are white. */
@@ -99,11 +102,15 @@ export function createRenderer(gl: WebGL2RenderingContext): Renderer {
 
     draw(parts, camera, look, pixelRatio) {
       const [centreX, centreY] = camera.project([0, 0, 0]);
+      // Far shots are measured in bigger steps, so depth keeps its precision and lines their sense of "near".
+      const unit = Math.max(1, camera.distance / 548);
       const shared = (pass: Program) => {
         gl.uniform2f(pass.at("res"), canvas.width, canvas.height);
         gl.uniform2f(pass.at("centre"), centreX * pixelRatio, canvas.height - centreY * pixelRatio);
         gl.uniform1f(pass.at("px"), pixelRatio);
         gl.uniform1f(pass.at("reveal"), look.reveal);
+        gl.uniform1f(pass.at("carReveal"), look.carReveal);
+        gl.uniform1f(pass.at("unit"), unit);
       };
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, target);
@@ -121,7 +128,8 @@ export function createRenderer(gl: WebGL2RenderingContext): Renderer {
         gl.bindVertexArray(array);
         gl.uniformMatrix4fv(partsPass.at("M"), false, part.matrix);
         gl.uniform1f(partsPass.at("id"), part.id);
-        gl.uniform1f(partsPass.at("red"), part.red);
+        gl.uniform1f(partsPass.at("red"), part.red ?? 0);
+        gl.uniform1f(partsPass.at("dark"), part.dark ?? 0);
         gl.drawArrays(gl.TRIANGLES, 0, count);
       }
 
@@ -137,8 +145,8 @@ export function createRenderer(gl: WebGL2RenderingContext): Renderer {
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform1i(drawingPass.at("A"), 0);
       gl.uniform1i(drawingPass.at("B"), 1);
-      gl.uniform1f(drawingPass.at("distanceTo"), camera.distance);
-      for (const name of ["shade", "gearReveal", "gearShade", "chalk", "fade", "seed"] as const)
+      gl.uniform1f(drawingPass.at("distanceTo"), camera.distance / unit);
+      for (const name of ["shade", "carShade", "gearReveal", "gearShade", "chalk", "fade", "seed"] as const)
         gl.uniform1f(drawingPass.at(name), look[name]);
       gl.bindVertexArray(noVertices);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

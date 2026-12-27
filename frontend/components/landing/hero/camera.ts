@@ -29,15 +29,16 @@ function shots(width: number, height: number): Shot[] {
     { from: [-0.3, -0.88, 0.42], up: [0, 0, 1], at: wide ? [4, 8, 0] : [-10, 0, 2], distance: wide ? 318 : 334 * narrow }, // machine
     { from: [0.5, 0.3, 0.85], up: [0, 1, 0], at: [0, 0, 0], distance: 138 * narrow }, // finished gear
     { from: [0.78, 0.22, 0.7], up: [0, 1, 0], at: [0, 15, -74], distance: wide ? 548 : 614 * narrow }, // engine
+    { from: [0.8, 0.25, 0.55], up: [0, 1, 0], at: [0, -45, -560], distance: Math.max(2350, (5000 * height) / width) }, // car
   ];
 }
 
 /** When the camera travels to each next shot, in scene time. */
-const MOVES: [number, number][] = [[5.9, 7.1], [7.4, 8.5], [12.5, 13.4], [14.3, 15.7]];
+const MOVES: [number, number][] = [[5.9, 7.1], [7.4, 8.5], [12.5, 13.4], [14.8, 16.6], [18.6, 20.6]];
 
 const FOCAL = 1 / Math.tan((13 * Math.PI) / 180);
 const NEAR = 10;
-const FAR = 2000;
+const FAR = 9000;
 
 export function cameraAt(t: number, width: number, height: number): Camera {
   const [first, ...rest] = shots(width, height);

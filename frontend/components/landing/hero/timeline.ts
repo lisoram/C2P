@@ -11,12 +11,13 @@ const HOLD_FROM = 5.5;
 
 /**
  * The scenes, in real time:
- *   0 to 4.4 sketch, to 11.3 blueprint, to 16.4 machining, to 18.3 finished gear, to 24 engine.
+ *   0 to 4.4 sketch, to 11.3 blueprint, to 16.4 machining, to 18.3 finished gear, to 22.6 engine,
+ *   to 29.6 car.
  */
-export const LOOP = 24;
+export const LOOP = 29.6;
 
-/** The running engine: shown alone when less motion is asked for. */
-export const ENGINE_STILL = 21.4;
+/** The car on the road: shown alone when less motion is asked for. */
+export const FINAL_STILL = 27;
 /** The complete blueprint: shown alone where the browser has no WebGL. */
 export const BLUEPRINT_STILL = 9.3;
 

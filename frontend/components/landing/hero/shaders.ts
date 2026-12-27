@@ -17,6 +17,13 @@ float n(vec2 p){
   f=f*f*(3.-2.*f);
   return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);
 }
+// how far the drawing has reached: outward from the gear, or (the car) inward to it
+float outward(float k,float rad,float nz){
+  return k*2.1-rad-nz;
+}
+float inward(float k,float rad,float nz){
+  return k*2.6-1.9+rad-nz;
+}
 `;
 
 export const PARTS_VERTEX = `#version 300 es
@@ -39,7 +46,7 @@ precision highp float;
 in vec3 vn;
 in float vz;
 in vec3 vp;
-uniform float id,red,reveal,px;
+uniform float id,red,dark,reveal,carReveal,unit,px;
 uniform vec2 centre,res;
 layout(location=0) out vec4 a;
 layout(location=1) out vec4 b;
@@ -47,14 +54,17 @@ ${NOISE}
 // a part that is not sketched yet must not hide the gear behind it
 void main(){
   vec2 fp=gl_FragCoord.xy,fq=fp/px;
-  if(id>39.5&&reveal*2.1-length((fp-centre)/res.y)-n(fq/19.+3.)*.22-n(fq/60.)*.12<.012)discard;
+  if(id>39.5){
+    float rad=length((fp-centre)/res.y),nz=n(fq/19.+3.)*.22+n(fq/60.)*.12;
+    if((id>169.5?inward(carReveal,rad,nz):outward(reveal,rad,nz))<.012)discard;
+  }
   vec3 nn=normalize(vn),v=normalize(-vp);
   if(dot(nn,v)<0.)nn=-nn;
   vec3 l=normalize(vec3(-.55,.75,.5));
   float d=dot(nn,l)*.5+.5,s=pow(max(dot(reflect(-l,nn),v),0.),14.);
-  float z=clamp((vz-20.)/1400.,0.,1.)*255.;
+  float z=clamp((vz-20.)/(1400.*unit),0.,1.)*255.;
   a=vec4(nn*.5+.5,id/255.);
-  b=vec4(floor(z)/255.,fract(z),clamp(d*.78+s*.45,0.,1.),red);
+  b=vec4(floor(z)/255.,fract(z),clamp(d*.78+s*.45,0.,1.)*(1.-dark),red);
 }`;
 
 export const DRAWING_VERTEX = `#version 300 es
@@ -67,7 +77,7 @@ export const DRAWING_FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D A,B;
 uniform vec2 res,centre;
-uniform float px,seed,reveal,shade,gearReveal,gearShade,fade,distanceTo,chalk;
+uniform float px,seed,reveal,shade,carReveal,carShade,unit,gearReveal,gearShade,fade,distanceTo,chalk;
 out vec4 o;
 ${NOISE}
 vec4 sA(vec2 p){
@@ -83,10 +93,16 @@ vec2 wob(vec2 p,float s,float k){
   vec2 q=p/px;
   return p+px*k*(vec2(n(q/27.+s),n(q/27.+s+71.))-.5+.45*(vec2(n(q/8.+s*2.),n(q/8.+s*2.+31.))-.5));
 }
-// strongest crease or silhouette through p. y: belongs to the gear, z: redness
+// how much of the gear, the things around it and the car is drawn at this pixel
+vec3 lines,tones;
+float drawn(float a,vec3 by){
+  float id=a*255.;
+  return id<39.5?by.x:id<169.5?by.y:by.z;
+}
+// strongest crease or silhouette through p. y: how far its parts are drawn, z: redness
 vec3 edge(vec2 p,float w){
   vec4 a0=sA(p),b0=sB(p);
-  float d0=dz(b0),e=0.,gr=a0.a>0.&&a0.a*255.<39.5?1.:0.,rd=b0.a;
+  float d0=dz(b0),e=0.,gr=a0.a>0.?drawn(a0.a,lines):0.,rd=b0.a;
   for(int i=0;i<4;i++){
     float t=float(i)*.7854;
     vec2 q=vec2(cos(t),sin(t))*w;
@@ -94,11 +110,13 @@ vec3 edge(vec2 p,float w){
     float k=abs(a1.a-a2.a)>.002?1.:0.;
     if(a1.a>0.&&a2.a>0.){
       k=max(k,smoothstep(.12,.45,1.-dot(a1.xyz*2.-1.,a2.xyz*2.-1.)));
-      k=max(k,smoothstep(2.,5.,abs(dz(b1)+dz(b2)-2.*d0)));
+      k=max(k,smoothstep(2.,5.,abs(dz(b1)+dz(b2)-2.*d0)*max(.2,a0.z*2.-1.)));
     }
-    if(k>e)e=k;
+    if(k>e){
+      e=k;
+      gr=min(a1.a>0.?drawn(a1.a,lines):1.,a2.a>0.?drawn(a2.a,lines):1.);
+    }
     if(k>.5){
-      if(a1.a>0.&&a1.a*255.<39.5||a2.a>0.&&a2.a*255.<39.5)gr=1.;
       rd=max(rd,max(b1.a*step(.001,a1.a),b2.a*step(.001,a2.a)));
     }
   }
@@ -119,38 +137,39 @@ void main(){
   bool on=a.a>0.;
   float id=a.a*255.,gear=on&&id<39.5?1.:0.;
   float rad=length((p-centre)/res.y),nz=n(q/19.+3.)*.22+n(q/60.)*.12;
-  #define RV(k) smoothstep(0.,.16,(k)*2.1-rad-nz)
+  lines=smoothstep(0.,.16,vec3(outward(gearReveal,rad,nz),outward(reveal,rad,nz),inward(carReveal,rad,nz)));
+  tones=smoothstep(0.,.16,vec3(outward(gearShade,rad,nz),outward(shade,rad,nz),inward(carShade,rad,nz)));
   vec3 e1=edge(wob(p,seed+5.,2.2),1.05*px),e2=edge(wob(p,seed+40.,4.2),.7*px);
   vec2 bd=min(p,res-p)/px;
   float vig=smoothstep(4.,70.,bd.x+nz*90.-20.)*smoothstep(2.,34.,bd.y+nz*60.-12.);
   float far=on?clamp((dz(b)-distanceTo-40.)/420.,0.,1.):0.;
   float pr=.55+.6*n(q/38.+seed*.3);
-  float ln=max(e1.x*pr*mix(RV(reveal),RV(gearReveal),e1.y),e2.x*.5*n(q/50.+seed)*1.6*mix(RV(reveal),RV(gearReveal),e2.y))*mix(1.,.35,far);
+  float ln=max(e1.x*pr*e1.y,e2.x*.5*n(q/50.+seed)*1.6*e2.y)*mix(1.,.35,far);
   float tone=0.,wh=0.,body=0.;
   if(on){
     float ao=0.,d0=dz(b);
-    for(int i=0;i<10;i++){
-      float t=float(i)*2.4,r=(2.5+float(i)*1.5)*px;
-      vec2 s=p+vec2(cos(t),sin(t))*r;
-      vec4 bb=sB(s);
-      if(sA(s).a>0.){
-        float dd=d0-dz(bb);
-        ao+=smoothstep(.4,3.,dd)*(1.-smoothstep(14.,40.,dd));
+    // darker in corners: is this pixel behind the middle of its neighbours on either side?
+    for(int i=0;i<7;i++){
+      float t=float(i)*2.4,r=(2.5+float(i)*2.2)*px;
+      vec2 s=vec2(cos(t),sin(t))*r;
+      if(sA(pw+s).a>0.&&sA(pw-s).a>0.){
+        float dd=d0-.5*(dz(sB(pw+s))+dz(sB(pw-s)));
+        ao+=1.7*smoothstep(.3,2.2,dd)*(1.-smoothstep(9.,26.,dd));
       }
     }
-    float sh=b.z-ao*.055,dk=clamp(mix(.98,1.06,gear)-sh*1.2,0.,1.),rv=mix(RV(shade),RV(gearShade),gear);
+    float sh=b.z-ao*.055,dk=clamp(mix(.98,1.06,gear)-sh*1.2,0.,1.),rv=drawn(a.a,tones);
     float an=.72+(h(vec2(floor(id+.5),3.))-.5)*.9;
     float t1=hatch(p,an,3.6,dk,floor(id)+seed*.0)*smoothstep(.12,.4,dk),t2=hatch(p,an+1.05,3.9,dk,floor(id)+9.)*smoothstep(.5,.78,dk);
     tone=(dk*dk*.42+t1*.5*(.35+dk)+t2*.45)*rv*mix(1.,.42,far);
     wh=smoothstep(.8,1.,sh)*hatch(p,an+.2,3.2,.9,4.)*rv*(1.-far);
-    body=mix(RV(reveal),RV(gearReveal),gear);
+    body=drawn(a.a,lines);
   }
   float rl=mix(on?b.a:0.,e1.z,step(.3,e1.x));
   vec3 ink=vec3(.085,.075,.1),rd=vec3(.80,.09,.09),cl=mix(mix(ink,vec3(.42,.03,.05),rl),vec3(1.,.965,.955),chalk),ct=mix(ink,rd,on?b.a:0.);
   float bite=smoothstep(.0,.62,g);
   float al=clamp(ln*1.15,0.,1.);
   al=clamp(al*mix(.45,1.15,smoothstep(.75-al*.8,1.05-al*.6,g+.25)),0.,.95);
-  float at=clamp(tone*mix(.35,1.35,bite)+(on?b.a*.2*mix(.4,1.2,bite)*mix(RV(shade),RV(gearShade),gear):0.),0.,.9);
+  float at=clamp(tone*mix(.35,1.35,bite)+(on?b.a*.2*mix(.4,1.2,bite)*drawn(a.a,tones):0.),0.,.9);
   float aw=clamp(body*.24*(1.-chalk*.75)+wh*.8*mix(.4,1.2,bite),0.,.95)*(on?1.:0.);
   vec4 c=vec4(vec3(1.,.975,.97)*aw,aw);
   c=vec4(ct*at,at)+c*(1.-at);
