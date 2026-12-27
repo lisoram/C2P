@@ -253,8 +253,9 @@ page "Floating bars v3 (plain)", frame "Plain grey" and component "Step bar · C
   (`--app-header-h`), which lets clicks through beside the bar; a fade in the page colour
   behind it ends at 84 px.
 - **Side bar:** fixed, 23 px from the left, centred in the window but at least 12 px below
-  the top bar. 64 × 459 collapsed, 192 × 459 expanded, radius 32. Six 44 px rows (radius 14,
-  20 px icons, 18 px apart); the current step is a solid accent tile, others `bar-tile` on
+  the top bar. 64 × 521 collapsed, 192 × 521 expanded, radius 32 (the design's 459 plus one
+  row: Projects, our addition, is always the first row, so Projects can always be reached).
+  Then the six 44 px step rows (radius 14, 20 px icons, 18 px apart); the current step is a solid accent tile, others `bar-tile` on
   hover. The arrow button at the bottom widens it (0.2 s ease-in-out, names fade; none with
   reduced motion); expanded it lies over the page. The arrow, a click outside, Escape or a new
   page closes it. One list for both widths. Short windows: the gaps shrink, then the list
@@ -267,7 +268,8 @@ page "Floating bars v3 (plain)", frame "Plain grey" and component "Step bar · C
   24 px from the right and bottom.
 - Removed with the old design: the WORKFLOW heading, step descriptions, Return arrows, the
   hidden "Show step names" button and the System status link (the page stays at `/status`).
-- The landing page, Log in and Sign up have no bars.
+- The landing page, Log in and Sign up have no bars. The Projects pages (`/projects`,
+  `/projects/new`, `/projects/{id}`) have the top bar but no side bar.
 
 ## Next step buttons
 

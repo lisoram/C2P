@@ -15,7 +15,9 @@
  * top bar). A step opens that step's page for the drawing on screen, or the project's list page
  * when no drawing is chosen (steps.ts). The arrow at the bottom widens it (64 to 192 px, over the
  * page) to show the step names; the arrow, a click outside, Escape or opening a page closes it.
- * One list serves both widths. The 68 px column stays empty, so the page never moves.
+ * One list serves both widths; Projects is always its first row. The 68 px column stays empty,
+ * so the page never moves. The Projects pages (/projects, /projects/new, /projects/{id}) have
+ * no side bar.
  * The logo opens Projects. The project on screen comes from the address (/projects/{id} or
  * ?project=) or, on a drawing's pages, from the drawing.
  * The landing page (/), Log in and Sign up show without the bars. System status (/status) has
@@ -125,6 +127,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   }, [open]);
 
   const current = STEPS.findIndex((s) => s.key === step);
+  const onProjects = pathname === "/projects" || pathname.startsWith("/projects/");
   const name = drawingId && drawing?.id === drawingId ? drawing.name : drawingId ? "…" : null;
   const crumbs: { label: string; href?: string }[] = [];
   const projectName = project && project.project_id === projectId ? project.name : notFound === projectId ? "Not found" : "…";
@@ -186,32 +189,35 @@ function Frame({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* the side bar: over the page, the 68 px column below keeps the page in place */}
-      <nav
-        ref={rail}
-        aria-label="Workflow"
-        className={`fixed left-[23px] top-[max(calc(var(--app-header-h)+12px),calc((var(--full-h)-459px)/2))] z-[35] flex h-[min(459px,calc(var(--full-h)-var(--app-header-h)-24px))] flex-col gap-3 overflow-hidden rounded-[32px] border border-bar-line bg-bar p-[9px] font-sans shadow-bar transition-[width] duration-200 ease-in-out motion-reduce:transition-none ${
-          open ? "w-[192px]" : "w-16"
-        }`}
-      >
-        <Steps step={step} drawingId={drawingId} projectId={projectId} open={open} />
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={open ? "Collapse the step names" : "Show the step names"}
-          title={open ? undefined : "Show the step names"}
-          onClick={() => setOpen((o) => !o)}
-          className={`mt-auto flex h-11 w-full shrink-0 items-center gap-3 rounded-[14px] border border-bar-line bg-bar-tile px-[11px] text-bar-soft transition-colors duration-200 ease-out hover:text-ink ${focus}`}
+      {/* the side bar: over the page, the 68 px column below keeps the page in place. Not on the
+          Projects pages (no drawing or step is chosen there yet) */}
+      {!onProjects && (
+        <nav
+          ref={rail}
+          aria-label="Workflow"
+          className={`fixed left-[23px] top-[max(calc(var(--app-header-h)+12px),calc((var(--full-h)-521px)/2))] z-[35] flex h-[min(521px,calc(var(--full-h)-var(--app-header-h)-24px))] flex-col gap-3 overflow-hidden rounded-[32px] border border-bar-line bg-bar p-[9px] font-sans shadow-bar transition-[width] duration-200 ease-in-out motion-reduce:transition-none ${
+            open ? "w-[192px]" : "w-16"
+          }`}
         >
-          <Arrow left={open} />
-          <span
-            aria-hidden
-            className={`whitespace-nowrap text-sm transition-opacity duration-200 ease-in-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`}
+          <Steps step={step} drawingId={drawingId} projectId={projectId} open={open} />
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? "Collapse the step names" : "Show the step names"}
+            title={open ? undefined : "Show the step names"}
+            onClick={() => setOpen((o) => !o)}
+            className={`mt-auto flex h-11 w-full shrink-0 items-center gap-3 rounded-[14px] border border-bar-line bg-bar-tile px-[11px] text-bar-soft transition-colors duration-200 ease-out hover:text-ink ${focus}`}
           >
-            Collapse
-          </span>
-        </button>
-      </nav>
+            <Arrow left={open} />
+            <span
+              aria-hidden
+              className={`whitespace-nowrap text-sm transition-opacity duration-200 ease-in-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`}
+            >
+              Collapse
+            </span>
+          </button>
+        </nav>
+      )}
 
       <div className="flex">
         <div className="w-[68px] shrink-0" />
@@ -239,15 +245,26 @@ function SearchWatcher({ onChange }: { onChange: (search: string) => void }) {
 
 const ROW = `flex h-11 w-full shrink-0 items-center gap-3 rounded-[14px] px-3 transition-colors duration-200 ease-out ${focus}`;
 
-/** The six steps, one list for both widths. Short windows: the gaps shrink first (each row is
- *  62 px, at least 48), then it scrolls. A locked step is not a link: dimmed, with a padlock and
+/** Projects, then the six steps: one list for both widths. Short windows: the gaps shrink
+ *  first (each step row is 62 px, at least 48), then it scrolls. A locked step is not a link: dimmed, with a padlock and
  *  its reason (tooltip, screen readers), still reachable by keyboard. While the facts load, the
  *  later steps are neutral and not clickable. */
 function Steps({ step, drawingId, projectId, open }: { step: StepKey | null; drawingId: string | null; projectId: string | null; open: boolean }) {
   const { locks } = useStepLocks();
   return (
     <ul className="flex min-h-0 shrink flex-col overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
-      {STEPS.map((s, i) => {
+      {/* always first: back to the projects */}
+      <li className="flex shrink-0 items-end">
+        <Link href="/projects" title={open ? undefined : "Projects"} className={`${ROW} text-ink hover:bg-bar-tile`}>
+          <ProjectsIcon />
+          <span
+            className={`whitespace-nowrap text-sm transition-opacity duration-200 ease-in-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`}
+          >
+            Projects
+          </span>
+        </Link>
+      </li>
+      {STEPS.map((s) => {
         const here = s.key === step;
         const to = drawingId ? s.name : `${s.name}: ${s.listName}`;
         const always = !drawingId || s.key === "upload" || s.key === "verify";
@@ -263,7 +280,7 @@ function Steps({ step, drawingId, projectId, open }: { step: StepKey | null; dra
           </span>
         );
         return (
-          <li key={s.key} className={`flex items-end ${i === 0 ? "shrink-0" : "min-h-12 shrink basis-[62px]"}`}>
+          <li key={s.key} className="flex min-h-12 shrink basis-[62px] items-end">
             {lock?.open ? (
               <Link
                 href={hrefOf(s, drawingId, projectId)}
@@ -296,6 +313,15 @@ function Steps({ step, drawingId, projectId, open }: { step: StepKey | null; dra
         );
       })}
     </ul>
+  );
+}
+
+/** A folder, for Projects (no Figma icon for it). */
+function ProjectsIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+      <path d="M2.5 5.5c0-.83.67-1.5 1.5-1.5h3.6l1.8 2h6.6c.83 0 1.5.67 1.5 1.5v7c0 .83-.67 1.5-1.5 1.5H4c-.83 0-1.5-.67-1.5-1.5v-9z" />
+    </svg>
   );
 }
 
