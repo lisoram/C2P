@@ -1147,6 +1147,13 @@ lines (with the counts and, for cheaper and faster, what cannot be answered) and
 reply. A proposal and its table are shown as before. A second question in the same message is not
 answered in words; its facts are under Show details. Tried with a stand-in model only.
 
+## Why a tool, apart from why the method (27 Dec 2026, built; assistant prompt version 7)
+
+In F5d the model gave the method's reason as the reason for the tool. `explain_step` now adds one
+line written by code: how the tool search picks a tool, or that an edit put the tool there. The
+prompt says the method's reason explains the step, never the tool. This guides the model; no
+check rejects the mistake. Not tried with new model calls.
+
 ## Through-hole-only taps (27 Dec 2026, built)
 
 Found while preparing F5d: the tool data marks each tap `through`, `blind` or `both`

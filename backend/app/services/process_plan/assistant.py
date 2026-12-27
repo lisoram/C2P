@@ -45,7 +45,7 @@ from app.services.process_plan.wording import lower
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "assistant.md"
-PROMPT_VERSION = "6"  # bump whenever prompts/assistant.md changes; logged with each message
+PROMPT_VERSION = "7"  # bump whenever prompts/assistant.md changes; logged with each message
 OPTIONS_SHOWN = 5  # alternatives a tool_options lookup returns, at most
 SHORT_LINES = 5  # facts in the short form shown when there is no reply
 DIFFERENCES_SHOWN = 4  # how an alternative differs from the tool now: at most this many points
@@ -350,6 +350,23 @@ def step_line(p: _Plan, s: PlanStep) -> str:
     )
 
 
+# Why a tool, apart from why the method (F5d, 27 Dec 2026: the model gave the method's reason as
+# the reason for the tool). The order is the tool search's (tooling.rank_key and _candidates).
+PICKED_BY_SEARCH = (
+    "How the tool was picked (the method's reason is not the reason for the tool): the plan's "
+    "tool search matches the step's size and material, then ranks by availability in the shop, "
+    "tool type, generic before vendor and catalogue rating; some steps put size, bar reach or "
+    "insert toughness first."
+)
+PICKED_BY_EDIT = "This tool was put on the step by an edit, not picked by the plan."
+
+
+def how_picked(s: PlanStep) -> list[Fact]:
+    if s.tool is None:
+        return []
+    return [Fact(PICKED_BY_EDIT if s.status_checked_at else PICKED_BY_SEARCH, anchor(s))]
+
+
 def answer_facts(answer: ChatAnswer, one: PlanStep | None = None) -> list[Fact]:
     """A chat answer as facts: its lines (about `one` step if it is about one; otherwise
     about the one step a line names, if it names one), the steps not changed, the proposal's
@@ -509,7 +526,8 @@ def plan_lookups(svc: PlanChatService, p: _Plan, items=None) -> list[Lookup]:
         ask = ChatAsk(version=version, question=question, step_keys=[s.step_key])
         answer = await getattr(svc, f"_q_{question}")(p, ask, [s])
         # first the step's tool with its status in one fact (the answer has them apart)
-        return Found([Fact(step_line(p, s), anchor(s)), *answer_facts(answer, s)])
+        picked = how_picked(s) if question == "explain_step" else []
+        return Found([Fact(step_line(p, s), anchor(s)), *answer_facts(answer, s), *picked])
 
     async def explain_step(args: dict) -> Found:
         return await explain("explain_step", args)

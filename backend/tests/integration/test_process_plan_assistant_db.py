@@ -324,6 +324,15 @@ def test_preference_cheaper_and_faster_are_answered_by_code(
         assert chat.NO_TIME in out["code_lines"]
 
 
+def test_explaining_a_step_says_how_its_tool_was_picked(client, drawing, shop, model):
+    plan = create(client, drawing, shop)
+    no = step(plan, "F1.2")["step_no"]
+    model.replies = [lookups(("explain_step", {"step": no})), say("Here is why.")]
+    out = converse(client, drawing, f"why the tool of step {no}?")
+    assert out["status"] == "answered" and assistant.PICKED_BY_SEARCH in out["facts"]
+    assert assistant.PICKED_BY_EDIT not in out["facts"]
+
+
 def test_requests_are_checked(client, drawing, shop, model):
     create(client, drawing, shop)
     r = client.post(url(drawing, "/chat/converse"), json={"version": 1, "message": "x" * 301})
