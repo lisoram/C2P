@@ -198,6 +198,61 @@ def merge_claims(text: str, facts: list[Fact]) -> list[core.Problem]:
     ]
 
 
+# A status keeps its meaning (F5d, 27 Dec 2026: "status waiting, meaning owned and free now"
+# passed the other checks): ready is owned and free now, waiting is owned with none free now,
+# outsource is not owned. Judged only in a sentence (or a part of it, split at ";", ", while"
+# and ", whereas") that gives one status, so that two steps' statuses are never mixed up.
+STATUS_SAID = {
+    "ready": re.compile(r"\bready\b", re.IGNORECASE),
+    "waiting": re.compile(r"\bwaiting\b", re.IGNORECASE),
+    "outsource": re.compile(
+        r"\bstatus\s+(?:of\s+|is\s+)?(?:not\s+owned\s+\()?outsourced?\b|\b(?:is|are)\s+outsourced\b",
+        re.IGNORECASE,
+    ),
+}
+FREE = re.compile(r"\b(?:free|available)\b", re.IGNORECASE)
+OWNED = re.compile(r"\bown(?:ed|s)?\b", re.IGNORECASE)
+DENIES = {"no", "not", "none", "never", "nothing", "neither", "nor"}
+SUPPOSES = {"a", "an", "another", "can", "could", "for", "if", "once", "until", "when"}
+
+
+def _said(word: re.Pattern, clause: str) -> set[bool]:
+    """How the clause says `word`: True (affirmed), False (denied); supposed uses ("until one
+    is free", "a free tool", "could use an owned one") say neither."""
+    out = set()
+    for m in word.finditer(clause):
+        before = {w.strip(",:()\"'").lower() for w in clause[: m.start()].split()[-4:]}
+        if before & DENIES or any(w.endswith(("n't", "n’t")) for w in before):
+            out.add(False)
+        elif not before & SUPPOSES:
+            out.add(True)
+    return out
+
+
+CLAUSE = re.compile(r";|,\s*(?=(?:while|whereas)\b)", re.IGNORECASE)
+
+
+def status_meanings(text: str, facts: list[Fact]) -> list[core.Problem]:
+    copied = {chat_wording._norm(x) for f in facts for x in core.sentences(f.text)}
+    problems = []
+    for s in core.sentences(text):
+        if chat_wording._norm(s) in copied:
+            continue
+        for clause in CLAUSE.split(s):
+            said = [k for k, r in STATUS_SAID.items() if True in _said(r, clause)]
+            if len(said) != 1:
+                continue
+            free, owned = _said(FREE, clause), _said(OWNED, clause)
+            wrong = {
+                "ready": False in free or False in owned,
+                "waiting": True in free or False in owned,
+                "outsource": True in owned,
+            }[said[0]]
+            if wrong:
+                problems.append(core.Problem("status_meaning", said[0]))
+    return problems
+
+
 def check(text: str, facts: list[Fact], view: View | None = None) -> list[core.Problem]:
     """The reply against this message's facts: the F3 checks, the pairing check and no merge
     claim; with the plan (view), also no claim about a step it does not have and no step said
@@ -206,6 +261,7 @@ def check(text: str, facts: list[Fact], view: View | None = None) -> list[core.P
     problems = [core.Problem(p.kind, p.token) for p in chat_wording.check(text, lines)]
     problems += core.pairing(text, facts, anchors_in, items_in, STATUSES)
     problems += merge_claims(text, facts)
+    problems += status_meanings(text, facts)
     if view is not None:
         problems += unknown_steps(text, view.nos)
         problems += tool_claims(text, view)

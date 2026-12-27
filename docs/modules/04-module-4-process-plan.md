@@ -1116,6 +1116,16 @@ them went to the lower tool code, the cermet one.
   (one item, BB-S25T, minimum bore Ø32) and the bush's F3 rough boring (BB-S20R, Ø25). Every
   finish boring starts from its rough pass, which the bar enters.
 
+## A status keeps its meaning in the assistant's reply (27 Dec 2026, built)
+
+In F5d one reply said "status waiting, meaning owned and free now" and passed every check.
+`assistant.status_meanings` now fails such a reply (`status_meaning`), and the facts are shown
+instead: waiting said to be free or not owned, ready said to be not free or not owned, outsource
+said to be owned. It reads only a sentence, or a part of one, that gives one status; a sentence
+copied from a lookup passes. It matches English words ("free", "available", "owned"), so a
+wrong meaning put in other words is not caught. Replayed on the 338 recorded replies and fact
+lines of F5d, it flags only that reply. Not tried with new model calls.
+
 ## Through-hole-only taps (27 Dec 2026, built)
 
 Found while preparing F5d: the tool data marks each tap `through`, `blind` or `both`
