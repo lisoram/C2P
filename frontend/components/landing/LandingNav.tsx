@@ -43,7 +43,7 @@ export default function LandingNav() {
       <nav
         aria-label="Main"
         className={`flex h-[67px] items-center gap-2 rounded-[14px] border pl-2.5 pr-2 sm:gap-7 sm:pl-[22px] sm:pr-3 shadow-nav transition-colors duration-200 ease-out ${
-          overDark ? "border-nav-ink/15 bg-ink text-nav-ink" : "border-white/15 bg-black text-white"
+          overDark ? "border-nav-ink/15 bg-ink text-nav-ink": "border-bar-line/80 bg-bar text-white"
         }`}
       >
         <a href="#top" className={`flex items-center gap-2 rounded-lg sm:gap-2.5 ${focus}`} aria-label="Rocetri, back to the top">
