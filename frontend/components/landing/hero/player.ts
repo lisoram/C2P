@@ -7,6 +7,7 @@
 import { drawSheet, drawSizes, sheetAlpha, sheetReach, sizesAlpha } from "./blueprint";
 import { cameraAt, isWide } from "./camera";
 import { createRenderer, type Renderer } from "./renderer";
+import { engine } from "./scenes/engine";
 import { machine } from "./scenes/machine";
 import { ourGear } from "./scenes/ourGear";
 import { collector, type Part, type Place } from "./scenes/types";
@@ -40,6 +41,7 @@ const SURROUNDINGS: Surroundings[] = [
     reveal: (t) => ease(7.7, 8.8, t) * (1 - ease(12.45, 13.15, t)),
     shade: (t) => ease(8, 9.3, t) * (1 - ease(12.35, 13, t)),
   },
+  { from: 14.2, to: Infinity, build: engine, reveal: (t) => ease(14.4, 15.9, t), shade: (t) => ease(14.8, 16.3, t) },
 ];
 
 const FRAME = 1 / 24;
