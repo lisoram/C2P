@@ -50,6 +50,7 @@ C2P/
 - [Updating an older copy (your own data)](docs/runbooks/upgrade-to-per-user-data.md)
 - [Updating an older copy (projects)](docs/runbooks/upgrade-to-projects.md)
 - [Updating an older copy (Module 4 + 2.5 fixes)](docs/runbooks/upgrade-to-m4-m2.5.md)
+- [Put it on Railway (demo)](docs/runbooks/deploy-railway.md)
 - [Architecture overview](docs/architecture/00-overview.md)
 - [Module 0 notes](docs/modules/00-module-0-skeleton.md)
 - [Tech stack decision](docs/decisions/001-tech-stack.md)
