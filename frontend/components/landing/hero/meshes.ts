@@ -140,7 +140,8 @@ export const SHAPES = {
   piston: () => turned([[0, -12], [14.5, -12], [17.2, -10], ...PISTON_RING_GROOVES, [17.2, 12], [0, 12]]),
   spring: () => turned(Array.from({ length: 16 }, (_, i): [number, number] => [i % 2 ? 5.4 : 4, i / 15]), { sides: 20 }),
   // the car
-  tyre: () => turned([[90, 8], [118, 0], [132, 8], [135, 22], [135, 70], [132, 84], [118, 92], [90, 84]], { sides: 64 }),
+  // a low tyre round a big rim
+  tyre: () => turned([[106, 8], [121, 1], [132, 8], [135, 22], [135, 70], [132, 84], [121, 91], [106, 84]], { sides: 64 }),
   ...CAR_SHAPES,
 } satisfies Record<string, () => Triangles>;
 
