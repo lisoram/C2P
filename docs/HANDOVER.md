@@ -215,6 +215,9 @@ cut from `feature/projects`.
   that already have a plan as checked. Endpoints `GET` and `POST /drawings/{id}/shop-check`
   (409 `PART_MODEL_NOT_LATEST`, `PART_MODEL_NOT_CONFIRMED`, `SHOP_EMPTY`). Plan creation does
   not ask for a check (screen rule).
+- **Hero animation** (`feature/hero-animation`, cut from `dev`, not yet reviewed): the landing
+  page's gear, from sketch to engine. Frontend only, no new dependency. See "Landing page" in the
+  design notes.
 - **Assistant follows through on given values** (`feature/assistant-apply`): one message may
   use 4 model calls (was 3; the 20 s total is unchanged), and the last call's lookups are still
   run, so a proposal made then is shown. `propose_changes` lists the fixed values of each field

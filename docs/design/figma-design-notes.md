@@ -556,6 +556,17 @@ Sign up; "Log in / Sign up" opens Log in.
 
 Differences:
 
+- **Hero animation** (not in the Figma file): between "Get started" and the preview card, a gear
+  goes from sketch to blueprint, is cut on a gear hobbing machine and runs in an engine (24 s,
+  looped). Code: `frontend/components/landing/hero/`; start with `timeline.ts` (when things
+  happen), then `player.ts`. Plain WebGL 2 and canvas, no library. The buttons under it jump to a
+  step and pause it. Reduced motion: a still picture until Play is pressed. No WebGL 2: the
+  finished blueprint, no buttons. The canvas colours are in `hero/palette.ts`; the cream of the
+  tolerances is not in the design.
+- **The gear is an example**, not a real part: 24 teeth, module 2, C45. Its sizes are in
+  `hero/gear.ts`, its tolerances in `hero/blueprint.ts` and the preview card's in
+  `LandingPage.tsx` (the design's card showed a 40 mm threaded part). A machinist has not
+  checked the tolerances yet.
 - The top bar stays on screen and is dark over the hero, light over the dark sections. This
   stands in for the design's blend layers ("adaptive surface"), with the app's two logo files.
 - Narrower than 1440 px the blocks stack. On a phone the bar has only the logo and
