@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { stepsChanged } from "@/components/shell/stepRules";
 
 import {
   describeError,
@@ -77,7 +78,10 @@ export function useShop() {
     load();
   }, [load, refreshKey]);
 
-  const changed = useCallback(() => setRefreshKey((k) => k + 1), []);
+  const changed = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+    stepsChanged(); // tools and machines open or lock Process plan
+  }, []);
 
   useEffect(() => {
     const back = () => {

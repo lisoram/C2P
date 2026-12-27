@@ -120,11 +120,12 @@ def test_unknown_refused_failing_and_extra_lookups_are_told_back_not_run():
 
 
 def test_a_model_that_keeps_asking_for_lookups_stops_at_the_call_limit():
-    model = Script(calls("get_step"), calls("get_step"), calls("get_step"), say("never"))
+    model = Script(*[calls("get_step")] * 4, say("never"))
     out = run(core.converse(model, "S", "m", [STEP_30], no_problems))
-    assert (out.status, out.calls, out.text) == ("no_answer", 3, None)
-    assert len(model.seen) == 3 and len(out.used) == 2  # the third call's lookups are not run
-    assert len(out.facts) == 2
+    assert (out.status, out.calls, out.text) == ("no_answer", 4, None)
+    # the last call's lookups are still run: what they find (a proposal too) is shown
+    assert len(model.seen) == 4 and len(out.used) == 4
+    assert len(out.facts) == 4
 
 
 def test_a_reply_that_fails_the_checks_is_not_shown():

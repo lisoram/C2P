@@ -23,6 +23,7 @@ import {
 
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 
 const stepBtn =
   "h-7 w-7 rounded-md border border-line bg-canvas text-ink transition-colors duration-200 ease-out hover:border-accent disabled:opacity-30 disabled:hover:border-line";
@@ -143,7 +144,7 @@ export default function AvailabilityEditor({
   }
 
   async function reset() {
-    if (!window.confirm("Mark everything free? Every owned tool and machine becomes fully available.")) return;
+    if (!(await askConfirm("Mark everything free? Every owned tool and machine becomes fully available.", { confirmLabel: "Mark all free" }))) return;
     setSaving(true);
     setMessage(null);
     try {
@@ -273,7 +274,7 @@ export default function AvailabilityEditor({
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-[var(--app-header-h)] z-10 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/95 p-3 text-sm shadow-lg shadow-black/30 backdrop-blur">
+      <div className="sticky top-[calc(var(--app-header-h)+12px)] z-10 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/95 p-3 text-sm shadow-lg shadow-black/30 backdrop-blur">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}

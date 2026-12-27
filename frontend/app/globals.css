@@ -62,9 +62,23 @@
   }
 }
 
-/* Height of the app header (components/shell/AppShell.tsx); sticky parts of pages sit below it. */
+/* Height of the floating top bar's wrapper (16 px gap + 56 px bar, components/shell/AppShell.tsx);
+   sticky parts of pages sit below it. */
 :root {
-  --app-header-h: 65px;
+  --app-header-h: 72px;
+}
+
+/* Size of the whole site: 0.9 draws every page at 90% (what the browser's own 90% zoom did).
+   To change it, change --ui-scale and, by the same factor, the screens in tailwind.config.js
+   and the min-[…px] breakpoints in the pages (they look at the real window, not the zoomed
+   page). Use var(--full-h) instead of 100vh / h-screen; divide mouse positions and
+   getBoundingClientRect by element.currentCSSZoom (docs/design/figma-design-notes.md). */
+:root {
+  --ui-scale: 0.9;
+  --full-h: calc(100vh / var(--ui-scale));
+}
+html {
+  zoom: var(--ui-scale);
 }
 
 /* The landing page's links scroll to their section, smoothly unless less motion is asked for. */
@@ -77,7 +91,8 @@
 /* Transitions are kept short; people who ask for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
-  .animate-panel-in {
+  .animate-panel-in,
+  .animate-unlock {
     animation: none;
   }
 }

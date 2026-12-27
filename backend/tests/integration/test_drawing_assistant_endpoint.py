@@ -167,3 +167,34 @@ def test_an_unreadable_reply_says_so(env):
 @pytest.mark.parametrize("message", ["", "x" * 2001])
 def test_a_bad_message_is_422(env, message):
     assert env.ask(add_extracted(env.drawings), message).status_code == 422
+
+
+def test_a_grade_and_heat_treatment_said_in_words_become_one_proposal(env):
+    """The user's own words ("Quench and temper") are read as the fixed value, and a refused
+    first try still leaves calls for a second one, whose proposal is shown."""
+    drawing = add_extracted(env.drawings)
+    treatment = {"action": "add", "section": "material",
+                 "value": '{"item_kind": "heat_treatment", "family": "steel", '
+                          '"process": "Quench and temper", "hardness_min": 28, '
+                          '"hardness_max": 32, "hardness_unit": "hrc", '
+                          '"raw_text": "Quench and temper to 28-32 HRC"}'}  # fmt: skip
+    bad = {"action": "set", "section": "material", "item_id": "m1", "field": "process",
+           "value": "boil it"}  # fmt: skip
+    good = [setting("m1", "grade", "AISI 4140", section="material"), treatment]
+    env.model.replies = [
+        ModelReply(None, [("get_item", {"item_id": "m1"})]),
+        ModelReply(None, [("propose_changes", {"changes": [bad]})]),
+        ModelReply(None, [("propose_changes", {"changes": good})]),
+        ModelReply(None, [("get_item", {"item_id": "m1"})]),  # still no text: out of calls
+    ]
+    body = env.ask(drawing, "Use material grade AISI 4140 and heat treatment: Quench and "
+                            "temper to 28-32 HRC.").json()  # fmt: skip
+    assert body["status"] == "no_answer" and body["proposal"] is not None
+    assert body["code_lines"][0] == "Proposed 2 changes. Nothing changes until you accept."
+    accepted = env.client.patch(env.url(drawing), json={
+        "expected_revision": 1, "operations": body["proposal"]["operations"]})  # fmt: skip
+    assert accepted.status_code == 200, accepted.text
+    m1, ht = accepted.json()["verified_json"]["material"][:2]
+    assert m1["grade"] == "AISI 4140"
+    assert (ht["item_kind"], ht["process"], ht["hardness_unit"]) == (
+        "heat_treatment", "harden_and_temper", "HRC")

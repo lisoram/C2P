@@ -15,10 +15,11 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import AssistantPanel, { ASSISTANT_ROOM } from "@/components/assistant/AssistantPanel";
-import DrawingPanel from "@/components/drawing/DrawingPanel";
+import { DrawingSlot, useDrawingWindow } from "@/components/drawing/DrawingWindow";
 import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
+import NextStep from "@/components/ui/NextStep";
 import { ErrorIcon, WarningIcon } from "@/components/ui/icons";
 import SectionTable from "@/components/verify/SectionTable";
 import {
@@ -42,6 +43,9 @@ import {
 import { askVerificationAssistant } from "@/lib/api/assistant";
 import { SECTIONS, SECTION_LABELS } from "@/lib/fields";
 import { scrollBehavior } from "@/lib/motion";
+import { stepsChanged } from "@/components/shell/stepRules";
+import { BUTTON_ROOM } from "@/components/assistant/AssistantButton";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 
 const POLL_MS = 2500;
 
@@ -59,11 +63,41 @@ export default function VerifyPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // the user's own confirm (or discard) has just made the drawing confirmed: NextStep tells them
+  const [justDone, setJustDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showDrawing, setShowDrawing] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const markRows = useCallback((keys: string[]) => setHighlight(new Set(keys)), []);
+
+  // Popped out (DrawingWindow), the drawing counts as closed here: no column, and "Bring drawing
+  // back" in the title row, also while the page is still loading.
+  const drawingWindow = useDrawingWindow(id, () => closeDrawing());
+  const out = drawingWindow.out;
+  const docked = showDrawing && !out;
+  const wasOut = useRef(false);
+  useEffect(() => {
+    // still chosen while out, so putting it back (here or on Part model) shows it in its column
+    if (out) setShowDrawing(true);
+    // put back below xl, where the assistant covers the page: like "Show drawing", fold the
+    // assistant away (its chat is kept); wider, the drawing and the assistant share the room
+    else if (wasOut.current && showDrawing && window.innerWidth < 1152) setAssistantOpen(false);
+    wasOut.current = out;
+  }, [out, showDrawing]);
+
+  function closeDrawing() {
+    drawingWindow.close();
+    setShowDrawing(false);
+    toggle.current?.focus();
+  }
+
+  // in the place of "Show / Hide drawing" (the same button, so the focus stays on it)
+  const bringBack = out ? (
+    <button ref={toggle} onClick={drawingWindow.putBack} className={ui.secondary}>
+      Bring drawing back
+    </button>
+  ) : undefined;
 
   const refreshVersions = useCallback(async (v: Verification) => {
     setVersions(v.confirmed_version ? await listVersions(id).catch(() => []) : []);
@@ -141,12 +175,15 @@ export default function VerifyPage() {
   }
 
   async function act(run: () => Promise<Verification>, ok?: string, question?: string) {
-    if (question && !window.confirm(question)) return;
+    if (question && !(await askConfirm(question))) return;
     setBusy(true);
     setNotice(null);
+    setJustDone(false);
     try {
       const next = await run();
+      stepsChanged(); // confirm, reopen or discard: the later steps open or lock
       setState(next);
+      setJustDone(next.status === "confirmed");
       setViewing(null);
       setHighlight(new Set());
       if (next.status === "confirmed") setDrawing((d) => (d ? { ...d, status: "verified" } : d));
@@ -160,6 +197,7 @@ export default function VerifyPage() {
   }
 
   async function view(version: number) {
+    setJustDone(false);
     try {
       setViewing(await getVersion(id, version));
       window.scrollTo({ top: 0, behavior: scrollBehavior() });
@@ -169,20 +207,20 @@ export default function VerifyPage() {
   }
 
   // ── states before the draft exists ────────────────────────────────────────
-  if (loadError) return <Shell><Box tone="error">{loadError}</Box></Shell>;
-  if (!drawing) return <Shell><p className="text-muted">Loading…</p></Shell>;
+  if (loadError) return <Shell actions={bringBack}><Box tone="error">{loadError}</Box></Shell>;
+  if (!drawing) return <Shell actions={bringBack}><p className="text-muted">Loading…</p></Shell>;
   if (drawing.status === "uploaded")
-    return <Shell drawing={drawing}><Box tone="warn">Extraction is still running. This page updates by itself.</Box></Shell>;
+    return <Shell drawing={drawing} actions={bringBack}><Box tone="warn">Extraction is still running. This page updates by itself.</Box></Shell>;
   if (drawing.status === "failed")
     return (
-      <Shell drawing={drawing}>
+      <Shell drawing={drawing} actions={bringBack}>
         <Box tone="error">
           Extraction failed: {drawing.error_code}. {drawing.error_detail}
           <div className="mt-2"><Link href={`/upload?project=${drawing.project_id}`} className="underline">Upload again</Link></div>
         </Box>
       </Shell>
     );
-  if (!state) return <Shell drawing={drawing}><p className="text-muted">Loading the draft…</p></Shell>;
+  if (!state) return <Shell drawing={drawing} actions={bringBack}><p className="text-muted">Loading the draft…</p></Shell>;
 
   const confirmed = state.status === "confirmed";
   const editingVerified = !confirmed && !!state.confirmed_version;
@@ -193,31 +231,28 @@ export default function VerifyPage() {
   const drawingLevel = checks.filter((c) => !c.item_id);
   const nextVersion = (state.confirmed_version ?? 0) + 1;
 
-  function closeDrawing() {
-    setShowDrawing(false);
-    toggle.current?.focus();
-  }
-
   // with both the drawing and the assistant open, the drawing takes the tables' place
   // (only a very wide screen has room for all three)
-  const both = showDrawing && assistantOpen;
-  const sideVersions = !showDrawing && !assistantOpen && versions.length > 0;
+  const both = docked && assistantOpen;
+  const sideVersions = !docked && !assistantOpen && versions.length > 0;
 
   const actions = (
     <>
-      <button
-        ref={toggle}
-        onClick={() => {
-          if (showDrawing) return closeDrawing();
-          setShowDrawing(true);
-          // below xl the assistant covers the page: fold it away to show the drawing
-          if (window.innerWidth < 1280) setAssistantOpen(false);
-        }}
-        aria-expanded={showDrawing}
-        className={ui.secondary}
-      >
-        {showDrawing ? "Hide drawing" : "Show drawing"}
-      </button>
+      {bringBack ?? (
+        <button
+          ref={toggle}
+          onClick={() => {
+            if (showDrawing) return closeDrawing();
+            setShowDrawing(true);
+            // below xl the assistant covers the page: fold it away to show the drawing
+            if (window.innerWidth < 1152) setAssistantOpen(false);
+          }}
+          aria-expanded={showDrawing}
+          className={ui.secondary}
+        >
+          {showDrawing ? "Hide drawing" : "Show drawing"}
+        </button>
+      )}
       {confirmed && (
         <button
           onClick={() => act(() => reopenVerification(id, state.revision), "You can edit the verified data now.")}
@@ -252,6 +287,8 @@ export default function VerifyPage() {
           {busy ? "Working…" : editingVerified ? `Confirm as version ${nextVersion}` : "Confirm drawing"}
         </button>
       )}
+      {/* the next step, once confirmed; not while an earlier version is on screen */}
+      <NextStep step="part-model" drawingId={id} shown={confirmed && !viewing} announce={justDone} />
     </>
   );
 
@@ -261,8 +298,8 @@ export default function VerifyPage() {
       <div
         className={`grid gap-5 ${
           both
-            ? "min-[1900px]:grid-cols-[minmax(0,1fr)_32.5rem] min-[1900px]:grid-rows-[auto_1fr]"
-            : showDrawing
+            ? "min-[1710px]:grid-cols-[minmax(0,1fr)_32.5rem] min-[1710px]:grid-rows-[auto_1fr]"
+            : docked
               ? "xl:grid-cols-[minmax(0,1fr)_32.5rem] xl:grid-rows-[auto_1fr]"
               : sideVersions
                 ? "lg:grid-cols-[1fr_20rem]"
@@ -271,7 +308,7 @@ export default function VerifyPage() {
       >
         <div
           className={`min-w-0 space-y-5 ${
-            both ? "min-[1900px]:col-start-1" : showDrawing ? "xl:col-start-1" : sideVersions ? "lg:col-span-2" : ""
+            both ? "min-[1710px]:col-start-1" : docked ? "xl:col-start-1" : sideVersions ? "lg:col-span-2" : ""
           }`}
         >
           {/* status */}
@@ -349,7 +386,7 @@ export default function VerifyPage() {
             </Box>
           )}
 
-          <nav className={`flex flex-wrap gap-2 ${both ? "xl:hidden min-[1900px]:flex" : ""}`} aria-label="Sections">
+          <nav className={`flex flex-wrap gap-2 ${both ? "xl:hidden min-[1710px]:flex" : ""}`} aria-label="Sections">
             {SECTIONS.map((s) => {
               const flags = viewing
                 ? []
@@ -375,8 +412,8 @@ export default function VerifyPage() {
         <div
           className={`min-w-0 space-y-[14px] ${
             both
-              ? "xl:hidden min-[1900px]:col-start-1 min-[1900px]:block pin-actions"
-              : showDrawing
+              ? "xl:hidden min-[1710px]:col-start-1 min-[1710px]:block pin-actions"
+              : docked
                 ? "pin-actions xl:col-start-1"
                 : sideVersions
                   ? "lg:col-start-1"
@@ -396,15 +433,15 @@ export default function VerifyPage() {
           ))}
           <P1Check check={shown.p1_check as unknown as Record<string, string>} />
         </div>
-        {showDrawing && (
+        {docked && (
           <div
-            className={`order-first h-[70vh] min-h-0 ${
+            className={`order-first flex max-h-[calc(var(--full-h)*0.7)] min-h-0 flex-col ${
               both
-                ? "xl:h-[calc(100vh-var(--app-header-h)-2rem)] min-[1900px]:order-none min-[1900px]:sticky min-[1900px]:top-[calc(var(--app-header-h)+1rem)] min-[1900px]:col-start-2 min-[1900px]:row-span-2 min-[1900px]:row-start-1 min-[1900px]:self-start"
-                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start"
+                ? "xl:max-h-[calc(var(--full-h)-var(--app-header-h)-2rem)] min-[1710px]:order-none min-[1710px]:sticky min-[1710px]:top-[calc(var(--app-header-h)+1rem)] min-[1710px]:col-start-2 min-[1710px]:row-span-2 min-[1710px]:row-start-1 min-[1710px]:self-start"
+                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(var(--full-h)-var(--app-header-h)-2rem)] xl:self-start"
             }`}
           >
-            <DrawingPanel drawingId={id} onClose={closeDrawing} />
+            <DrawingSlot drawingId={id} />
           </div>
         )}
         {versions.length > 0 && (
@@ -412,7 +449,7 @@ export default function VerifyPage() {
             className={`${ui.card} overflow-hidden text-sm ${
               sideVersions
                 ? "lg:sticky lg:top-[calc(var(--app-header-h)+1rem)] lg:col-start-2 lg:row-start-2 lg:self-start"
-                : showDrawing
+                : docked
                   ? "xl:col-start-1"
                   : ""
             }`}
@@ -494,9 +531,9 @@ function Shell({
 }) {
   return (
     <div className={ui.page}>
-      <main className={`${ui.content} ${wide ? "" : "!max-w-3xl"}`}>
+      <main className={`${ui.content} ${BUTTON_ROOM} ${wide ? "" : "!max-w-3xl"}`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-0 flex-1 basis-80 space-y-1.5">
             <Link href={drawing ? `/verified?project=${drawing.project_id}` : "/verified"} className="text-[13px] text-muted transition-colors duration-200 ease-out hover:text-ink">
               ← Verified drawings
             </Link>
@@ -505,12 +542,11 @@ function Shell({
             {drawing && (
               <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span className="font-medium text-ink">{drawing.file_name}</span>
-                <span className="font-mono">{drawing.drawing_id}</span>
                 <StatusBadge status={drawing.status} dark />
               </p>
             )}
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+          {actions && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">{actions}</div>}
         </div>
         {children}
       </main>

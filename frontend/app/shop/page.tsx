@@ -8,12 +8,12 @@
  * The data (useShop) and the step-1 cards (ToolCollection) are shared with Profile.
  *
  * Dark Figma design ("Shop setup" frame): title row, the five totals, the two steps as tabs,
- * then the tools and machines tables as cards. Opened from a drawing (?drawing=), the
- * design's "Plan the process" button leads to that drawing's process plan.
+ * then the tools and machines tables as cards. Opened from a drawing (?drawing=), the shop
+ * check button (components/shop/ShopCheckButton.tsx) saves that the shop was checked for the
+ * drawing's newest part model and leads to its process plan.
  */
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import AvailabilityEditor from "@/components/shop/AvailabilityEditor";
 import LastUpdated from "@/components/shop/LastUpdated";
@@ -22,6 +22,8 @@ import { useShop } from "@/components/shop/useShop";
 import WarningsBanner from "@/components/shop/WarningsBanner";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
+import { useStepLocks } from "@/components/shell/StepLock";
+import ShopCheckButton, { ShopCheckNote } from "@/components/shop/ShopCheckButton";
 
 type Tab = "owned" | "free";
 
@@ -39,18 +41,14 @@ export default function ShopPage() {
   const [tab, setTab] = useState<Tab>("owned");
   const data = useShop();
   const { shop, summary, warnings, tools, machines, error, loading, changed, setOpenTool } = data;
-  const [drawingId, setDrawingId] = useState<string | null>(null);
-
-  // opened from a drawing (the icon bar's Shop setup step): "Plan the process" leads back to it
-  useEffect(() => {
-    setDrawingId(new URLSearchParams(window.location.search).get("drawing"));
-  }, []);
+  // opened from a drawing (?drawing=, read by AppShell, also when only the query changes)
+  const { drawingId } = useStepLocks();
 
   return (
     <div className={ui.page}>
       <main className={ui.content}>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-0 flex-1 basis-80 space-y-1.5">
             <h1 className={ui.title}>Shop setup</h1>
             <p className={ui.subtitle}>
               {shop ? shop.name : "Loading…"}
@@ -58,12 +56,13 @@ export default function ShopPage() {
             <LastUpdated summary={summary} />
           </div>
           {drawingId && (
-            <Link href={`/drawings/${encodeURIComponent(drawingId)}/process-plan`} className={ui.primary}>
-              Plan the process
-            </Link>
+            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
+              <ShopCheckButton drawingId={drawingId} />
+            </div>
           )}
         </div>
 
+        {drawingId && <ShopCheckNote drawingId={drawingId} />}
         {error && <Callout tone="error">{error}</Callout>}
 
         {summary && (

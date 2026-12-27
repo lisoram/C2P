@@ -14,7 +14,8 @@
  * saw and shows what comes back. No RPM / feed, cost or machining time (not in v1).
  *
  * Layout (docs/design/figma-design-notes.md): title row with the actions (the design's "Edit
- * steps" and "Approve plan"; the others are kept beside them), then the plan header, notices,
+ * steps" and "Approve plan"; the others are kept beside them; once approved, the page stays and
+ * the next-step button "Go to report" takes Approve's place), then the plan header, notices,
  * how many items need review, one card per setup, and the "Needs review" list (the design's
  * "Check before approving" box, below the steps). "Edit steps" shows the edit controls.
  *
@@ -25,7 +26,7 @@
  */
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import SheetLink from "@/components/SheetLink";
@@ -40,6 +41,10 @@ import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
 import { InfoIcon, OkIcon } from "@/components/ui/icons";
+import NextStep from "@/components/ui/NextStep";
+import { stepsChanged } from "@/components/shell/stepRules";
+import { BUTTON_ROOM } from "@/components/assistant/AssistantButton";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 import {
   ApiError,
   approvePlan,
@@ -67,7 +72,6 @@ const PLAN_STATUS: Record<string, { cls: string; text: string }> = {
 
 export default function ProcessPlanPage() {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
   const [latest, setLatest] = useState<ProcessPlan | null>(null);
   const [shown, setShown] = useState<ProcessPlan | null>(null);
   const [versions, setVersions] = useState<VersionSummary[]>([]);
@@ -76,6 +80,8 @@ export default function ProcessPlanPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [approving, setApproving] = useState(false);
+  // the user's own approval has just finished this step: NextStep tells them
+  const [justApproved, setJustApproved] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [chatOpen, setChatOpen] = useState(false);
   const [proposed, setProposed] = useState<string[]>([]);
@@ -109,7 +115,7 @@ export default function ProcessPlanPage() {
   }, [id, load]);
 
   // the open chat starts below the title row, or below the app header once the row has
-  // scrolled away
+  // scrolled away (measured in window pixels, set in the zoomed page's: see --ui-scale)
   useEffect(() => {
     const row = titleRow.current;
     if (!chatOpen || !row) return;
@@ -117,8 +123,9 @@ export default function ProcessPlanPage() {
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        const z = row.currentCSSZoom || 1;
         const appHeader = document.getElementById("app-header")?.getBoundingClientRect().bottom ?? 0;
-        setChatTop(Math.round(Math.max(0, appHeader, row.getBoundingClientRect().bottom + 12)));
+        setChatTop(Math.round(Math.max(0, appHeader / z, row.getBoundingClientRect().bottom / z + 12)));
       });
     };
     measure();
@@ -150,8 +157,10 @@ export default function ProcessPlanPage() {
   async function act(run: () => Promise<ProcessPlan | void>, ok?: string): Promise<boolean> {
     setBusy(true);
     setNotice(null);
+    setJustApproved(false);
     try {
       const plan = await run();
+      stepsChanged(); // an approved plan opens Report
       if (plan) {
         setLatest(plan);
         setShown(plan);
@@ -199,10 +208,10 @@ export default function ProcessPlanPage() {
   const canEdit = editable && !viewingOld;
   const editMode = editing && canEdit;
 
-  function edit(e: PlanEdit, describe: string) {
+  async function edit(e: PlanEdit, describe: string) {
     if (!shown) return;
     if (shown.status === "approved") {
-      const ok = window.confirm(`v${shown.version} is approved and stays as it is. This edit creates draft v${nextVersion}. Continue?`);
+      const ok = await askConfirm(`Edit approved v${shown.version}? It stays as it is: this edit creates draft v${nextVersion}.`, { confirmLabel: "Continue" });
       if (!ok) return;
     }
     const before = new Set(shown.review_items.map((i) => i.id));
@@ -244,13 +253,13 @@ export default function ProcessPlanPage() {
         <button
           className={ui.secondary}
           disabled={busy}
-          onClick={() => window.confirm(`Discard draft v${shown.version}? It is kept as discarded and its number is not reused.`) && act(() => discardPlan(id, shown), `Draft v${shown.version} discarded.`).then(load)}
+          onClick={async () => (await askConfirm(`Discard draft v${shown.version}? It is kept as discarded and its number is not reused.`)) && act(() => discardPlan(id, shown), `Draft v${shown.version} discarded.`).then(load)}
         >
           Discard draft
         </button>
       )}
       {shown.status === "approved" && !draft && !viewingOld && (
-        <button className={ui.secondary} disabled={busy} onClick={() => window.confirm("Plan again from the latest confirmed part model? This makes a new draft; the approved version stays.") && act(() => createPlan(id), "New draft planned.")}>
+        <button className={ui.secondary} disabled={busy} onClick={async () => (await askConfirm("Plan again from the latest confirmed part model? This makes a new draft; the approved version stays.")) && act(() => createPlan(id), "New draft planned.")}>
           Plan again
         </button>
       )}
@@ -265,16 +274,17 @@ export default function ProcessPlanPage() {
         </button>
       )}
       {shown.status === "approved" && (
-        <SheetLink href={sheetUrl(id, shown.version)} className={ui.primary}>
+        <SheetLink href={sheetUrl(id, shown.version)} className={ui.secondary}>
           Download process sheet (PDF)
         </SheetLink>
       )}
+      <NextStep step="report" drawingId={id} shown={shown.status === "approved"} announce={justApproved} />
     </>
   );
 
   const header = (
     <div ref={titleRow} className="flex flex-wrap items-center gap-x-3 gap-y-4">
-      <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="min-w-0 flex-1 basis-80 space-y-1.5">
         <nav className="flex flex-wrap items-center gap-2 text-[13px] text-muted" aria-label="Breadcrumb">
           <Link href={`/drawings/${id}/part-model`} className="transition-colors duration-200 ease-out hover:text-ink">
             ← Part model
@@ -283,7 +293,7 @@ export default function ProcessPlanPage() {
         <h1 className={ui.title}>Process plan</h1>
         {subtitle && <p className={ui.subtitle}>{subtitle}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
         {actions}
       </div>
     </div>
@@ -312,8 +322,8 @@ export default function ProcessPlanPage() {
 
   return (
     <div className={ui.page}>
-      <div className={`transition-[padding] duration-200 ease-out motion-reduce:transition-none ${chatOpen && shown ? "min-[1680px]:pr-[440px]" : ""}`}>
-        <main className={ui.content}>
+      <div className={`transition-[padding] duration-200 ease-out motion-reduce:transition-none ${chatOpen && shown ? "min-[1512px]:pr-[440px]" : ""}`}>
+        <main className={`${ui.content} ${BUTTON_ROOM}`}>
           {header}
           {notice && <Callout tone={notice.tone} label={notice.tone === "ok" ? "" : undefined}>{notice.text}</Callout>}
 
@@ -427,8 +437,7 @@ export default function ProcessPlanPage() {
                 act(() => approvePlan(id, shown, acknowledged), `v${v} approved. The process sheet can be downloaded.`).then((ok) => {
                   setApproving(false);
                   setEditing(false);
-                  // as in the design, an approved plan leads to the Report page
-                  if (ok) router.push(`/drawings/${id}/report?approved=${v}`);
+                  if (ok) setJustApproved(true);
                 });
               }}
             />

@@ -20,6 +20,7 @@ import type { Face, Feature, FeatureTypeInfo, GateIssue, Recess, Vocabulary } fr
 
 import { allRefs, factText, type Facts } from "./facts";
 import { buttonCls, ConfidenceBadge, inputCls, IssueList, num, Pill, type ApplyPatch } from "./ui";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 
 const BOOL_PARAMS = new Set(["through", "open"]);
 const TEXT_PARAMS = new Set(["thread_designation", "thread_class"]);
@@ -575,8 +576,8 @@ function FeatureEditor({
         </button>
         <span className="flex-1" />
         <button
-          onClick={() => {
-            if (window.confirm(`Remove ${f.id} (${f.type}) from the part model?`))
+          onClick={async () => {
+            if (await askConfirm(`Remove ${f.id} (${f.type}) from the part model?`))
               onPatch([{ op: "remove", path }], `${f.id} removed.`);
           }}
           className="rounded-md border border-error/50 bg-surface px-3 py-1 text-sm font-medium text-error hover:bg-error/10"

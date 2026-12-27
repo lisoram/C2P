@@ -46,7 +46,7 @@ export default function LandingPage() {
               <span className="size-2 shrink-0 bg-accent" />
               Computer-Aided Process Planning
             </p>
-            <h1 className="font-display text-[clamp(2rem,10.5vw,4.75rem)] font-bold leading-[1.02] tracking-[-0.03em]">
+            <h1 className="font-display text-[clamp(2rem,calc(10.5vw/var(--ui-scale)),4.75rem)] font-bold leading-[1.02] tracking-[-0.03em]">
               From drawing to <span className="block text-accent">process plan</span>
             </h1>
             <p className="max-w-[640px] text-[17px] leading-[1.55] md:text-[19px]">

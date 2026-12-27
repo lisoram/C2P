@@ -1,12 +1,14 @@
 "use client";
 
-/** Log out. It asks for nothing else first, so it works when the rest of its page does not. */
+/** Log out. It asks for nothing else first, so it works when the rest of its page does not.
+ *  Afterwards: the landing page, with a full load (nothing of this user stays on screen). */
 
 import { useState } from "react";
 
 import { ui } from "@/components/ui/design";
 import { ErrorIcon } from "@/components/ui/icons";
 import { logOut } from "@/lib/api/auth";
+import { setLoggingOut } from "@/lib/api/request";
 
 export default function LogOutButton() {
   const [busy, setBusy] = useState(false);
@@ -15,10 +17,12 @@ export default function LogOutButton() {
   async function leave() {
     setBusy(true);
     setFailed(false);
+    setLoggingOut(true); // a 401 from another request meanwhile does not go to Log in
     try {
       await logOut();
-      window.location.assign("/login"); // a full load: nothing of this user stays on screen
+      window.location.assign("/");
     } catch {
+      setLoggingOut(false);
       setBusy(false);
       setFailed(true);
     }

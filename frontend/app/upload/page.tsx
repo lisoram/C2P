@@ -17,6 +17,7 @@ import EmptyState from "@/components/projects/EmptyState";
 import StatusBadge from "@/components/StatusBadge";
 import Callout from "@/components/ui/Callout";
 import { ui } from "@/components/ui/design";
+import NextStep from "@/components/ui/NextStep";
 import {
   ApiError,
   getDrawing,
@@ -145,12 +146,21 @@ function Upload({ projectId }: { projectId: string | null }) {
       </div>
     );
 
+  // read: the next step (Verify) is the title row's red button, and Upload and read is secondary
+  const read = !!drawing && (drawing.status === "extracted" || drawing.status === "verified");
+
   return (
     <div className={ui.page}>
       <main className={ui.content}>
-        <div className="space-y-1.5">
-          <h1 className={ui.title}>Upload a drawing</h1>
-          <p className={ui.subtitle}>It is read automatically. You check the result before anything is planned.</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
+          <div className="min-w-0 flex-1 basis-80 space-y-1.5">
+            <h1 className={ui.title}>Upload a drawing</h1>
+            <p className={ui.subtitle}>It is read automatically. You check the result before anything is planned.</p>
+          </div>
+          {/* always there, so its status line is in the page before the link appears */}
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
+            <NextStep step="verify" drawingId={drawing?.drawing_id ?? ""} shown={read} announce={read} />
+          </div>
         </div>
 
         <form onSubmit={submit} className="space-y-5">
@@ -188,7 +198,7 @@ function Upload({ projectId }: { projectId: string | null }) {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={!project || !file || busy || drawing?.status === "uploaded"} className={ui.primary}>
+            <button type="submit" disabled={!project || !file || busy || drawing?.status === "uploaded"} className={read ? ui.secondary : ui.primary}>
               {busy ? "Uploading…" : "Upload and read"}
             </button>
             <p className="text-[13px] text-muted">Reading usually takes under a minute.</p>
@@ -219,11 +229,6 @@ function Upload({ projectId }: { projectId: string | null }) {
               <p className="text-sm text-error">
                 {drawing.error_code}: {drawing.error_detail}
               </p>
-            )}
-            {(drawing.status === "extracted" || drawing.status === "verified") && (
-              <Link href={`/drawings/${drawing.drawing_id}`} className={ui.primary}>
-                Verify the extraction →
-              </Link>
             )}
           </div>
         )}

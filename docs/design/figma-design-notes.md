@@ -155,6 +155,29 @@ Code: `frontend/tailwind.config.js` (colours, fonts, transitions),
 `frontend/app/globals.css` (font files), `frontend/components/ui/` (buttons, inputs,
 cards, dialogs, message boxes, icons).
 
+Page size: the whole site is drawn at 90% (`--ui-scale: 0.9` in `globals.css`, applied as
+`html { zoom: var(--ui-scale) }`), so at 100% browser zoom it looks as it did at 90%. The
+user can still zoom the browser. Window widths in these notes are real window widths at
+100% browser zoom. Every other px or rem size (the Figma sizes, columns, panels, the
+1440 px frame, the 440 px chat, the 68 px icon bar) is a size in the page and is written as
+in Figma, unchanged; only window widths (breakpoints, `innerWidth`) are real-window values.
+For new pages:
+
+- Heights: use `var(--full-h)` (the full window height in the zoomed page), never `100vh`
+  or `h-screen`, which come out 10% short. A part of it: `calc(var(--full-h)*0.7)`.
+  Widths: `calc(45vw/var(--ui-scale))` instead of `45vw` (no spaces in a Tailwind class).
+- Breakpoints look at the real window: the `screens` in `tailwind.config.js` are 90% of
+  Tailwind's defaults (sm 576, md 691, lg 922, xl 1152, 2xl 1382), and `min-[…px]` and
+  `window.innerWidth` checks use 90% numbers too (`min-[1710px]`, `innerWidth < 1152`).
+- Mouse positions (`clientX`/`clientY`), `getBoundingClientRect`, `window.innerWidth` and
+  `window.innerHeight` are in window pixels; style values, `clientWidth` and `offsetTop`
+  are in the page's. From window pixels to a page value, divide by
+  `element.currentCSSZoom || 1` (as in `DrawingPanel.tsx` and the process plan's chat top);
+  the other way (a page value to window pixels, e.g. to compare with a `clientX`), multiply
+  by it. `|| 1` covers browsers without `currentCSSZoom`.
+- To change the size, change `--ui-scale` and, by the same factor, the screens and the
+  `min-[…px]` / `innerWidth` numbers.
+
 Tailwind colour names:
 
 | Tailwind | Figma variable |
@@ -211,48 +234,100 @@ Process plan page:
   another setup, change tool, delete).
 - Chat panel (not in the design): it keeps its layout, in the new colours. It starts below
   the title row, and never above the app header, so it never covers "Approve plan", the
-  header or the icon bar. On windows 1680 px or wider, the page moves left to make room for
+  header or the icon bar. On windows 1512 px or wider, the page moves left to make room for
   it; on narrower windows it lies over the right part of the table.
 
-## App frame: header and icon bar
+## App frame: floating top bar and side bar
 
-Code: `frontend/components/shell/AppShell.tsx` (in `app/layout.tsx`) and
-`frontend/components/shell/steps.ts`. Icons: `frontend/public/rocetri/` (exported from
-Figma); the favicon is `frontend/app/icon.svg` (the Rocetri symbol).
+Code: `frontend/components/shell/AppShell.tsx` (in `app/layout.tsx`), `UserMenu.tsx`,
+`steps.ts`. Icons: `frontend/public/rocetri/`. Design: Figma file `w3E3jIbSWecKSGeNuvM0Rw`,
+page "Floating bars v3 (plain)", frame "Plain grey" and component "Step bar · Collapsible"
+(`14:159`). Tokens: `bar` (#24252c), `bar-line` (#383944), `bar-tile` (#2d2e36),
+`bar-soft` (#c2c2cf), `bar-avatar` (#15151b), `shadow-bar` (0 8px 24px -4px rgba(0,0,0,.5)).
 
-From the design ("App header" `5:63`, "App rail" `71:1489`, "Step bar" `86:2430`):
+- **Top bar:** 56 px, fully rounded, 16 px from the top, sticky. Its edges line up with the
+  page content (`max-w-[1440px]`, `px-8`, after the 68 px left column). Logo + "Rocetri" +
+  breadcrumb (truncates); right: the user's name and a 42 px round profile button with the
+  first letter (one link to `/profile`, red border there; the profile icon while the user is
+  unknown or the server unreachable). `#app-header` is its 72 px sticky wrapper
+  (`--app-header-h`), which lets clicks through beside the bar; a fade in the page colour
+  behind it ends at 84 px.
+- **Side bar:** fixed, 23 px from the left, centred in the window but at least 12 px below
+  the top bar. 64 × 522 collapsed, 192 × 522 expanded, radius 32 (the design's 459 plus one
+  row). Projects (our addition, `projects.svg`, never locked) is always the first row, with a
+  1 px `bar-line` divider under it, 9 px from both rows. Then the six 44 px step rows (radius
+  14, 20 px icons; Shop setup's spanner-and-screwdriver at 23 px; 18 px apart); the current step is a solid accent tile, others `bar-tile` on
+  hover. The arrow button at the bottom widens it (0.2 s ease-in-out, names fade; none with
+  reduced motion); expanded it lies over the page. The arrow, a click outside, Escape or a new
+  page closes it. One list for both widths. Short windows: the gaps shrink, then the list
+  scrolls; the arrow stays visible. The 68 px column stays empty, so the page never moves.
+- **Locked steps** (step lock, `stepRules.ts`): shown only by colour, the icon and name at 35%
+  (no padlock), no hover background and a normal cursor; not a link, `aria-disabled`, still
+  focusable, the reason in the tooltip and for screen readers. The same while the facts load.
+  A step that opens fades to full white in 0.2 s (`animate-unlock`), without a reload.
+  With no drawing chosen, inside a project that has no drawings, only Upload and Shop setup
+  are open ("Upload a drawing to this project first."); with no project, the list pages open. A locked page shows a lock screen: the reason and
+  one button to the first missing step.
+- **Assistant button** (Verify, Part model, Process plan; `components/assistant/AssistantButton.tsx`):
+  a 60 px `accent` circle (hover like the primary buttons) with the robotic arm
+  (`robot-arm.svg`, 36 px), and an "Assistant" pill 6 px under it (11 px medium, `bar` fill,
+  `bar-line` border), one button. The pill is 14 px from the bottom, the right edge 24 px from
+  the side; hidden while the panel is open. These pages have 128 px bottom padding so it never
+  covers the last row.
+- Removed with the old design: the WORKFLOW heading, step descriptions, Return arrows, the
+  hidden "Show step names" button and the System status link (the page stays at `/status`).
+- The landing page, Log in and Sign up have no bars. Projects and New project (`/projects`,
+  `/projects/new`) have no side bar and no 68 px column, so the page and the top bar are
+  centred; inside a project (`/projects/{id}`) the side bar shows.
+- **"Are you sure?"** questions use our own dialog (`components/ui/ConfirmDialog.tsx`,
+  `askConfirm`), never the browser's confirm box: `bar` card, title (the question), a short
+  explanation, Cancel (focused first) and a red button named after the action. Escape or a
+  click outside cancels.
+- Verify and Part model show the file name, not the drawing's long id. Generating a part
+  model shows "Processing" with three pulsing dots (`animate-dot`; the seconds in its tooltip).
+- **Log out** (Profile) ends on the landing page with a full load; a 401 from another request
+  meanwhile does not send the user to Log in.
 
-- Header: surface, bottom border, 65 px high (`--app-header-h` in `globals.css`), 32 px
-  sides. Logo: the symbol in a 44 px box and "Rocetri" in Space Grotesk Bold 22. Then the
-  breadcrumb in 13 px muted text. It stays at the top when the page scrolls.
-- Icon bar: surface, 68 px wide, full height under the header. Six 44 px icon tiles
-  (canvas, 8 px corners, 18 px icons, 6 px apart). The current step: `rail-active`
-  background with a `rail-active-line` border.
-- Workflow panel: no separate toggle; a click on the bar's empty space opens it to 216 px
-  (width animates 0.2 s ease out). Header "WORKFLOW" 11 px semibold, 1.2 px tracking,
-  with "05 / 06". Rows 44 px: a 28 px icon tile, the name in 13 px semibold, a chevron
-  that shows the step's description (12 px muted; opens in 0.18 s ease out), and for steps
-  before the current one a "↵" Return link. A click outside, Escape or opening a page
-  closes it.
+## Next step buttons
 
-Where the icons lead (`steps.ts`): on a drawing, that drawing's pages (Verify = the
-drawing page, Part model, Shop setup with `?drawing=`, Process plan, Report history at
-`/drawings/[id]/report`). With no drawing, the list pages (Upload, Verified drawings, Part
-models, Shop setup, Process plans) and `/reports`, which asks to choose a drawing. Empty
-list pages show an "Upload a drawing" button.
+Design: Figma file https://www.figma.com/design/w3E3jIbSWecKSGeNuvM0Rw, page "Next step
+buttons" (screens 1 to 6 and 2c; the component "Button / Next step" is on page "Parts").
+Code: `frontend/components/ui/NextStep.tsx`; the step names and links come from
+`components/shell/steps.ts` ("Go to " + the step's name), never typed on a page.
 
-Our choices (not in the design):
+Rules: after a step is done, a link to the next step sits at the far right of the page's title
+row. It is the only red button there, with the label and an arrow (`ArrowRightIcon`). Until the
+step is done, the page's own main button keeps that place. It is a normal link: nothing opens by
+itself, and no page jumps on after a step.
 
-- The open panel lies over the page instead of pushing it, so the step table does not
-  reflow each time it opens.
-- Keyboard: tabbing into the bar shows a "Show step names" button.
-- The logo opens Projects. The breadcrumb reads project, drawing, step.
-- The design's Projects and New project screens show no step icons; the app keeps the bar
-  on every page.
-- The design's Profile button at the bottom of the bar is in the top header instead, with a
-  word beside its icon. The bottom of the bar keeps the small System status link (a pulse icon; its name shows when the panel is open),
-  in the development server only.
-- Pages not yet redesigned keep their light background inside the dark frame.
+| Page | Shown when | Button | Other changes |
+|---|---|---|---|
+| Upload | the drawing on screen has been read (`extracted` or `verified`) | Go to verify | "Upload and read" turns secondary; the old "Verify the extraction →" is gone |
+| Verify | the verification is confirmed, not while editing it again or viewing an older version | Go to part model | |
+| Part model | the latest version is confirmed, not while a new one is being generated | Go to shop setup | "Generate new version" turns secondary; the status box's "Process plan →" is gone |
+| Shop setup, opened from a drawing (`?drawing=`) | always | Go to process plan | was "Plan the process"; plain `/shop` has none |
+| Process plan | the version on screen is approved | Go to report | "Download process sheet (PDF)" turns secondary; approving stays on the page with its message |
+| Report | at least one version is approved | Back to <project name> (secondary: the work is finished) | |
+| Verified drawings list | a confirmed drawing's row | Go to part model (red outline, small) | "Open" is a quiet grey link beside it |
+
+- Variants: `primary` (red, `ui.primary`), `secondary` (`ui.secondary`), `row`
+  (`ui.outline`: red 1 px border, 13 px, 36 px high; hover red). `ui.quiet` is the grey
+  "Open".
+- Narrow windows and the assistant open: the title block keeps at least 320 px (`basis-80`)
+  and the buttons are in a block that wraps to its own line, at the right (`ml-auto
+  justify-end`), no wider than the row. A long label (a project name) is cut with "…"; the full
+  text stays the link's name and is its tooltip when longer than 40 characters. Below 1152 px
+  the assistant lies over the page (as before), title row included.
+- Screen readers and keyboard: when the user's own action finishes the step (Upload read,
+  Confirm, Discard on Verify, Confirm part model, Approve), the user is told once. If focus was
+  lost (the focused button or the approve dialog went away), it moves to the link, which is
+  read out; otherwise a polite status line says "Next step ready: …". That status line is in
+  the page (empty) before the button appears, so screen readers notice the change: those pages
+  render NextStep all the time and show the link only once the step is done (`shown`). A button
+  that is there when the page opens takes no focus and says nothing. Only those pages have the
+  status line (not the list rows).
+- Not used from the design: the faded "Not yet" state (the button is not shown before the step
+  is done).
 
 ## Other pages: what matches the design and what differs
 
@@ -262,7 +337,8 @@ borders inside a dark page).
 
 ### Shop setup (`5:572`)
 
-Matches: title row with the red "Plan the process" button, the five totals as cards
+Matches: title row with the red "Go to process plan" button (the design's "Plan the process",
+renamed by the next-step buttons), the five totals as cards
 (Space Grotesk 22 numbers), the two steps as tabs (the chosen one red), the Tools and
 Machines tables as cards (15 px heading, 11 px header row, 13 px rows), "+ Add tools from
 the catalogue" in the Tools heading, "0" free in light red.
@@ -272,7 +348,7 @@ Differences:
 - Subtitle: the design says "Check what is free today. Your last selection is already
   filled in."; the app has no saved selection, so it keeps the shop name and "Availability
   last updated …".
-- "Plan the process" shows only when the page is opened from a drawing (it opens that
+- "Go to process plan" shows only when the page is opened from a drawing (it opens that
   drawing's process plan); without a drawing there is nothing to plan.
 - The design shows read-only numbers. The app keeps its controls in the same style: owned
   number boxes and Remove, the free −/+ buttons with the reason and "all free", search and
@@ -317,10 +393,12 @@ Differences:
 
 - Layout: the design has the features table full width with the Stock card under it. The
   app keeps Material, Bounding box, Stock and Generation notes in a column on the right on
-  wide windows (1280 px and up), and under the table on narrower ones.
+  wide windows (1152 px and up), and under the table on narrower ones.
 - When something blocks confirming, the button reads "Confirm (N problems)" and is a
   secondary button (it still opens the list of problems); "Confirm part model" is red only
-  when nothing blocks it. A confirmed model shows "Generate new version".
+  when nothing blocks it. A confirmed model shows "Generate new version" (secondary) and the
+  red next-step button "Go to shop setup" (see "Next step buttons"); the status box no longer
+  has a "Process plan →" link.
 - The design's stock card shows one large line ("Round bar Ø46 × 16, C45") and two buttons;
   the app's stock card keeps its fields (suggest, allowance, choose from catalogue, enter
   by hand).
@@ -344,7 +422,8 @@ bubble, proposed changes in a bordered box with red "Accept" and grey "Reject", 
 Differences:
 
 - "Confirm drawing" is red when it can be used and faded when it can't (the design shows
-  only the faded state). Confirmed drawings show "✎ Edit verified data"; while editing
+  only the faded state). Confirmed drawings show "✎ Edit verified data" and the red next-step
+  button "Go to part model" (not while editing again or viewing an older version); while editing
   verified data there is also "Discard changes".
 - The "Must fix" box is in the error colour (light pink) with an icon and the words
   "Must fix:", not the design's brand light red with a square, so it does not look like
@@ -371,8 +450,9 @@ Differences:
   DWG, DWT, STEP or STP. Up to 25 MB." (the design leaves out JPEG and STP).
 - A dropped file is accepted (the design says "Drop"); the zone turns darker red while a
   file is held over it. The chosen file's name and size show under the button.
-- Extra, in the same style: the upload's status card (reading, failed, "Verify the
-  extraction →") and "Open a drawing" (by ID, and the user's own drawings, listed by the server).
+- Extra, in the same style: the upload's status card (reading, failed, read). Once the
+  drawing is read, the title row shows the red "Go to verify" and "Upload and read" turns
+  secondary (see "Next step buttons"); the card's old "Verify the extraction →" is gone.
 - The drop zone has less padding than the design (48 px instead of 64 px on laptops) so
   the button stays on the first screen.
 
@@ -398,10 +478,11 @@ Code: `frontend/components/drawing/DrawingPanel.tsx` (one component for both pag
 - Zoom (buttons, mouse wheel, `+` `-`), Fit (`0`), drag or arrow keys to move, and for a PDF
   with several pages `‹` `›` or Page Up / Page Down. Escape closes it and returns to the
   button.
-- From 1280 px wide it is a 520 px column that stays on screen; narrower, it sits above the
-  data. On Verify it shares the column with the assistant as two tabs ("Drawing",
-  "Assistant"; "New reply" marks an answer that arrived behind the drawing). On Part model,
-  Material, Bounding box, Stock and notes move under the features.
+- From 1152 px wide it is a 520 px column that stays on screen; narrower, it sits above the
+  data. With the assistant open too, the drawing takes the tables' place below 1710 px (only a
+  very wide window has room for all three); "Show drawing" below 1152 px folds the assistant
+  away (its chat is kept). On Part model, Material, Bounding box, Stock and notes move under
+  the features.
 - The tables are narrower then and may scroll sideways; a row's Edit and Delete stay at the
   right edge.
 - JPEG and PNG are shown as uploaded: zooming can't add detail to them, or to a scanned PDF.
@@ -409,6 +490,44 @@ Code: `frontend/components/drawing/DrawingPanel.tsx` (one component for both pag
   zoom or move. The PDF itself is never sent to the browser.
 - DWG, DXF, DWT and STEP say "There is no preview for … files."
 - On Part model the button appears once there is a part model.
+
+#### Pop out (a floating window, like a video call's)
+
+Code: `frontend/components/drawing/DrawingWindow.tsx` (owner, in `AppShell`), `DrawingPanel.tsx`
+(the button). Not in the design.
+
+- A 42 px button at the top right of the picture (dark see-through, picture-in-picture icon;
+  name and tooltip "Pop out", then "Put back") opens the same panel in its own small window
+  (Document Picture-in-Picture) at once: 460 x 380, on top of other tabs and programs, moved by
+  its title bar and resized by its edges. Zoom, position, PDF page, keys and the sharp PDF part
+  stay as they were. Pressing the button starts no drag. No button when there is nothing to
+  show (no preview, still loading, an error).
+- In the window, "Bigger" / "Smaller" switches between 460 x 380 and about 980 x 760. Browsers
+  limit how big a page may make it (Chrome and Edge: about a quarter of the screen's area, so
+  on a 1280 x 720 screen "Bigger" is only a little bigger; if the browser refuses, the button
+  keeps saying "Bigger"); any size by hand still works, as far as the browser allows. The
+  panel's ✕ is not shown there.
+- Put back: the button, Escape, or the window's own X. The drawing goes back to its column and
+  the focus to "Pop out".
+- Meanwhile the page counts the drawing as closed: the column goes, the tables use the full
+  width (beside the assistant if it is open; the assistant stays open), and "Bring drawing
+  back" takes the place of "Show / Hide drawing" in the title row, in every state of the page.
+  Put back below 1152 px with the assistant open folds the assistant away, like "Show
+  drawing". Typed text in forms stays.
+- It stays open between Verify and Part model of the same drawing. Another drawing, any other
+  page, or a full page load (log out) closes it. One at a time. Brought back while the page
+  has no column for it yet (still loading, or no part model), it waits and shows up in the
+  column later.
+- The window gets the page's styles as text, its fonts and its dark page classes, and the same
+  `--ui-scale` (90%) and `var(--full-h)`; mouse positions still divide by `currentCSSZoom`. It
+  uses its own ResizeObserver and timers (the page's stop while another tab is in front).
+- A browser without Document Picture-in-Picture (checked by the feature, not the name), or one
+  that refuses to open it, gets a frame floating over the page instead (z-index 45: above the
+  header and the assistant, under dialogs): it starts at 460 x 380 at the bottom right, above
+  the assistant's round button, moves by its "DRAWING" bar, resizes from every edge and
+  corner, never smaller than 280 x 230 nor outside the window (in a window smaller than that,
+  the minimum wins). "Bigger" / "Smaller" are there too (980 x 760, kept inside the window, and
+  460 x 380). Sizes in the page's pixels.
 
 ## Projects (`5:198`, `5:230`, `5:255`, `48:1285`)
 
@@ -469,8 +588,12 @@ Text, columns and behaviour are the app's own and unchanged.
   search box sits at the right of the chips.
 - State pills: verified white (the design's "Verified"), editing amber, problems to fix
   pink, in review light red (the design's "To verify").
-- Columns: Drawing (with file type), State, Last verified, Last change, then the Open /
-  Continue editing / Review link.
+- Columns: Drawing (with file type), State, Last verified, Last change, then the links. A
+  confirmed drawing has a quiet grey "Open" and the red-outlined next-step button "Go to part
+  model →" (the design's "In a table row" state); the others keep "Continue editing →" or
+  "Review →".
+- The card scrolls sideways when the window is too narrow for the table (it used to cut the
+  right-hand columns off).
 
 ### Part models (`/part-models`)
 
@@ -505,9 +628,10 @@ Matches: title "Reports" and its subtitle, "Plan again" (secondary, leads to Sho
 the title row, one card with a row per report: name, date line, outlined status pill
 (approved white, draft grey), "Open" (secondary) and "Download" (red; faded when it
 can't be used). Newest first. The design's "Go to process plan" (red) is the next action
-when there is no plan yet. "Approve plan" on the process plan page leads here, as in the
-design's prototype (after the approve dialog, and only when the approval worked; the page
-then says "vN approved. The process sheet can be downloaded.").
+when there is no plan yet. "Approve plan" on the process plan page no longer leads here, as
+the design's prototype did: the process plan page stays and shows "Go to report" (see "Next
+step buttons"). The page still shows "vN approved. The process sheet can be downloaded." when
+opened with `?approved=N`, but nothing links there now.
 
 Differences:
 
@@ -521,6 +645,8 @@ Differences:
 - A faded Download has the reason under the row: "Needs approval to download." (draft) or
   "Discarded: it can't be approved or downloaded."
 - "Go to process plan" is also in the title row (secondary) when there are versions.
+- Once a version is approved, the title row ends with "Back to <project name> →" (secondary),
+  leading to the project (the next-step button's "Finish" state).
 - "Open" shows that version on the process plan page (`?version=N`); an older one is
   read-only there, as before.
 - With no drawing chosen, `/reports` says so and offers "Choose a drawing" (Process plans).

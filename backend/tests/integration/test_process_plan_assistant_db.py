@@ -514,7 +514,7 @@ def test_one_review_item_is_looked_up_by_its_number_and_the_fallback_shows_only_
     }
     # the model looks everything up and never answers: only R2 is shown, never the whole list
     model.replies = [lookups(("review_items", {})), lookups(("plan_overview", {})),
-                     lookups(("review_items", {}))]  # fmt: skip
+                     lookups(("review_items", {})), lookups(("plan_overview", {}))]  # fmt: skip
     out = converse(client, drawing, "explain me R2 / what is missing there?")
     assert out["status"] == "no_answer"
     assert out["facts"] and all("R2" in f for f in out["facts"])
@@ -590,7 +590,7 @@ def test_code_writes_the_whole_combine_answer_and_never_claims_a_merge(
     out = converse(client, drawing, "any steps that can be combined?")
     assert out["status"] == "answered" and out["reply"] is None and out["code_lines"] == want
     # no answer from the model: code's lines are still the answer
-    model.replies = [lookups(("combine_steps", {}))] * 3
+    model.replies = [lookups(("combine_steps", {}))] * 4
     out = converse(client, drawing, "any steps that can be combined?")
     assert out["status"] == "no_answer" and out["code_lines"] == want and out["short"] == []
     a, b = steps[0]["step_no"], steps[1]["step_no"]
