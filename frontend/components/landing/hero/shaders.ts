@@ -185,11 +185,14 @@ void main(){
   float al=clamp(ln*1.15,0.,1.);
   al=clamp(al*mix(.45,1.15,smoothstep(.75-al*.8,1.05-al*.6,g+.25)),0.,.95);
   float at=clamp(tone*mix(.35,1.35,bite)+(on?b.a*.2*mix(.4,1.2,bite)*drawn(a.a,tones):0.),0.,.9);
-  // the car's paint: solid red, deeper in the shade, with clean highlights
+  // the car's paint: the brand red (accent, #dc2626), a little deeper in the shade but the same
+  // red, with clean highlights. The pencil grain lets about a tenth of the pink ground through,
+  // so the paint is mixed a little stronger than #dc2626 to show as #dc2626.
   float paint=on&&id>169.5?b.a:0.;
   if(paint>.01){
     float lightness=b.z;
-    vec3 coat=mix(vec3(.50,.02,.05),vec3(.88,.11,.10),smoothstep(.12,.62,lightness));
+    vec3 brand=vec3(.86,.07,.07);
+    vec3 coat=mix(brand*.68,brand,smoothstep(.06,.46,lightness));
     coat=mix(coat,vec3(1.,.93,.92),smoothstep(.74,.86,lightness)*.95);
     ct=mix(ct,coat,paint);
     float grainy=mix(.80,1.,smoothstep(.1,.5,g))*mix(1.,.93+.07*step(.5,hatch(p,.72,3.4,.5,2.)),1.);

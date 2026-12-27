@@ -8,11 +8,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import RiseIn from "../RiseIn";
+
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
 
 const PAGE_LINKS = [
   ["#how-it-works", "How it works"],
-  ["#about", "About"],
   ["#questions", "Questions"],
 ];
 
@@ -33,9 +34,11 @@ export default function LandingFooter() {
           <div className="px-5 pt-2 sm:px-10 sm:pt-3">
             <div className="w-fit max-w-full">
               <Name playing={onScreen} />
-              <p className="m-0 mt-5 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[40px]">
-                Got a drawing? <span className="whitespace-nowrap">Let’s plan it.</span>
-              </p>
+              <RiseIn>
+                <p className="m-0 mt-5 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[40px]">
+                  Got a drawing? <span className="whitespace-nowrap">Let’s plan it.</span>
+                </p>
+              </RiseIn>
             </div>
           </div>
 

@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
 
 import { clamp, ease } from "../hero/timeline";
+import RiseIn from "../RiseIn";
 import { STEPS } from "./content";
 import NutView from "./NutView";
 import PartModelPage from "./pages/PartModelPage";
@@ -119,9 +120,13 @@ export default function HowItWorks() {
 
   return (
     // The menu's link lands past the heading, so that a whole card is on screen.
-    <section id="how-it-works" className="scroll-mt-[-150px] motion-reduce:scroll-mt-0 bg-gradient-to-b from-hero-glow via-canvas via-[600px] to-canvas pt-24">
-      <h2 className="px-6 text-center font-display text-[36px] font-bold leading-none md:text-[52px]">How it works</h2>
-      <p className="mx-auto mt-4 max-w-[680px] px-6 text-center text-[16px] leading-[1.55] text-muted md:text-[18px]">One drawing, five steps. You check each one before the next.</p>
+    <section id="how-it-works" className="relative -mt-10 rounded-t-[32px] md:-mt-14 md:rounded-t-[56px] scroll-mt-[-150px] motion-reduce:scroll-mt-0 bg-gradient-to-b from-hero-glow via-canvas via-[600px] to-canvas pt-24">
+      <RiseIn>
+        <h2 className="px-6 text-center font-display text-[36px] font-bold leading-none md:text-[52px]">How it works</h2>
+      </RiseIn>
+      <RiseIn delay={120}>
+        <p className="mx-auto mt-4 max-w-[680px] px-6 text-center text-[16px] leading-[1.55] text-muted md:text-[18px]">One drawing, five steps. You check each one before the next.</p>
+      </RiseIn>
 
       {still ? (
         <div ref={place} className="mx-auto flex max-w-[1240px] flex-col gap-20 px-6 py-20">{cards}</div>
@@ -161,10 +166,14 @@ function Slide({ index, p, enter, leave, still, narrow, stacked, scale, Page }: 
   const visible = enter > 0 && leave < 1;
   const size = narrow ? WINDOW.narrow : WINDOW.wide;
 
-  /** The words slide in from their own side, line after line, and slide back out that way. */
+  /**
+   * The words slide in from their own side, line after line, and slide back out that way.
+   * They leave only once the card's rest is over, so they never stop half way out.
+   */
   const line = (n: number): CSSProperties => {
     const k = still ? 1 : ease(n * 0.04, 0.16 + n * 0.04, p);
-    const out = still ? 0 : ease(0.9 + n * 0.01, 0.99 + n * 0.01, p);
+    const from = REST_TO + 0.003 + n * 0.01;
+    const out = still ? 0 : ease(from, from + 0.05, p);
     return { opacity: k * (1 - out), transform: `translateX(${side * ((1 - k) + out) * SLIDE}px)` };
   };
 

@@ -17,10 +17,6 @@ import HowItWorks from "./steps/HowItWorks";
 const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
 
-/** The page's column: 1180 px with 24 px sides, as the design. */
-const column = "mx-auto w-full max-w-[1180px] px-6";
-const heading = "font-display text-[32px] font-bold md:text-[40px]";
-
 export default function LandingPage() {
   return (
     <div id="landing" className="bg-canvas font-sans leading-[normal] text-ink">
@@ -30,7 +26,7 @@ export default function LandingPage() {
       <main>
         <section
           id="top"
-          className="flex flex-col items-center bg-gradient-to-b from-hero-top via-hero-middle via-[26%] to-hero-bottom px-6 pb-14 pt-[136px] text-nav-ink"
+          className="flex flex-col items-center bg-gradient-to-b from-hero-top via-hero-middle via-[26%] to-hero-bottom px-6 pb-24 pt-[136px] md:pb-28 text-nav-ink"
         >
           {/* The first screen: the animation, then the headline, then the button. */}
           <div className="flex w-full flex-col items-center">
@@ -49,16 +45,6 @@ export default function LandingPage() {
         </section>
 
         <HowItWorks />
-
-        <section id="about" className={`${column} flex flex-col gap-8 border-b border-line pb-24 pt-24 md:flex-row md:pb-36 md:pt-40`}>
-          <h2 className={`${heading} md:w-[400px] md:shrink-0`}>
-            About <span className="text-accent-light">Rocetri</span>
-          </h2>
-          <p className="min-w-0 flex-1 text-[17px] leading-[1.7] md:text-[19px]">
-            Rocetri helps turn engineering drawings into machining plans. It works with the tools and machines a shop
-            actually owns, and a person checks the data and approves the plan.
-          </p>
-        </section>
 
         <Questions />
       </main>
