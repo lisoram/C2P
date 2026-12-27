@@ -333,6 +333,18 @@ def _label(p: _Plan, s: PlanStep) -> str:
     return p.labels.get(s.feature_ids[0], s.feature_ids[0])
 
 
+# A search for threads finds external threading and tapped holes alike (F5d, 27 Dec 2026: a
+# "thread" search left out the tapping step, whose line says "tapping" and "tapped hole").
+THREAD_SEARCH = re.compile(r"(?:thread(?:s|ed|ing)?|tap(?:s|ped|ping)?)(?: steps?| tools?)?")
+THREAD_LINE = re.compile(r"\bthread|\btap(?:s|ped|ping)?\b", re.IGNORECASE)
+
+
+def line_matches(words: str, line: str) -> bool:
+    if THREAD_SEARCH.fullmatch(words):
+        return THREAD_LINE.search(line) is not None
+    return words in line.lower()
+
+
 def status_words(status: str | None) -> str:
     return chat.STATUS_WORDS.get(status, status) if status else "not known"
 
@@ -490,7 +502,7 @@ def plan_lookups(svc: PlanChatService, p: _Plan, items=None) -> list[Lookup]:
         facts = []
         for s in p.doc.steps:
             line = step_line(p, s)
-            if words and words not in line.lower():
+            if words and not line_matches(words, line):
                 continue
             if status and (p.status_now.get(s.step_key) or s.status) != status:
                 continue

@@ -571,3 +571,19 @@ def test_a_status_given_its_meaning_passes(text):
 def test_a_sentence_copied_from_a_lookup_keeps_its_status_words():
     line = "Step 1 is waiting and free now."
     assert assistant.status_meanings(line, [Fact(line)]) == []
+
+
+@pytest.mark.parametrize("words", ["thread", "threads", "tapping", "tap steps", "threaded"])
+def test_a_thread_search_finds_threading_and_tapping(words):
+    for line in (
+        "Step 140: tapping (cutting tap), for F6 · M8x1.25-6H tapped hole x3; no tool chosen.",
+        "Step 90: external thread turning, for F5 · M24x3-6g outer thread; no tool chosen.",
+    ):
+        assert assistant.line_matches(words, line)
+    assert not assistant.line_matches(words, "Step 10: facing, for F1 · turned face Ø50.")
+
+
+def test_other_searches_still_match_the_words_as_written():
+    line = "Step 140: tapping (cutting tap), for F6; tool TAP-SF-M8."
+    assert assistant.line_matches("tap-sf-m8", line)
+    assert not assistant.line_matches("external thread", line)

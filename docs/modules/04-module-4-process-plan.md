@@ -1154,6 +1154,12 @@ line written by code: how the tool search picks a tool, or that an edit put the 
 prompt says the method's reason explains the step, never the tool. This guides the model; no
 check rejects the mistake. Not tried with new model calls.
 
+## A thread search finds tapped holes too (27 Dec 2026, built)
+
+In F5d a `list_steps` search for "thread" left out the tapping step. A search for thread,
+threading, tap or tapping (also with "steps" or "tools") now finds external threading and tapped
+holes (`assistant.line_matches`). Other searches match the words as written.
+
 ## Through-hole-only taps (27 Dec 2026, built)
 
 Found while preparing F5d: the tool data marks each tap `through`, `blind` or `both`
