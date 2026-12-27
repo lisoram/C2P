@@ -1,0 +1,159 @@
+/**
+ * The pencil look, in two passes. The first writes, for every pixel, which part is there, which
+ * way it faces, how far away and how bright it is. The second redraws that as a drawing: lines
+ * where parts meet or bend, hatching and smudged graphite in the shade, white chalk in the light,
+ * all broken up by paper grain. `reveal` grows outward from our gear, so scenes are drawn in.
+ */
+
+/** Smooth noise, shared by both passes so they agree on where the drawing has reached. */
+const NOISE = `
+float h(vec2 p){
+  vec3 q=fract(vec3(p.xyx)*.1031);
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float n(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);
+}
+`;
+
+export const PARTS_VERTEX = `#version 300 es
+layout(location=0) in vec3 p;
+layout(location=1) in vec3 n;
+uniform mat4 M,V,Q;
+out vec3 vn;
+out float vz;
+out vec3 vp;
+void main(){
+  vec4 w=V*(M*vec4(p,1.));
+  vn=mat3(V)*normalize(mat3(M)*n);
+  vz=-w.z;
+  vp=w.xyz;
+  gl_Position=Q*w;
+}`;
+
+export const PARTS_FRAGMENT = `#version 300 es
+precision highp float;
+in vec3 vn;
+in float vz;
+in vec3 vp;
+uniform float id,red,reveal,px;
+uniform vec2 centre,res;
+layout(location=0) out vec4 a;
+layout(location=1) out vec4 b;
+${NOISE}
+// a part that is not sketched yet must not hide the gear behind it
+void main(){
+  vec2 fp=gl_FragCoord.xy,fq=fp/px;
+  if(id>39.5&&reveal*2.1-length((fp-centre)/res.y)-n(fq/19.+3.)*.22-n(fq/60.)*.12<.012)discard;
+  vec3 nn=normalize(vn),v=normalize(-vp);
+  if(dot(nn,v)<0.)nn=-nn;
+  vec3 l=normalize(vec3(-.55,.75,.5));
+  float d=dot(nn,l)*.5+.5,s=pow(max(dot(reflect(-l,nn),v),0.),14.);
+  float z=clamp((vz-20.)/1400.,0.,1.)*255.;
+  a=vec4(nn*.5+.5,id/255.);
+  b=vec4(floor(z)/255.,fract(z),clamp(d*.78+s*.45,0.,1.),red);
+}`;
+
+export const DRAWING_VERTEX = `#version 300 es
+void main(){
+  vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+  gl_Position=vec4(p,0.,1.);
+}`;
+
+export const DRAWING_FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D A,B;
+uniform vec2 res,centre;
+uniform float px,seed,reveal,shade,gearReveal,gearShade,fade,distanceTo,chalk;
+out vec4 o;
+${NOISE}
+vec4 sA(vec2 p){
+  return texelFetch(A,ivec2(clamp(p,vec2(0),res-1.)),0);
+}
+vec4 sB(vec2 p){
+  return texelFetch(B,ivec2(clamp(p,vec2(0),res-1.)),0);
+}
+float dz(vec4 b){
+  return (b.x*255.+b.y)/255.*1400.;
+}
+vec2 wob(vec2 p,float s,float k){
+  vec2 q=p/px;
+  return p+px*k*(vec2(n(q/27.+s),n(q/27.+s+71.))-.5+.45*(vec2(n(q/8.+s*2.),n(q/8.+s*2.+31.))-.5));
+}
+// strongest crease or silhouette through p. y: belongs to the gear, z: redness
+vec3 edge(vec2 p,float w){
+  vec4 a0=sA(p),b0=sB(p);
+  float d0=dz(b0),e=0.,gr=a0.a>0.&&a0.a*255.<39.5?1.:0.,rd=b0.a;
+  for(int i=0;i<4;i++){
+    float t=float(i)*.7854;
+    vec2 q=vec2(cos(t),sin(t))*w;
+    vec4 a1=sA(p+q),a2=sA(p-q),b1=sB(p+q),b2=sB(p-q);
+    float k=abs(a1.a-a2.a)>.002?1.:0.;
+    if(a1.a>0.&&a2.a>0.){
+      k=max(k,smoothstep(.12,.45,1.-dot(a1.xyz*2.-1.,a2.xyz*2.-1.)));
+      k=max(k,smoothstep(2.,5.,abs(dz(b1)+dz(b2)-2.*d0)));
+    }
+    if(k>e)e=k;
+    if(k>.5){
+      if(a1.a>0.&&a1.a*255.<39.5||a2.a>0.&&a2.a*255.<39.5)gr=1.;
+      rd=max(rd,max(b1.a*step(.001,a1.a),b2.a*step(.001,a2.a)));
+    }
+  }
+  return vec3(e,gr,rd);
+}
+float hatch(vec2 p,float an,float per,float dark,float s){
+  vec2 q=mat2(cos(an),-sin(an),sin(an),cos(an))*p/px;
+  q.y+=2.2*(n(q/vec2(46.,30.)+s)-.5);
+  float r=floor(q.y/per),f=abs(fract(q.y/per)-.5)*2.;
+  float br=smoothstep(.12,.42,n(vec2(q.x/34.+r*9.7,r*3.1+s))+dark*.45-.1);
+  return (1.-smoothstep(.18+dark*.42,.5+dark*.42,f))*br*(.6+.4*h(vec2(r,s)));
+}
+void main(){
+  vec2 p=gl_FragCoord.xy,q=p/px;
+  float g=n(q/.95)*.55+n(q/2.3+9.)*.45;
+  vec2 pw=wob(p,seed,1.6);
+  vec4 a=sA(pw),b=sB(pw);
+  bool on=a.a>0.;
+  float id=a.a*255.,gear=on&&id<39.5?1.:0.;
+  float rad=length((p-centre)/res.y),nz=n(q/19.+3.)*.22+n(q/60.)*.12;
+  #define RV(k) smoothstep(0.,.16,(k)*2.1-rad-nz)
+  vec3 e1=edge(wob(p,seed+5.,2.2),1.05*px),e2=edge(wob(p,seed+40.,4.2),.7*px);
+  vec2 bd=min(p,res-p)/px;
+  float vig=smoothstep(4.,70.,bd.x+nz*90.-20.)*smoothstep(2.,34.,bd.y+nz*60.-12.);
+  float far=on?clamp((dz(b)-distanceTo-40.)/420.,0.,1.):0.;
+  float pr=.55+.6*n(q/38.+seed*.3);
+  float ln=max(e1.x*pr*mix(RV(reveal),RV(gearReveal),e1.y),e2.x*.5*n(q/50.+seed)*1.6*mix(RV(reveal),RV(gearReveal),e2.y))*mix(1.,.35,far);
+  float tone=0.,wh=0.,body=0.;
+  if(on){
+    float ao=0.,d0=dz(b);
+    for(int i=0;i<10;i++){
+      float t=float(i)*2.4,r=(2.5+float(i)*1.5)*px;
+      vec2 s=p+vec2(cos(t),sin(t))*r;
+      vec4 bb=sB(s);
+      if(sA(s).a>0.){
+        float dd=d0-dz(bb);
+        ao+=smoothstep(.4,3.,dd)*(1.-smoothstep(14.,40.,dd));
+      }
+    }
+    float sh=b.z-ao*.055,dk=clamp(mix(.98,1.06,gear)-sh*1.2,0.,1.),rv=mix(RV(shade),RV(gearShade),gear);
+    float an=.72+(h(vec2(floor(id+.5),3.))-.5)*.9;
+    float t1=hatch(p,an,3.6,dk,floor(id)+seed*.0)*smoothstep(.12,.4,dk),t2=hatch(p,an+1.05,3.9,dk,floor(id)+9.)*smoothstep(.5,.78,dk);
+    tone=(dk*dk*.42+t1*.5*(.35+dk)+t2*.45)*rv*mix(1.,.42,far);
+    wh=smoothstep(.8,1.,sh)*hatch(p,an+.2,3.2,.9,4.)*rv*(1.-far);
+    body=mix(RV(reveal),RV(gearReveal),gear);
+  }
+  float rl=mix(on?b.a:0.,e1.z,step(.3,e1.x));
+  vec3 ink=vec3(.085,.075,.1),rd=vec3(.80,.09,.09),cl=mix(mix(ink,vec3(.42,.03,.05),rl),vec3(1.,.965,.955),chalk),ct=mix(ink,rd,on?b.a:0.);
+  float bite=smoothstep(.0,.62,g);
+  float al=clamp(ln*1.15,0.,1.);
+  al=clamp(al*mix(.45,1.15,smoothstep(.75-al*.8,1.05-al*.6,g+.25)),0.,.95);
+  float at=clamp(tone*mix(.35,1.35,bite)+(on?b.a*.2*mix(.4,1.2,bite)*mix(RV(shade),RV(gearShade),gear):0.),0.,.9);
+  float aw=clamp(body*.24*(1.-chalk*.75)+wh*.8*mix(.4,1.2,bite),0.,.95)*(on?1.:0.);
+  vec4 c=vec4(vec3(1.,.975,.97)*aw,aw);
+  c=vec4(ct*at,at)+c*(1.-at);
+  c=vec4(cl*al,al)+c*(1.-al);
+  o=c*vig*fade;
+}`;
