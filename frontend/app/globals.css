@@ -114,13 +114,34 @@ html {
   box-shadow: -1px 0 0 #2b2a35; /* line */
 }
 
-/* The landing page's question cards: the red blueprint sheet of the hero, with its fine grid. */
+/* The landing page's questions: sheets of the hero's red blueprint, with its fine grid. */
 .blueprint-sheet {
   background-color: #a81a1c;
   background-image:
     linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px),
     linear-gradient(#ffffff0a 1px, transparent 1px), linear-gradient(90deg, #ffffff0a 1px, transparent 1px);
   background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+}
+
+/* The table they lie on: dark wood with the page's red glow, brighter under the lamp in the middle. */
+.drawing-table {
+  background: url("/rocetri/table-wood.svg") 0 0 / 700px 373px, radial-gradient(ellipse 62% 85% at 50% 42%, #55303b, #33202a 58%, #22171e);
+  box-shadow: inset 0 0 0 1.5px #ffffff1f, inset 0 -7px 0 #0006, 0 18px 40px #0009;
+}
+/* The top sheet is lifted and pulled off the table; back, it comes in the same way. */
+@keyframes sheet-leaves {
+  18% { transform: translate(0, -10px) rotate(-1.5deg) scale(1.025); }
+  100% { transform: translate(-175%, 24px) rotate(-17deg) scale(1.04); visibility: hidden; }
+}
+@keyframes sheet-returns {
+  0% { transform: translate(-175%, 24px) rotate(-17deg) scale(1.04); }
+  82% { transform: translate(0, -10px) rotate(-1.5deg) scale(1.025); }
+}
+.sheet-leaves { animation: sheet-leaves 0.85s cubic-bezier(0.5, 0, 0.45, 1) forwards; }
+.sheet-returns { animation: sheet-returns 0.85s cubic-bezier(0.4, 0, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-leaves { animation: none; visibility: hidden; }
+  .sheet-returns { animation: none; }
 }
 
 /* The footer's name, over and over: drawn, its size added, held, rubbed out from where it began. */
