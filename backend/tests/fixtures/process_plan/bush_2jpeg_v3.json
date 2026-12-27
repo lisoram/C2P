@@ -1,0 +1,423 @@
+{
+ "file_name": "2.jpeg",
+ "file_type": "jpeg",
+ "part_model_version": 3,
+ "features": {
+  "features": [
+   {
+    "id": "F1",
+    "type": "OD_CYLINDER",
+    "origin": "generated",
+    "params": {
+     "ra": null,
+     "open": null,
+     "size": null,
+     "angle": null,
+     "depth": null,
+     "width": null,
+     "length": 6.0,
+     "through": null,
+     "diameter": 64.0,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": null,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": null,
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "unknown",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [],
+     "axial_position": {
+      "from_end": "left",
+      "distance_mm": 8.0
+     },
+     "face_acknowledged": false
+    },
+    "quantity": 1,
+    "confidence": "high",
+    "tolerances": [],
+    "source_refs": [
+     "features[0]",
+     "dimensions[0]",
+     "dimensions[3]"
+    ],
+    "user_edited": true,
+    "surface_finishes": []
+   },
+   {
+    "id": "F2",
+    "type": "OD_CYLINDER",
+    "origin": "generated",
+    "params": {
+     "ra": null,
+     "open": null,
+     "size": null,
+     "angle": null,
+     "depth": null,
+     "width": null,
+     "length": 8.0,
+     "through": null,
+     "diameter": 60.0,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": 7,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": null,
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "unknown",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [],
+     "axial_position": {
+      "from_end": "left",
+      "distance_mm": 0.0
+     },
+     "face_acknowledged": false
+    },
+    "quantity": 1,
+    "confidence": "low",
+    "tolerances": [
+     {
+      "text": "h7",
+      "fit_code": "h7",
+      "lower_mm": null,
+      "tol_type": "fit",
+      "upper_mm": null,
+      "text_unit": null,
+      "nominal_mm": 60.0,
+      "source_ref": "tolerances[0]"
+     },
+     {
+      "text": "0 / -0.030",
+      "fit_code": null,
+      "lower_mm": -0.03,
+      "tol_type": "plus_minus",
+      "upper_mm": 0.0,
+      "text_unit": "mm",
+      "nominal_mm": 60.0,
+      "source_ref": "tolerances[1]"
+     }
+    ],
+    "source_refs": [
+     "features[1]",
+     "dimensions[1]",
+     "dimensions[4]",
+     "tolerances[0]",
+     "tolerances[1]"
+    ],
+    "user_edited": true,
+    "surface_finishes": []
+   },
+   {
+    "id": "F3",
+    "type": "ID_BORE",
+    "origin": "generated",
+    "params": {
+     "ra": 3.2,
+     "open": null,
+     "size": null,
+     "angle": null,
+     "depth": 76.0,
+     "width": null,
+     "length": null,
+     "through": true,
+     "diameter": 51.0,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": null,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": null,
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "unknown",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [],
+     "axial_position": {
+      "from_end": "left",
+      "distance_mm": 0.0
+     },
+     "face_acknowledged": false
+    },
+    "quantity": 1,
+    "confidence": "high",
+    "tolerances": [
+     {
+      "text": "+0.1",
+      "fit_code": null,
+      "lower_mm": 0.0,
+      "tol_type": "plus_minus",
+      "upper_mm": 0.1,
+      "text_unit": "mm",
+      "nominal_mm": 51.0,
+      "source_ref": "tolerances[3]"
+     }
+    ],
+    "source_refs": [
+     "features[2]",
+     "dimensions[2]",
+     "dimensions[6]",
+     "tolerances[3]",
+     "surface_finish[0]"
+    ],
+    "user_edited": true,
+    "surface_finishes": [
+     {
+      "text": "N8",
+      "unit": null,
+      "value": 8.0,
+      "parameter": "N_grade",
+      "text_unit": "um",
+      "source_ref": "surface_finish[0]"
+     }
+    ]
+   },
+   {
+    "id": "F4",
+    "type": "OD_CYLINDER",
+    "origin": "generated",
+    "params": {
+     "ra": 3.2,
+     "open": null,
+     "size": null,
+     "angle": null,
+     "depth": null,
+     "width": null,
+     "length": 62.0,
+     "through": null,
+     "diameter": 55.0,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": null,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": null,
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "unknown",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [],
+     "axial_position": {
+      "from_end": "right",
+      "distance_mm": 0.0
+     },
+     "face_acknowledged": false
+    },
+    "quantity": 1,
+    "confidence": "high",
+    "tolerances": [
+     {
+      "text": "-0.1",
+      "fit_code": null,
+      "lower_mm": -0.1,
+      "tol_type": "plus_minus",
+      "upper_mm": 0.0,
+      "text_unit": "mm",
+      "nominal_mm": 55.0,
+      "source_ref": "tolerances[4]"
+     }
+    ],
+    "source_refs": [
+     "features[3]",
+     "dimensions[2]",
+     "dimensions[7]",
+     "tolerances[4]",
+     "surface_finish[0]"
+    ],
+    "user_edited": true,
+    "surface_finishes": [
+     {
+      "text": "N8",
+      "unit": null,
+      "value": 8.0,
+      "parameter": "N_grade",
+      "text_unit": "um",
+      "source_ref": "surface_finish[0]"
+     }
+    ]
+   },
+   {
+    "id": "F5",
+    "type": "CHAMFER_EDGE",
+    "origin": "generated",
+    "params": {
+     "ra": null,
+     "open": null,
+     "size": 0.5,
+     "angle": 45.0,
+     "depth": null,
+     "width": null,
+     "length": null,
+     "through": null,
+     "diameter": null,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": null,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": null,
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "unknown",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [],
+     "axial_position": null,
+     "face_acknowledged": true
+    },
+    "quantity": 1,
+    "confidence": "medium",
+    "tolerances": [],
+    "source_refs": [
+     "notes[1]"
+    ],
+    "user_edited": true,
+    "surface_finishes": []
+   },
+   {
+    "id": "F6",
+    "type": "CHAMFER_EDGE",
+    "origin": "user",
+    "params": {
+     "ra": null,
+     "open": null,
+     "size": 4.5,
+     "angle": 30.0,
+     "depth": null,
+     "width": null,
+     "length": null,
+     "through": null,
+     "diameter": null,
+     "flatness": null,
+     "floor_ra": null,
+     "it_grade": null,
+     "csk_angle": null,
+     "cbore_depth": null,
+     "csk_diameter": null,
+     "max_diameter": null,
+     "position_tol": null,
+     "thread_class": null,
+     "corner_radius": null,
+     "hole_diameter": null,
+     "cbore_diameter": null,
+     "min_concave_radius": null,
+     "thread_designation": null
+    },
+    "location": {
+     "face": "unknown",
+     "note": "",
+     "view": null,
+     "view_edge": null,
+     "position_refs": [],
+     "axial_position": {
+      "from_end": "left",
+      "distance_mm": 8.0
+     },
+     "face_acknowledged": false
+    },
+    "quantity": 1,
+    "confidence": "high",
+    "tolerances": [],
+    "source_refs": [],
+    "user_edited": false,
+    "surface_finishes": []
+   }
+  ],
+  "material": {
+   "raw_text": "STEEL",
+   "candidates": [],
+   "source_refs": [
+    "material[0]"
+   ],
+   "material_code": "GENERIC_STEEL"
+  },
+  "bounding_box": {
+   "x": 64.0,
+   "y": 64.0,
+   "z": 76.0,
+   "unit": "mm",
+   "source_refs": [
+    "dimensions[0]",
+    "dimensions[2]"
+   ],
+   "turning_axis": null
+  },
+  "unassigned_facts": [
+   "metadata[0]",
+   "metadata[1]",
+   "metadata[2]",
+   "metadata[3]",
+   "metadata[4]",
+   "metadata[5]",
+   "metadata[6]",
+   "notes[0]",
+   "dimensions[5]",
+   "tolerances[2]"
+  ]
+ },
+ "stock": {
+  "shape": "round_bar",
+  "source": "user",
+  "catalog_id": null,
+  "dimensions": {
+   "unit": "mm",
+   "length": 82.0,
+   "diameter": 70.0
+  },
+  "material_code": "GENERIC_STEEL",
+  "shape_acknowledged": false,
+  "allowance_per_side_mm": null
+ }
+}

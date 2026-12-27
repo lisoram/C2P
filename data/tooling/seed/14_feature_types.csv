@@ -1,0 +1,22 @@
+feature_type,name,domain,required_attributes,optional_attributes,description
+HOLE,Plain hole,both,{diameter},"{depth,through,it_grade,ra,position_tol}",Drilled / reamed / bored round hole (not threaded). On a lathe use AXIAL_HOLE or ID_BORE.
+THREADED_HOLE,Tapped / threaded hole,both,{thread_designation},"{depth,through,thread_class}",Internal metric thread made by tapping or thread milling.
+COUNTERBORED_HOLE,Counterbored hole,prismatic,{thread_designation},"{cbore_diameter,cbore_depth,hole_diameter}",Clearance hole + flat-bottom seat for a socket-head cap screw.
+COUNTERSUNK_HOLE,Countersunk hole,prismatic,"{diameter,csk_diameter}",{csk_angle},Hole with conical seat for flat-head screws.
+CHAMFER_EDGE,Edge chamfer / edge break,both,{size},{angle},Chamfer on an outside edge.
+PLANAR_FACE,Flat face,prismatic,"{length,width}","{ra,flatness}","Machined flat surface (top face, datum face)."
+POCKET,Pocket (closed),prismatic,"{length,width,depth}","{corner_radius,ra,floor_ra}",Closed cavity milled from the top.
+SLOT,Slot / keyway,prismatic,"{width,depth,length}","{it_grade,open}",Straight slot or keyway.
+STEP_SHOULDER,Step / shoulder,prismatic,"{depth,width}",{ra},Open step with a 90° wall.
+PROFILE_2D,Outside 2D profile,prismatic,{depth},"{ra,corner_radius}",Periphery contour of a plate-type part.
+SURFACE_3D,3D freeform surface,prismatic,{},"{ra,min_concave_radius}","Sculptured surface (moulds, blends)."
+TURNED_FACE,Turned face,rotational,{diameter},{ra},Facing on a lathe.
+OD_CYLINDER,External cylinder,rotational,"{diameter,length}","{it_grade,ra}",Turned external diameter.
+OD_PROFILE,External profile (taper / radius / contour),rotational,{max_diameter},"{ra,min_concave_radius}",Contoured external turned surface.
+ID_BORE,Internal bore (turned),rotational,"{diameter,depth}","{it_grade,ra,through}",Bore made by drilling and/or internal turning.
+AXIAL_HOLE,Axial hole on lathe,rotational,"{diameter,depth}","{it_grade,through}",Hole on the spindle axis made with a stationary drill.
+GROOVE_OD,External groove / undercut,rotational,"{width,depth,diameter}",{ra},"Circlip groove, O-ring groove, thread relief."
+GROOVE_ID,Internal groove,rotational,"{width,depth,diameter}",{},Internal circlip / O-ring groove.
+THREAD_OD,External thread (turned),rotational,"{thread_designation,length}",{thread_class},Single-point turned external thread.
+THREAD_ID,Internal thread on lathe,rotational,"{thread_designation,depth}",{thread_class},Internal thread on the axis: tapped (small) or single-point (large).
+PART_OFF,Part-off,rotational,{diameter},{},Cutting the finished part off the bar.

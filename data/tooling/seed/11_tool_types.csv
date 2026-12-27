@@ -1,0 +1,47 @@
+tool_type,name,category,machine_kind,is_insert,is_holder,standard_refs,key_params,cutting_family,description
+DRILL_HSS,"Twist drill, HSS / HSS-E",holemaking,both,false,false,DIN 338 / ISO 235,"{DC,LU,OAL,SIG}",DRILL_HSS,"General-purpose jobber drill; low cost, external coolant."
+DRILL_SOLID_CARBIDE,Solid carbide drill,holemaking,both,false,false,"DIN 6537 K/L, DIN 6535 HA","{DC,LU,DCON,SIG,TCHA}",DRILL_CARBIDE,"Coated solid carbide drill, 3xD / 5xD; holds ~H9 without spot drilling."
+DRILL_DEEP_HOLE,Solid carbide deep-hole drill (>5xD),holemaking,both,false,false,,"{DC,LU,DCON,TCHA}",DRILL_CARBIDE_DEEP,"8xD-30xD, internal coolant; needs a pilot hole."
+DRILL_STEP_CHAMFER,Solid carbide step / chamfer drill,holemaking,both,false,false,,"{DC,LU,DCON}",DRILL_CARBIDE,Drills and chamfers (or counterbores) in one pass.
+DRILL_EXCH_TIP_BODY,Exchangeable-tip drill body,holemaking,both,false,true,,"{DCN,DCX,LU,DCON}",,Steel drill body carrying a replaceable carbide tip.
+DRILL_EXCH_TIP,Exchangeable drill tip,holemaking,both,true,false,,"{DC,SSC}",DRILL_CARBIDE,Replaceable carbide tip for exchangeable-tip drill bodies.
+DRILL_INDEXABLE,Indexable insert drill (U-drill),holemaking,both,false,true,,"{DC,LU,DCON}",DRILL_INDEXABLE,"Ø16-60, 2-5xD, two inserts; lower hole quality (~IT12) but cheap per hole."
+DRILL_INSERT,Insert for indexable drill,holemaking,both,true,false,ISO 1832,"{IC,S,RE}",DRILL_INDEXABLE,Insert for U-drills.
+SPOT_DRILL,NC spot drill,holemaking,both,false,false,,"{DC,SIG}",SPOT_DRILL,90° carbide spot drill: starts holes and pre-chamfers them.
+CENTRE_DRILL,Centre drill,holemaking,both,false,false,DIN 333 form A,"{DC,SIG}",CENTRE_DRILL,60° centre holes for tailstock support on lathes.
+REAMER,Machine reamer,holemaking,both,false,false,DIN 212 / DIN 8093,"{DC,LU,TCHA}",REAMER,Finishes pre-drilled holes to H7 with good finish.
+COUNTERSINK,Countersink 90°,holemaking,both,false,false,DIN 335 C,"{DC,SIG}",COUNTERSINK_HSS,Countersinks for flat-head screws and edge breaks.
+COUNTERBORE,Counterbore with pilot,holemaking,milling,false,false,DIN 373,"{DC,pilot}",COUNTERSINK_HSS,Counterbores seats for socket-head cap screws.
+BORING_HEAD,Rotating boring head (milling),boring,milling,false,true,,"{DCN,DCX,DCON}",BORING_HEAD,Adjustable fine or twin-cutter rough boring head for VMC/HMC.
+TAP_SPIRAL_POINT,"Machine tap, spiral point (gun nose)",threading,both,false,false,DIN 371 / DIN 376 / DIN 374,"{TDZ,TP,TCTR,DCON}",TAP_HSSE,Pushes chips forward: THROUGH holes.
+TAP_SPIRAL_FLUTE,"Machine tap, spiral flute",threading,both,false,false,DIN 371 / DIN 376 / DIN 374,"{TDZ,TP,TCTR,DCON}",TAP_HSSE,Lifts chips out: BLIND holes.
+TAP_STRAIGHT_FLUTE,"Machine tap, straight flute",threading,both,false,false,DIN 371 / DIN 376,"{TDZ,TP,TCTR,DCON}",TAP_HSSE,"For short-chipping materials (cast iron, brass)."
+TAP_FORMING,Thread-forming (roll) tap,threading,both,false,false,DIN 2174,"{TDZ,TP,TCTR}",TAP_FORMING,No chips; ductile materials only; larger pre-drill (D - P/2).
+THREAD_MILL,Solid carbide thread mill,threading,milling,false,false,,"{DC,TP,LU}",THREAD_MILL,Helical interpolation; one tool covers all diameters with the same pitch; works in hardened steel.
+THREAD_TURN_HOLDER_EXT,External threading holder (laydown),threading,turning,false,true,ISO 6261 style,"{""insert size""}",,Holds laydown threading inserts for OD threads.
+THREAD_TURN_BAR_INT,Internal threading bar (laydown),threading,turning,false,true,ISO 6261 style,"{""insert size"",DMIN}",,Holds laydown threading inserts for ID threads.
+THREAD_INSERT,"Threading insert (laydown, full profile)",threading,turning,true,false,ISO 6261 style,"{TP,IC}",THREAD_TURN,Full-profile 60° ISO metric threading insert for one pitch.
+END_MILL_SQUARE,"Solid end mill, square",milling,milling,false,false,DIN 6527 / DIN 844,"{DC,APMX,NOF,DCON}",ENDMILL,"Square-end mill for slots, pockets, contours, shoulders."
+END_MILL_CORNER_RADIUS,"Solid end mill, corner radius",milling,milling,false,false,DIN 6527,"{DC,RE,APMX,NOF}",ENDMILL,Stronger corners; leaves a fillet.
+END_MILL_BALL,"Solid end mill, ball nose",milling,milling,false,false,,"{DC,RE,APMX}",ENDMILL,3D surfaces and fillets.
+END_MILL_ROUGHING,Solid roughing end mill (chipbreaker),milling,milling,false,false,,"{DC,APMX,NOF}",ENDMILL,Serrated edges for high metal removal.
+END_MILL_PROFILE_SPECIAL,"Special profile end mill (barrel, conical ball)",milling,milling,false,false,,"{DC,RE,APMX}",ENDMILL,5-axis profiling tools (barrel / circle-segment).
+CHAMFER_MILL,Chamfer / spot mill 90°,milling,milling,false,false,,"{DC,SIG}",CHAMFER_MILL,"Edge chamfers, deburring, spotting."
+MILL_SHOULDER_CUTTER,Indexable square-shoulder milling cutter,milling,milling,false,true,,"{DC,APMX,DCON,ZEFP}",,"90° cutter body (end-mill or shell type) for shoulders, faces, slots."
+FACE_MILL_CUTTER,Indexable face milling cutter,milling,milling,false,true,,"{DC,APMX,KAPR,DCON}",,45°/65° face mill body for large flat faces.
+MILL_PROFILE_CUTTER,Indexable profile / high-feed cutter,milling,milling,false,true,,"{DC,APMX,DCON}",,"Round-insert, profile or high-feed cutter body."
+MILL_INSERT,Milling insert,milling,milling,true,false,ISO 1832 / vendor,"{IC,S,RE,APMX}",MILL_INSERT,Indexable insert for milling cutters.
+TURN_HOLDER_EXT,External turning holder,turning,turning,false,true,ISO 5608,"{H,B,KAPR,""insert interface""}",,Shank tool holding a turning insert.
+TURN_INSERT_NEG,"Turning insert, negative (double-sided)",turning,turning,true,false,ISO 1832,"{IC,S,RE,chipbreaker}",TURN_INSERT,"0° clearance, up to 2x edges; roughing to finishing in rigid set-ups."
+TURN_INSERT_POS,"Turning insert, positive (screw-clamped)",turning,turning,true,false,ISO 1832,"{IC,S,RE,chipbreaker}",TURN_INSERT,"7° clearance; low forces, finishing, small bores, slender parts."
+TURN_INSERT_CBN,"Turning insert, CBN tipped",turning,turning,true,false,ISO 1832,"{IC,RE}",TURN_CBN,Hard-part turning 45-65 HRC.
+BORING_BAR,Boring bar (internal turning),boring,turning,false,true,ISO 6261,"{DCON,DMIN,""insert interface""}",,Internal turning bar; min bore and overhang are key.
+GROOVE_PART_HOLDER,Grooving / parting holder or blade,grooving_parting,turning,false,true,,"{CW,CDX}",,External grooving and parting off; CDX sets max cut depth.
+GROOVE_HOLDER_INT,Internal grooving bar,grooving_parting,turning,false,true,,"{CW,CDX,DMIN}",,"Internal grooves (circlip grooves, undercuts)."
+GROOVE_PART_INSERT,Grooving / parting insert,grooving_parting,turning,true,false,,"{CW,RE}",GROOVE_PART,Insert of a given cutting width.
+HOLDER_COLLET_CHUCK,Collet chuck (ER),holding,both,false,true,DIN 6499 / ISO 15488,"{""clamp range""}",,Holds round-shank tools within the collet range.
+HOLDER_SIDE_LOCK,Side-lock (Weldon) holder,holding,milling,false,true,DIN 1835 B,{DCONWS},,"Rigid holder for flatted shanks (end mills, U-drills)."
+HOLDER_SHELL_ARBOR,Shell mill arbor,holding,milling,false,true,DIN 6357,"{""arbor dia""}",,Mounts face / shell mills.
+HOLDER_TAPPING,Tapping chuck,holding,both,false,true,,"{""thread range""}",,Float / synchro tapping chuck with tap collets.
+HOLDER_LATHE_SLEEVE,Lathe turret boring-bar holder / sleeve,holding,turning,false,true,,"{""bore dia""}",,"Holds boring bars, drills and threading bars in a lathe turret."
+HOLDER_ADAPTOR,"Adaptor / modular holder (HSK, Capto, BIG-PLUS)",holding,both,false,true,,"{DCONMS,DCONWS}",,Modular adaptors from vendor catalogues.

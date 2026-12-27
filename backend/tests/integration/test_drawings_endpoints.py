@@ -11,18 +11,23 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.core.timeutils import now_ist
-from tests.fakes import FakeRepo, FakeStorage, sample_extraction
+from tests.fakes import FakeProjects, FakeRepo, FakeStorage, sample_extraction
+
+PROJECTS = FakeProjects()
+INTO = {"project_id": str(PROJECTS.id)}
 
 
 @pytest.fixture
 def env():
     from app.main import app
     from app.services.drawing_repository import get_drawing_repository
+    from app.services.project_repository import get_project_repository
     from app.services.storage import get_file_storage
 
     repo, storage = FakeRepo(), FakeStorage()
     app.dependency_overrides[get_drawing_repository] = lambda: repo
     app.dependency_overrides[get_file_storage] = lambda: storage
+    app.dependency_overrides[get_project_repository] = lambda: PROJECTS
     with patch("app.api.v1.drawings.run_extraction", new_callable=AsyncMock) as run:
         yield TestClient(app), repo, storage, run
     app.dependency_overrides.clear()
@@ -40,7 +45,7 @@ def _assert_envelope(resp, status, code):
 # ── POST /api/v1/drawings ────────────────────────────────────────────────────
 def test_upload_accepted_and_extraction_scheduled(env):
     client, repo, storage, run = env
-    resp = client.post("/api/v1/drawings", files={"file": ("part.PNG", b"\x89PNG..", "image/png")})
+    resp = client.post("/api/v1/drawings", data=INTO, files={"file": ("part.PNG", b"\x89PNG..", "image/png")})
     assert resp.status_code == 202, resp.text
     body = resp.json()
     assert body["status"] == "uploaded"
@@ -53,7 +58,7 @@ def test_upload_accepted_and_extraction_scheduled(env):
 
 def test_upload_unsupported_type_400_nothing_stored(env):
     client, repo, storage, run = env
-    resp = client.post("/api/v1/drawings", files={"file": ("notes.txt", b"hello", "text/plain")})
+    resp = client.post("/api/v1/drawings", data=INTO, files={"file": ("notes.txt", b"hello", "text/plain")})
     details = _assert_envelope(resp, 400, "UNSUPPORTED_FILE_TYPE")
     assert ".dwg" in details["accepted"]
     assert storage.files == {} and repo.drawings == {}
@@ -64,7 +69,7 @@ def test_upload_too_large_413(env):
     client, repo, storage, run = env
     from app.core.config import settings
     with patch.object(settings, "MAX_UPLOAD_MB", 1):
-        resp = client.post("/api/v1/drawings",
+        resp = client.post("/api/v1/drawings", data=INTO,
                            files={"file": ("big.pdf", b"x" * (1024 * 1024 + 1), "application/pdf")})
     _assert_envelope(resp, 413, "FILE_TOO_LARGE")
     assert storage.files == {}
@@ -72,7 +77,7 @@ def test_upload_too_large_413(env):
 
 def test_upload_empty_file_400(env):
     client, *_ = env
-    resp = client.post("/api/v1/drawings", files={"file": ("a.dxf", b"", "image/vnd.dxf")})
+    resp = client.post("/api/v1/drawings", data=INTO, files={"file": ("a.dxf", b"", "image/vnd.dxf")})
     _assert_envelope(resp, 400, "EMPTY_FILE")
 
 
@@ -80,6 +85,16 @@ def test_upload_missing_file_field_422(env):
     client, *_ = env
     resp = client.post("/api/v1/drawings", data={"nope": "1"})
     _assert_envelope(resp, 422, "VALIDATION_ERROR")
+
+
+def test_upload_needs_a_project_of_yours(env):
+    client, repo, storage, run = env
+    png = {"file": ("a.png", b"x", "image/png")}
+    _assert_envelope(client.post("/api/v1/drawings", files=png), 422, "VALIDATION_ERROR")
+    other = {"project_id": "00000000-0000-0000-0000-000000000001"}
+    _assert_envelope(client.post("/api/v1/drawings", data=other, files=png), 404,
+                     "PROJECT_NOT_FOUND")
+    assert storage.files == {} and repo.drawings == {}
 
 
 # ── GET /api/v1/drawings/{id} ────────────────────────────────────────────────

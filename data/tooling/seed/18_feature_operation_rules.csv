@@ -1,0 +1,64 @@
+rule_id,feature_type,priority,conditions,description,source_id
+HOLE-010,HOLE,10,"{""it_max"": 5}","IT5 or tighter: beyond CNC capability, finish by honing/grinding",C2P-RULES
+HOLE-015,HOLE,15,"{""ra_max"": 0.39}",Ra below 0.4 µm: ream/bore then hone,C2P-RULES
+HOLE-020,HOLE,20,"{""depth_ratio_max"": 5, ""dia_max"": 25, ""it_max"": 8, ""it_min"": 6}",Precision hole up to Ø25 (H7/H8): drill + ream,C2P-RULES
+HOLE-022,HOLE,22,"{""depth_ratio_min"": 5.01, ""dia_max"": 25, ""it_max"": 8, ""it_min"": 6}","Deep precision hole: pilot, deep drill, ream",C2P-RULES
+HOLE-025,HOLE,25,"{""dia_max"": 40, ""dia_min"": 25.01, ""it_max"": 8, ""it_min"": 6}","Precision hole Ø25-40: U-drill, then fine bore",C2P-RULES
+HOLE-030,HOLE,30,"{""dia_min"": 40.01, ""it_max"": 8, ""it_min"": 6}","Precision hole >Ø40: interpolate / rough bore, then fine bore",C2P-RULES
+HOLE-035,HOLE,35,"{""dia_max"": 25, ""ra_max"": 1.6}",Fine finish hole (Ra <= 1.6) up to Ø25: drill + ream,C2P-RULES
+HOLE-037,HOLE,37,"{""dia_min"": 25.01, ""ra_max"": 1.6}",Fine finish hole above Ø25: pre-drill/interpolate + fine bore,C2P-RULES
+HOLE-040,HOLE,40,"{""depth_ratio_min"": 12.01}","Very deep hole (>12xD): gun drilling, normally outsourced",C2P-RULES
+HOLE-045,HOLE,45,"{""depth_ratio_min"": 5.01, ""dia_max"": 20}",Deep hole 5-12xD: pilot + carbide deep-hole drill,C2P-RULES
+HOLE-050,HOLE,50,"{""dia_max"": 20, ""it_max"": 10, ""it_min"": 9}",IT9-10 hole up to Ø20: solid carbide drill (holds H9),C2P-RULES
+HOLE-055,HOLE,55,"{""dia_min"": 20.01, ""it_max"": 10, ""it_min"": 9}",IT9-10 hole above Ø20: U-drill/interpolate then finish by interpolation,C2P-RULES
+HOLE-060,HOLE,60,"{""dia_max"": 20, ""it_min"": 11}",General hole up to Ø20 (IT11 and looser): drill,C2P-RULES
+HOLE-065,HOLE,65,"{""dia_max"": 40, ""dia_min"": 20.01, ""it_min"": 11}",General hole Ø20-40: U-drill,C2P-RULES
+HOLE-070,HOLE,70,"{""dia_min"": 40.01, ""it_min"": 11}",General hole above Ø40: helical interpolation,C2P-RULES
+HOLE-999,HOLE,999,{},No rule matched,C2P-RULES
+THR-010,THREADED_HOLE,10,"{""iso_groups"": [""H""]}",Thread in hardened material: thread milling (taps break),C2P-RULES
+THR-015,THREADED_HOLE,15,"{""iso_groups"": [""S""]}",Thread in titanium / superalloy: thread milling preferred,C2P-RULES
+THR-020,THREADED_HOLE,20,"{""dia_min"": 25}","Large thread (> M24): bore to minor diameter, thread mill",C2P-RULES
+THR-030,THREADED_HOLE,30,"{""iso_groups"": [""K""]}",Thread in cast iron: straight-flute tap,C2P-RULES
+THR-040,THREADED_HOLE,40,"{""through"": true}",Through tapped hole: spiral-point tap,C2P-RULES
+THR-050,THREADED_HOLE,50,"{""through"": false}",Blind tapped hole: spiral-flute tap,C2P-RULES
+THR-060,THREADED_HOLE,60,{},"Tapped hole, through/blind unknown: spiral-flute tap works for both",C2P-RULES
+CB-010,COUNTERBORED_HOLE,10,{},Counterbored screw hole: clearance drill + counterbore,C2P-RULES
+CS-010,COUNTERSUNK_HOLE,10,{},Countersunk hole: drill + countersink,C2P-RULES
+CH-010,CHAMFER_EDGE,10,{},Edge chamfer: chamfer mill,C2P-RULES
+PF-005,PLANAR_FACE,5,"{""flatness_max"": 0.01}","Flatness < 0.01 mm: mill, then surface grind",C2P-RULES
+PF-010,PLANAR_FACE,10,"{""ra_max"": 0.39}","Ra < 0.4 on a face: mill, then surface grind",C2P-RULES
+PF-020,PLANAR_FACE,20,"{""ra_max"": 1.6}",Fine face (Ra <= 1.6): rough + finish face mill,C2P-RULES
+PF-030,PLANAR_FACE,30,{},General face,C2P-RULES
+PK-010,POCKET,10,"{""ra_max"": 1.6}",Pocket with finish requirement,C2P-RULES
+PK-020,POCKET,20,{},General pocket,C2P-RULES
+SL-010,SLOT,10,"{""it_max"": 9}","Toleranced slot / keyway (IT9 or better): rough undersize, finish walls",C2P-RULES
+SL-020,SLOT,20,{},General slot: end mill equal to slot width,C2P-RULES
+SS-010,STEP_SHOULDER,10,"{""ra_max"": 1.6}",Step with fine wall finish,C2P-RULES
+SS-020,STEP_SHOULDER,20,{},General step,C2P-RULES
+PR-010,PROFILE_2D,10,"{""ra_max"": 1.6}",Profile with fine finish,C2P-RULES
+PR-020,PROFILE_2D,20,{},General profile,C2P-RULES
+S3-010,SURFACE_3D,10,{},"Freeform surface: rough, then ball-nose finish",C2P-RULES
+TF-010,TURNED_FACE,10,"{""ra_max"": 0.39}",Face Ra < 0.4: turn then grind,C2P-RULES
+TF-020,TURNED_FACE,20,{},Facing,C2P-RULES
+OD-010,OD_CYLINDER,10,"{""it_max"": 5}","IT5 or tighter diameter: turn, then cylindrical grind",C2P-RULES
+OD-015,OD_CYLINDER,15,"{""ra_max"": 0.39}","Ra < 0.4 on a diameter: turn, then grind",C2P-RULES
+OD-018,OD_CYLINDER,18,"{""iso_groups"": [""H""]}",Hardened part: hard turning with CBN (rough before heat treatment),C2P-RULES
+OD-020,OD_CYLINDER,20,"{""it_max"": 8}",Toleranced diameter (IT6-8): rough + finish turning,C2P-RULES
+OD-025,OD_CYLINDER,25,"{""ra_max"": 1.6}",Fine-finish diameter: rough + finish turning,C2P-RULES
+OD-030,OD_CYLINDER,30,{},General diameter,C2P-RULES
+OP-010,OD_PROFILE,10,{},Contoured OD: rough + finish with 35°/55° insert,C2P-RULES
+ID-005,ID_BORE,5,"{""dia_max"": 12.99, ""it_max"": 8}",Small precision bore (<Ø13): drill + ream on lathe,C2P-RULES
+ID-010,ID_BORE,10,"{""dia_max"": 12.99}",Small bore (<Ø13): drill only (too small for boring bars),C2P-RULES
+ID-020,ID_BORE,20,"{""it_max"": 5}","IT5 bore: drill, bore, hone",C2P-RULES
+ID-030,ID_BORE,30,"{""it_max"": 8}","Precision bore (IT6-8): drill, rough bore, finish bore",C2P-RULES
+ID-035,ID_BORE,35,"{""ra_max"": 1.6}",Fine-finish bore,C2P-RULES
+ID-040,ID_BORE,40,{},General bore,C2P-RULES
+AH-010,AXIAL_HOLE,10,"{""dia_max"": 25, ""it_max"": 8}",Precision axial hole: drill + ream,C2P-RULES
+AH-020,AXIAL_HOLE,20,"{""dia_min"": 25.01}",Large axial hole: U-drill,C2P-RULES
+AH-030,AXIAL_HOLE,30,{},Axial hole: (centre) + drill,C2P-RULES
+GO-010,GROOVE_OD,10,{},External groove,C2P-RULES
+GI-010,GROOVE_ID,10,{},Internal groove,C2P-RULES
+TO-010,THREAD_OD,10,{},"External thread: turn major dia, (undercut), single-point thread",C2P-RULES
+TI-010,THREAD_ID,10,"{""dia_max"": 24}",Internal thread <= M24 on lathe: drill + tap on axis,C2P-RULES
+TI-020,THREAD_ID,20,{},"Internal thread > M24: bore to minor dia, single-point thread",C2P-RULES
+PO-010,PART_OFF,10,{},Part off,C2P-RULES

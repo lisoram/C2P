@@ -1,0 +1,42 @@
+vdi_group,iso_group,description,condition,tensile_mpa,hardness_hb,hardness_hrc,source_id
+1,P,"Non-alloy steel, cast steel, free-cutting steel, C < 0.25 %",annealed,420,125,,VDI-3323
+2,P,"Non-alloy steel, cast steel, free-cutting steel, C >= 0.25 %",annealed,650,190,,VDI-3323
+3,P,"Non-alloy steel, C < 0.55 %",quenched and tempered,850,250,,VDI-3323
+4,P,"Non-alloy steel, C >= 0.55 %",annealed,750,220,,VDI-3323
+5,P,"Non-alloy steel, C >= 0.55 %",quenched and tempered,1000,300,,VDI-3323
+6,P,Low-alloy steel and cast steel (alloying elements < 5 %),annealed,600,200,,VDI-3323
+7,P,Low-alloy steel and cast steel,quenched and tempered,930,275,,VDI-3323
+8,P,Low-alloy steel and cast steel,quenched and tempered,1000,300,,VDI-3323
+9,P,Low-alloy steel and cast steel,quenched and tempered,1200,350,,VDI-3323
+10,P,"High-alloy steel, cast steel and tool steel",annealed,680,200,,VDI-3323
+11,P,"High-alloy steel, cast steel and tool steel",hardened and tempered,1100,325,,VDI-3323
+12,P,"Stainless steel and cast steel, ferritic / martensitic",annealed,680,200,,VDI-3323
+13,P,"Stainless steel and cast steel, martensitic",quenched and tempered,820,240,,VDI-3323
+14,M,"Stainless steel and cast steel, austenitic / duplex",solution annealed,600,180,,VDI-3323
+15,K,"Grey cast iron, ferritic / pearlitic",as cast,,180,,VDI-3323
+16,K,"Grey cast iron, pearlitic / martensitic",as cast,,260,,VDI-3323
+17,K,"Nodular (ductile) cast iron, ferritic",as cast,,160,,VDI-3323
+18,K,"Nodular (ductile) cast iron, pearlitic",as cast,,250,,VDI-3323
+19,K,"Malleable cast iron, ferritic",as cast,,130,,VDI-3323
+20,K,"Malleable cast iron, pearlitic",as cast,,230,,VDI-3323
+21,N,"Aluminium wrought alloy, not age-hardenable",as supplied,,60,,VDI-3323
+22,N,"Aluminium wrought alloy, age-hardenable",age hardened,,100,,VDI-3323
+23,N,"Aluminium cast alloy, Si <= 12 %, not hardenable",as cast,,75,,VDI-3323
+24,N,"Aluminium cast alloy, Si <= 12 %, age-hardenable",age hardened,,90,,VDI-3323
+25,N,"Aluminium cast alloy, Si > 12 %",as cast,,130,,VDI-3323
+26,N,"Copper alloy, free-cutting, Pb > 1 %",as supplied,,110,,VDI-3323
+27,N,"Brass, bronze (CuZn, CuSn)",as supplied,,90,,VDI-3323
+28,N,Electrolytic copper,as supplied,,100,,VDI-3323
+29,N,"Non-metallic: duroplastics, fibre-reinforced plastics",as supplied,,,,VDI-3323
+30,N,"Non-metallic: hard rubber, wood",as supplied,,,,VDI-3323
+31,S,"Heat-resistant alloy, Fe-based",annealed,,200,,VDI-3323
+32,S,"Heat-resistant alloy, Fe-based",hardened,,280,,VDI-3323
+33,S,"Heat-resistant alloy, Ni- or Co-based",annealed,,250,,VDI-3323
+34,S,"Heat-resistant alloy, Ni- or Co-based",hardened,,350,,VDI-3323
+35,S,"Heat-resistant alloy, Ni- or Co-based",as cast,,320,,VDI-3323
+36,S,"Titanium, commercially pure",as supplied,400,190,,VDI-3323
+37,S,"Titanium alloy, alpha+beta",hardened,1050,310,,VDI-3323
+38,H,Hardened steel,hardened,,,55,VDI-3323
+39,H,Hardened steel,hardened,,,60,VDI-3323
+40,H,Chilled cast iron,as cast,,400,,VDI-3323
+41,H,"Cast iron, hardened",hardened,,,55,VDI-3323

@@ -15,6 +15,7 @@ logger = get_logger(__name__)
 engine = create_async_engine(
     settings.postgres_dsn_async,
     echo=False,
+    hide_parameters=True,  # a logged SQL error must not carry password hashes or emails
     pool_pre_ping=True,  # drops dead connections before handing them out
     connect_args={"timeout": 2.0},
 )

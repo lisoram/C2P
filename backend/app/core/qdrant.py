@@ -39,7 +39,12 @@ async def check_qdrant() -> None:
     # Verify connectivity with a lightweight info call
     await client.get_collections()
 
-    collection = settings.QDRANT_COLLECTION
+    await ensure_collection(client, settings.QDRANT_COLLECTION)
+    logger.info("Qdrant connection verified")
+
+
+async def ensure_collection(client: AsyncQdrantClient, collection: str) -> None:
+    """Create `collection` (cosine, QDRANT_VECTOR_SIZE) if it does not exist yet."""
     try:
         await client.get_collection(collection)
         logger.info("Qdrant collection already exists", extra={"collection": collection})
@@ -59,5 +64,3 @@ async def check_qdrant() -> None:
             )
         else:
             raise
-
-    logger.info("Qdrant connection verified")

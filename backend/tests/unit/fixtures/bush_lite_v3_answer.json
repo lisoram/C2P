@@ -1,0 +1,129 @@
+{
+ "bounding_box": {
+  "x": 64.0,
+  "y": 64.0,
+  "z": 76.0,
+  "source_refs": [
+   "dimensions[0]",
+   "dimensions[2]"
+  ]
+ },
+ "features": [
+  {
+   "type": "OD_CYLINDER",
+   "params": {
+    "diameter": 64.0,
+    "length": 8.0,
+    "it_grade": null,
+    "ra": null
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 0.0
+   },
+   "source_refs": [
+    "features[0]",
+    "dimensions[0]",
+    "dimensions[3]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "OD_CYLINDER",
+   "params": {
+    "diameter": 60.0,
+    "length": 62.0,
+    "it_grade": 7,
+    "ra": null
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 8.0
+   },
+   "source_refs": [
+    "features[1]",
+    "dimensions[1]",
+    "dimensions[4]",
+    "tolerances[0]",
+    "tolerances[1]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "OD_CYLINDER",
+   "params": {
+    "diameter": 51.0,
+    "length": 76.0,
+    "it_grade": null,
+    "ra": 8.0
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 0.0
+   },
+   "source_refs": [
+    "features[2]",
+    "dimensions[2]",
+    "dimensions[6]",
+    "tolerances[3]",
+    "surface_finish[0]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "OD_CYLINDER",
+   "params": {
+    "diameter": 55.0,
+    "length": 76.0,
+    "it_grade": null,
+    "ra": 8.0
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 0.0
+   },
+   "source_refs": [
+    "features[3]",
+    "dimensions[2]",
+    "dimensions[7]",
+    "tolerances[4]",
+    "surface_finish[0]"
+   ],
+   "confidence": "high"
+  },
+  {
+   "type": "OD_PROFILE",
+   "params": {
+    "max_diameter": 64.0,
+    "min_concave_radius": null,
+    "ra": null,
+    "floor_ra": null
+   },
+   "face": "unknown",
+   "axial_position": {
+    "from_end": "left",
+    "distance_mm": 8.0
+   },
+   "source_refs": [
+    "dimensions[5]"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "type": "CHAMFER_EDGE",
+   "params": {
+    "size": 0.5,
+    "angle": 45.0
+   },
+   "face": "unknown",
+   "source_refs": [
+    "notes[1]"
+   ],
+   "confidence": "medium"
+  }
+ ]
+}

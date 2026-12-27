@@ -1,0 +1,7 @@
+iso_group,name,description,color_hex,source_id
+P,Steel,"Unalloyed, low- and high-alloy steel, cast steel; ferritic and martensitic stainless steel",#0072CE,ISO-513
+M,Stainless steel,Austenitic and austenitic-ferritic (duplex) stainless steel and cast stainless,#FFD100,ISO-513
+K,Cast iron,"Grey, nodular (ductile), malleable and compacted-graphite cast iron",#E4002B,ISO-513
+N,Non-ferrous,"Aluminium and aluminium alloys, copper, brass, bronze, plastics, composites",#43B02A,ISO-513
+S,Heat-resistant superalloys and titanium,"Fe-, Ni- and Co-based heat-resistant alloys; titanium and titanium alloys",#E87722,ISO-513
+H,Hardened materials,"Hardened and tempered steel (approx. 45-65 HRC), chilled and hardened cast iron",#A2AAAD,ISO-513
