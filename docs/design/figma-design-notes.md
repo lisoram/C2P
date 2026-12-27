@@ -253,23 +253,32 @@ page "Floating bars v3 (plain)", frame "Plain grey" and component "Step bar · C
   (`--app-header-h`), which lets clicks through beside the bar; a fade in the page colour
   behind it ends at 84 px.
 - **Side bar:** fixed, 23 px from the left, centred in the window but at least 12 px below
-  the top bar. 64 × 521 collapsed, 192 × 521 expanded, radius 32 (the design's 459 plus one
-  row: Projects, our addition, is always the first row, so Projects can always be reached).
-  Then the six 44 px step rows (radius 14, 20 px icons, 18 px apart); the current step is a solid accent tile, others `bar-tile` on
+  the top bar. 64 × 522 collapsed, 192 × 522 expanded, radius 32 (the design's 459 plus one
+  row). Projects (our addition, `projects.svg`, never locked) is always the first row, with a
+  1 px `bar-line` divider under it, 9 px from both rows. Then the six 44 px step rows (radius
+  14, 20 px icons; Shop setup's spanner-and-screwdriver at 23 px; 18 px apart); the current step is a solid accent tile, others `bar-tile` on
   hover. The arrow button at the bottom widens it (0.2 s ease-in-out, names fade; none with
   reduced motion); expanded it lies over the page. The arrow, a click outside, Escape or a new
   page closes it. One list for both widths. Short windows: the gaps shrink, then the list
   scrolls; the arrow stays visible. The 68 px column stays empty, so the page never moves.
-- **Locked steps** (step lock, `stepRules.ts`): dimmed icon with a small padlock, not a link,
-  `aria-disabled`, still focusable, the reason in the tooltip and for screen readers; neutral
-  and not clickable while the facts load. A locked page shows a lock screen: the reason and
+- **Locked steps** (step lock, `stepRules.ts`): shown only by colour, the icon and name at 35%
+  (no padlock), no hover background and a normal cursor; not a link, `aria-disabled`, still
+  focusable, the reason in the tooltip and for screen readers. The same while the facts load.
+  A step that opens fades to full white in 0.2 s (`animate-unlock`), without a reload. A locked page shows a lock screen: the reason and
   one button to the first missing step.
-- **Assistant button** (Verify, Part model, Process plan): a 60 px circle in the bar look,
-  24 px from the right and bottom.
+- **Assistant button** (Verify, Part model, Process plan; `components/assistant/AssistantButton.tsx`):
+  a 60 px `accent` circle (hover like the primary buttons) with the robotic arm
+  (`robot-arm.svg`, 36 px), and an "Assistant" pill 6 px under it (11 px medium, `bar` fill,
+  `bar-line` border), one button. The pill is 14 px from the bottom, the right edge 24 px from
+  the side; hidden while the panel is open. These pages have 128 px bottom padding so it never
+  covers the last row.
 - Removed with the old design: the WORKFLOW heading, step descriptions, Return arrows, the
   hidden "Show step names" button and the System status link (the page stays at `/status`).
-- The landing page, Log in and Sign up have no bars. The Projects pages (`/projects`,
-  `/projects/new`, `/projects/{id}`) have the top bar but no side bar.
+- The landing page, Log in and Sign up have no bars. Projects and New project (`/projects`,
+  `/projects/new`) have no side bar and no 68 px column, so the page and the top bar are
+  centred; inside a project (`/projects/{id}`) the side bar shows.
+- **Log out** (Profile) ends on the landing page with a full load; a 401 from another request
+  meanwhile does not send the user to Log in.
 
 ## Next step buttons
 

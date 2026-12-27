@@ -34,7 +34,7 @@ import { getDrawing } from "@/lib/api";
 import { getProject, PROJECT_RENAMED, type Project } from "@/lib/api/projects";
 import { AUTH_PATHS } from "@/lib/api/request";
 
-import { LockIcon, StepGuard, StepLockProvider, useStepLocks } from "./StepLock";
+import { StepGuard, StepLockProvider, useStepLocks } from "./StepLock";
 import { hrefOf, STEPS, where, type StepKey } from "./steps";
 import UserMenu from "./UserMenu";
 
@@ -127,7 +127,8 @@ function Frame({ children }: { children: React.ReactNode }) {
   }, [open]);
 
   const current = STEPS.findIndex((s) => s.key === step);
-  const onProjects = pathname === "/projects" || pathname.startsWith("/projects/");
+  // Projects and New project: no side bar and no 68 px column (inside a project it shows)
+  const onProjects = pathname === "/projects" || pathname === "/projects/new";
   const name = drawingId && drawing?.id === drawingId ? drawing.name : drawingId ? "…" : null;
   const crumbs: { label: string; href?: string }[] = [];
   const projectName = project && project.project_id === projectId ? project.name : notFound === projectId ? "Not found" : "…";
@@ -160,7 +161,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       <div id="app-header" className="pointer-events-none sticky top-0 z-[35] flex h-[var(--app-header-h)] font-sans">
         {/* the page colour behind the bar, fading out by 84 px */}
         <div aria-hidden className="absolute inset-x-0 top-0 h-[84px] bg-[linear-gradient(to_bottom,theme(colors.canvas)_60px,transparent_84px)]" />
-        <div className="w-[68px] shrink-0" />
+        {!onProjects && <div className="w-[68px] shrink-0" />}
         <div className="relative min-w-0 flex-1">
           <div className="mx-auto w-full max-w-[1440px] px-8 pt-4">
             <header className="pointer-events-auto flex h-14 items-center gap-6 rounded-full border border-bar-line bg-bar pl-4 pr-[7px] shadow-bar">
@@ -195,7 +196,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         <nav
           ref={rail}
           aria-label="Workflow"
-          className={`fixed left-[23px] top-[max(calc(var(--app-header-h)+12px),calc((var(--full-h)-521px)/2))] z-[35] flex h-[min(521px,calc(var(--full-h)-var(--app-header-h)-24px))] flex-col gap-3 overflow-hidden rounded-[32px] border border-bar-line bg-bar p-[9px] font-sans shadow-bar transition-[width] duration-200 ease-in-out motion-reduce:transition-none ${
+          className={`fixed left-[23px] top-[max(calc(var(--app-header-h)+12px),calc((var(--full-h)-522px)/2))] z-[35] flex h-[min(522px,calc(var(--full-h)-var(--app-header-h)-24px))] flex-col gap-3 overflow-hidden rounded-[32px] border border-bar-line bg-bar p-[9px] font-sans shadow-bar transition-[width] duration-200 ease-in-out motion-reduce:transition-none ${
             open ? "w-[192px]" : "w-16"
           }`}
         >
@@ -220,7 +221,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex">
-        <div className="w-[68px] shrink-0" />
+        {!onProjects && <div className="w-[68px] shrink-0" />}
         <div className="min-w-0 flex-1">
           {/* Profile doesn't wait for the login check: its Log out must be there even if that
               hangs. A visitor who is not logged in is still sent to Log in. */}
@@ -245,52 +246,60 @@ function SearchWatcher({ onChange }: { onChange: (search: string) => void }) {
 
 const ROW = `flex h-11 w-full shrink-0 items-center gap-3 rounded-[14px] px-3 transition-colors duration-200 ease-out ${focus}`;
 
-/** Projects, then the six steps: one list for both widths. Short windows: the gaps shrink
- *  first (each step row is 62 px, at least 48), then it scrolls. A locked step is not a link: dimmed, with a padlock and
- *  its reason (tooltip, screen readers), still reachable by keyboard. While the facts load, the
- *  later steps are neutral and not clickable. */
+/** Projects (with a divider under it), then the six steps: one list for both widths. Short
+ *  windows: the gaps shrink first (each step row is 62 px, at least 48), then it scrolls.
+ *  A locked step is not a link: its icon and name are faded (35%), with no hover and a normal
+ *  cursor; the reason is in the tooltip and for screen readers, and it is still reachable by
+ *  keyboard. While the facts load, the later steps look the same. A step that opens fades to
+ *  full white in 0.2 s. Projects is never faded. */
 function Steps({ step, drawingId, projectId, open }: { step: StepKey | null; drawingId: string | null; projectId: string | null; open: boolean }) {
   const { locks } = useStepLocks();
+  const lockOf = (key: StepKey) => (!drawingId || key === "upload" || key === "verify" ? { open: true } : locks ? locks[key] : null);
+  // the steps that were not open on the last render: they fade in when they open
+  const shut = useRef(new Set<StepKey>());
+  const wasShut = new Set(shut.current);
+  useEffect(() => {
+    shut.current = new Set(STEPS.filter((s) => !lockOf(s.key)?.open).map((s) => s.key));
+  });
+  const fade = `transition-opacity duration-200 ease-in-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`;
   return (
     <ul className="flex min-h-0 shrink flex-col overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
-      {/* always first: back to the projects */}
-      <li className="flex shrink-0 items-end">
-        <Link href="/projects" title={open ? undefined : "Projects"} className={`${ROW} text-ink hover:bg-bar-tile`}>
-          <ProjectsIcon />
-          <span
-            className={`whitespace-nowrap text-sm transition-opacity duration-200 ease-in-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`}
-          >
-            Projects
-          </span>
+      {/* always first, never locked: back to the projects */}
+      <li className="flex shrink-0 flex-col">
+        <Link href="/projects" title={open ? undefined : "Projects"} className={`${ROW} hover:bg-bar-tile`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/rocetri/projects.svg" width={20} height={20} alt="" className="shrink-0" />
+          <span className={`whitespace-nowrap text-sm text-ink ${fade}`}>Projects</span>
         </Link>
+        <div aria-hidden className="mx-1 mt-[9px] h-px shrink-0 bg-bar-line" />
       </li>
-      {STEPS.map((s) => {
+      {STEPS.map((s, i) => {
         const here = s.key === step;
         const to = drawingId ? s.name : `${s.name}: ${s.listName}`;
-        const always = !drawingId || s.key === "upload" || s.key === "verify";
-        const lock = always ? { open: true } : locks ? locks[s.key] : null;
-        const name = (dim: boolean) => (
-          <span
-            className={`whitespace-nowrap text-sm transition-opacity duration-200 ease-in-out motion-reduce:transition-none ${
-              here ? "font-medium" : ""
-            } ${dim ? "text-muted" : "text-ink"} ${open ? "opacity-100" : "opacity-0"}`}
-          >
+        const lock = lockOf(s.key);
+        const icon = (
+          <span className="flex size-5 shrink-0 items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s.icon} width={s.key === "shop" ? 23 : 20} height={s.key === "shop" ? 23 : 20} alt="" className="max-w-none" />
+          </span>
+        );
+        const name = (
+          <span className={`whitespace-nowrap text-sm text-ink ${here ? "font-medium" : ""} ${fade}`}>
             {s.name}
             {!drawingId && <span className="sr-only">: {s.listName}</span>}
           </span>
         );
         return (
-          <li key={s.key} className="flex min-h-12 shrink basis-[62px] items-end">
+          <li key={s.key} className={`flex min-h-12 shrink items-end ${i === 0 ? "basis-[53px]" : "basis-[62px]"}`}>
             {lock?.open ? (
               <Link
                 href={hrefOf(s, drawingId, projectId)}
                 title={open ? undefined : to}
                 aria-current={here ? "page" : undefined}
-                className={`${ROW} ${here ? "bg-accent" : "hover:bg-bar-tile"}`}
+                className={`${ROW} ${here ? "bg-accent" : "hover:bg-bar-tile"} ${wasShut.has(s.key) ? "animate-unlock" : ""}`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={s.icon} width={20} height={20} alt="" className="shrink-0" />
-                {name(false)}
+                {icon}
+                {name}
               </Link>
             ) : (
               <span
@@ -298,14 +307,12 @@ function Steps({ step, drawingId, projectId, open }: { step: StepKey | null; dra
                 aria-disabled="true"
                 tabIndex={0}
                 title={lock ? `${s.name} is locked: ${lock.reason}` : `${s.name}: checking the steps before it…`}
-                className={`${ROW} cursor-not-allowed`}
+                className={`${ROW} cursor-default`}
               >
-                <span className="relative shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.icon} width={20} height={20} alt="" className="opacity-35" />
-                  {lock && <LockIcon className="absolute -bottom-1 -right-1.5 rounded-sm bg-bar text-bar-soft" />}
+                <span className="flex items-center gap-3 opacity-35">
+                  {icon}
+                  {name}
                 </span>
-                {name(true)}
                 <span className="sr-only">{lock ? `, locked. ${lock.reason}` : ", checking the steps before it"}</span>
               </span>
             )}
@@ -313,15 +320,6 @@ function Steps({ step, drawingId, projectId, open }: { step: StepKey | null; dra
         );
       })}
     </ul>
-  );
-}
-
-/** A folder, for Projects (no Figma icon for it). */
-function ProjectsIcon() {
-  return (
-    <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-      <path d="M2.5 5.5c0-.83.67-1.5 1.5-1.5h3.6l1.8 2h6.6c.83 0 1.5.67 1.5 1.5v7c0 .83-.67 1.5-1.5 1.5H4c-.83 0-1.5-.67-1.5-1.5v-9z" />
-    </svg>
   );
 }
 

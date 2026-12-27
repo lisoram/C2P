@@ -26,9 +26,16 @@ export class ApiError extends Error {
   }
 }
 
+/** Set while logging out (LogOutButton): a 401 from another request meanwhile must not send the
+ *  visitor to Log in, as Log out goes to the landing page. */
+let loggingOut = false;
+export function setLoggingOut(on: boolean) {
+  loggingOut = on;
+}
+
 /** To Log in, which brings the visitor back to this page afterwards. */
 export function toLogin() {
-  if (typeof window === "undefined" || AUTH_PATHS.includes(window.location.pathname)) return;
+  if (typeof window === "undefined" || loggingOut || AUTH_PATHS.includes(window.location.pathname)) return;
   const here = window.location.pathname + window.location.search;
   window.location.replace(`/login?next=${encodeURIComponent(here)}`);
 }

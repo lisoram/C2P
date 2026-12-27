@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { ui } from "@/components/ui/design";
 import type { AssistantProposal, AssistantReply, AssistantTurn } from "@/lib/api/assistant";
 import { ApiError } from "@/lib/api/request";
+import AssistantButton from "./AssistantButton";
 
 const MAX_MESSAGE = 2000; // AssistantRequest.message
 const HISTORY_TURNS = 6;
@@ -149,19 +150,7 @@ export default function AssistantPanel<R extends AssistantReply = AssistantReply
   return (
     <>
       {!open && (
-        <button
-          ref={opener}
-          type="button"
-          onClick={onOpen}
-          aria-label="Open the assistant"
-          title="Assistant"
-          className="fixed bottom-6 right-6 z-30 flex size-[60px] items-center justify-center rounded-full border border-bar-line bg-bar text-ink shadow-bar transition-colors duration-200 ease-out hover:bg-bar-tile focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light animate-fade-in"
-        >
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 5h16v11H9l-5 4z" />
-            <path d="M8 9.5h8M8 12.5h5" />
-          </svg>
-        </button>
+        <AssistantButton ref={opener} onClick={onOpen} label="Open the assistant" title="Assistant" />
       )}
       <aside
         aria-label={title}

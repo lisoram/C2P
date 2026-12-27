@@ -53,6 +53,7 @@ module.exports = {
       },
       keyframes: {
         "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+        unlock: { from: { opacity: "0.35" }, to: { opacity: "1" } },
         "panel-in": {
           from: { opacity: "0", transform: "translateX(16px)" },
           to: { opacity: "1", transform: "translateX(0)" },
@@ -65,6 +66,8 @@ module.exports = {
         // the design's page change: dissolve, 0.25 s, ease out
         "fade-in": "fade-in 0.25s ease-out",
         "panel-in": "panel-in 0.25s ease-out",
+        // a side bar step that opens: from the locked 35% to full white
+        unlock: "unlock 0.2s ease-in-out",
         // no wait first (the design waits 0.3 s), so nothing is hidden and idle
         "enter-headline": "enter-headline 0.6s ease-out",
         "enter-preview": "enter-preview 0.6s ease-out",

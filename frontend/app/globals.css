@@ -91,7 +91,8 @@ html {
 /* Transitions are kept short; people who ask for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
-  .animate-panel-in {
+  .animate-panel-in,
+  .animate-unlock {
     animation: none;
   }
 }

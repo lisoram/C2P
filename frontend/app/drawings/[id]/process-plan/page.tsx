@@ -43,6 +43,7 @@ import { ui } from "@/components/ui/design";
 import { InfoIcon, OkIcon } from "@/components/ui/icons";
 import NextStep from "@/components/ui/NextStep";
 import { stepsChanged } from "@/components/shell/stepRules";
+import { BUTTON_ROOM } from "@/components/assistant/AssistantButton";
 import {
   ApiError,
   approvePlan,
@@ -321,7 +322,7 @@ export default function ProcessPlanPage() {
   return (
     <div className={ui.page}>
       <div className={`transition-[padding] duration-200 ease-out motion-reduce:transition-none ${chatOpen && shown ? "min-[1512px]:pr-[440px]" : ""}`}>
-        <main className={ui.content}>
+        <main className={`${ui.content} ${BUTTON_ROOM}`}>
           {header}
           {notice && <Callout tone={notice.tone} label={notice.tone === "ok" ? "" : undefined}>{notice.text}</Callout>}
 

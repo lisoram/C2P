@@ -40,6 +40,7 @@ import { getDrawing, getVersion, type Drawing, type PatchOperation } from "@/lib
 import { askPartModelAssistant, type PartAssistantProposal, type PartAssistantReply } from "@/lib/api/assistant";
 import { scrollBehavior } from "@/lib/motion";
 import { stepsChanged } from "@/components/shell/stepRules";
+import { BUTTON_ROOM } from "@/components/assistant/AssistantButton";
 import {
   ApiError,
   confirmPartModel,
@@ -606,7 +607,7 @@ function Shell({
 }) {
   return (
     <div className={ui.page}>
-      <main className={`${ui.content} ${wide ? "" : "!max-w-3xl"}`}>
+      <main className={`${ui.content} ${BUTTON_ROOM} ${wide ? "" : "!max-w-3xl"}`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
           <div className="min-w-0 flex-1 basis-80 space-y-1.5">
             <Link href={drawing ? `/part-models?project=${drawing.project_id}` : "/part-models"} className="text-[13px] text-muted transition-colors duration-200 ease-out hover:text-ink">
