@@ -7,3 +7,5 @@ backend/app/db/sql/*.sql text eol=lf
 backend/app/assets/fonts/*.ttf binary
 # Frontend fonts (Figma design)
 frontend/app/fonts/*.woff2 binary
+# Runs inside the Linux image
+backend/scripts/*.sh text eol=lf
