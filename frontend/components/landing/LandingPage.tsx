@@ -32,8 +32,8 @@ export default function LandingPage() {
           {/* The first screen: the animation, then the headline, then the button. */}
           <div className="flex w-full flex-col items-center">
             <HeroAnimation />
-            <h1 className="mt-14 text-center font-display text-[clamp(2rem,calc(4.4vw/var(--ui-scale)),3.5rem)] font-bold leading-[1.02] tracking-[-0.03em] motion-safe:animate-enter-headline">
-              From drawing to <span className="block text-accent md:inline">process plan</span>
+            <h1 className="mt-14 text-center font-display text-[clamp(2.5rem,calc(6vw/var(--ui-scale)),4.5rem)] font-bold leading-[1.02] tracking-[-0.03em] motion-safe:animate-enter-headline">
+              From drawing to <span className="block text-accent">process plan</span>
             </h1>
             <Link
               href="/signup"
