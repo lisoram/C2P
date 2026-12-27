@@ -11,6 +11,13 @@ import type { BoundingBox, GateIssue, PartFeatures, Vocabulary } from "@/lib/api
 
 import { buttonCls, inputCls, num, Panel, type ApplyPatch } from "./ui";
 
+function hardnessText(h: NonNullable<PartFeatures["material"]>["heat_treatment"]) {
+  if (!h) return "not in this part model";
+  const values = [h.hardness_min, h.hardness_max].filter((v) => v !== null && v !== undefined);
+  if (values.length === 0) return "no value given";
+  return `${[...new Set(values)].join("–")} ${h.hardness_unit ?? "(scale not given)"}`;
+}
+
 export function MaterialPanel({
   part,
   issues,
@@ -43,6 +50,13 @@ export function MaterialPanel({
           )}
         </div>
         {m.raw_text && <div className="text-xs text-muted">On the drawing: “{m.raw_text}”</div>}
+        <div className="text-xs">
+          <span className="text-muted">Hardness: </span>
+          {hardnessText(m.heat_treatment)}
+        </div>
+        {m.heat_treatment?.raw_text && (
+          <div className="text-xs text-muted">Heat treatment on the drawing: “{m.heat_treatment.raw_text}”</div>
+        )}
         {candidates.length > 0 && (
           <div className="rounded border border-caution/50 bg-caution/[0.07] p-2 text-xs">
             <div className="mb-1 text-caution">Several tooling materials match the drawing. Pick one:</div>

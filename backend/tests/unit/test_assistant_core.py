@@ -120,11 +120,12 @@ def test_unknown_refused_failing_and_extra_lookups_are_told_back_not_run():
 
 
 def test_a_model_that_keeps_asking_for_lookups_stops_at_the_call_limit():
-    model = Script(calls("get_step"), calls("get_step"), calls("get_step"), say("never"))
+    model = Script(*[calls("get_step")] * 4, say("never"))
     out = run(core.converse(model, "S", "m", [STEP_30], no_problems))
-    assert (out.status, out.calls, out.text) == ("no_answer", 3, None)
-    assert len(model.seen) == 3 and len(out.used) == 2  # the third call's lookups are not run
-    assert len(out.facts) == 2
+    assert (out.status, out.calls, out.text) == ("no_answer", 4, None)
+    # the last call's lookups are still run: what they find (a proposal too) is shown
+    assert len(model.seen) == 4 and len(out.used) == 4
+    assert len(out.facts) == 4
 
 
 def test_a_reply_that_fails_the_checks_is_not_shown():
@@ -528,3 +529,61 @@ def test_how_an_alternative_differs_comes_from_the_tool_data_only():
         "coolant through yes (now no)",
     ]
     assert assistant.differences(cur, cs, alt, dict(cs)) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # the F5d reply (C18)
+        "Step 70 is waiting for a tool because it has status waiting, meaning owned and free now.",
+        "Step 70 is waiting, which means one is free now.",
+        "Step 70 is waiting because the shop does not own the tool.",
+        "Step 30 is ready, meaning it is owned but none are free now.",
+        "Step 30 has status ready, although the tool is not owned.",
+        "Step 90 has status outsource, meaning the shop owns it.",
+    ],
+)
+def test_a_status_given_the_wrong_meaning_fails(text):
+    assert [p.kind for p in assistant.status_meanings(text, [])] == ["status_meaning"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Step 80 has status waiting because it is owned but none are free now.",
+        "Step 80 is waiting until one is free.",
+        "Step 80 is waiting; DRL-HM-5XD-05.00 is free now.",
+        "Step 80 is waiting, but it could use a free tool.",
+        "Step 80 is waiting, and step 30 is ready and free now.",
+        "Step 30 is ready because it is owned and free now.",
+        "Step 30 is not ready because none are free.",
+        "Step 90 has status not owned (outsource).",
+        "Step 90 is outsourced because no tool the shop owns fits this step.",
+        "Step 90 has status outsource, so an owned tool could be used.",
+        "Step 140 could use TAP-SP-M8 with status ready, while step 90 cannot use an owned "
+        "tool because no tool the shop owns fits it.",
+    ],
+)
+def test_a_status_given_its_meaning_passes(text):
+    assert assistant.status_meanings(text, []) == []
+
+
+def test_a_sentence_copied_from_a_lookup_keeps_its_status_words():
+    line = "Step 1 is waiting and free now."
+    assert assistant.status_meanings(line, [Fact(line)]) == []
+
+
+@pytest.mark.parametrize("words", ["thread", "threads", "tapping", "tap steps", "threaded"])
+def test_a_thread_search_finds_threading_and_tapping(words):
+    for line in (
+        "Step 140: tapping (cutting tap), for F6 · M8x1.25-6H tapped hole x3; no tool chosen.",
+        "Step 90: external thread turning, for F5 · M24x3-6g outer thread; no tool chosen.",
+    ):
+        assert assistant.line_matches(words, line)
+    assert not assistant.line_matches(words, "Step 10: facing, for F1 · turned face Ø50.")
+
+
+def test_other_searches_still_match_the_words_as_written():
+    line = "Step 140: tapping (cutting tap), for F6; tool TAP-SF-M8."
+    assert assistant.line_matches("tap-sf-m8", line)
+    assert not assistant.line_matches("external thread", line)

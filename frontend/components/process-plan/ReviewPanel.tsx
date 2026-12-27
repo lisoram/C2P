@@ -38,7 +38,7 @@ export default function ReviewPanel({ plan, fresh }: { plan: ProcessPlan; fresh:
   if (plan.status === "approved" && plan.approval) {
     const items = plan.approval.acknowledged;
     return (
-      <section id={REVIEW_LIST} className="scroll-mt-4 rounded-[10px] border border-line bg-surface px-4 py-3 text-sm">
+      <section id={REVIEW_LIST} className="scroll-mt-[calc(var(--app-header-h)+1rem)] rounded-[10px] border border-line bg-surface px-4 py-3 text-sm">
         <h2 className="flex items-center gap-2 font-semibold text-ink">
           <OkIcon className="text-ok" />
           Acknowledged at approval · {items.length} item{items.length === 1 ? "" : "s"}
@@ -55,7 +55,7 @@ export default function ReviewPanel({ plan, fresh }: { plan: ProcessPlan; fresh:
     return <Callout tone="ok" label="">Nothing needs review in this plan.</Callout>;
   }
   return (
-    <section id={REVIEW_LIST} className="scroll-mt-4 rounded-[10px] border border-caution/60 bg-caution/[0.06] px-4 py-3 text-sm" aria-label="Needs review">
+    <section id={REVIEW_LIST} className="scroll-mt-[calc(var(--app-header-h)+1rem)] rounded-[10px] border border-caution/60 bg-caution/[0.06] px-4 py-3 text-sm" aria-label="Needs review">
       <h2 className="flex items-center gap-2 font-semibold text-caution">
         <WarningIcon className="text-base" />
         Needs review · {items.length} item{items.length === 1 ? "" : "s"} to check before approving

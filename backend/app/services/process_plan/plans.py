@@ -54,6 +54,7 @@ from app.schemas.process_plan import (
     ToolOption,
     ToolOptions,
 )
+from app.services.process_plan.hardness import as_planned
 from app.services.process_plan.editing import (
     apply_delete,
     apply_move,
@@ -295,7 +296,7 @@ class ProcessPlanService:
         pm = await self.repo.part_model(doc.part_model_id)
         part = PartFeatures.model_validate(pm.features_json)
         book = await self.repo.rulebook()
-        material = await self.repo.material(doc.material_code)
+        material = as_planned(await self.repo.material(doc.material_code), doc.iso_group)
         return await self.step_tool_options(doc, part, book, material, step, TOOL_OPTIONS_LIMIT)
 
     async def step_tool_options(
@@ -502,7 +503,7 @@ class ProcessPlanService:
             part=part,
             places=places_of(baseline, part),
             book=await self.repo.rulebook(),
-            material=await self.repo.material(doc.material_code),
+            material=as_planned(await self.repo.material(doc.material_code), doc.iso_group),
         )
 
     async def _apply(
@@ -526,7 +527,9 @@ class ProcessPlanService:
             book = material = None
             if any(isinstance(e, ChangeToolEdit) for e in request.edits):
                 book = await self.repo.rulebook()
-                material = await self.repo.material(doc.material_code)
+                material = as_planned(
+                    await self.repo.material(doc.material_code), doc.iso_group
+                )
         else:
             baseline, part, places = inputs.baseline, inputs.part, inputs.places
             book, material = inputs.book, inputs.material

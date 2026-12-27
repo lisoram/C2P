@@ -11,7 +11,8 @@ import re
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.schemas.part_model import PartFeatures, PartMaterial
+from app.schemas.part_model import HeatTreatment, PartFeatures, PartMaterial
+from app.services.process_plan.hardness import apply_hardness
 from app.services.process_plan.operations import part_operations
 from app.services.process_plan.repository import ProcessPlanRepository
 from app.services.process_plan.tooling import match_tools
@@ -25,15 +26,17 @@ from tests.process_plan_seed import (
 )
 
 
-def _plan(tooling_db, features, material_code, shop_code):
+def _plan(tooling_db, features, material_code, shop_code, hrc=None):
     async def go():
         engine = create_async_engine(tooling_db.dsn_async, poolclass=NullPool)
         try:
             repo = ProcessPlanRepository(async_sessionmaker(engine))
             book = await repo.rulebook()
-            material = await repo.material(material_code)
+            treatment = None if hrc is None else HeatTreatment(hardness_min=hrc, hardness_unit="HRC")
+            material = apply_hardness(await repo.material(material_code), treatment)[0]
             part = PartFeatures(
-                material=PartMaterial(material_code=material_code), features=features
+                material=PartMaterial(material_code=material_code, heat_treatment=treatment),
+                features=features,
             )
             result = part_operations(part, book, material)
             return await match_tools(
@@ -174,10 +177,10 @@ def saved_reference() -> dict[str, dict]:
 def scenario_differences(tooling_db) -> list[str]:
     saved = saved_reference()
     out = []
-    for title, material, _hrc, spec, _ in reference_scenarios():
+    for title, material, hrc, spec, _ in reference_scenarios():
         ref = saved[title]
         code = material_for_text(material).material_code
-        ours = _plan(tooling_db, [scenario_feature(spec)], code, "DEMO-BLR-01").features[0]
+        ours = _plan(tooling_db, [scenario_feature(spec)], code, "DEMO-BLR-01", hrc).features[0]
         if ours.rule_id != ref["rule"]:
             out.append(f"{title}: rule {ref['rule']} / ours {ours.rule_id}")
             continue
@@ -220,9 +223,6 @@ EXPECTED_DIFFERENCES = sorted([
     # roughing takes a tough insert (chipbreaker M or R, not cermet) before stock status; no
     # depth here (no lathe end), so the longest bar that fits the bore
     'Bore Ø30 H7 x 40 in EN8 (lathe): step 2 TURN_ID_ROUGH: reference INS-DCMT11T304-F-P10-CERMET + BB-S20R-SDUCR11 (available) / ours INS-CCMT09T308-M-P25 + BB-S20R-SCLCR09 (outsource)',
-    # known gap: drawing hardness is not in the part model (Phase A open item)
-    'M8 thread in EN24 hardened to 50 HRC: rule THR-010 / ours THR-050',
-    'Hard-turned OD Ø30 on EN31 at 60 HRC: rule OD-018 / ours OD-020',
 ])  # fmt: skip
 
 

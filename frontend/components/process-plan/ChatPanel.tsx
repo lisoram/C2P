@@ -40,6 +40,7 @@ import {
 import AcceptDialog from "./AcceptDialog";
 import { chat } from "./chatStyle";
 import ProposalTable from "./ProposalTable";
+import AssistantButton from "@/components/assistant/AssistantButton";
 
 const MAX_MESSAGE = 300; // ChatConverse.message
 const HISTORY_TURNS = 6; // ChatConverse.history
@@ -246,12 +247,7 @@ export default function ChatPanel({
 
   if (!open) {
     return (
-      <button type="button" className={chat.openButton} onClick={onOpen} aria-label="Open the plan assistant" title="Plan assistant">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 5h16v11H9l-5 4z" />
-          <path d="M8 9.5h8M8 12.5h5" />
-        </svg>
-      </button>
+      <AssistantButton onClick={onOpen} label="Open the plan assistant" title="Plan assistant" />
     );
   }
 

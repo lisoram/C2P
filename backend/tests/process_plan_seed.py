@@ -11,6 +11,8 @@ import re
 from functools import cache
 from pathlib import Path
 
+from app.schemas.part_model import HeatTreatment
+from app.services.process_plan.hardness import apply_hardness
 from app.schemas.part_model import Feature, FeatureLocation, FeatureParams
 from app.services.process_plan.rulebook import (
     FastenerHole,
@@ -174,6 +176,14 @@ def reference_scenarios() -> list[tuple]:
         if isinstance(node, ast.Assign) and node.targets[0].id == "SCENARIOS":
             return ast.literal_eval(node.value)
     raise AssertionError("SCENARIOS not found")
+
+
+def hardened_material(text: str, hrc: int | None) -> MaterialGroup:
+    """The scenario's material as planned with the drawing's hardness."""
+    treatment = (
+        None if hrc is None else HeatTreatment(hardness_min=hrc, hardness_unit="HRC")
+    )
+    return apply_hardness(material_for_text(text), treatment)[0]
 
 
 def scenario_feature(spec: dict, fid: str = "F1") -> Feature:

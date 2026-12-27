@@ -21,6 +21,7 @@ import app.models.verification  # noqa: E402, F401
 import app.models.part_model  # noqa: E402, F401
 import app.models.process_plan  # noqa: E402, F401
 import app.models.user  # noqa: E402, F401
+import app.models.shop_check  # noqa: E402, F401
 
 config = context.config
 

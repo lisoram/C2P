@@ -37,6 +37,7 @@ import {
   withArticle,
 } from "./parts";
 import ToolPicker from "./ToolPicker";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 
 const th = "px-2 py-2 text-[11px] font-semibold text-muted";
 const td = "px-2 py-[11px] align-top";
@@ -105,9 +106,9 @@ export default function StepTable({
     );
   }
 
-  function remove(step: PlanStep) {
+  async function remove(step: PlanStep) {
     const extra = step.optional ? " The method marks it as optional." : " The method does not mark it as optional.";
-    if (!window.confirm(`Delete step ${step.step_no} (${step.operation_name})?${extra}`)) return;
+    if (!(await askConfirm(`Delete step ${step.step_no} (${step.operation_name})?${extra}`))) return;
     onEdit({ op: "delete", step: step.step_key }, `step ${step.step_no} deleted`);
   }
 

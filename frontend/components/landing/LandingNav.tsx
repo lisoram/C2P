@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
 
-/** Half way down the bar: where "behind the bar" is measured. */
+/** Half way down the bar, in page px (top-5 + half of h-[67px]): where "behind the bar" is measured. */
 const BAR_MIDDLE = 54;
 
 export default function LandingNav() {
@@ -21,11 +21,28 @@ export default function LandingNav() {
   useEffect(() => {
     const hero = document.getElementById("top");
     if (!hero) return;
-    const observer = new IntersectionObserver(([entry]) => setOverDark(!entry.isIntersecting), {
-      rootMargin: `-${BAR_MIDDLE}px 0px 0px 0px`,
-    });
-    observer.observe(hero);
-    return () => observer.disconnect();
+    const next = document.getElementById("how-it-works");
+    let observer: IntersectionObserver | undefined;
+    const watch = () => {
+      observer?.disconnect();
+      // The dark section rises over the hero's bottom by its negative top margin: the bar is over
+      // dark once that section's top, not the hero's bottom, passes the bar's middle.
+      const overlap = next ? Math.max(0, -parseFloat(getComputedStyle(next).marginTop)) : 0;
+      // rootMargin is in window pixels, but the page is drawn at --ui-scale (app/globals.css):
+      // scale by the page's zoom so the colour still changes there.
+      const zoom = document.documentElement.currentCSSZoom || 1;
+      observer = new IntersectionObserver(([entry]) => setOverDark(!entry.isIntersecting), {
+        rootMargin: `-${(BAR_MIDDLE + overlap) * zoom}px 0px 0px 0px`,
+      });
+      observer.observe(hero);
+    };
+    watch();
+    // The overlap is larger from md on.
+    window.addEventListener("resize", watch);
+    return () => {
+      window.removeEventListener("resize", watch);
+      observer?.disconnect();
+    };
   }, []);
 
   const link = (href: string, label: string) => (
@@ -40,7 +57,7 @@ export default function LandingNav() {
       <nav
         aria-label="Main"
         className={`flex h-[67px] items-center gap-2 rounded-[14px] border pl-2.5 pr-2 sm:gap-7 sm:pl-[22px] sm:pr-3 shadow-nav transition-colors duration-200 ease-out ${
-          overDark ? "border-nav-ink/15 bg-ink text-nav-ink" : "border-white/15 bg-black text-white"
+          overDark ? "border-nav-ink/15 bg-ink text-nav-ink": "border-bar-line/80 bg-bar text-white"
         }`}
       >
         <a href="#top" className={`flex items-center gap-2 rounded-lg sm:gap-2.5 ${focus}`} aria-label="Rocetri, back to the top">
@@ -58,7 +75,6 @@ export default function LandingNav() {
         </a>
         <span className="flex-1" />
         {link("#how-it-works", "How it works")}
-        {link("#about", "About")}
         <Link
           href="/login"
           className={`group flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 text-[13px] font-semibold sm:gap-3.5 sm:py-[15px] sm:pl-5 sm:pr-4 sm:text-[14px] transition-[color,background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:text-white hover:shadow-glow-button ${

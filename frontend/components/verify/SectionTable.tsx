@@ -7,6 +7,7 @@ import type { PatchOperation, ReviewCheck } from "@/lib/api";
 import { FIELDS, SECTION_LABELS, hasIds, show, type Section } from "@/lib/fields";
 
 import ItemEditor from "./ItemEditor";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 
 type Item = Record<string, unknown>;
 
@@ -65,7 +66,7 @@ export default function SectionTable({ section, items, flags, highlight, readOnl
 
   async function remove(index: number) {
     const label = withIds ? String(items[index].id) : `item ${index + 1}`;
-    if (!window.confirm(`Delete ${label} from ${SECTION_LABELS[section]}?`)) return;
+    if (!(await askConfirm(`Delete ${label} from ${SECTION_LABELS[section]}?`))) return;
     await onPatch([{ op: "remove", path: `/${section}/${index}` }]);
   }
 

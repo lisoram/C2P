@@ -7,6 +7,8 @@
  */
 
 import Link from "next/link";
+import { RowOpen } from "@/components/shell/StepLock";
+import { rowLock } from "@/components/shell/stepRules";
 import { useEffect, useState } from "react";
 
 import InProject from "@/components/projects/InProject";
@@ -105,9 +107,13 @@ function List({ projectId }: { projectId: string }) {
                       )}
                     </td>
                     <td className={`${ui.listTd} text-right`}>
-                      <Link href={`/drawings/${d.drawing_id}/part-model`} className={ui.nextStep}>
+                      <RowOpen
+                        lock={rowLock("part-model", d.drawing_id, d, model)}
+                        href={`/drawings/${d.drawing_id}/part-model`}
+                        className={ui.nextStep}
+                      >
                         Open →
-                      </Link>
+                      </RowOpen>
                     </td>
                   </tr>
                 ))}

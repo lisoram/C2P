@@ -10,11 +10,20 @@
  *
  * Keyboard, with the drawing focused: + and - zoom, 0 fits, the arrows move, Page Up and
  * Page Down turn the page. Escape anywhere in the panel closes it.
+ *
+ * Mouse positions and getBoundingClientRect are in window pixels; positions here are in the
+ * page's, which the site's zoom (--ui-scale) makes smaller: divide by currentCSSZoom.
+ *
+ * "Pop out" (the button on the picture) moves this same panel into its own small window, or a
+ * frame floating over the page (DrawingWindow.tsx, which renders it). It can then be in another
+ * window: its ResizeObserver, timers and pixel ratio are that window's (the page's stop while
+ * another tab is in front). Popped out, Escape puts it back, and Bigger / Smaller replaces ✕.
  */
 
 import { useEffect, useRef, useState } from "react";
 
 import { ui } from "@/components/ui/design";
+import { PictureInPictureIcon } from "@/components/ui/icons";
 import { ApiError } from "@/lib/api";
 import { getPreview, getPreviewPage, MAX_DPI, MAX_SIDE_PX, type Preview, type Region } from "@/lib/api/preview";
 
@@ -37,7 +46,32 @@ type Loaded =
   | { state: "image"; url: string; size: Size }
   | { state: "pdf"; pages: Size[] };
 
-export default function DrawingPanel({ drawingId, onClose }: { drawingId: string; onClose: () => void }) {
+/** In the page, in its own window (Document Picture-in-Picture), or floating over the page. */
+export type Place = "page" | "pip" | "float";
+
+/** The pop-out controls, from DrawingWindow. */
+export type Popout = {
+  place: Place;
+  /** Pop out, or Put back. */
+  toggle: () => void;
+  /** Bigger / Smaller, while out. */
+  big: boolean;
+  resize: () => void;
+  /** Changes each time the Pop out / Put back button should take the focus. */
+  focus: number;
+};
+
+const isOut = (popout?: Popout) => !!popout && popout.place !== "page";
+
+export default function DrawingPanel({
+  drawingId,
+  onClose,
+  popout,
+}: {
+  drawingId: string;
+  onClose: () => void;
+  popout?: Popout;
+}) {
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -75,16 +109,22 @@ export default function DrawingPanel({ drawingId, onClose }: { drawingId: string
         e.stopPropagation();
         onClose();
       }}
-      className={`flex h-full min-h-0 flex-col overflow-hidden ${ui.card} animate-panel-in`}
+      // popped out, the window or frame is the card
+      className={`flex h-full min-h-0 flex-col overflow-hidden ${isOut(popout) ? "bg-surface" : `${ui.card} animate-panel-in`}`}
     >
       {loaded.state === "image" ? (
-        <Viewer url={loaded.url} size={loaded.size} onClose={onClose} />
+        <Viewer url={loaded.url} size={loaded.size} onClose={onClose} popout={popout} />
       ) : loaded.state === "pdf" ? (
-        <Pdf drawingId={drawingId} pages={loaded.pages} onClose={onClose} />
+        <Pdf drawingId={drawingId} pages={loaded.pages} onClose={onClose} popout={popout} />
       ) : (
+        // nothing to look at (no preview, loading, an error): no Pop out button
         <>
-          <Bar onClose={onClose} />
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted">
+          <Bar onClose={onClose} popout={popout} />
+          <div
+            className={`flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted ${
+              isOut(popout) ? "" : "min-h-[16rem]"
+            }`}
+          >
             <p role={loaded.state === "error" ? "alert" : "status"}>
               {loaded.state === "loading" ? "Loading the drawing…" : loaded.message}
             </p>
@@ -100,20 +140,30 @@ export default function DrawingPanel({ drawingId, onClose }: { drawingId: string
   );
 }
 
-/** The panel's top row: the controls (if any) and Close. */
-function Bar({ children, onClose }: { children?: React.ReactNode; onClose: () => void }) {
+/** The panel's top row: the controls (if any) and Close; popped out, Bigger / Smaller instead. */
+function Bar({ children, onClose, popout }: { children?: React.ReactNode; onClose: () => void; popout?: Popout }) {
   return (
-    <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+    <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
       {children ?? <h2 className={ui.cardTitle}>Drawing</h2>}
-      <button onClick={onClose} aria-label="Close the drawing" title="Close (Escape)" className={`ml-auto ${ui.small}`}>
-        ✕
-      </button>
+      {popout && isOut(popout) ? (
+        <button
+          onClick={popout.resize}
+          title={popout.big ? "Back to the small size" : "Make it bigger (the browser may limit how big)"}
+          className={`ml-auto ${ui.small}`}
+        >
+          {popout.big ? "Smaller" : "Bigger"}
+        </button>
+      ) : (
+        <button onClick={onClose} aria-label="Close the drawing" title="Close (Escape)" className={`ml-auto ${ui.small}`}>
+          ✕
+        </button>
+      )}
     </div>
   );
 }
 
 /** The pages of a PDF, one at a time. */
-function Pdf({ drawingId, pages, onClose }: { drawingId: string; pages: Size[]; onClose: () => void }) {
+function Pdf({ drawingId, pages, onClose, popout }: { drawingId: string; pages: Size[]; onClose: () => void; popout?: Popout }) {
   const [page, setPage] = useState(1);
   const [picture, setPicture] = useState<{ page: number; url?: string; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -143,6 +193,7 @@ function Pdf({ drawingId, pages, onClose }: { drawingId: string; pages: Size[]; 
       size={pages[page - 1]}
       page={page}
       onClose={onClose}
+      popout={popout}
       pdf={{
         sharpen: (region, width, signal) => getPreviewPage(drawingId, page, { region, width, signal }),
         turn,
@@ -184,7 +235,15 @@ type Part = { page: number; url: string; region: Region; detail: number };
  */
 function useSharpPart(
   sharpen: Sharpen | undefined,
-  { page, view, area, size, base }: { page: number; view: View; area: Size | null; size: Size; base: number },
+  {
+    page,
+    view,
+    area,
+    size,
+    base,
+    box,
+    where,
+  }: { page: number; view: View; area: Size | null; size: Size; base: number; box: React.RefObject<HTMLDivElement | null>; where: Place },
 ) {
   const [part, setPart] = useState<Part | null>(null);
   const [failed, setFailed] = useState(false);
@@ -199,7 +258,11 @@ function useSharpPart(
   useEffect(() => {
     setFailed(false);
     if (!wanted || !area || !base) return;
-    const dpr = window.devicePixelRatio || 1;
+    // the window the drawing is in (its own, when popped out): its pixel ratio and its timers,
+    // which keep running while the page's tab is behind another
+    const win = box.current?.ownerDocument.defaultView ?? window;
+    // screen pixels per page pixel: the browser's, times the site's own zoom (--ui-scale)
+    const dpr = (win.devicePixelRatio || 1) * (box.current?.currentCSSZoom || 1);
     const need = Math.min(view.scale * dpr, MAX_DPI / 72);
     if (need <= (base / size.w) * 1.05) return; // the whole page's picture is fine
 
@@ -228,7 +291,7 @@ function useSharpPart(
       return;
 
     const stop = new AbortController();
-    const wait = setTimeout(() => {
+    const wait = win.setTimeout(() => {
       const width = Math.min(MAX_SIDE_PX, Math.max(50, Math.round(region.w * size.w * detail)));
       ask.current!(region, width, stop.signal)
         .then((blob) => {
@@ -237,10 +300,10 @@ function useSharpPart(
         .catch(() => !stop.signal.aborted && setFailed(true));
     }, SETTLE_MS);
     return () => {
-      clearTimeout(wait);
+      win.clearTimeout(wait);
       stop.abort();
     };
-  }, [wanted, page, view.scale, view.x, view.y, area, size, base, part]);
+  }, [wanted, page, view.scale, view.x, view.y, area, size, base, part, box, where]);
 
   return { part: part?.page === page ? part : null, failed };
 }
@@ -254,6 +317,7 @@ function Viewer({
   pdf,
   pager,
   onClose,
+  popout,
 }: {
   url: string | null; // null: still coming
   size: Size;
@@ -261,12 +325,16 @@ function Viewer({
   pdf?: { sharpen: Sharpen; turn: (by: number) => void; message?: string; retry: () => void };
   pager?: React.ReactNode;
   onClose: () => void;
+  popout?: Popout;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState<Size | null>(null);
   const [chosen, setChosen] = useState<View | null>(null); // null: fitted to the panel
   const drag = useRef<{ x: number; y: number } | null>(null);
   const [base, setBase] = useState(0); // the whole picture's width in pixels
+  const popButton = useRef<HTMLButtonElement>(null);
+  const where = popout?.place ?? "page";
+  const out = isOut(popout);
 
   // a new page starts fitted
   useEffect(() => {
@@ -274,15 +342,27 @@ function Viewer({
     setBase(0);
   }, [page]);
 
+  // watched from the window it is in: moved into the small window, a new watcher there
   useEffect(() => {
     const el = box.current!;
-    const watch = new ResizeObserver(() => {
+    const view = el.ownerDocument.defaultView ?? window;
+    const watch = new view.ResizeObserver(() => {
       // hidden behind the other tab, it measures nothing: keep what it was
       if (el.clientWidth && el.clientHeight) setArea({ w: el.clientWidth, h: el.clientHeight });
     });
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [where]);
+
+  // after popping out or putting back, the button (now "Put back" / "Pop out") takes the focus;
+  // only for a request made while this picture is on screen, not an old one when it next opens
+  const focusAsked = popout?.focus ?? 0;
+  const focusSeen = useRef(focusAsked);
+  useEffect(() => {
+    if (focusAsked === focusSeen.current) return;
+    focusSeen.current = focusAsked;
+    popButton.current?.focus();
+  }, [focusAsked]);
 
   const fit = area ? Math.min(area.w / size.w, area.h / size.h) : 1;
   const max = Math.max(pdf ? MAX_POINT : MAX_PIXEL, fit * 8);
@@ -301,7 +381,7 @@ function Viewer({
   }
 
   const view = place(chosen ?? { scale: fit, x: 0, y: 0 });
-  const { part, failed } = useSharpPart(pdf?.sharpen, { page, view, area, size, base });
+  const { part, failed } = useSharpPart(pdf?.sharpen, { page, view, area, size, base, box, where });
 
   /** Zoom by `factor`, keeping the point (px, py) of the panel where it is. */
   function zoom(factor: number, px = (area?.w ?? 0) / 2, py = (area?.h ?? 0) / 2) {
@@ -323,7 +403,8 @@ function Viewer({
   wheel.current = (e) => {
     e.preventDefault();
     const rect = box.current!.getBoundingClientRect();
-    zoom(Math.exp(-e.deltaY * 0.002), e.clientX - rect.left, e.clientY - rect.top);
+    const z = box.current!.currentCSSZoom || 1;
+    zoom(Math.exp((-e.deltaY / z) * 0.002), (e.clientX - rect.left) / z, (e.clientY - rect.top) / z);
   };
   useEffect(() => {
     const el = box.current!;
@@ -355,7 +436,7 @@ function Viewer({
 
   return (
     <>
-      <Bar onClose={onClose}>
+      <Bar onClose={onClose} popout={popout}>
         <button onClick={() => zoom(1 / STEP)} disabled={view.scale <= fit} aria-label="Zoom out" title="Zoom out (-)" className={ui.small}>
           −
         </button>
@@ -383,13 +464,17 @@ function Viewer({
         }}
         onPointerMove={(e) => {
           if (!drag.current) return;
-          move(e.clientX - drag.current.x, e.clientY - drag.current.y);
+          const z = e.currentTarget.currentCSSZoom || 1;
+          move((e.clientX - drag.current.x) / z, (e.clientY - drag.current.y) / z);
           drag.current = { x: e.clientX, y: e.clientY };
         }}
         onPointerUp={release}
         onPointerCancel={release}
         onLostPointerCapture={release}
-        className={`relative min-h-0 flex-1 touch-none select-none overflow-hidden bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-light ${
+        // in the page, as tall as the drawing at the panel's width (the page sets a maximum, and
+        // then it shrinks); popped out, it fills its window
+        style={out ? undefined : { aspectRatio: `${size.w} / ${size.h}` }}
+        className={`relative min-h-0 ${out ? "flex-1" : "flex-initial"} touch-none select-none overflow-hidden bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-light ${
           chosen ? "cursor-grab active:cursor-grabbing" : ""
         }`}
       >
@@ -442,6 +527,20 @@ function Viewer({
           <p role="alert" className="absolute inset-x-2 bottom-2 rounded-md border border-line bg-surface px-2 py-1 text-xs text-caution">
             This part could not be sharpened. Move or zoom to try again.
           </p>
+        )}
+        {popout && (
+          // on the picture, so the wheel still zooms over it; a press on it starts no drag
+          <button
+            ref={popButton}
+            type="button"
+            onClick={popout.toggle}
+            onPointerDown={(e) => e.stopPropagation()}
+            aria-label={out ? "Put back" : "Pop out"}
+            title={out ? "Put back" : "Pop out"}
+            className="absolute right-2 top-2 z-10 flex size-[42px] items-center justify-center rounded-lg bg-black/60 text-ink transition-colors duration-200 ease-out hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light"
+          >
+            <PictureInPictureIcon className="text-[20px]" />
+          </button>
         )}
       </div>
     </>

@@ -88,6 +88,7 @@ from app.schemas.process_plan import (
     ReviewFinding,
     ToolChoice,
 )
+from app.services.process_plan.hardness import HARD_GROUP
 from app.services.process_plan.inputs import FeatureInputs, feature_inputs
 from app.services.process_plan.lathe import (
     Pass,
@@ -263,6 +264,7 @@ class ToolRow:
     reach_basis: str | None = None  # where reach_mm comes from, in words
     substrate_code: str | None = None  # tools.substrate_code: HM, CERMET, ...
     min_bore_basis: str | None = None  # "Ø32, where from" (repository.bar_min_bore)
+    hole_type: str | None = None  # taps: through / blind / both (tools.hole_type)
 
     @property
     def status(self) -> str:
@@ -371,7 +373,11 @@ def build_search(
     if t == "END_MILL_SQUARE" and feature.type == "SLOT" and rule == "D":
         return Search(replace(q, dc_eq=s), "exact")
     if s is not None and (t.startswith("DRILL") or t == "REAMER"):
-        depth = step.reach_mm if step.reach_mm is not None else feature.params.depth
+        # a counterbored hole's drill goes as deep as the narrow hole (hole_depth)
+        own = feature.params.depth
+        if own is None:
+            own = feature.params.hole_depth
+        depth = step.reach_mm if step.reach_mm is not None else own
         if is_lathe_predrill(step):  # B2: only the depth from its end, when it can be trusted
             depth = step.reach_mm
         if has_deep_step and step.operation == "DRILL":
@@ -490,6 +496,8 @@ async def _candidates(
         partners = await _partners(ctx, rows, step, inputs)
         kind = cut_kind(step.operation)
         for row in rows:
+            if not suits_hole(row, feature):
+                continue
             needs = row.insert_interface is not None and (row.is_insert or row.is_holder)
             options = partners.get((row.is_insert, row.insert_interface), []) if needs else []
             if row.is_insert and row.insert_interface is not None and not options:
@@ -516,6 +524,12 @@ async def _candidates(
             found.append(Candidate(row, partner, status, key))
     found.sort(key=lambda c: c.key)
     return found, problems
+
+
+def suits_hole(row: ToolRow, feature: Feature) -> bool:
+    """A tool listed for through holes only (a spiral-point tap) is used only when the part
+    model says the hole is through: not for a blind hole, nor when it is not known."""
+    return row.hole_type != "through" or feature.params.through is True
 
 
 def _by_entry(options: list[ToolRow], hole: StartHole | None, operation: str):
@@ -762,6 +776,8 @@ async def _match_step(
         )
         tried += others
         problems += other_problems
+        if ctx.material and ctx.material.iso_group == HARD_GROUP:
+            other = [c for c in other if c.row.rating != "unrated"]  # hardened part
         owned = [c for c in other if c.status != "outsource"]
         # key: (entry, reach, roughing, ...): as good a bar, and a tough insert
         tough = [c for c in other if c.key[2] < 2 and c.key[:2] <= chosen.key[:2]] if soft else []

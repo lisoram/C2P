@@ -734,6 +734,46 @@ recesses (found, open to an end, model positions, the opening through a thread);
 sent back unchanged keeps its basis, a changed one is the reviewer's; spans editable in
 verification and never in Gemini's schema; the external-thread extent. Full suite passing.
 
+## Phase D, step 1A (27 Dec 2026): fields for a counterbored hole's own depth
+A counterbored hole has two new params, `hole_depth` (the narrow hole, from the top surface;
+`cbore_depth` stays the wider step's) and `through` (it goes right through, so there is no
+depth to write down). Migration `0016` adds both to Module 3's `feature_types`; the seed CSV
+and `generate_seed.py` have them too. Prompt `part-model-structure-v6`: its feature type table
+is generated from the code, so it now lists the two params (not tried live). Confirmed part
+models are not changed; their new fields read as empty.
+
+Step 1B:
+- **Filling.** `cbore_depth` and `hole_depth` come only from cited depth dimensions marked
+  `hole_part` counterbore / hole (`enrich.fill_counterbore`), never from Gemini's reading.
+  Unmarked, or two different values: left empty with a generation note (a Gemini value that is
+  cleared also sets confidence low). A counterbore not shallower than its hole: low confidence.
+  Depths a reviewer types are not touched.
+- **Plan.** The drill is searched with `hole_depth` as its usable length. A counterbored hole
+  with no `hole_depth` (and not `through`) or no `cbore_depth` gets a review item, also when
+  an older part model is planned again.
+- Not covered: the drill's diameter still comes from the thread's clearance table, not the
+  drawn `hole_diameter`, and a counterbored hole still requires a thread (separate task).
+
+Step 2A:
+- **Hardness in the part model.** `material.heat_treatment` {`processes`, `hardness_min`,
+  `hardness_max`, `hardness_unit`, `raw_text`} is copied from the verified material items
+  (`material.heat_treatment`), in the drawing's own scale. Different values: hardness left
+  empty with a generation note; so is a heat treatment without a number. A hardness written
+  only in a general note, not as a material item, is not read. No migration (it is inside
+  `features_json`); older rows read as null and are not changed.
+- **Screen.** The material panel shows the hardness, or "not in this part model".
+
+**Step 2B: the process plan uses the hardness** (`services/process_plan/hardness.py`).
+- 45 HRC or more is planned as ISO group H; a range counts by its top value.
+- HB and HV values are not converted. Surface-only hardening (case, induction, nitride) does
+  not switch the group.
+- A hardened part is planned as machined while hard. Each case that needs a person is a plan
+  warning, so it is a review item.
+- A saved plan keeps the group it was made with. No heat treatment in the part model: the
+  plan is as before, and confirmed part models are not changed.
+- On a hardened part an unrated tool never replaces the preferred tool type. A preferred tool
+  with no rating is still planned (Module 4 "Open items").
+
 ## Build order (spec)
 1. ~~Migration + seed for `stock_catalog`; `part_models` table.~~ Done.
 2. ~~Pydantic models: Feature, Stock, PartModel (with enums).~~ Done.

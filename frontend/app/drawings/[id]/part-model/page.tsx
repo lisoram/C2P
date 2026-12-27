@@ -18,7 +18,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import AssistantPanel, { ASSISTANT_ROOM } from "@/components/assistant/AssistantPanel";
-import DrawingPanel from "@/components/drawing/DrawingPanel";
+import { DrawingSlot, useDrawingWindow } from "@/components/drawing/DrawingWindow";
 import FeatureTable from "@/components/part-model/FeatureTable";
 import type { Facts } from "@/components/part-model/facts";
 import {
@@ -35,9 +35,13 @@ import { Box, describeError, Panel, when, type Tone } from "@/components/part-mo
 import StatusBadge from "@/components/StatusBadge";
 import { ui } from "@/components/ui/design";
 import { ErrorIcon } from "@/components/ui/icons";
+import NextStep from "@/components/ui/NextStep";
 import { getDrawing, getVersion, type Drawing, type PatchOperation } from "@/lib/api";
 import { askPartModelAssistant, type PartAssistantProposal, type PartAssistantReply } from "@/lib/api/assistant";
 import { scrollBehavior } from "@/lib/motion";
+import { stepsChanged } from "@/components/shell/stepRules";
+import { BUTTON_ROOM } from "@/components/assistant/AssistantButton";
+import { askConfirm } from "@/components/ui/ConfirmDialog";
 import {
   ApiError,
   confirmPartModel,
@@ -75,6 +79,34 @@ export default function PartModelPage() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
   const markRows = useCallback((keys: string[]) => setHighlight(new Set(keys)), []);
+
+  // Popped out (DrawingWindow), the drawing counts as closed here: no column, and "Bring drawing
+  // back" in the title row, also while loading or before there is a part model.
+  const drawingWindow = useDrawingWindow(id, () => closeDrawing());
+  const out = drawingWindow.out;
+  const docked = showDrawing && !out;
+  const wasOut = useRef(false);
+  useEffect(() => {
+    // still chosen while out, so putting it back (here or on Verify) shows it in its column
+    if (out) setShowDrawing(true);
+    // put back below xl, where the assistant covers the page: like "Show drawing", fold the
+    // assistant away (its chat is kept); wider, the drawing and the assistant share the room
+    else if (wasOut.current && showDrawing && window.innerWidth < 1152) setAssistantOpen(false);
+    wasOut.current = out;
+  }, [out, showDrawing]);
+
+  function closeDrawing() {
+    drawingWindow.close();
+    setShowDrawing(false);
+    toggle.current?.focus();
+  }
+
+  // in the place of "Show / Hide drawing" (the same button, so the focus stays on it)
+  const bringBack = out ? (
+    <button ref={toggle} onClick={drawingWindow.putBack} className={ui.secondary}>
+      Bring drawing back
+    </button>
+  ) : undefined;
   const [facts, setFacts] = useState<Facts | null>(null);
   const [suggestion, setSuggestion] = useState<StockSuggestion | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -83,6 +115,8 @@ export default function PartModelPage() {
   const [elapsed, setElapsed] = useState(0);
   const [waiting, setWaiting] = useState(false); // another request is generating
   const [busy, setBusy] = useState(false);
+  // the user's own confirm has just finished this step: NextStep tells them
+  const [justDone, setJustDone] = useState(false);
   const [adding, setAdding] = useState<Draft | null>(null);
   const poll = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -154,18 +188,20 @@ export default function PartModelPage() {
 
   // ── actions ─────────────────────────────────────────────────────────────
   async function generate() {
-    if (model && !window.confirm(
+    if (model && !await askConfirm(
       model.status === "confirmed"
         ? `Generate a new version? Confirmed version ${model.version} is kept; the new version starts as a draft.`
         : `Generate a new version? Version ${model.version} and your edits to it are kept, but the new version starts again from the drawing.`,
     )) return;
     const previous = model?.version ?? 0;
+    setJustDone(false);
     setNotice(null);
     setElapsed(0);
     setGeneratingSince(Date.now());
     const t0 = Date.now();
     try {
       const g = await generatePartModel(id);
+      stepsChanged();
       setModel(g);
       setNone(false);
       setSuggestion(g.stock_suggestion ?? null);
@@ -246,12 +282,15 @@ export default function PartModelPage() {
 
   async function confirm() {
     if (!model) return;
-    if (!window.confirm(`Confirm part model version ${model.version}? It becomes read-only and is what process planning uses.`)) return;
+    if (!(await askConfirm(`Confirm part model version ${model.version}? It becomes read-only and is what process planning uses.`))) return;
     setBusy(true);
     setNotice(null);
+    setJustDone(false);
     try {
       const m = await confirmPartModel(id, model.revision);
+      stepsChanged();
       setModel(m);
+      setJustDone(m.status === "confirmed");
       setNotice({ tone: "ok", text: `Version ${m.version} confirmed.` });
     } catch (err) {
       const e = err as ApiError;
@@ -270,8 +309,8 @@ export default function PartModelPage() {
   }
 
   // ── render ──────────────────────────────────────────────────────────────
-  if (loadError) return <Shell><Box tone="error">{loadError}</Box></Shell>;
-  if (!drawing || !vocab || (!model && !none)) return <Shell drawing={drawing}><p className="text-muted">Loading…</p></Shell>;
+  if (loadError) return <Shell actions={bringBack}><Box tone="error">{loadError}</Box></Shell>;
+  if (!drawing || !vocab || (!model && !none)) return <Shell drawing={drawing} actions={bringBack}><p className="text-muted">Loading…</p></Shell>;
 
   const generating = generatingSince !== null;
   const generateButton = (label: string, primary = true) => (
@@ -283,26 +322,21 @@ export default function PartModelPage() {
       {generating ? "Generating…" : label}
     </button>
   );
+  // generating: a short "Processing" with three pulsing dots (the seconds in the tooltip)
   const progress = generating && (
-    <Box tone="info">
-      <div className="flex items-center gap-3">
-        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-info/30 border-t-info motion-reduce:hidden" />
-        <div className="flex-1">
-          <div className="font-medium">
-            Generating the part model… {elapsed} s (can take up to {GENERATION_LIMIT_S} s)
-          </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded bg-info/15">
-            <div className="h-full bg-info transition-all motion-reduce:transition-none" style={{ width: `${Math.min(100, (elapsed / GENERATION_LIMIT_S) * 100)}%` }} />
-          </div>
-          <div className="mt-1 text-xs">Gemini is grouping the verified facts into features. Keep this page open.</div>
-        </div>
-      </div>
-    </Box>
+    <p role="status" title={`${elapsed} s (can take up to ${GENERATION_LIMIT_S} s)`} className="flex items-center gap-1.5 text-sm font-medium text-ink">
+      Processing
+      <span aria-hidden className="inline-flex items-end gap-1 pb-0.5">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="size-1.5 rounded-full bg-accent-light animate-dot motion-reduce:animate-none" style={{ animationDelay: `${i * 0.2}s` }} />
+        ))}
+      </span>
+    </p>
   );
 
   if (!model)
     return (
-      <Shell drawing={drawing}>
+      <Shell drawing={drawing} actions={bringBack}>
         <div className={`${ui.card} p-6 text-center`}>
           <p className="mb-1 font-semibold text-ink">No part model yet</p>
           <p className="mb-4 text-sm text-muted">
@@ -325,14 +359,9 @@ export default function PartModelPage() {
   const readOnly = confirmed || generating || waiting;
   const inch = model.generation_notes.find((n) => n.startsWith("Inch drawing"));
 
-  function closeDrawing() {
-    setShowDrawing(false);
-    toggle.current?.focus();
-  }
-
   // with both the drawing and the assistant open, the drawing takes the page's place
   // (only a very wide screen has room for all three)
-  const both = showDrawing && assistantOpen;
+  const both = docked && assistantOpen;
   const lit = (key: string) => (highlight.has(key) ? "rounded-2xl ring-2 ring-info" : "");
 
   return (
@@ -343,21 +372,23 @@ export default function PartModelPage() {
       subtitle={`The features to be machined, and the stock they are cut from. ${confirmed ? "Confirmed" : "Draft"} version ${model.version}.`}
       actions={
         <>
-          <button
-            ref={toggle}
-            onClick={() => {
-              if (showDrawing) return closeDrawing();
-              setShowDrawing(true);
-              // below xl the assistant covers the page: fold it away to show the drawing
-              if (window.innerWidth < 1280) setAssistantOpen(false);
-            }}
-            aria-expanded={showDrawing}
-            className={ui.secondary}
-          >
-            {showDrawing ? "Hide drawing" : "Show drawing"}
-          </button>
+          {bringBack ?? (
+            <button
+              ref={toggle}
+              onClick={() => {
+                if (showDrawing) return closeDrawing();
+                setShowDrawing(true);
+                // below xl the assistant covers the page: fold it away to show the drawing
+                if (window.innerWidth < 1152) setAssistantOpen(false);
+              }}
+              aria-expanded={showDrawing}
+              className={ui.secondary}
+            >
+              {showDrawing ? "Hide drawing" : "Show drawing"}
+            </button>
+          )}
           {confirmed ? (
-            generateButton("Generate new version")
+            generateButton("Generate new version", false)
           ) : (
             <>
               {generateButton("Regenerate", false)}
@@ -371,6 +402,8 @@ export default function PartModelPage() {
               </button>
             </>
           )}
+          {/* the next step, once confirmed; not while a new version is being generated */}
+          <NextStep step="shop" drawingId={id} shown={confirmed && !generating && !waiting} announce={justDone} />
         </>
       }
     >
@@ -378,13 +411,13 @@ export default function PartModelPage() {
       <div
         className={
           both
-            ? "grid gap-5 min-[1900px]:grid-cols-[minmax(0,1fr)_32.5rem]"
-            : showDrawing
+            ? "grid gap-5 min-[1710px]:grid-cols-[minmax(0,1fr)_32.5rem]"
+            : docked
               ? "grid gap-5 xl:grid-cols-[minmax(0,1fr)_32.5rem]"
               : undefined
         }
       >
-        <div className={`min-w-0 space-y-5 ${showDrawing ? "pin-actions" : ""} ${both ? "xl:hidden min-[1900px]:block" : ""}`}>
+        <div className={`min-w-0 space-y-5 ${docked ? "pin-actions" : ""} ${both ? "xl:hidden min-[1710px]:block" : ""}`}>
           {/* status */}
           <div className={`${ui.card} space-y-1 px-4 py-3 text-[13px]`}>
             <div className="flex flex-wrap items-center gap-2">
@@ -397,8 +430,7 @@ export default function PartModelPage() {
             {confirmed ? (
               <p className="text-ok">
                 Confirmed{model.confirmed_at ? ` on ${when(model.confirmed_at)}` : ""}
-                {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.{" "}
-                <Link href={`/drawings/${id}/process-plan`} className="font-semibold underline-offset-2 hover:underline">Process plan →</Link>
+                {model.confirmed_by ? ` by ${model.confirmed_by}` : ""}. Read-only.
               </p>
             ) : issues.length > 0 ? (
               <p className="flex items-center gap-1.5 text-error">
@@ -422,7 +454,7 @@ export default function PartModelPage() {
           )}
 
           {/* with the drawing open, material, box and stock go under the features */}
-          <div className={`grid gap-5 ${showDrawing || assistantOpen ? "" : "xl:grid-cols-[1fr_22rem]"}`}>
+          <div className={`grid gap-5 ${docked || assistantOpen ? "" : "xl:grid-cols-[1fr_22rem]"}`}>
             <div className="min-w-0 space-y-5">
               <Panel
                 title={`Features (${features.length})`}
@@ -510,15 +542,15 @@ export default function PartModelPage() {
             </div>
           </div>
         </div>
-        {showDrawing && (
+        {docked && (
           <div
-            className={`order-first h-[70vh] ${
+            className={`order-first flex max-h-[calc(var(--full-h)*0.7)] min-h-0 flex-col ${
               both
-                ? "xl:h-[calc(100vh-var(--app-header-h)-2rem)] min-[1900px]:order-none min-[1900px]:sticky min-[1900px]:top-[calc(var(--app-header-h)+1rem)] min-[1900px]:self-start"
-                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:h-[calc(100vh-var(--app-header-h)-2rem)] xl:self-start"
+                ? "xl:max-h-[calc(var(--full-h)-var(--app-header-h)-2rem)] min-[1710px]:order-none min-[1710px]:sticky min-[1710px]:top-[calc(var(--app-header-h)+1rem)] min-[1710px]:self-start"
+                : "xl:order-none xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:max-h-[calc(var(--full-h)-var(--app-header-h)-2rem)] xl:self-start"
             }`}
           >
-            <DrawingPanel drawingId={id} onClose={closeDrawing} />
+            <DrawingSlot drawingId={id} />
           </div>
         )}
       </div>
@@ -571,7 +603,7 @@ function Shell({
 }) {
   return (
     <div className={ui.page}>
-      <main className={`${ui.content} ${wide ? "" : "!max-w-3xl"}`}>
+      <main className={`${ui.content} ${BUTTON_ROOM} ${wide ? "" : "!max-w-3xl"}`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
           <div className="min-w-0 flex-1 basis-80 space-y-1.5">
             <Link href={drawing ? `/part-models?project=${drawing.project_id}` : "/part-models"} className="text-[13px] text-muted transition-colors duration-200 ease-out hover:text-ink">
@@ -583,12 +615,12 @@ function Shell({
             </p>
             {drawing && (
               <p className="text-xs text-muted">
-                {drawing.file_name} · <span className="font-mono">{drawing.drawing_id}</span> ·{" "}
+                {drawing.file_name} ·{" "}
                 <Link href={`/drawings/${drawing.drawing_id}`} className={ui.link}>verified data</Link>
               </p>
             )}
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+          {actions && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">{actions}</div>}
         </div>
         {children}
       </main>

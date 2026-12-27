@@ -234,6 +234,7 @@ def test_good_output_becomes_the_part_model():
         "raw_text": "AlMgSi1 6061-T6",
         "source_refs": ["material[0]"],
         "candidates": [],
+        "heat_treatment": None,
     }
     assert part.unassigned_facts == ["metadata[0]", "notes[1]", "notes[2]"]
     assert_nothing_dropped(part)

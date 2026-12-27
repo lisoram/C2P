@@ -317,6 +317,7 @@ _TOOL_COLUMNS = (
     "t.tool_code, t.name, t.tool_type, t.origin, t.dc_mm, t.cw_mm, t.insert_interface, "
     "t.min_bore_mm, t.chipbreaker_class, t.hand, t.substrate_code, tt.is_insert, tt.is_holder, "
     "t.kapr_deg, t.dcon_mm, t.params, t.source_id, t.source_page, t.dimension_basis, "
+    "t.hole_type, "
     "coalesce(i.qty_owned, 0) AS owned, coalesce(i.qty_available, 0) AS free"
 )
 # B2 (24 Dec 2026): a boring bar's reach, from its catalogue row only (nothing is assumed):
@@ -396,6 +397,7 @@ def _row(r, rating: str = "unrated") -> ToolRow:
         reach_mm=(reach := bar_reach(r))[0],
         reach_basis=reach[1],
         substrate_code=r.substrate_code,
+        hole_type=r.hole_type,
     )
 
 

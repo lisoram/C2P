@@ -80,6 +80,7 @@ from app.services.process_plan.tooling import (
     no_holder_text,
     picked_turning_texts,
     soft_insert,
+    suits_hole,
     worse,
 )
 from app.services.process_plan.wording import (
@@ -791,6 +792,11 @@ async def check_tool(
     if step.operation != MANUAL_REVIEW:
         warnings += await _size_warnings(
             source, book, iso, feature, inputs, step, op, row, has_deep_step
+        )
+    if not suits_hole(row, feature):
+        hole_is = "is blind" if feature.params.through is False else "is not known to be through"
+        warnings.append(
+            f"{row.tool_code} is listed for through holes only, but this hole {hole_is}."
         )
     if material is None:
         warnings.append(

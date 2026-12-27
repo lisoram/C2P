@@ -91,7 +91,13 @@ REQUIRED_PARAMS: dict[str, tuple[str, ...]] = {
 OPTIONAL_PARAMS: dict[str, tuple[str, ...]] = {
     "HOLE": ("depth", "through", "it_grade", "ra", "position_tol"),
     "THREADED_HOLE": ("depth", "through", "thread_class"),
-    "COUNTERBORED_HOLE": ("cbore_diameter", "cbore_depth", "hole_diameter"),
+    "COUNTERBORED_HOLE": (
+        "cbore_diameter",
+        "cbore_depth",
+        "hole_diameter",
+        "hole_depth",
+        "through",
+    ),
     "COUNTERSUNK_HOLE": ("csk_angle",),
     "CHAMFER_EDGE": ("angle",),
     "PLANAR_FACE": ("ra", "flatness"),
@@ -220,6 +226,9 @@ class FeatureParams(_Strict):
     hole_diameter: Length | None = Field(None, description="Counterbored hole: through-hole")
     cbore_diameter: Length | None = None
     cbore_depth: Length | None = None
+    hole_depth: Length | None = Field(
+        None, description="Counterbored hole: depth of the narrow hole, from the top surface"
+    )
     csk_diameter: Length | None = None
     csk_angle: Angle | None = None
     thread_designation: ShortText | None = Field(None, description="e.g. M8x1.25")
@@ -401,6 +410,18 @@ class Feature(_Strict):
         return [p for p in REQUIRED_PARAMS[self.type] if getattr(self.params, p) is None]
 
 
+class HeatTreatment(_Strict):
+    """What the verified drawing says about hardness, as written: no scale is converted."""
+
+    processes: list[ShortText] = Field(
+        default_factory=list, description="e.g. harden_and_temper, case_harden"
+    )
+    hardness_min: float | None = Field(None, ge=0, le=10_000)
+    hardness_max: float | None = Field(None, ge=0, le=10_000)
+    hardness_unit: Literal["HRC", "HB", "HV", "other"] | None = None
+    raw_text: ShortText | None = Field(None, description="As on the drawing")
+
+
 class PartMaterial(_Strict):
     material_code: MaterialCode | None = Field(
         None, description="Tooling materials code; null until resolved or chosen"
@@ -411,6 +432,11 @@ class PartMaterial(_Strict):
         default_factory=list,
         description="When several tooling materials match the drawing: the ones to pick from "
         "(none is chosen for the user)",
+    )
+    heat_treatment: HeatTreatment | None = Field(
+        None,
+        description="Heat treatment and hardness from the verified drawing; null when the "
+        "drawing has none, or the part model was made before this was recorded",
     )
 
 

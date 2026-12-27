@@ -56,3 +56,22 @@ export function ErrorIcon({ className = "" }: Props) {
     </svg>
   );
 }
+
+/** A line arrow to the right: the next-step buttons (Figma "Button / Next step"). */
+export function ArrowRightIcon({ className = "" }: Props) {
+  return (
+    <svg {...base} className={`inline-block shrink-0 ${className}`}>
+      <path d="M2.5 8h11M9.5 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+/** A screen with a small picture in its corner: the drawing's "Pop out" / "Put back" button. */
+export function PictureInPictureIcon({ className = "" }: Props) {
+  return (
+    <svg {...base} className={`inline-block shrink-0 ${className}`}>
+      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+      <rect x="8" y="8" width="4.5" height="3.5" rx="0.5" fill="currentColor" />
+    </svg>
+  );
+}
