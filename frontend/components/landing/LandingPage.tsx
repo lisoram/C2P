@@ -1,9 +1,9 @@
 /**
- * The public landing page (Figma "Home · dark", 2:37). All its text is the design's; the
+ * The public landing page (Figma "Home · dark", 2:37). Its text is the design's; the
  * values in the preview card are the example gear of the animation, not a real reading.
  * Desktop as designed at 1440 px; narrower, the blocks stack (the design is desktop only).
- * The hero fades in and rises once when the page opens, unless less motion is asked for; it
- * can be clicked from the start.
+ * The hero opens with the animation; the headline and then the button rise in under it, unless
+ * less motion is asked for.
  */
 
 import Link from "next/link";
@@ -41,30 +41,22 @@ export default function LandingPage() {
       <main>
         <section
           id="top"
-          className="flex flex-col items-center gap-11 bg-gradient-to-b from-hero-top via-hero-middle via-[26%] to-hero-bottom px-6 pb-[72px] pt-[129px] text-nav-ink"
+          className="flex flex-col items-center gap-14 bg-gradient-to-b from-hero-top via-hero-middle via-[26%] to-hero-bottom px-6 pb-[72px] pt-[108px] text-nav-ink"
         >
-          <div className="flex flex-col items-center gap-[22px] text-center motion-safe:animate-enter-headline">
-            <p className="flex items-center gap-2.5 text-[14px] font-semibold">
-              <span className="size-2 shrink-0 bg-accent" />
-              Computer-Aided Process Planning
-            </p>
-            <h1 className="font-display text-[clamp(2rem,calc(10.5vw/var(--ui-scale)),4.75rem)] font-bold leading-[1.02] tracking-[-0.03em]">
-              From drawing to <span className="block text-accent">process plan</span>
+          {/* The first screen: the animation, then the headline, then the button. */}
+          <div className="flex w-full flex-col items-center">
+            <HeroAnimation />
+            <h1 className="mt-5 text-center font-display text-[clamp(2rem,calc(4.4vw/var(--ui-scale)),3.5rem)] font-bold leading-[1.02] tracking-[-0.03em] motion-safe:animate-enter-headline">
+              From drawing to <span className="block text-accent md:inline">process plan</span>
             </h1>
-            <p className="max-w-[640px] text-[17px] leading-[1.55] md:text-[19px]">
-              Upload an engineering drawing, check what was read, and get machining steps planned around your own tools
-              and machines.
-            </p>
             <Link
               href="/signup"
-              className={`group flex items-center gap-[22px] rounded-lg bg-button-black py-[17px] pl-7 pr-[22px] text-[16px] font-semibold text-ink transition-[background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:shadow-glow-button ${focus}`}
+              className={`group mt-5 flex items-center gap-[22px] rounded-lg bg-button-black py-3.5 pl-7 pr-[22px] text-[16px] font-semibold text-ink transition-[background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:shadow-glow-button motion-safe:animate-enter-button ${focus}`}
             >
               Get started
               <span className="size-2.5 bg-accent transition-colors duration-200 ease-out group-hover:bg-ink" />
             </Link>
           </div>
-
-          <HeroAnimation />
 
           <div className="flex w-full max-w-[940px] flex-col gap-3.5 rounded-[18px] border border-line bg-canvas p-3 text-[14px] text-ink shadow-preview motion-safe:animate-enter-preview md:flex-row md:p-[18px]">
             <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-5 py-2">

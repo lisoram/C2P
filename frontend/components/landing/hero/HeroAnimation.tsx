@@ -15,7 +15,7 @@ import { progress, STEPS } from "./timeline";
 const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
 const layer = "pointer-events-none absolute inset-0 size-full";
-const button = `min-h-11 rounded-lg bg-surface text-[13px] font-medium transition-colors duration-200 ease-out hover:text-ink sm:text-[14px] ${focus}`;
+const button = `min-h-11 rounded-lg bg-surface text-[13px] font-medium transition-colors duration-200 ease-out hover:text-ink md:min-h-9 ${focus}`;
 
 export default function HeroAnimation() {
   const stage = useRef<HTMLDivElement>(null);
@@ -60,12 +60,12 @@ export default function HeroAnimation() {
   };
 
   return (
-    <div className="flex w-full flex-col items-center gap-3 motion-safe:animate-fade-in">
+    <div className="flex w-full flex-col items-center gap-2">
       <div
         ref={stage}
         role="img"
         aria-label="A gear is sketched, becomes a blueprint with tolerances, is cut on a machine, then turns inside a running engine."
-        className="relative h-[clamp(330px,calc(var(--full-h)*0.46),560px)] w-full max-w-[1280px]"
+        className="relative h-[clamp(280px,calc(var(--full-h)-420px),calc(100vw/var(--ui-scale)))] w-full max-w-[1280px] md:h-[clamp(270px,calc(var(--full-h)-347px),520px)]"
       >
         <canvas ref={sheet} className={layer} />
         <canvas ref={scene} className={layer} />
@@ -73,7 +73,7 @@ export default function HeroAnimation() {
       </div>
 
       {canPlay && (
-        <div role="group" aria-label="Animation" className="flex w-full max-w-[760px] gap-1 rounded-[14px] border border-line bg-canvas p-1.5 sm:gap-1.5 sm:p-2">
+        <div role="group" aria-label="Animation" className="flex w-full max-w-[620px] gap-1 rounded-xl border border-line bg-canvas p-1">
           {STEPS.map(({ name }, i) => (
             <button
               key={name}
@@ -91,7 +91,7 @@ export default function HeroAnimation() {
               />
             </button>
           ))}
-          <button type="button" onClick={toggle} className={`${button} w-14 shrink-0 text-ink sm:w-[74px]`}>
+          <button type="button" onClick={toggle} className={`${button} w-14 shrink-0 text-ink`}>
             {playing ? "Pause" : "Play"}
           </button>
         </div>

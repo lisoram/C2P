@@ -556,7 +556,11 @@ Sign up; "Log in / Sign up" opens Log in.
 
 Differences:
 
-- **Hero animation** (not in the Figma file): between "Get started" and the preview card, a gear
+- **Hero order** (differs from the Figma): the animation comes first, then the headline on one line
+  (two on a phone), then "Get started", all on the first screen; the animation's height is what
+  the window has left (`HeroAnimation.tsx`). "Computer-Aided Process Planning" and the sentence
+  under the headline are gone from the hero.
+- **Hero animation** (not in the Figma file): at the top of the page, a gear
   goes from sketch to blueprint, is cut on a gear hobbing machine and runs in an engine (24 s,
   looped). Code: `frontend/components/landing/hero/`; start with `timeline.ts` (when things
   happen), then `player.ts`. Plain WebGL 2 and canvas, no library. The buttons under it jump to a
@@ -571,8 +575,8 @@ Differences:
   stands in for the design's blend layers ("adaptive surface"), with the app's two logo files.
 - Narrower than 1440 px the blocks stack. On a phone the bar has only the logo and
   "Log in / Sign up".
-- The entrance starts at once (the design waits 0.3 s), so nothing is hidden while the page
-  sits idle. Only the hero moves; the sections under it stay where they end up.
+- The animation starts at once; the headline rises in after 0.9 s and the button after 1.4 s. Only
+  the hero moves; the sections under it stay where they end up.
 - Scrolling uses the browser's own smooth scroll, so its length is not the design's 0.4 s.
 - With reduced motion there is no entrance and no smooth scroll.
 

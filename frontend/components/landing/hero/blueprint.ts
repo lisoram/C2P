@@ -18,9 +18,17 @@ export const sheetAlpha = (t: number) => 1 - ease(5.95, 6.75, t);
 /** The sizes and tables go before the gear moves (scene time). */
 export const sizesAlpha = (t: number) => 1 - ease(5.75, 6.15, t);
 
-export function drawSheet(c: CanvasRenderingContext2D, reach: number, width: number, height: number) {
-  c.clearRect(0, 0, width, height);
+/** The sheet's place on the stage: paper-shaped and centred, not the whole width. */
+export function sheetBox(stageWidth: number, stageHeight: number, wide: boolean) {
+  const width = wide ? Math.min(stageWidth, stageHeight * 1.5) : stageWidth;
+  return { left: (stageWidth - width) / 2, width };
+}
+
+export function drawSheet(c: CanvasRenderingContext2D, reach: number, stageWidth: number, height: number, wide: boolean) {
+  const { left, width } = sheetBox(stageWidth, height, wide);
+  c.clearRect(0, 0, stageWidth, height);
   c.save();
+  c.translate(left, 0);
   c.beginPath();
   c.rect(0, 0, width * reach, height);
   c.clip();
@@ -182,17 +190,17 @@ function draughtsman(c: CanvasRenderingContext2D, camera: Camera, alpha: number,
   };
 }
 
-const GEAR_DATA: [string, string][] = [
-  ["Module", "2"], ["Teeth", "24"], ["Pressure angle", "20°"], ["Pitch diameter", "48"], ["Accuracy", "ISO 1328, class 7"],
-];
-const TITLE_BLOCK: [string, string][] = [
-  ["Spur gear", "Rocetri"], ["General tolerances", "ISO 2768-mK"], ["Material", "C45 steel"], ["Units", "mm"], ["Drawing", "Example"],
+/** The strip along the bottom of the sheet: name and value, and how much of the width each takes. */
+const TITLE_BLOCK: [name: string, value: string, share: number][] = [
+  ["Spur gear", "24 teeth, module 2", 0.34], ["Material", "C45 steel", 0.22], ["Tolerances", "ISO 2768-mK", 0.26], ["Units", "mm", 0.18],
 ];
 
 /** The sizes in the order they are written. Each starts at a time and takes 0.28 s. */
 export function drawSizes(c: CanvasRenderingContext2D, now: number, camera: Camera, alpha: number, wide: boolean, width: number, height: number) {
   if (now < 5.2 || alpha <= 0) return;
   const size = clamp(height / 470, 0.72, 1);
+  /** Room for full labels and the title strip. */
+  const roomy = wide && height >= 430;
   const d = draughtsman(c, camera, alpha, size);
   const from = (start: number, length = 0.28) => progress(start, start + length, now);
   const R = TIP_RADIUS;
@@ -235,9 +243,9 @@ export function drawSizes(c: CanvasRenderingContext2D, now: number, camera: Came
   k = from(7.1); // keyway
   d.line(k, [[-2.5, KEYWAY_TOP - 0.9], [-17, 31], [-19, 31]]);
   d.arrow(k, [-2.5, KEYWAY_TOP - 0.9], 0.56, 0.83);
-  d.size(from(7.3), [-19, 31], [-6, 0], wide ? "Keyway 5" : "5", "±0.015", true, "right");
+  d.size(from(7.3), [-19, 31], [-6, 0], roomy ? "Keyway 5" : "5", "±0.015", true, "right");
   d.line(from(7.4), [[16.2, 19.2], [22, 31], [24, 31]]);
-  d.size(from(7.55), [24, 31], [5, 0], wide ? "24 teeth" : "24T", undefined, true, "left");
+  d.size(from(7.55), [24, 31], [5, 0], roomy ? "24 teeth" : "24T", undefined, true, "left");
 
   if (wide) {
     k = from(7.7); // runout of the outside, squareness of the face, both to the bore
@@ -245,38 +253,39 @@ export function drawSizes(c: CanvasRenderingContext2D, now: number, camera: Came
     d.arrow(k, [S, R], 0, 1);
     d.controlFrame(from(7.85), [S, 31], [-44 * size, -11 * size], "runout", "0.03");
     k = from(8);
-    d.line(k, [[S + 13, -23], [S + W, -23]]);
+    d.line(k, [[S + 11, -23], [S + W, -23]]);
     d.arrow(k, [S + W, -23], -1, 0);
-    d.controlFrame(from(8.15), [S + 13, -23], [0, 0], "square", "0.02");
+    d.controlFrame(from(8.15), [S + 11, -23], [0, 0], "square", "0.02");
   }
 
   k = from(8.3, 0.4);
   if (k > 0) {
+    const sheet = sheetBox(width, height, wide);
     c.globalAlpha = k * alpha;
-    const tableWidth = 218;
-    const left = width - 12 - tableWidth;
+    c.textAlign = "left";
     c.textBaseline = "middle";
-    if (wide && left > d.at([S + 24, 0])[0] + 14) {
-      const row = (y: number, h: number, name: string, value: string) => {
+    if (roomy) {
+      const h = 32 * size;
+      const y = height - 18 - h;
+      const px = Math.max(9, Math.round(12 * size));
+      let x = sheet.left + 12;
+      for (const [name, value, share] of TITLE_BLOCK) {
+        const w = (sheet.width - 24) * share;
         c.strokeStyle = COLOUR.chalkSoft;
         c.lineWidth = 1.1;
-        c.strokeRect(left, y, tableWidth, h);
-        c.textAlign = "left";
+        c.strokeRect(x, y, w, h);
         c.fillStyle = COLOUR.chalkLabel;
-        c.font = "500 12px Inter, sans-serif";
-        c.fillText(name, left + 9, y + h / 2);
-        c.textAlign = "right";
-        c.fillStyle = name === "General tolerances" ? COLOUR.tolerance : COLOUR.chalk;
-        c.font = "600 13px Inter, sans-serif";
-        c.fillText(value, left + tableWidth - 9, y + h / 2);
-      };
-      GEAR_DATA.forEach(([name, value], i) => row(16 + i * 25, 25, name, value));
-      TITLE_BLOCK.forEach(([name, value], i) => row(height - 18 - (TITLE_BLOCK.length - i) * 26, 26, name, value));
+        c.font = `500 ${px - 1}px Inter, sans-serif`;
+        c.fillText(name, x + 7, y + h * 0.3);
+        c.fillStyle = name === "Tolerances" ? COLOUR.tolerance : COLOUR.chalk;
+        c.font = `600 ${px}px Inter, sans-serif`;
+        c.fillText(value, x + 7, y + h * 0.7);
+        x += w;
+      }
     } else {
-      c.textAlign = "left";
       c.fillStyle = COLOUR.tolerance;
       c.font = "600 12px Inter, sans-serif";
-      c.fillText("ISO 2768-mK, mm", 20, height - 30);
+      c.fillText("ISO 2768-mK, mm", sheet.left + 20, height - 30);
     }
   }
   c.globalAlpha = 1;

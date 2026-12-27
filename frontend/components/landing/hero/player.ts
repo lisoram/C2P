@@ -4,7 +4,7 @@
  * suits a drawing and halves the work), and lowers its resolution on slow devices.
  */
 
-import { drawSheet, drawSizes, sheetAlpha, sheetReach, sizesAlpha } from "./blueprint";
+import { drawSheet, drawSizes, sheetAlpha, sheetBox, sheetReach, sizesAlpha } from "./blueprint";
 import { cameraAt, isWide } from "./camera";
 import { createRenderer, type Renderer } from "./renderer";
 import { engine } from "./scenes/engine";
@@ -85,7 +85,7 @@ export function createPlayer(
     sheet.style.opacity = String(sheetShown);
     if (sheetShown > 0 && sheetDrawnTo !== reach) {
       sheetContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-      drawSheet(sheetContext, reach, width, height);
+      drawSheet(sheetContext, reach, width, height, wide);
       sheetDrawnTo = reach;
     }
 
@@ -93,7 +93,8 @@ export function createPlayer(
     linesContext.clearRect(0, 0, width, height);
     const linesShown = sizesAlpha(t);
     if (linesShown > 0) {
-      const sheetX = reach > 0 ? width * reach : -1;
+      const box = sheetBox(width, height, wide);
+      const sheetX = reach > 0 ? box.left + box.width * reach : -1;
       if (now < SKETCH_SETTLED) drawSketch(linesContext, now, camera, wide, sheetX);
       else {
         if (!settledReady) {
