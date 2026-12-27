@@ -14,6 +14,7 @@ from app.api.v1 import (
     preview,
     process_plan,
     projects,
+    shop_check,
     shops,
     upload_config,
     verification,
@@ -42,3 +43,4 @@ router.include_router(part_model.router, responses=error_responses(422))
 router.include_router(part_model.stock_router, responses=error_responses(422))
 router.include_router(part_model.vocabulary_router)
 router.include_router(process_plan.router, responses=error_responses(422))
+router.include_router(shop_check.router, responses=error_responses(422))
