@@ -237,45 +237,37 @@ Process plan page:
   header or the icon bar. On windows 1512 px or wider, the page moves left to make room for
   it; on narrower windows it lies over the right part of the table.
 
-## App frame: header and icon bar
+## App frame: floating top bar and side bar
 
-Code: `frontend/components/shell/AppShell.tsx` (in `app/layout.tsx`) and
-`frontend/components/shell/steps.ts`. Icons: `frontend/public/rocetri/` (exported from
-Figma); the favicon is `frontend/app/icon.svg` (the Rocetri symbol).
+Code: `frontend/components/shell/AppShell.tsx` (in `app/layout.tsx`), `UserMenu.tsx`,
+`steps.ts`. Icons: `frontend/public/rocetri/`. Design: Figma file `w3E3jIbSWecKSGeNuvM0Rw`,
+page "Floating bars v3 (plain)", frame "Plain grey" and component "Step bar · Collapsible"
+(`14:159`). Tokens: `bar` (#24252c), `bar-line` (#383944), `bar-tile` (#2d2e36),
+`bar-soft` (#c2c2cf), `bar-avatar` (#15151b), `shadow-bar` (0 8px 24px -4px rgba(0,0,0,.5)).
 
-From the design ("App header" `5:63`, "App rail" `71:1489`, "Step bar" `86:2430`):
-
-- Header: surface, bottom border, 65 px high (`--app-header-h` in `globals.css`), 32 px
-  sides. Logo: the symbol in a 44 px box and "Rocetri" in Space Grotesk Bold 22. Then the
-  breadcrumb in 13 px muted text. It stays at the top when the page scrolls.
-- Icon bar: surface, 68 px wide, full height under the header. Six 44 px icon tiles
-  (canvas, 8 px corners, 18 px icons, 6 px apart). The current step: `rail-active`
-  background with a `rail-active-line` border.
-- Workflow panel: no separate toggle; a click on the bar's empty space opens it to 216 px
-  (width animates 0.2 s ease out). Header "WORKFLOW" 11 px semibold, 1.2 px tracking,
-  with "05 / 06". Rows 44 px: a 28 px icon tile, the name in 13 px semibold, a chevron
-  that shows the step's description (12 px muted; opens in 0.18 s ease out), and for steps
-  before the current one a "↵" Return link. A click outside, Escape or opening a page
-  closes it.
-
-Where the icons lead (`steps.ts`): on a drawing, that drawing's pages (Verify = the
-drawing page, Part model, Shop setup with `?drawing=`, Process plan, Report history at
-`/drawings/[id]/report`). With no drawing, the list pages (Upload, Verified drawings, Part
-models, Shop setup, Process plans) and `/reports`, which asks to choose a drawing. Empty
-list pages show an "Upload a drawing" button.
-
-Our choices (not in the design):
-
-- The open panel lies over the page instead of pushing it, so the step table does not
-  reflow each time it opens.
-- Keyboard: tabbing into the bar shows a "Show step names" button.
-- The logo opens Projects. The breadcrumb reads project, drawing, step.
-- The design's Projects and New project screens show no step icons; the app keeps the bar
-  on every page.
-- The design's Profile button at the bottom of the bar is in the top header instead, with a
-  word beside its icon. The bottom of the bar keeps the small System status link (a pulse icon; its name shows when the panel is open),
-  in the development server only.
-- Pages not yet redesigned keep their light background inside the dark frame.
+- **Top bar:** 56 px, fully rounded, 16 px from the top, sticky. Its edges line up with the
+  page content (`max-w-[1440px]`, `px-8`, after the 68 px left column). Logo + "Rocetri" +
+  breadcrumb (truncates); right: the user's name and a 42 px round profile button with the
+  first letter (one link to `/profile`, red border there; the profile icon while the user is
+  unknown or the server unreachable). `#app-header` is its 72 px sticky wrapper
+  (`--app-header-h`), which lets clicks through beside the bar; a fade in the page colour
+  behind it ends at 84 px.
+- **Side bar:** fixed, 23 px from the left, centred in the window but at least 12 px below
+  the top bar. 64 × 459 collapsed, 192 × 459 expanded, radius 32. Six 44 px rows (radius 14,
+  20 px icons, 18 px apart); the current step is a solid accent tile, others `bar-tile` on
+  hover. The arrow button at the bottom widens it (0.2 s ease-in-out, names fade; none with
+  reduced motion); expanded it lies over the page. The arrow, a click outside, Escape or a new
+  page closes it. One list for both widths. Short windows: the gaps shrink, then the list
+  scrolls; the arrow stays visible. The 68 px column stays empty, so the page never moves.
+- **Locked steps** (step lock, `stepRules.ts`): dimmed icon with a small padlock, not a link,
+  `aria-disabled`, still focusable, the reason in the tooltip and for screen readers; neutral
+  and not clickable while the facts load. A locked page shows a lock screen: the reason and
+  one button to the first missing step.
+- **Assistant button** (Verify, Part model, Process plan): a 60 px circle in the bar look,
+  24 px from the right and bottom.
+- Removed with the old design: the WORKFLOW heading, step descriptions, Return arrows, the
+  hidden "Show step names" button and the System status link (the page stays at `/status`).
+- The landing page, Log in and Sign up have no bars.
 
 ## Next step buttons
 

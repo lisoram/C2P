@@ -26,6 +26,9 @@ The app shows the name **Rocetri** to users; the code, repository and docs still
 - **`feature/projects`** puts drawings into projects. It was cut from
   `feature/per-user-data`. Until all three are merged, cut new branches from it; after, from
   `dev`.
+- **Latest chain (not yet reviewed or merged):** `feature/drawing-popout` (drawing panel
+  sized to the drawing) → `feature/floating-bars` → `feature/step-lock` → `feature/shop-check`.
+  Each was cut from the one before; review and merge them in that order.
 - Start each new task on a **new branch**.
 - Flow: feature branch → pull request into `dev` (reviewed) → the team lead promotes `dev`
   to `main`. Never push to `main` or `dev` directly.
@@ -191,6 +194,27 @@ cut from `feature/projects`.
 - Rows with no owner (from before migration 0011) are seen by nobody until
   `backend/scripts/assign_existing_data.py <email>` gives them to an account.
 
+### Floating bars, step lock and shop check
+
+- **Floating bars** (`feature/floating-bars`): the header is a floating top bar and the step
+  rail a floating side bar (Figma "Floating bars v3 (plain)"); `--app-header-h` is 72 px. See
+  "App frame" in the design notes. The System status link is gone from the bar; `/status`
+  still opens by its address.
+- **Step lock** (`feature/step-lock`): a workflow page of a drawing opens only when the step
+  before it is complete. Rules: `frontend/components/shell/stepRules.ts` (one pure function);
+  facts, page guard and lock screen: `frontend/components/shell/StepLock.tsx` (in AppShell).
+  The side bar, next-step buttons, Report's links and the list rows read from it. Pages
+  dispatch `c2p:steps-changed` after confirm, reopen, discard, generate, tool/machine changes
+  and plan actions. **A screen lock only: the API still accepts direct calls** (backend
+  enforcement is a separate, parked task).
+- **Shop check** (`feature/shop-check`): Process plan also needs the user to have checked their
+  shop for the drawing's newest part model (Shop setup's "Tools checked, go to process plan").
+  Table `shop_checks` (migration `0015`; one row per part model: `part_model_id` primary key
+  cascading with the part model, `checked_at`, `checked_by`). The migration marks part models
+  that already have a plan as checked. Endpoints `GET` and `POST /drawings/{id}/shop-check`
+  (409 `PART_MODEL_NOT_LATEST`, `PART_MODEL_NOT_CONFIRMED`, `SHOP_EMPTY`). Plan creation does
+  not ask for a check (screen rule).
+
 ## 5. What is not done
 
 - **Figma screens not built:** none.
@@ -203,7 +227,7 @@ cut from `feature/projects`.
   components, what each page matches and where it differs, and the backend items the design
   needs.
 - **Colours:** `frontend/tailwind.config.js` (`canvas`, `surface`, `line`, `ink`, `muted`,
-  `accent` / `accent-light`, `rail-*`; and the state colours not in the design: `caution`,
+  `accent` / `accent-light`, `rail-*`, `bar-*` and `shadow-bar` for the floating bars; and the state colours not in the design: `caution`,
   `info`, `ok`, `error`). Use these names, never raw hex values in pages.
 - **Fonts:** Inter (`font-sans`) and Space Grotesk Bold (`font-display`), stored in
   `frontend/app/fonts/` and declared in `frontend/app/globals.css`; no network needed.
@@ -223,7 +247,7 @@ cut from `feature/projects`.
 Each needs a plan approved before building (see the working rules).
 
 1. ~~Separate data per user.~~ Done: see "Data per user" in section 4. The latest Alembic
-   migration is `0014` (`backend/alembic/versions/`).
+   migration is `0015` (`backend/alembic/versions/`, `feature/shop-check`).
 2. ~~Landing page, projects and named plan versions.~~ Done. The landing page is on
    `feature/landing-page`, not yet reviewed or merged (see "Landing page" in the design
    notes).
