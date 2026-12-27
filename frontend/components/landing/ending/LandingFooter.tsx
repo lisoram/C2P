@@ -14,6 +14,7 @@ const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outli
 
 const PAGE_LINKS = [
   ["#how-it-works", "How it works"],
+  ["#problem", "What’s the problem"],
   ["#questions", "Questions"],
 ];
 

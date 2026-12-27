@@ -556,10 +556,9 @@ Sign up; "Log in / Sign up" opens Log in.
 
 Differences:
 
-- **Hero order** (differs from the Figma): the animation comes first, then the headline on one line
-  (two on a phone), then "Get started". On a phone all three fit the first screen; wider, the
-  animation takes most of it and "Get started" may fall just below. The animation's height is what
-  the window has left (`HeroAnimation.tsx`). "Computer-Aided Process Planning" and the sentence
+- **Hero order** (differs from the Figma): the animation comes first, then the headline on two lines
+  ("process plan" on the second), then "Get started". All three fit the first screen: the animation's height
+  is what the window has left, at most 620 px (`HeroAnimation.tsx`). "Computer-Aided Process Planning" and the sentence
   under the headline are gone from the hero, and so is the preview card ("Dimension / Value read",
   "You stay in control").
 - **Hero animation** (not in the Figma file): at the top of the page, a gear
