@@ -3,7 +3,8 @@
 /**
  * "How it works": five cards, one for each page of the app, that play by themselves and start
  * again after the last. A card rises from below, plays its page's story and leaves upwards as the
- * next one rises; its words come in from the other side, and the sides swap each time. It plays
+ * next one rises; its words slide in from their own side and back out that way, and the sides
+ * swap each time. It plays
  * only while it is on screen; clicking it (or Enter / Space) pauses and plays it, as in the hero.
  * With reduced motion the cards simply stand under each other, finished.
  */
@@ -22,6 +23,10 @@ import { AppFrame, WINDOW, type PageProps } from "./parts";
 
 const PAGES: ComponentType<PageProps>[] = [UploadPage, VerifyPage, PartModelPage, ShopPage, PlanPage];
 const PART_MODEL = 2;
+/** Words on the left keep this far from the edge (side by side only). */
+const INSET = 48;
+/** How far the words travel as they slide in from their side, and out again. */
+const SLIDE = 200;
 
 /** How long each card takes, in seconds. This is the speed of the whole section. */
 const SECONDS = [6, 8.5, 7, 7, 8.5];
@@ -69,7 +74,7 @@ export default function HowItWorks() {
       const stacked = element.clientWidth < 860;
       const narrow = element.clientWidth < 600;
       const size = narrow ? WINDOW.narrow : WINDOW.wide;
-      const across = stacked ? element.clientWidth : element.clientWidth - 360;
+      const across = stacked ? element.clientWidth : element.clientWidth - 360 - INSET;
       const down = still ? Infinity : element.clientHeight - (stacked ? 168 : 0);
       setFit({ narrow, stacked, scale: Math.max(0.3, Math.min(across / size.width, down / size.height, 1.2)) });
     };
@@ -156,10 +161,11 @@ function Slide({ index, p, enter, leave, still, narrow, stacked, scale, Page }: 
   const visible = enter > 0 && leave < 1;
   const size = narrow ? WINDOW.narrow : WINDOW.wide;
 
-  /** The words slide in from their own side, line after line. */
+  /** The words slide in from their own side, line after line, and slide back out that way. */
   const line = (n: number): CSSProperties => {
-    const k = still ? 1 : ease(n * 0.025, 0.12 + n * 0.025, p);
-    return { opacity: k * (1 - leave), transform: `translateX(${side * (1 - k) * 90}px) translateY(${-leave * 40}px)` };
+    const k = still ? 1 : ease(n * 0.04, 0.16 + n * 0.04, p);
+    const out = still ? 0 : ease(0.9 + n * 0.01, 0.99 + n * 0.01, p);
+    return { opacity: k * (1 - out), transform: `translateX(${side * ((1 - k) + out) * SLIDE}px)` };
   };
 
   return (
@@ -167,9 +173,8 @@ function Slide({ index, p, enter, leave, still, narrow, stacked, scale, Page }: 
       className={`flex w-full gap-10 ${still ? "" : "absolute inset-0"} ${stacked ? "flex-col gap-4" : wordsLeft ? "flex-row items-center" : "flex-row-reverse items-center"}`}
       style={{ visibility: visible ? "visible" : "hidden", zIndex: enter < 1 ? PAGES.length : index }}
     >
-      <div className={`relative ${stacked ? "h-[152px]" : "w-[320px] shrink-0"}`}>
+      <div className={`relative ${stacked ? "h-[152px]" : "w-[320px] shrink-0"}`} style={wordsLeft && !stacked ? { marginLeft: INSET } : undefined}>
         <h3 className="font-display text-[26px] font-bold leading-[1.05] lg:text-[42px]" style={line(0)}>
-          <span className="mb-3 hidden size-3 bg-accent lg:block" />
           {title}
         </h3>
         {lines.map((text, n) => (
