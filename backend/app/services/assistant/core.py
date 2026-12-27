@@ -19,7 +19,7 @@ from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
 
-MAX_CALLS = 3  # model calls per message, at most
+MAX_CALLS = 4  # model calls per message, at most
 MAX_LOOKUPS_PER_CALL = 4  # lookups run for one model call, at most (the rest are refused)
 CALL_LIMIT_S = 8.0  # one model call (cancelled locally)
 TOTAL_LIMIT_S = 20.0  # every model call of one message together
@@ -263,8 +263,6 @@ async def converse(
             if problems := checker(text, facts + told):
                 return done("checks_failed", problems=problems)
             return done("answered", text=text)
-        if calls == max_calls:
-            break  # it still wants lookups: no answer from the model
         results = []
         for i, (name, args) in enumerate(reply.calls):
             lk = by_name.get(name)
@@ -291,6 +289,9 @@ async def converse(
             if found.payload is not None:
                 payloads.append(found.payload)
             results.append((name, {"facts": [f.text for f in found.facts]}))
+        if calls == max_calls:
+            break  # it still wants lookups: no answer from the model, but what its last
+            # lookups found (a proposal too) is still shown
         transcript.append(("model", reply))
         transcript.append(("results", results))
     return done("no_answer")

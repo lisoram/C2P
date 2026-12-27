@@ -27,7 +27,8 @@ The app shows the name **Rocetri** to users; the code, repository and docs still
   `feature/per-user-data`. Until all three are merged, cut new branches from it; after, from
   `dev`.
 - **Latest chain (not yet reviewed or merged):** `feature/drawing-popout` (drawing panel
-  sized to the drawing) → `feature/floating-bars` → `feature/step-lock` → `feature/shop-check`.
+  sized to the drawing) → `feature/floating-bars` → `feature/step-lock` → `feature/shop-check` → `feature/projects-button` → `feature/ui-fixes`
+  → `feature/assistant-apply`.
   Each was cut from the one before; review and merge them in that order.
 - Start each new task on a **new branch**.
 - Flow: feature branch → pull request into `dev` (reviewed) → the team lead promotes `dev`
@@ -214,6 +215,12 @@ cut from `feature/projects`.
   that already have a plan as checked. Endpoints `GET` and `POST /drawings/{id}/shop-check`
   (409 `PART_MODEL_NOT_LATEST`, `PART_MODEL_NOT_CONFIRMED`, `SHOP_EMPTY`). Plan creation does
   not ask for a check (screen rule).
+- **Assistant follows through on given values** (`feature/assistant-apply`): one message may
+  use 4 model calls (was 3; the 20 s total is unchanged), and the last call's lookups are still
+  run, so a proposal made then is shown. `propose_changes` lists the fixed values of each field
+  and reads the user's words for them ("Quench and temper" → `harden_and_temper`, "hrc" →
+  `HRC`); a heat treatment is proposed as its own `heat_treatment` material item. Prompt
+  version 6. Changes still need the user's Accept.
 
 ## 5. What is not done
 

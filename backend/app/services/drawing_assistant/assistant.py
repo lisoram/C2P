@@ -32,7 +32,7 @@ from app.services.drawing_assistant.verification import Draft, known_ids, verifi
 logger = logging.getLogger(__name__)
 
 PROMPTS = Path(__file__).parent
-PROMPT_VERSION = "5"  # bump whenever a prompt file changes; logged with each message
+PROMPT_VERSION = "6"  # bump whenever a prompt file changes; logged with each message
 
 
 # a reply that sends the user towards a new version: the page name stays "Verify" in any language
