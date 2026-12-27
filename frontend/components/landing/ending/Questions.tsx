@@ -28,7 +28,7 @@ export default function Questions() {
   const go = (step: 1 | -1) => setPile((pile) => ({ now: (pile.now + step + COUNT) % COUNT, moving: pile.now, by: step }));
 
   return (
-    <section id="questions" aria-label="Common questions" className="scroll-mt-[26px] px-3 pb-12 pt-20 text-white sm:px-5">
+    <section id="questions" aria-label="Common questions" className="scroll-mt-[26px] px-3 pb-6 pt-20 text-white sm:px-5">
       <RiseIn>
         <h2 className="m-0 text-center font-display text-[36px] font-bold leading-none md:text-[46px]">Common questions</h2>
       </RiseIn>
@@ -43,7 +43,7 @@ export default function Questions() {
       >
         <Tools />
 
-        <div className="relative flex flex-wrap items-center justify-center gap-x-6 gap-y-6 px-4 pb-6 pt-[70px] sm:px-10 lg:flex-nowrap lg:gap-4 lg:px-0 lg:pb-8 lg:pt-7">
+        <div className="relative flex flex-wrap items-center justify-center gap-x-6 gap-y-6 px-4 pb-6 pt-[70px] sm:px-10 lg:flex-nowrap lg:gap-4 lg:px-0 lg:pb-16 lg:pt-14">
           <button type="button" aria-label="Previous question" onClick={() => go(-1)} className={`${round} order-2 lg:order-1`}>
             <Icon d="M10 3 5 8l5 5" />
           </button>

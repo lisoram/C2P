@@ -185,7 +185,8 @@ function Slide({ index, p, enter, leave, still, narrow, stacked, scale, Page }: 
       className={`flex w-full gap-10 ${still ? "" : "absolute inset-0"} ${stacked ? "flex-col gap-4" : wordsLeft ? "flex-row items-center" : "flex-row-reverse items-center"}`}
       style={{ visibility: visible ? "visible" : "hidden", zIndex: enter < 1 ? PAGES.length : index }}
     >
-      <div className={`relative ${stacked ? "h-[152px]" : "w-[320px] shrink-0"}`} style={wordsLeft && !stacked ? { marginLeft: INSET } : undefined}>
+      {/* Side by side the words are never taller than the place: what does not fit is taken from the ring under them. */}
+      <div className={`relative ${stacked ? "h-[152px]" : "flex max-h-full w-[320px] shrink-0 flex-col"}`} style={wordsLeft && !stacked ? { marginLeft: INSET } : undefined}>
         <h3 className="font-display text-[26px] font-bold leading-[1.05] lg:text-[42px]" style={line(0)}>
           {title}
         </h3>
@@ -194,7 +195,7 @@ function Slide({ index, p, enter, leave, still, narrow, stacked, scale, Page }: 
             {text}
           </p>
         ))}
-        {index === PART_MODEL && !stacked && <NutView p={p} className="-mb-24 -ml-10 -mt-6 block h-[300px] w-[400px]" />}
+        {index === PART_MODEL && !stacked && <NutView p={p} className="-ml-10 -mt-6 block h-[300px] min-h-[120px] w-[400px] shrink" />}
       </div>
       <div className="flex min-w-0 flex-1 items-start justify-center lg:items-center" style={{ perspective: 1500 }}>
         <div

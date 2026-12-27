@@ -37,10 +37,10 @@ export default function LandingPage() {
             </h1>
             <Link
               href="/signup"
-              className={`group mt-9 flex items-center gap-[22px] rounded-lg bg-button-black py-3.5 pl-7 pr-[22px] text-[16px] font-semibold text-ink transition-[background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:shadow-glow-button motion-safe:animate-enter-button ${focus}`}
+              className={`group mt-9 flex items-center gap-[26px] rounded-[10px] bg-button-black py-[18px] pl-9 pr-7 text-[18px] font-semibold text-ink transition-[background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:shadow-glow-button motion-safe:animate-enter-button ${focus}`}
             >
               Get started
-              <span className="size-2.5 bg-accent transition-colors duration-200 ease-out group-hover:bg-ink" />
+              <span className="size-3 bg-accent transition-colors duration-200 ease-out group-hover:bg-ink" />
             </Link>
           </div>
         </section>

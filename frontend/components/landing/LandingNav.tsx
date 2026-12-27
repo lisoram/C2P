@@ -75,6 +75,7 @@ export default function LandingNav() {
         </a>
         <span className="flex-1" />
         {link("#how-it-works", "How it works")}
+        {link("#problem", "What’s the problem")}
         <Link
           href="/login"
           className={`group flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 text-[13px] font-semibold sm:gap-3.5 sm:py-[15px] sm:pl-5 sm:pr-4 sm:text-[14px] transition-[color,background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:text-white hover:shadow-glow-button ${

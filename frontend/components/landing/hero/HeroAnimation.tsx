@@ -48,7 +48,7 @@ export default function HeroAnimation() {
     // "Get started" is always on the first screen; wider, no taller than 620 px.
     <div
       ref={stage}
-      className="relative h-[clamp(280px,calc(var(--full-h)-456px),calc(100vw/var(--ui-scale)))] w-full max-w-[1280px] md:h-[clamp(300px,calc(var(--full-h)-475px),620px)]"
+      className="relative h-[clamp(280px,calc(var(--full-h)-466px),calc(100vw/var(--ui-scale)))] w-full max-w-[1280px] md:h-[clamp(300px,calc(var(--full-h)-485px),620px)]"
     >
       <div
         role="img"
