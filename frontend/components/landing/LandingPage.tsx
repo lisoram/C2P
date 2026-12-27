@@ -33,17 +33,17 @@ export default function LandingPage() {
       <main>
         <section
           id="top"
-          className="flex flex-col items-center bg-gradient-to-b from-hero-top via-hero-middle via-[26%] to-hero-bottom px-6 pb-14 pt-[108px] text-nav-ink"
+          className="flex flex-col items-center bg-gradient-to-b from-hero-top via-hero-middle via-[26%] to-hero-bottom px-6 pb-14 pt-[136px] text-nav-ink"
         >
           {/* The first screen: the animation, then the headline, then the button. */}
           <div className="flex w-full flex-col items-center">
             <HeroAnimation />
-            <h1 className="mt-5 text-center font-display text-[clamp(2rem,calc(4.4vw/var(--ui-scale)),3.5rem)] font-bold leading-[1.02] tracking-[-0.03em] motion-safe:animate-enter-headline">
+            <h1 className="mt-14 text-center font-display text-[clamp(2rem,calc(4.4vw/var(--ui-scale)),3.5rem)] font-bold leading-[1.02] tracking-[-0.03em] motion-safe:animate-enter-headline">
               From drawing to <span className="block text-accent md:inline">process plan</span>
             </h1>
             <Link
               href="/signup"
-              className={`group mt-5 flex items-center gap-[22px] rounded-lg bg-button-black py-3.5 pl-7 pr-[22px] text-[16px] font-semibold text-ink transition-[background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:shadow-glow-button motion-safe:animate-enter-button ${focus}`}
+              className={`group mt-9 flex items-center gap-[22px] rounded-lg bg-button-black py-3.5 pl-7 pr-[22px] text-[16px] font-semibold text-ink transition-[background-color,box-shadow] duration-200 ease-out hover:bg-accent hover:shadow-glow-button motion-safe:animate-enter-button ${focus}`}
             >
               Get started
               <span className="size-2.5 bg-accent transition-colors duration-200 ease-out group-hover:bg-ink" />

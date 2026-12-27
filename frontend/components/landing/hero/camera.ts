@@ -26,9 +26,10 @@ function shots(width: number, height: number): Shot[] {
   return [
     { from: [0, 0, 1], up: [0, 1, 0], at: wide ? [17, 0, 0] : [-3, 0, 0], distance: wide ? 190 : 195 * narrow }, // sketch, blueprint
     { from: [0.62, 0.42, 0.8], up: [0, 1, 0], at: [0, 0, 0], distance: 158 * narrow }, // solid gear
-    { from: [-0.3, -0.88, 0.42], up: [0, 0, 1], at: wide ? [4, 8, 0] : [-10, 0, 2], distance: wide ? 318 : 334 * narrow }, // machine
+    // The machine and the engine are shown a little closer, aimed higher so they grow downwards.
+    { from: [-0.3, -0.88, 0.42], up: [0, 0, 1], at: wide ? [4, 8, 12] : [-10, 0, 14], distance: wide ? 292 : 307 * narrow }, // machine
     { from: [0.5, 0.3, 0.85], up: [0, 1, 0], at: [0, 0, 0], distance: 138 * narrow }, // finished gear
-    { from: [0.78, 0.22, 0.7], up: [0, 1, 0], at: [0, 15, -74], distance: wide ? 548 : 614 * narrow }, // engine
+    { from: [0.78, 0.22, 0.7], up: [0, 1, 0], at: [0, 30, -74], distance: wide ? 505 : 565 * narrow }, // engine
     { from: [0.8, 0.25, 0.55], up: [0, 1, 0], at: [0, -45, -560], distance: Math.max(2350, (5000 * height) / width) }, // car
   ];
 }

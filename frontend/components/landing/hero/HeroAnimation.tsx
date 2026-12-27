@@ -47,7 +47,7 @@ export default function HeroAnimation() {
     // The height is what the first screen has left after the bar, the headline and the button.
     <div
       ref={stage}
-      className="relative h-[clamp(280px,calc(var(--full-h)-358px),calc(100vw/var(--ui-scale)))] w-full max-w-[1280px] md:h-[clamp(270px,calc(var(--full-h)-293px),560px)]"
+      className="relative h-[clamp(280px,calc(var(--full-h)-438px),calc(100vw/var(--ui-scale)))] w-full max-w-[1280px] md:h-[clamp(270px,calc(var(--full-h)-373px),620px)]"
     >
       <div
         role="img"
