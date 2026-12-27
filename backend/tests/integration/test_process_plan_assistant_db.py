@@ -299,6 +299,31 @@ def test_a_refusal_beside_another_question_keeps_the_rest_of_the_reply(
     assert out["code_lines"] == [chat.REFUSALS["cost"]]
 
 
+@pytest.mark.parametrize(
+    "args, said",
+    [
+        ({"question": "prefer", "prefer": "carbide"}, "Steps with a tool in the shop: "),
+        ({"question": "cheaper"}, "does not mean they cost less"),
+        ({"question": "faster"}, "These are counts, not times."),
+    ],
+)
+def test_preference_cheaper_and_faster_are_answered_by_code(
+    client, drawing, shop, model, args, said
+):
+    create(client, drawing, shop)
+    model.replies = [
+        lookups(("plan_question", args)),
+        say("The plan's data does not say whether that is possible."),
+    ]
+    out = converse(client, drawing, "can it be better?")
+    assert (out["status"], out["reply"], out["note"]) == ("answered", None, None)
+    assert any(said in line for line in out["code_lines"]) and out["short"] == []
+    if args["question"] == "cheaper":
+        assert chat.NO_COST in out["code_lines"]
+    if args["question"] == "faster":
+        assert chat.NO_TIME in out["code_lines"]
+
+
 def test_requests_are_checked(client, drawing, shop, model):
     create(client, drawing, shop)
     r = client.post(url(drawing, "/chat/converse"), json={"version": 1, "message": "x" * 301})

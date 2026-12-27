@@ -1139,6 +1139,14 @@ forbidden word. Now what `cannot_answer` returns is shown in code's own words (`
 - Not covered: a refusal the model words without any of the topic's words stays in a mixed
   reply. Tried with a stand-in model only, not with new model calls.
 
+## Preference, cheaper and faster answers are written by code (27 Dec 2026, built)
+
+In F5d the reply to "only carbide tools" said the data did not say, and dropped the counts. When
+`plan_question` looks up `prefer`, `cheaper` or `faster`, the chat now shows that question's own
+lines (with the counts and, for cheaper and faster, what cannot be answered) and not the model's
+reply. A proposal and its table are shown as before. A second question in the same message is not
+answered in words; its facts are under Show details. Tried with a stand-in model only.
+
 ## Through-hole-only taps (27 Dec 2026, built)
 
 Found while preparing F5d: the tool data marks each tap `through`, `blind` or `both`

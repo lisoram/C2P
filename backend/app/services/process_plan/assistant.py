@@ -59,6 +59,8 @@ PLAN_QUESTIONS = [
     "cheaper",
 ]
 PREFERENCES = ["generic", "vendor", "carbide", "coated", "first_choice"]
+# answered by code's own lines (F5d, 27 Dec 2026: the model dropped the counts)
+COUNTED_QUESTIONS = {"prefer", "cheaper", "faster"}
 TOPICS = list(chat.REFUSALS)
 STATUSES = ["ready", "waiting", "outsource", "needs_review"]
 
@@ -378,7 +380,9 @@ class Shown:
     ask: ChatAsk | None = None
     answer: ChatAnswer | None = None
     lines: list[str] = field(default_factory=list)
-    kind: str = "review"  # "review": the review items; "combine": the whole combine answer
+    # "review": the review items; "combine": the whole combine answer; "counts": the whole
+    # answer to a preference, cheaper or faster question
+    kind: str = "review"
 
 
 def _v(x) -> str:
@@ -632,8 +636,12 @@ def plan_lookups(svc: PlanChatService, p: _Plan, items=None) -> list[Lookup]:
         except ValueError:
             return Found(error="prefer needs one of " + ", ".join(PREFERENCES))
         answer = await svc.ask(p.drawing_id, ask, word=False)
-        return Found(answer_facts(answer, one),
-                     payload=Shown(ask, answer) if answer.proposal else None)  # fmt: skip
+        shown = Shown(ask, answer) if answer.proposal else None
+        if question in COUNTED_QUESTIONS:
+            shown = shown or Shown()
+            shown.lines = list(dict.fromkeys(answer.answer + answer.cannot_answer))
+            shown.kind = "counts"
+        return Found(answer_facts(answer, one), payload=shown)
 
     async def propose_tool(args: dict) -> Found:
         """F5b: a proposal of one tool for one step: the tool named (it must be in the step's
@@ -872,6 +880,13 @@ class PlanAssistant:
 
         refusals = list(dict.fromkeys(
             f.text for f in facts if f.tag and f.tag.startswith(REFUSAL_TAG)))  # fmt: skip
+        counted = [line for x in outcome.payloads
+                   if isinstance(x, Shown) and x.kind == "counts" for line in x.lines]  # fmt: skip
+        if counted:  # code's lines are the whole answer, whatever became of the model's reply
+            lines = list(dict.fromkeys([*counted, *code_lines, *refusals]))
+            return ChatConversed(status="answered", looked_up=looked_up,
+                                 facts=list(dict.fromkeys(f.text for f in facts)), ask=ask,
+                                 answer=answer, code_lines=lines), False  # fmt: skip
         # nothing but refusals was looked up: code's sentences are the whole answer, whatever
         # became of the model's reply
         if refusals and len(refusals) == len({f.text for f in facts}) and not code_lines:
